@@ -1,28 +1,29 @@
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { AccessDialog, AssignDialog, KeyDialog, LinkDialog, NativeSelect, type PendingAction } from '@/components/accountLinks/dialogs';
+import { ChevronRight } from 'lucide-react';
+import { AccountPanel, type Destination } from '@/components/accountLinks/AccountPanel';
+import { AccessSheet, AssignSheet, BackfillSheet, LinkSheet, NativeSelect, PromoteSheet, StatusSheet } from '@/components/accountLinks/sheets';
 import { PageHeader } from '@/components/domain/PageHeader';
-import { DataTable, EmptyState, ErrorState, LoadingState } from '@/components/ui/AsyncState';
-import { Badge } from '@/components/ui/Badge';
+import { DataTable, EmptyState } from '@/components/ui/AsyncState';
 import { Button } from '@/components/ui/Button';
-import { HighRiskDialog } from '@/components/ui/HighRiskDialog';
+import { Checkbox } from '@/components/ui/Checkbox';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/Dialog';
 import { Input } from '@/components/ui/Input';
+import { Skeleton } from '@/components/ui/Skeleton';
 import { TableCell, TableRow } from '@/components/ui/Table';
 import { useAuth } from '@/contexts/AuthContext';
 import {
   ACCOUNT_LINKS_KEY,
+  COUNTED_SITUATIONS,
+  FILTER_ONLY,
   SITUATIONS,
   SITUATION_LABEL,
-  accountLinkRpc,
-  duplicateAccountIds,
+  SITUATION_TONE,
   useAccountLinksOverview,
   type AccountSituation,
   type LinkAccount,
   type MemberOrphans,
 } from '@/hooks/useAccountLinks';
-
-type AccessAction = 'block' | 'unblock' | 'archive' | 'archive_test';
-type Editing = { kind: 'link' | 'assign' | 'access'; account: LinkAccount } | null;
 
 function lastUse(account: LinkAccount) {
   const latest = [account.last_sign_in_at, account.last_inspection_at]
@@ -32,297 +33,246 @@ function lastUse(account: LinkAccount) {
   return latest ? new Date(latest).toLocaleDateString('pt-BR') : 'Nunca';
 }
 
+const inScope = (account: LinkAccount) => !FILTER_ONLY.includes(account.situation);
+
 export function VinculosPage() {
   const { can } = useAuth();
-  const canWrite = can('customer.write');
-  const canGrantPlan = can('commercial.write');
-  const canPromote = can('staff.manage');
+  const permissions = {
+    write: can('customer.write'),
+    grant: can('commercial.write') || can('customer.write'),
+    promote: can('staff.manage'),
+  };
   const queryClient = useQueryClient();
   const overview = useAccountLinksOverview();
   const [situation, setSituation] = useState<'' | AccountSituation>('');
   const [city, setCity] = useState('');
   const [search, setSearch] = useState('');
   const [onlyDuplicates, setOnlyDuplicates] = useState(false);
-  const [editing, setEditing] = useState<Editing>(null);
-  const [pending, setPending] = useState<PendingAction | null>(null);
+  const [openId, setOpenId] = useState<string | null>(null);
+  const [action, setAction] = useState<{ destination: Destination; account: LinkAccount } | null>(null);
   const [key, setKey] = useState<string | null>(null);
 
   const accounts = overview.data?.accounts ?? [];
   const organizations = overview.data?.organizations ?? [];
   const memberOrphans = overview.data?.member_orphans ?? [];
-  const cities = [...new Set(accounts.flatMap((account) => account.cities.map((item) => item.city)))]
+  const duplicated = accounts.filter((account) => account.duplicate_ids.length > 0);
+  const scope = accounts.filter(inScope);
+  const cities = [...new Set(scope.flatMap((account) => account.cities.map((item) => item.city)))]
     .sort((a, b) => a.localeCompare(b, 'pt-BR'));
-  const duplicates = duplicateAccountIds(accounts);
   const term = search.trim().toLocaleLowerCase('pt-BR');
-  const visible = accounts.filter((account) =>
-    (!situation || account.situation === situation)
-    && (!onlyDuplicates || duplicates.has(account.user_id))
+  const visible = (onlyDuplicates ? duplicated : accounts).filter((account) =>
+    (onlyDuplicates || (situation ? account.situation === situation : inScope(account)))
     && (!city || account.cities.some((item) => item.city === city))
     && (!term || `${account.name} ${account.email ?? ''}`.toLocaleLowerCase('pt-BR').includes(term)));
-  const orphanTotal = accounts.reduce((sum, account) => sum + account.orphan_count, 0);
+  const filtered = Boolean(situation || city || term || onlyDuplicates);
+  const open = accounts.find((account) => account.user_id === openId) ?? null;
 
-  function review(action: PendingAction) {
-    setEditing(null);
-    setPending(action);
+  const refresh = () => queryClient.invalidateQueries({ queryKey: ACCOUNT_LINKS_KEY });
+  const clearFilters = () => { setSituation(''); setCity(''); setSearch(''); setOnlyDuplicates(false); };
+  const close = () => setAction(null);
+
+  function select(destination: Destination) {
+    if (!open) return;
+    setAction({ destination, account: open });
+    setOpenId(null);
   }
 
-  function reviewBackfill(row: MemberOrphans, scope: 'all' | 'city') {
-    const count = scope === 'all' ? row.total : row.same_city;
-    const only = scope === 'city' ? ` (só as de ${row.municipality ?? 'sua cidade'})` : '';
-    review({
-      title: 'Confirmar correção em lote',
-      summary: `${count} vistoria(s) de membros ativos passam a pertencer a ${row.organization_name}${only}.`,
-      confirmLabel: 'Corrigir vistorias',
-      run: async (reason) => {
-        await accountLinkRpc('internal_backfill_member_inspections', {
-          p_organization_id: row.organization_id,
-          p_scope: scope,
-          p_reason: reason,
-          p_operation_id: crypto.randomUUID(),
-        });
-      },
-    });
-  }
-
-  function reviewAccess(account: LinkAccount, action: AccessAction) {
-    const [title, summary] = {
-      block: ['Bloquear conta', `${account.name} perde o acesso e as sessões abertas são encerradas. Nada é apagado.`],
-      archive: ['Arquivar conta', `${account.name} sai da lista de pendências, perde o acesso e as sessões são encerradas. Nada é apagado.`],
-      archive_test: [
-        'Arquivar como teste',
-        `${account.name} é arquivada como conta de teste. ${account.inspection_count} vistoria(s) saem de qualquer organização e dos relatórios. “Liberar” desfaz.`,
-      ],
-      unblock: [
-        'Liberar conta',
-        account.test_inspection_count > 0
-          ? `${account.name} volta a poder entrar e ${account.test_inspection_count} vistoria(s) de teste voltam como antes.`
-          : `${account.name} volta a poder entrar no sistema (conta aprovada).`,
-      ],
-    }[action];
-    review({
-      title,
-      summary,
-      confirmLabel: title,
-      run: async (reason) => {
-        await accountLinkRpc('internal_set_account_access', {
-          p_user_id: account.user_id,
-          p_action: action,
-          p_reason: reason,
-          p_operation_id: crypto.randomUUID(),
-        });
-      },
-    });
-  }
-
-  function reviewPromotion(account: LinkAccount) {
-    review({
-      title: 'Promover a programador',
-      summary: `${account.name} (${account.email ?? 'sem e-mail'}) passa a ser equipe interna, papel programador, com acesso ao console interno.`,
-      confirmLabel: 'Promover',
-      run: async (reason) => {
-        await accountLinkRpc('manage_internal_staff', {
-          p_user_id: account.user_id,
-          p_role: 'developer',
-          p_status: 'active',
-          p_reason: reason,
-          p_operation_id: crypto.randomUUID(),
-        });
-      },
-    });
-  }
+  const updatedAt = overview.dataUpdatedAt
+    ? ` · atualizado às ${new Date(overview.dataUpdatedAt).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`
+    : '';
 
   return (
     <section className="space-y-6">
       <PageHeader
         eyebrow="Administração"
         title="Vínculos"
-        description="Toda conta precisa de um vínculo: organização, acesso individual concedido ou equipe interna."
+        description={`Contas e vistorias que ainda não pertencem a uma organização${updatedAt}`}
       />
 
-      {overview.isLoading && <LoadingState label="Carregando contas…" />}
-      {overview.error && <ErrorState error={overview.error} onRetry={() => void overview.refetch()} />}
+      {overview.isLoading && (
+        <div role="status" aria-label="Carregando contas" className="space-y-3">
+          <div className="grid gap-3 sm:grid-cols-3 xl:grid-cols-6">
+            {Array.from({ length: 6 }, (_, index) => <Skeleton key={index} className="h-20" />)}
+          </div>
+          {Array.from({ length: 8 }, (_, index) => <Skeleton key={index} className="h-10" />)}
+        </div>
+      )}
+
+      {overview.error && (
+        <div role="alert" className="rounded-xl border p-6 text-center">
+          <p className="font-semibold">Não foi possível carregar as contas</p>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {overview.error.message}
+            {(overview.error as Error & { code?: string }).code ? ` (${(overview.error as Error & { code?: string }).code})` : ''}
+          </p>
+          <Button type="button" variant="outline" className="mt-4" onClick={() => void overview.refetch()}>Tentar de novo</Button>
+        </div>
+      )}
 
       {overview.data && (
         <>
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4" role="group" aria-label="Contadores">
-            {SITUATIONS.map((value) => (
+          <div className="grid gap-3 sm:grid-cols-3 xl:grid-cols-6" role="group" aria-label="Contadores">
+            {COUNTED_SITUATIONS.map((value) => (
               <Button
                 key={value}
                 type="button"
-                variant={situation === value ? 'default' : 'outline'}
-                className="h-auto flex-col items-start gap-1 p-4"
+                variant="outline"
+                className={`h-auto flex-col items-start gap-1 p-4 ${situation === value ? 'ring-2 ring-ring' : ''}`}
                 aria-pressed={situation === value}
-                onClick={() => setSituation(situation === value ? '' : value)}
+                onClick={() => { setOnlyDuplicates(false); setSituation(situation === value ? '' : value); }}
               >
                 <span className="text-2xl font-bold">{accounts.filter((account) => account.situation === value).length}</span>
-                <span className="text-xs">{SITUATION_LABEL[value]}</span>
+                <span className="whitespace-normal text-left text-xs">{SITUATION_LABEL[value]}</span>
               </Button>
             ))}
-            <div className="rounded-lg border p-4">
-              <p className="text-2xl font-bold">{orphanTotal}</p>
-              <p className="text-xs">Vistorias sem organização</p>
-            </div>
           </div>
 
-          {memberOrphans.length > 0 && (
-            <div className="space-y-3">
-              <h2 className="text-lg font-semibold">Vistorias sem organização de membros ativos</h2>
-              <DataTable headers={['Organização', 'Contas', 'Na cidade', 'No total', 'Ações']}>
-                {memberOrphans.map((row) => (
-                  <TableRow key={row.organization_id}>
-                    <TableCell className="font-medium">{row.organization_name}</TableCell>
-                    <TableCell>{row.accounts}</TableCell>
-                    <TableCell>{row.same_city}</TableCell>
-                    <TableCell>{row.total}</TableCell>
-                    <TableCell>
-                      {canWrite && (
-                        <div className="flex flex-wrap gap-2">
-                          <Button type="button" size="sm" variant="outline" disabled={row.same_city === 0} onClick={() => reviewBackfill(row, 'city')}>
-                            Corrigir as da cidade
-                          </Button>
-                          <Button type="button" size="sm" variant="outline" onClick={() => reviewBackfill(row, 'all')}>
-                            Corrigir todas
-                          </Button>
-                        </div>
-                      )}
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </DataTable>
+          {duplicated.length > 0 && (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-warning-soft p-3 text-sm">
+              <p>
+                {duplicated.length} contas parecem ser de pessoas repetidas · {[...new Set(duplicated.map((account) => account.name))].slice(0, 3).join(', ')}
+              </p>
+              <Button type="button" size="sm" variant="outline" aria-pressed={onlyDuplicates} onClick={() => setOnlyDuplicates((value) => !value)}>
+                {onlyDuplicates ? 'Ver todas' : 'Ver'}
+              </Button>
             </div>
           )}
 
-          <div className="grid gap-3 sm:grid-cols-4">
+          <div className="grid gap-3 sm:grid-cols-3">
             <Input aria-label="Buscar por nome ou e-mail" placeholder="Buscar por nome ou e-mail" value={search} onChange={(event) => setSearch(event.target.value)} />
-            <NativeSelect aria-label="Filtrar por situação" value={situation} onChange={(event) => setSituation(event.target.value as '' | AccountSituation)}>
-              <option value="">Todas as situações</option>
-              {SITUATIONS.map((value) => <option key={value} value={value}>{SITUATION_LABEL[value]}</option>)}
-            </NativeSelect>
             <NativeSelect aria-label="Filtrar por cidade" value={city} onChange={(event) => setCity(event.target.value)}>
               <option value="">Todas as cidades</option>
-              {cities.map((item) => <option key={item} value={item}>{item}</option>)}
+              {cities.map((item) => (
+                <option key={item} value={item}>{item} ({scope.filter((account) => account.cities.some((entry) => entry.city === item)).length})</option>
+              ))}
             </NativeSelect>
-            <Button
-              type="button"
-              variant={onlyDuplicates ? 'default' : 'outline'}
-              aria-pressed={onlyDuplicates}
-              onClick={() => setOnlyDuplicates((value) => !value)}
-            >
-              Possíveis duplicatas ({duplicates.size})
-            </Button>
+            <NativeSelect aria-label="Filtrar por situação" value={situation} onChange={(event) => { setOnlyDuplicates(false); setSituation(event.target.value as '' | AccountSituation); }}>
+              <option value="">Para distribuir</option>
+              {SITUATIONS.map((value) => <option key={value} value={value}>{SITUATION_LABEL[value]}</option>)}
+            </NativeSelect>
           </div>
 
           {visible.length === 0 ? (
-            <EmptyState title="Nenhuma conta" description="Nenhuma conta corresponde aos filtros." />
+            filtered
+              ? <EmptyState title="Nenhuma conta com esses filtros" description="Ajuste a busca, a cidade ou a situação." action={<Button type="button" variant="outline" onClick={clearFilters}>Limpar filtros</Button>} />
+              : <EmptyState title="Nenhuma conta para distribuir" description="Todas as contas estão em uma organização ou já têm destino." />
           ) : (
-            <DataTable headers={['Conta', 'Situação', 'Vínculo', 'Vistorias', 'Último uso', 'Ações']} minWidth={1040}>
+            <DataTable headers={['Conta', 'Situação', 'Cidade', 'Vistorias', 'Último uso', 'Abrir']} minWidth={880}>
               {visible.map((account) => (
-                <TableRow key={account.user_id}>
+                <TableRow key={account.user_id} className="cursor-pointer" onClick={() => setOpenId(account.user_id)}>
                   <TableCell>
                     <p className="font-medium">{account.name}</p>
                     <p className="text-xs text-muted-foreground">{account.email}</p>
-                    {duplicates.has(account.user_id) && <Badge variant="outline" className="mt-1">Possível duplicata</Badge>}
+                    {account.duplicate_ids.length > 0 && <p className="mt-1 text-xs font-semibold">Possível duplicada</p>}
                   </TableCell>
-                  <TableCell><Badge variant="outline">{SITUATION_LABEL[account.situation]}</Badge></TableCell>
-                  <TableCell className="text-sm">
-                    {account.organization_name ?? account.staff_role ?? account.plan_name ?? '—'}
-                  </TableCell>
-                  <TableCell className="text-sm">
-                    <p>{account.inspection_count} ({account.orphan_count} sem organização)</p>
-                    {account.test_inspection_count > 0 && <p>{account.test_inspection_count} de teste</p>}
-                    <p className="text-xs text-muted-foreground">
-                      {account.cities.map((item) => `${item.city}: ${item.total}`).join(' · ')}
-                    </p>
-                  </TableCell>
-                  <TableCell className="text-sm">{lastUse(account)}</TableCell>
                   <TableCell>
-                    <AccountActions
-                      account={account}
-                      canWrite={canWrite}
-                      canGrant={canGrantPlan || canWrite}
-                      canPromote={canPromote}
-                      onPromote={() => reviewPromotion(account)}
-                      onEdit={(kind) => setEditing({ kind, account })}
-                      onAccess={(action) => reviewAccess(account, action)}
-                    />
+                    <span className={`inline-flex rounded-full px-2 py-1 text-xs font-medium ${SITUATION_TONE[account.situation]}`}>{SITUATION_LABEL[account.situation]}</span>
+                  </TableCell>
+                  <TableCell className="text-sm">
+                    {account.cities[0]?.city ?? '—'}{account.cities.length > 1 ? ` +${account.cities.length - 1}` : ''}
+                  </TableCell>
+                  <TableCell className="text-sm tabular-nums">{account.inspection_count}</TableCell>
+                  <TableCell className="text-sm">{lastUse(account)}</TableCell>
+                  <TableCell className="text-right">
+                    <Button type="button" size="icon" variant="ghost" aria-label={`Distribuir conta de ${account.name}`} onClick={(event) => { event.stopPropagation(); setOpenId(account.user_id); }}>
+                      <ChevronRight className="h-4 w-4" aria-hidden="true" />
+                    </Button>
                   </TableCell>
                 </TableRow>
               ))}
             </DataTable>
           )}
+
+          <MemberOrphansCard rows={memberOrphans} canWrite={permissions.write} onDone={refresh} />
         </>
       )}
 
-      {editing?.kind === 'link' && (
-        <LinkDialog account={editing.account} organizations={organizations} onClose={() => setEditing(null)} onReview={review} />
+      {open && (
+        <AccountPanel account={open} accounts={accounts} permissions={permissions} onClose={() => setOpenId(null)} onSelect={select} onOpen={setOpenId} />
       )}
-      {editing?.kind === 'assign' && (
-        <AssignDialog account={editing.account} organizations={organizations} onClose={() => setEditing(null)} onReview={review} />
+      {action?.destination === 'link' && <LinkSheet account={action.account} organizations={organizations} onClose={close} onDone={refresh} />}
+      {action?.destination === 'assign' && <AssignSheet account={action.account} organizations={organizations} onClose={close} onDone={refresh} />}
+      {action?.destination === 'access' && (
+        <AccessSheet account={action.account} canGrantPlan={can('commercial.write')} canCreateKey={permissions.write} onClose={close} onDone={refresh} onKey={setKey} />
       )}
-      {editing?.kind === 'access' && (
-        <AccessDialog
-          account={editing.account}
-          canGrantPlan={canGrantPlan}
-          canCreateKey={canWrite}
-          onClose={() => setEditing(null)}
-          onReview={review}
-          onKey={setKey}
-        />
+      {action?.destination === 'promote' && <PromoteSheet account={action.account} onClose={close} onDone={refresh} />}
+      {(action?.destination === 'block' || action?.destination === 'unblock' || action?.destination === 'retire') && (
+        <StatusSheet account={action.account} initial={action.destination === 'retire' ? 'archive_test' : action.destination} onClose={close} onDone={refresh} />
       )}
-      {key && <KeyDialog token={key} onClose={() => setKey(null)} />}
-
-      <HighRiskDialog
-        open={pending !== null}
-        title={pending?.title ?? ''}
-        description={pending?.summary ?? ''}
-        confirmLabel={pending?.confirmLabel ?? 'Confirmar'}
-        onClose={() => setPending(null)}
-        onConfirm={async (reason) => {
-          if (!pending) return;
-          await pending.run(reason);
-          await queryClient.invalidateQueries({ queryKey: ACCOUNT_LINKS_KEY });
-        }}
-      />
+      {key && (
+        <Dialog open onOpenChange={(next) => { if (!next) setKey(null); }}>
+          <DialogContent className="max-w-md">
+            <DialogHeader className="pr-8 text-left">
+              <DialogTitle>Chave gerada</DialogTitle>
+              <DialogDescription>Ela aparece só agora. Copie e entregue à pessoa.</DialogDescription>
+            </DialogHeader>
+            <p className="mt-4 break-all rounded-lg border bg-muted/40 p-3 font-mono text-sm">{key}</p>
+            <Button type="button" className="mt-4 w-full" onClick={() => setKey(null)}>Já copiei</Button>
+          </DialogContent>
+        </Dialog>
+      )}
     </section>
   );
 }
 
-function AccountActions({ account, canWrite, canGrant, canPromote, onEdit, onPromote, onAccess }: {
-  account: LinkAccount;
+function MemberOrphansCard({ rows, canWrite, onDone }: {
+  rows: MemberOrphans[];
   canWrite: boolean;
-  canGrant: boolean;
-  canPromote: boolean;
-  onEdit: (kind: 'link' | 'assign' | 'access') => void;
-  onPromote: () => void;
-  onAccess: (action: AccessAction) => void;
+  onDone: () => Promise<unknown>;
 }) {
-  const action = (label: string, onClick: () => void) => (
-    <Button type="button" size="sm" variant="outline" aria-label={`${label}: ${account.name}`} onClick={onClick}>
-      {label}
-    </Button>
-  );
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [confirming, setConfirming] = useState<MemberOrphans[] | null>(null);
+  const [fixed, setFixed] = useState(false);
+  const chosen = rows.filter((row) => selected.has(row.user_id));
+  const total = chosen.reduce((sum, row) => sum + row.total, 0);
+  const allSelected = rows.length > 0 && chosen.length === rows.length;
 
-  // Equipe interna é um vínculo válido: só as vistorias dela podem ser atribuídas.
-  if (account.situation === 'internal') {
-    return canWrite && account.orphan_count > 0
-      ? action('Atribuir vistorias', () => onEdit('assign'))
-      : <span className="text-xs text-muted-foreground">—</span>;
-  }
+  const toggle = (ids: string[], checked: boolean) => setSelected((current) => {
+    const next = new Set(current);
+    ids.forEach((id) => (checked ? next.add(id) : next.delete(id)));
+    return next;
+  });
 
-  // Cinco destinos: organização, acesso individual, equipe interna, teste/arquivada e bloqueada.
-  const { situation } = account;
-  const flagged = situation === 'blocked' || situation === 'archived' || situation === 'test';
-  const linkable = account.has_profile && !flagged && situation !== 'member';
-  const approved = linkable && situation !== 'unapproved';
   return (
-    <div className="flex flex-wrap gap-2">
-      {canWrite && linkable && action('Vincular', () => onEdit('link'))}
-      {canGrant && linkable && action(situation === 'individual_expired' ? 'Renovar acesso' : 'Conceder acesso', () => onEdit('access'))}
-      {canPromote && approved && action('Promover', onPromote)}
-      {canWrite && (flagged || situation === 'unapproved') && action('Liberar', () => onAccess('unblock'))}
-      {canWrite && !flagged && action('Bloquear', () => onAccess('block'))}
-      {canWrite && situation !== 'archived' && situation !== 'test' && action('Arquivar', () => onAccess('archive'))}
-      {canWrite && situation !== 'test' && action('Arquivar como teste', () => onAccess('archive_test'))}
-    </div>
+    <>
+      {rows.length === 0 ? (
+        fixed && <p role="status" className="rounded-xl border p-4 text-sm">Tudo certo: nenhuma vistoria solta de membros ativos.</p>
+      ) : (
+        <div className="space-y-3 rounded-xl border p-4">
+          <h2 className="text-lg font-semibold">Vistorias sem organização de membros ativos</h2>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <label className="flex items-center gap-2 text-sm font-medium">
+              <Checkbox disabled={!canWrite} checked={allSelected} onCheckedChange={(checked) => toggle(rows.map((row) => row.user_id), checked === true)} />
+              Selecionar todas
+            </label>
+            <p className="text-sm text-muted-foreground">
+              {rows.reduce((sum, row) => sum + row.total, 0)} vistorias de {rows.length} {rows.length === 1 ? 'pessoa' : 'pessoas'}
+            </p>
+          </div>
+          <ul className="space-y-1">
+            {rows.map((row) => (
+              <li key={row.user_id}>
+                <label className="flex items-center gap-2 rounded-md px-1 py-1 text-sm">
+                  <Checkbox disabled={!canWrite} checked={selected.has(row.user_id)} onCheckedChange={(checked) => toggle([row.user_id], checked === true)} />
+                  <span className="font-medium">{row.name}</span>
+                  <span className="text-muted-foreground">{row.organization_name}</span>
+                  <span className="ml-auto tabular-nums">{row.total}</span>
+                </label>
+              </li>
+            ))}
+          </ul>
+          <Button type="button" disabled={!canWrite || chosen.length === 0} onClick={() => setConfirming(chosen)}>
+            Corrigir {total} vistorias
+          </Button>
+        </div>
+      )}
+      {confirming && (
+        <BackfillSheet
+          rows={confirming}
+          onClose={() => setConfirming(null)}
+          onDone={async () => { setFixed(true); setSelected(new Set()); await onDone(); }}
+        />
+      )}
+    </>
   );
 }

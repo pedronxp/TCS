@@ -82,6 +82,9 @@ BEGIN
   ), base AS (
     SELECT a.id AS user_id, a.email::text AS email, a.created_at, a.last_sign_in_at,
       u.uid IS NOT NULL AS has_profile,
+      private.city_key(regexp_replace(regexp_replace(coalesce(nullif(btrim(u.name), ''), u.username, ''),
+        '\([^)]*\)', ' ', 'g'), '\s+', ' ', 'g')) AS name_key,
+      nullif(regexp_replace(coalesce(u.phone, ''), '\D', '', 'g'), '') AS phone_key,
       coalesce(nullif(btrim(u.name), ''), nullif(btrim(u.username), ''), 'Conta sem nome') AS name,
       u.role, coalesce(u."isApproved", false) AS approved, nullif(btrim(u.municipio), '') AS municipality,
       staff.role AS staff_role,
@@ -117,7 +120,13 @@ BEGIN
     LEFT JOIN per_user p ON p.uid = a.id::text
   )
   SELECT coalesce(jsonb_agg(
-      to_jsonb(base) || jsonb_build_object('situation', CASE
+      (to_jsonb(base) - 'name_key' - 'phone_key') || jsonb_build_object(
+      'duplicate_ids', coalesce((
+        SELECT jsonb_agg(other.user_id) FROM base AS other
+        WHERE other.user_id <> base.user_id AND (other.name_key = base.name_key
+          OR (length(base.phone_key) >= 8 AND other.phone_key = base.phone_key))
+      ), '[]'::jsonb),
+      'situation', CASE
         WHEN base.staff_role IS NOT NULL THEN 'internal'
         WHEN base.flag IS NOT NULL THEN base.flag
         WHEN base.organization_id IS NOT NULL THEN 'member'
@@ -140,19 +149,21 @@ BEGIN
       AND NOT EXISTS (SELECT 1 FROM public.internal_staff s WHERE s.user_id = m.user_id AND s.status = 'active')
     GROUP BY m.user_id HAVING count(*) = 1
   ), orphans AS (
-    SELECT o.id AS organization_id, o.display_name, o.municipality_name,
+    SELECT members.user_id, coalesce(nullif(btrim(u.name), ''), nullif(btrim(u.username), ''), 'Conta sem nome') AS name,
+      o.id AS organization_id, o.display_name, o.municipality_name,
       count(*) AS total,
-      count(*) FILTER (WHERE private.city_key(v.municipio) = private.city_key(o.municipality_name)) AS same_city,
-      count(DISTINCT members.user_id) AS accounts
+      count(*) FILTER (WHERE private.city_key(v.municipio) = private.city_key(o.municipality_name)) AS same_city
     FROM members
     JOIN public.vistorias v ON v."agenteUid"::text = members.user_id::text AND v.organization_id IS NULL AND v.owner_archived_at IS NULL
     JOIN public.organizations o ON o.id = members.organization_id
-    GROUP BY o.id, o.display_name, o.municipality_name
+    LEFT JOIN public.users u ON u.uid = members.user_id
+    GROUP BY members.user_id, u.name, u.username, o.id, o.display_name, o.municipality_name
   )
   SELECT coalesce(jsonb_agg(jsonb_build_object(
+      'user_id', user_id, 'name', name,
       'organization_id', organization_id, 'organization_name', display_name, 'municipality', municipality_name,
-      'total', total, 'same_city', same_city, 'accounts', accounts
-    ) ORDER BY total DESC), '[]'::jsonb)
+      'total', total, 'same_city', same_city
+    ) ORDER BY total DESC, name), '[]'::jsonb)
   INTO v_orphans FROM orphans;
 
   RETURN jsonb_build_object('accounts', v_accounts, 'member_orphans', v_orphans, 'generated_at', now(),
@@ -363,8 +374,10 @@ BEGIN
 END;
 $$;
 
+-- Cada pessoa escolhida leva as vistorias soltas para a organização de que já é
+-- membro. Só conta com exatamente uma organização ativa e fora da equipe interna.
 CREATE OR REPLACE FUNCTION public.internal_backfill_member_inspections(
-  p_organization_id uuid,
+  p_user_ids uuid[],
   p_scope text,
   p_reason text,
   p_operation_id uuid
@@ -378,38 +391,48 @@ DECLARE
   v_hash text;
   v_result jsonb;
   v_users uuid[];
+  v_eligible integer;
+  v_group record;
+  v_count integer;
   v_moved integer := 0;
 BEGIN
   IF p_operation_id IS NULL THEN RAISE EXCEPTION 'operation_id_required' USING ERRCODE = '22023'; END IF;
   IF char_length(btrim(coalesce(p_reason, ''))) < 8 THEN RAISE EXCEPTION 'reason_required' USING ERRCODE = '22023'; END IF;
   IF p_scope IS NULL OR p_scope NOT IN ('all', 'city') THEN RAISE EXCEPTION 'invalid_inspection_scope' USING ERRCODE = '22023'; END IF;
-  IF NOT EXISTS (SELECT 1 FROM public.organizations WHERE id = p_organization_id AND status <> 'archived') THEN
-    RAISE EXCEPTION 'organization_not_found' USING ERRCODE = 'P0002';
-  END IF;
+  SELECT array_agg(DISTINCT u ORDER BY u) INTO v_users FROM unnest(p_user_ids) AS u;
+  IF v_users IS NULL THEN RAISE EXCEPTION 'member_selection_changed' USING ERRCODE = '40001'; END IF;
 
-  v_hash := md5(concat_ws('|', p_organization_id, p_scope, btrim(p_reason)));
+  v_hash := md5(concat_ws('|', v_users::text, p_scope, btrim(p_reason)));
   SELECT result INTO v_result FROM public.internal_operations
   WHERE actor_id = v_actor AND operation_id = p_operation_id AND request_hash = v_hash AND result IS NOT NULL;
   IF v_result IS NOT NULL THEN RETURN v_result; END IF;
   INSERT INTO public.internal_operations(operation_id, actor_id, action, request_hash)
   VALUES (p_operation_id, v_actor, 'account.backfill', v_hash);
 
-  SELECT coalesce(array_agg(m.user_id), '{}') INTO v_users
-  FROM public.organization_members m
-  WHERE m.organization_id = p_organization_id AND m.status = 'active'
-    AND NOT EXISTS (SELECT 1 FROM public.internal_staff s WHERE s.user_id = m.user_id AND s.status = 'active')
-    AND NOT EXISTS (
-      SELECT 1 FROM public.organization_members other
-      JOIN public.organizations o ON o.id = other.organization_id AND o.status <> 'archived'
-      WHERE other.user_id = m.user_id AND other.organization_id <> m.organization_id AND other.status = 'active'
-    );
+  SELECT count(*) INTO v_eligible FROM (
+    SELECT m.user_id FROM public.organization_members m
+    JOIN public.organizations o ON o.id = m.organization_id AND o.status <> 'archived'
+    WHERE m.status = 'active' AND m.user_id = ANY (v_users)
+      AND NOT EXISTS (SELECT 1 FROM public.internal_staff s WHERE s.user_id = m.user_id AND s.status = 'active')
+    GROUP BY m.user_id HAVING count(*) = 1
+  ) eligible;
+  IF v_eligible <> cardinality(v_users) THEN RAISE EXCEPTION 'member_selection_changed' USING ERRCODE = '40001'; END IF;
 
-  v_moved := private.move_orphan_inspections(v_users, p_organization_id, p_scope);
-  v_result := jsonb_build_object('ok', true, 'organization_id', p_organization_id, 'moved', v_moved, 'scope', p_scope);
+  FOR v_group IN
+    SELECT m.organization_id, array_agg(m.user_id) AS users
+    FROM public.organization_members m
+    JOIN public.organizations o ON o.id = m.organization_id AND o.status <> 'archived'
+    WHERE m.status = 'active' AND m.user_id = ANY (v_users)
+    GROUP BY m.organization_id
+  LOOP
+    v_count := private.move_orphan_inspections(v_group.users, v_group.organization_id, p_scope);
+    v_moved := v_moved + v_count;
+    INSERT INTO public.subscription_audit_events(organization_id, actor_id, event_type, entity_type, entity_id, metadata)
+    VALUES (v_group.organization_id, v_actor, 'member_inspections_backfilled', 'organization', v_group.organization_id::text,
+      jsonb_build_object('count', v_count, 'scope', p_scope, 'user_ids', to_jsonb(v_group.users), 'reason', btrim(p_reason)));
+  END LOOP;
 
-  INSERT INTO public.subscription_audit_events(organization_id, actor_id, event_type, entity_type, entity_id, metadata)
-  VALUES (p_organization_id, v_actor, 'member_inspections_backfilled', 'organization', p_organization_id::text,
-    jsonb_build_object('count', v_moved, 'scope', p_scope, 'accounts', cardinality(v_users), 'reason', btrim(p_reason)));
+  v_result := jsonb_build_object('ok', true, 'moved', v_moved, 'scope', p_scope);
   UPDATE public.internal_operations SET status = 'succeeded', result = v_result, completed_at = now()
   WHERE actor_id = v_actor AND operation_id = p_operation_id;
   RETURN v_result;
@@ -549,7 +572,7 @@ REVOKE ALL ON FUNCTION private.city_key(text), private.require_account_link_oper
 REVOKE ALL ON FUNCTION public.internal_account_links_overview(),
   public.internal_preview_account_link(uuid, uuid),
   public.internal_link_account(uuid, uuid, text, text, text, uuid),
-  public.internal_backfill_member_inspections(uuid, text, text, uuid),
+  public.internal_backfill_member_inspections(uuid[], text, text, uuid),
   public.internal_set_account_access(uuid, text, text, uuid),
   public.internal_list_orphan_inspections(uuid),
   public.internal_assign_inspections(uuid, uuid, uuid[], text, uuid)
@@ -557,7 +580,7 @@ REVOKE ALL ON FUNCTION public.internal_account_links_overview(),
 GRANT EXECUTE ON FUNCTION public.internal_account_links_overview(),
   public.internal_preview_account_link(uuid, uuid),
   public.internal_link_account(uuid, uuid, text, text, text, uuid),
-  public.internal_backfill_member_inspections(uuid, text, text, uuid),
+  public.internal_backfill_member_inspections(uuid[], text, text, uuid),
   public.internal_set_account_access(uuid, text, text, uuid),
   public.internal_list_orphan_inspections(uuid),
   public.internal_assign_inspections(uuid, uuid, uuid[], text, uuid)

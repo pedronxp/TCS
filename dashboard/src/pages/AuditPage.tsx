@@ -29,7 +29,7 @@ interface AuditRow {
 }
 
 type TimeRange = 'today' | '7d' | '30d' | 'all';
-type Category = 'all' | 'access' | 'configuration';
+type Category = 'all' | 'access' | 'configuration' | 'links';
 
 export function AuditPage() {
   const { user, profile } = useAuth();
@@ -147,6 +147,11 @@ export function AuditPage() {
               active={category === 'configuration'}
               onClick={() => setCategory(category === 'configuration' ? 'all' : 'configuration')}
               label="Configuração"
+            />
+            <FilterChip
+              active={category === 'links'}
+              onClick={() => setCategory(category === 'links' ? 'all' : 'links')}
+              label="Vínculos"
             />
             <FilterChip
               active={showTechnicalEvents}
@@ -430,6 +435,8 @@ function AuditSelect({
 
 function matchesCategory(row: AuditRow, category: Category) {
   if (category === 'all') return true;
+  // Gravados pelas RPCs da aba Vínculos.
+  if (category === 'links') return /^(account\.|account_link|inspections_assigned|member_inspections)/.test(row.type);
   const haystack = `${row.type} ${row.entity} ${row.source}`.toLowerCase();
   if (category === 'access') return /(session|sess|access|acesso|login|auth|staff|user|usu)/.test(haystack);
   return /(config|risk|risco|form|version|vers|build|setting|policy|política)/.test(haystack);
@@ -452,6 +459,13 @@ function auditTone(row: AuditRow) {
 }
 
 const auditActionLabels: Record<string, string> = {
+  account_link_inspections: 'Vistorias levadas no vínculo',
+  inspections_assigned_without_membership: 'Vistorias atribuídas sem vínculo de membro',
+  member_inspections_backfilled: 'Vistorias de membros corrigidas',
+  'account.block': 'Conta bloqueada',
+  'account.unblock': 'Conta liberada',
+  'account.archive': 'Conta arquivada',
+  'account.archive_test': 'Conta marcada como teste',
   'configuration.published': 'Configuração publicada',
   'customer.appointment.create': 'Agendamento criado pela web',
   'customer_bootstrap_completed': 'Conta individual ativada',

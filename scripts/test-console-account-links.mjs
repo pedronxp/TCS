@@ -30,7 +30,7 @@ try {
     CREATE TABLE auth.sessions(user_id uuid);
     CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql AS $$ SELECT nullif(current_setting('test.actor', true), '')::uuid $$;
     CREATE TABLE public.users(uid uuid PRIMARY KEY, name text, username text, email text, role text, "isApproved" boolean,
-      municipio text, organization_id uuid, "createdAt" timestamptz DEFAULT now());
+      municipio text, phone text, organization_id uuid, "createdAt" timestamptz DEFAULT now());
     CREATE TABLE public.internal_staff(user_id uuid, role text, status text);
     CREATE TABLE public.organizations(id uuid PRIMARY KEY, display_name text, municipality_name text, status text);
     CREATE TABLE public.organization_members(organization_id uuid, user_id uuid, role text, status text,
@@ -107,7 +107,15 @@ try {
   assert.equal(by[member].situation, 'member');
   assert.equal(by[individual].situation, 'unapproved');
   assert.equal(by[individual].orphan_count, 2);
-  assert.deepEqual(overview.member_orphans.map((o) => [o.total, o.same_city]), [[2, 1]]);
+  assert.deepEqual(overview.member_orphans.map((o) => [o.name, o.total, o.same_city]), [['Membro', 2, 1]]);
+  assert.deepEqual(by[individual].duplicate_ids, []);
+  // Mesmo nome (com acento e complemento) ou mesmo telefone marcam possível duplicada.
+  await db.exec(`UPDATE public.users SET name = 'Indivídual (antiga)' WHERE uid = '${member}'`);
+  const byName = await json('SELECT public.internal_account_links_overview()');
+  assert.deepEqual(byName.accounts.find((a) => a.user_id === individual).duplicate_ids, [member]);
+  await db.exec(`UPDATE public.users SET name = 'Membro', phone = '+55 (32) 99999-0000'`);
+  const byPhone = await json('SELECT public.internal_account_links_overview()');
+  assert.deepEqual(byPhone.accounts.find((a) => a.user_id === member).duplicate_ids, [individual]);
   const preview = await json('SELECT public.internal_preview_account_link($1, $2)', [individual, org]);
   assert.equal(preview.total, 2);
   assert.equal(preview.same_city, 1);
@@ -129,8 +137,9 @@ try {
   await assert.rejects(json('SELECT public.internal_link_account($1,$2,$3,$4,$5,$6)', [developer, org, 'agent', 'none', 'motivo de teste', op()]), /internal_staff_cannot_be_linked/);
 
   // Correção em lote: os órfãos do membro e o que ficou de fora do vínculo.
-  const backfill = await json('SELECT public.internal_backfill_member_inspections($1,$2,$3,$4)', [org, 'all', 'corrigir histórico', op()]);
-  assert.equal(backfill.moved, 3);
+  const backfill = (users) => json('SELECT public.internal_backfill_member_inspections($1,$2,$3,$4)', [users, 'all', 'corrigir histórico', op()]);
+  await assert.rejects(backfill([member, owner]), /member_selection_changed/);
+  assert.equal((await backfill([member, individual])).moved, 3);
 
   // Dono: atribui vistorias à organização sem virar membro, e a prefeitura passa a ver.
   await db.exec(`INSERT INTO public.organization_members(organization_id, user_id, role, status) VALUES ('${org}','${developer}','admin','invited')`);
