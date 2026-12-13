@@ -262,10 +262,10 @@ export default function VistoriaDetalhesScreen() {
     nivelRisco: vistoria.nivelRisco,
     calculoRisco: vistoria.calculoRisco,
   });
-  const cor = apresentacao.cor;
   const nivel = apresentacao.label;
   const riskCode = apresentacao.nivelCompatibilidade.toLowerCase();
-  const semanticRiskColor = ['r3', 'r4'].includes(riskCode) ? theme.error : riskCode === 'r2' ? theme.warning : theme.success;
+  const nivelToken = riskCode.toUpperCase() as 'R1' | 'R2' | 'R3' | 'R4';
+  const riskInk = theme[`risco${nivelToken}Text`];
   const riskIcon = ['r3', 'r4'].includes(riskCode) ? 'alert-triangle' : riskCode === 'r2' ? 'alert-circle' : 'check-circle';
   const isAvaliacaoArvore = vistoria.formularioId === 'avaliacao_arvore_cbmmg_v1';
   const endereco = vistoria.endereco || `${vistoria.enderecoRua || ''}, ${vistoria.enderecoNumero || ''} — ${vistoria.enderecoBairro || ''}`;
@@ -294,16 +294,16 @@ export default function VistoriaDetalhesScreen() {
 
       <ScrollView contentContainerStyle={styles.scrollContent}>
         {/* Nível de risco destaque */}
-        <View style={[styles.nivelCard, { backgroundColor: `${semanticRiskColor}12`, borderColor: `${semanticRiskColor}30` }]}>
-          <View style={[styles.nivelIcon, { backgroundColor: `${semanticRiskColor}20` }]}>
-            <Feather name={riskIcon} size={28} color={semanticRiskColor} />
+        <View style={[styles.nivelCard, { backgroundColor: theme[`risco${nivelToken}Light`], borderColor: riskInk }]}>
+          <View style={[styles.nivelIcon, { backgroundColor: theme.surface }]}>
+            <Feather name={riskIcon} size={28} color={riskInk} />
           </View>
           <View style={{ flex: 1, marginLeft: 14 }}>
             <Text style={[styles.nivelLabel, { color: theme.textSecondary }]}>{isAvaliacaoArvore ? 'RESULTADO CBMMG' : 'NÍVEL DE RISCO'}</Text>
-            <Text style={[styles.nivelText, { color: semanticRiskColor }]}>{nivel}</Text>
+            <Text style={[styles.nivelText, { color: riskInk }]}>{nivel}</Text>
           </View>
           {vistoria.pontuacaoTotal != null && (
-            <Text style={[styles.pontuacao, { color: cor }]}>{formatarPontuacaoRisco(vistoria.pontuacaoTotal)}<Text style={{ fontSize: 12 }}>pts</Text></Text>
+            <Text style={[styles.pontuacao, { color: riskInk }]}>{formatarPontuacaoRisco(vistoria.pontuacaoTotal)}<Text style={{ fontSize: 12 }}>pts</Text></Text>
           )}
         </View>
 

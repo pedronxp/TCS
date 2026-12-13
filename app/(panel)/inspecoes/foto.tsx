@@ -6,6 +6,7 @@ import { useLocalSearchParams } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import { useTheme } from '../../../context/ThemeContext';
+import { FieldThemeProvider } from '../../../context/FieldThemeProvider';
 import { useAuth } from '../../../context/AuthContext';
 import { useConnectivity } from '../../../context/ConnectivityContext';
 import { supabase } from '../../../utils/supabase';
@@ -45,7 +46,7 @@ interface FotoItem {
   evidenceId?: string;
 }
 
-export default function FotoScreen() {
+function FotoConteudo() {
   const params = useLocalSearchParams<{ id: string }>();
   // useLocalSearchParams pode retornar string ou string[] — normalizar para string
   const id = Array.isArray(params.id) ? params.id[0] : params.id;
@@ -572,6 +573,14 @@ export default function FotoScreen() {
         </View>
       )}
     </View>
+  );
+}
+
+export default function FotoScreen() {
+  return (
+    <FieldThemeProvider>
+      <FotoConteudo />
+    </FieldThemeProvider>
   );
 }
 

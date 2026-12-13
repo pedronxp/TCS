@@ -15,7 +15,7 @@ interface ThemeContextType {
 
 const THEME_PREFERENCE_KEY = '@theme_preference';
 
-const ThemeContext = createContext<ThemeContextType>({
+export const ThemeContext = createContext<ThemeContextType>({
   theme: Colors.light,
   isDark: false,
   themeMode: 'system',

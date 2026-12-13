@@ -1018,7 +1018,8 @@ export default function ResultadoScreen() {
     nivelRisco: nivel,
     calculoRisco: vistoria?.calculoRisco,
   });
-  const cor = apresentacao.cor;
+  // Tokens do tema: a cor do preenchimento (amarelo em R2) não serve para ícone nem borda.
+  const nivelToken = apresentacao.nivelCompatibilidade.toUpperCase() as RiskCode;
   const label = apresentacao.label;
   const riskVariant = nivel.toUpperCase() as RiskCode;
   const isAvaliacaoArvore = (vistoria?.formularioId || formularioIdParam) === 'avaliacao_arvore_cbmmg_v1';
@@ -1254,8 +1255,8 @@ export default function ResultadoScreen() {
         </InsetGroup>
 
         {isAvaliacaoArvore && (
-          <View style={[styles.condutaCard, { backgroundColor: `${cor}12`, borderColor: cor }]}>
-            <Feather name={apresentacao.codigo === 'risco_iminente' ? 'alert-triangle' : 'clipboard'} size={20} color={cor} />
+          <View style={[styles.condutaCard, { backgroundColor: theme[`risco${nivelToken}Light`], borderColor: theme[`risco${nivelToken}Text`] }]}>
+            <Feather name={apresentacao.codigo === 'risco_iminente' ? 'alert-triangle' : 'clipboard'} size={20} color={theme[`risco${nivelToken}Text`]} />
             <View style={{ flex: 1 }}>
               <Text style={[styles.condutaTitle, { color: theme.text }]}>Conduta metodológica</Text>
               <Text style={[styles.condutaText, { color: theme.text }]}>{apresentacao.conduta}</Text>

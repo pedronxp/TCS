@@ -8,6 +8,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { useLocalSearchParams, router } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
 import { useTheme } from '../../../context/ThemeContext';
+import { FieldThemeProvider } from '../../../context/FieldThemeProvider';
 import { supabase } from '../../../utils/supabase';
 import { insertTrainingVistoria, insertVistoria, markErroSync, markSincronizado, storeOfficialProtocol, updateAgendamentoVistoriaId, getFormularioCacheById, updateVistoriaMedia, getVistoriaById } from '../../../utils/database';
 import { withInspectionSyncLock } from '../../../services/SyncService';
@@ -180,7 +181,7 @@ type Respostas = Record<string, string>;
 /** Teto de espera do envio imediato; a vistoria já está salva no aparelho. */
 export const ESPERA_MAXIMA_ENVIO_MS = 25_000;
 
-export default function WizardAvaliacaoScreen() {
+function WizardAvaliacaoConteudo() {
   const params = useLocalSearchParams<Record<string, string>>();
   const { theme } = useTheme();
   const insets = useSafeAreaInsets();
@@ -865,6 +866,8 @@ export default function WizardAvaliacaoScreen() {
     setReferenciaAproximada(false);
     setReferenciaAberta(indice);
   };
+  // Cor do banner vem dos tokens do tema; R1 cobre o estado antes da primeira resposta.
+  const nivelBanner = (apresentacaoRiscoAtual?.nivelCompatibilidade ?? 'r1').toUpperCase() as RiskCode;
   // Risco oficial usa o selo do kit; metodologias próprias (árvore) mantêm ícone e rótulo.
   const codigoRisco = apresentacaoRiscoAtual && /^r[1-4]$/.test(apresentacaoRiscoAtual.codigo)
     ? apresentacaoRiscoAtual.codigo.toUpperCase() as RiskCode
@@ -1085,8 +1088,8 @@ export default function WizardAvaliacaoScreen() {
             style={[
               styles.riscoBanner,
               {
-                backgroundColor: apresentacaoRiscoAtual.cor + '1A',
-                borderColor: apresentacaoRiscoAtual.cor,
+                backgroundColor: theme[`risco${nivelBanner}Light`],
+                borderColor: theme[`risco${nivelBanner}Text`],
                 opacity: riscoAnim,
                 transform: [{ translateY: riscoAnim.interpolate({ inputRange: [0, 1], outputRange: [8, 0] }) }],
               },
@@ -1094,7 +1097,7 @@ export default function WizardAvaliacaoScreen() {
           >
             {codigoRisco
               ? <RiskBadge code={codigoRisco} size={24} />
-              : <Feather name={apresentacaoRiscoAtual.codigo === 'risco_iminente' || riscoAtual.nivel === 'r4' || riscoAtual.nivel === 'r3' ? 'alert-triangle' : 'shield'} size={16} color={apresentacaoRiscoAtual.cor} />}
+              : <Feather name={apresentacaoRiscoAtual.codigo === 'risco_iminente' || riscoAtual.nivel === 'r4' || riscoAtual.nivel === 'r3' ? 'alert-triangle' : 'shield'} size={16} color={theme[`risco${nivelBanner}Text`]} />}
             <Text style={[styles.riscoBannerLabel, { color: theme.textSecondary }]}>
               RISCO ATUAL
             </Text>
@@ -1166,6 +1169,14 @@ export default function WizardAvaliacaoScreen() {
         )}
       </Modal>
     </KeyboardAvoidingView>
+  );
+}
+
+export default function WizardAvaliacaoScreen() {
+  return (
+    <FieldThemeProvider>
+      <WizardAvaliacaoConteudo />
+    </FieldThemeProvider>
   );
 }
 

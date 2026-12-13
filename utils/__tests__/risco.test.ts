@@ -11,7 +11,15 @@ import {
   riscoColor,
   riscoLabel,
   riscoParaRevisao,
+  RISCO_CORES,
 } from '../riscoUtils';
+import { RiskFill } from '../../constants/Colors';
+
+describe('RISCO_CORES', () => {
+  it('acompanha os tokens de risco do design system', () => {
+    expect(RISCO_CORES).toEqual({ r1: RiskFill.R1, r2: RiskFill.R2, r3: RiskFill.R3, r4: RiskFill.R4 });
+  });
+});
 
 const calcularNivelRisco = calcularNivelRiscoPorPontuacao;
 
@@ -414,7 +422,7 @@ describe('normalizacao e formatacao', () => {
     expect(normalizarNivelRisco('Medio')).toBe('r2');
     expect(normalizarNivelRisco('alto')).toBe('r3');
     expect(riscoLabel('critico')).toBe('Risco alto');
-    expect(riscoColor('baixo')).toBe('#10B981');
+    expect(riscoColor('baixo')).toBe(RiskFill.R1);
   });
 
   it('formata pontuacao decimal em padrao pt-BR simples', () => {

@@ -196,12 +196,12 @@ export const RISCO_LABELS: Record<NivelRisco, string> = {
   r4: 'Risco alto',
 };
 
-/** Cores de exibição para cada nível de risco */
+/** Preenchimento de cada nível, igual aos tokens tcRisk (app, web e PDF). */
 export const RISCO_CORES: Record<NivelRisco, string> = {
-  r1: '#10B981',
-  r2: '#F59E0B',
-  r3: '#EF4444',
-  r4: '#DC2626',
+  r1: '#1E7A4A',
+  r2: '#F2C230',
+  r3: '#DF6510',
+  r4: '#C62A21',
 };
 
 const NIVEL_RISCO_MAP: Record<string, NivelRisco> = {
