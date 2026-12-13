@@ -11,13 +11,22 @@
 -- O vínculo de vistoria é sempre explícito: nada aqui atribui organização a
 -- vistoria antiga só porque a cidade coincide.
 
-CREATE TABLE IF NOT EXISTS private.archived_accounts (
+CREATE TABLE IF NOT EXISTS private.account_flags (
   user_id uuid PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
-  archived_at timestamptz NOT NULL DEFAULT now(),
-  archived_by uuid REFERENCES auth.users(id) ON DELETE SET NULL,
+  kind text NOT NULL CHECK (kind IN ('blocked', 'archived', 'test')),
+  flagged_at timestamptz NOT NULL DEFAULT now(),
+  flagged_by uuid REFERENCES auth.users(id) ON DELETE SET NULL,
   reason text NOT NULL
 );
-REVOKE ALL ON TABLE private.archived_accounts FROM PUBLIC, anon, authenticated;
+-- O que a marcação de teste tirou do ar, para poder desfazer.
+CREATE TABLE IF NOT EXISTS private.test_inspections (
+  inspection_id uuid PRIMARY KEY,
+  user_id uuid NOT NULL,
+  previous_organization_id uuid,
+  marked_at timestamptz NOT NULL DEFAULT now(),
+  marked_by uuid REFERENCES auth.users(id) ON DELETE SET NULL
+);
+REVOKE ALL ON TABLE private.account_flags, private.test_inspections FROM PUBLIC, anon, authenticated;
 
 CREATE OR REPLACE FUNCTION private.city_key(p_city text)
 RETURNS text
@@ -64,7 +73,7 @@ BEGIN
       count(*) FILTER (WHERE v.organization_id IS NULL) AS orphan,
       max(coalesce(v."dataVistoria", v."criadoEm")) AS last_at
     FROM public.vistorias v
-    WHERE v."agenteUid" IS NOT NULL
+    WHERE v."agenteUid" IS NOT NULL AND v.owner_archived_at IS NULL
     GROUP BY 1, 2
   ), per_user AS (
     SELECT uid, sum(total) AS total, sum(orphan) AS orphan, max(last_at) AS last_at,
@@ -78,7 +87,8 @@ BEGIN
       staff.role AS staff_role,
       membership.organization_id, membership.organization_name, membership.role AS member_role,
       sub.id AS subscription_id, sub.status AS subscription_status, sub.ends_at, sub.plan_name,
-      arch.user_id IS NOT NULL AS archived,
+      flag.kind AS flag,
+      (SELECT count(*) FROM private.test_inspections t WHERE t.user_id = a.id) AS test_inspection_count,
       coalesce(p.total, 0) AS inspection_count, coalesce(p.orphan, 0) AS orphan_count,
       p.last_at AS last_inspection_at, coalesce(p.cities, '[]'::jsonb) AS cities
     FROM auth.users a
@@ -103,13 +113,13 @@ BEGIN
       WHERE s.user_id = a.id
       ORDER BY (s.status IN ('trial', 'active', 'grace')) DESC, s.created_at DESC LIMIT 1
     ) sub ON true
-    LEFT JOIN private.archived_accounts arch ON arch.user_id = a.id
+    LEFT JOIN private.account_flags flag ON flag.user_id = a.id
     LEFT JOIN per_user p ON p.uid = a.id::text
   )
   SELECT coalesce(jsonb_agg(
       to_jsonb(base) || jsonb_build_object('situation', CASE
         WHEN base.staff_role IS NOT NULL THEN 'internal'
-        WHEN base.archived THEN 'archived'
+        WHEN base.flag IS NOT NULL THEN base.flag
         WHEN base.organization_id IS NOT NULL THEN 'member'
         WHEN base.has_profile AND NOT base.approved THEN 'unapproved'
         WHEN base.subscription_status IN ('trial', 'active', 'grace')
@@ -135,7 +145,7 @@ BEGIN
       count(*) FILTER (WHERE private.city_key(v.municipio) = private.city_key(o.municipality_name)) AS same_city,
       count(DISTINCT members.user_id) AS accounts
     FROM members
-    JOIN public.vistorias v ON v."agenteUid"::text = members.user_id::text AND v.organization_id IS NULL
+    JOIN public.vistorias v ON v."agenteUid"::text = members.user_id::text AND v.organization_id IS NULL AND v.owner_archived_at IS NULL
     JOIN public.organizations o ON o.id = members.organization_id
     GROUP BY o.id, o.display_name, o.municipality_name
   )
@@ -173,7 +183,7 @@ BEGIN
       'organization_city', v_city
     ) INTO v_result
   FROM public.vistorias v
-  WHERE v.organization_id IS NULL AND v."agenteUid"::text = p_user_id::text;
+  WHERE v.organization_id IS NULL AND v.owner_archived_at IS NULL AND v."agenteUid"::text = p_user_id::text;
   RETURN v_result;
 END;
 $$;
@@ -191,7 +201,7 @@ BEGIN
   SELECT municipality_name INTO v_city FROM public.organizations WHERE id = p_organization_id;
   WITH moved AS (
     UPDATE public.vistorias v SET organization_id = p_organization_id
-    WHERE v.organization_id IS NULL
+    WHERE v.organization_id IS NULL AND v.owner_archived_at IS NULL
       AND v."agenteUid"::text = ANY (SELECT u::text FROM unnest(p_user_ids) AS u)
       AND (p_scope = 'all' OR private.city_key(v.municipio) = private.city_key(v_city))
     RETURNING v.id
@@ -242,8 +252,8 @@ BEGIN
   IF NOT EXISTS (SELECT 1 FROM public.users WHERE uid = p_user_id) THEN
     RAISE EXCEPTION 'account_profile_required' USING ERRCODE = 'P0002';
   END IF;
-  IF EXISTS (SELECT 1 FROM private.archived_accounts WHERE user_id = p_user_id) THEN
-    RAISE EXCEPTION 'account_archived' USING ERRCODE = '22023';
+  IF EXISTS (SELECT 1 FROM private.account_flags WHERE user_id = p_user_id) THEN
+    RAISE EXCEPTION 'account_flagged' USING ERRCODE = '22023';
   END IF;
 
   INSERT INTO public.internal_operations(operation_id, actor_id, action, request_hash)
@@ -287,7 +297,7 @@ BEGIN
       SELECT v.id, coalesce(nullif(btrim(v.municipio), ''), 'Sem cidade') AS city,
         coalesce(v."dataVistoria", v."criadoEm") AS inspected_at, v.endereco AS address, v.protocolo AS protocol
       FROM public.vistorias v
-      WHERE v.organization_id IS NULL AND v."agenteUid"::text = p_user_id::text
+      WHERE v.organization_id IS NULL AND v.owner_archived_at IS NULL AND v."agenteUid"::text = p_user_id::text
       ORDER BY coalesce(v."dataVistoria", v."criadoEm") DESC NULLS LAST
       LIMIT 1000
     ) source
@@ -334,7 +344,7 @@ BEGIN
   VALUES (p_operation_id, v_actor, 'account.assign_inspections', v_hash);
 
   UPDATE public.vistorias SET organization_id = p_organization_id
-  WHERE id = ANY (v_ids) AND organization_id IS NULL AND "agenteUid"::text = p_user_id::text;
+  WHERE id = ANY (v_ids) AND organization_id IS NULL AND owner_archived_at IS NULL AND "agenteUid"::text = p_user_id::text;
   GET DIAGNOSTICS v_moved = ROW_COUNT;
   -- Tudo ou nada: a prévia confirmada tem de ser exatamente o que foi movido.
   IF v_moved <> cardinality(v_ids) THEN RAISE EXCEPTION 'inspection_selection_changed' USING ERRCODE = '40001'; END IF;
@@ -420,10 +430,11 @@ DECLARE
   v_actor uuid := private.require_account_link_operator(true);
   v_hash text;
   v_result jsonb;
+  v_inspections integer := 0;
 BEGIN
   IF p_operation_id IS NULL THEN RAISE EXCEPTION 'operation_id_required' USING ERRCODE = '22023'; END IF;
   IF char_length(btrim(coalesce(p_reason, ''))) < 8 THEN RAISE EXCEPTION 'reason_required' USING ERRCODE = '22023'; END IF;
-  IF p_action IS NULL OR p_action NOT IN ('block', 'unblock', 'archive') THEN
+  IF p_action IS NULL OR p_action NOT IN ('block', 'unblock', 'archive', 'archive_test') THEN
     RAISE EXCEPTION 'invalid_account_action' USING ERRCODE = '22023';
   END IF;
   IF p_user_id = v_actor OR EXISTS (SELECT 1 FROM public.internal_staff WHERE user_id = p_user_id AND status = 'active') THEN
@@ -441,12 +452,29 @@ BEGIN
   VALUES (p_operation_id, v_actor, 'account.' || p_action, v_hash);
 
   UPDATE public.users SET "isApproved" = (p_action = 'unblock') WHERE uid = p_user_id;
-  IF p_action = 'archive' THEN
-    INSERT INTO private.archived_accounts(user_id, archived_by, reason)
-    VALUES (p_user_id, v_actor, btrim(p_reason))
-    ON CONFLICT (user_id) DO UPDATE SET archived_at = now(), archived_by = v_actor, reason = excluded.reason;
-  ELSIF p_action = 'unblock' THEN
-    DELETE FROM private.archived_accounts WHERE user_id = p_user_id;
+  IF p_action = 'unblock' THEN
+    -- Desfaz o teste: devolve as vistorias à situação anterior.
+    UPDATE public.vistorias v SET organization_id = t.previous_organization_id, owner_archived_at = NULL
+    FROM private.test_inspections t WHERE t.inspection_id = v.id AND t.user_id = p_user_id;
+    GET DIAGNOSTICS v_inspections = ROW_COUNT;
+    DELETE FROM private.test_inspections WHERE user_id = p_user_id;
+    DELETE FROM private.account_flags WHERE user_id = p_user_id;
+  ELSE
+    INSERT INTO private.account_flags(user_id, kind, flagged_by, reason)
+    VALUES (p_user_id, CASE p_action WHEN 'block' THEN 'blocked' WHEN 'archive' THEN 'archived' ELSE 'test' END,
+      v_actor, btrim(p_reason))
+    ON CONFLICT (user_id) DO UPDATE
+      SET kind = excluded.kind, flagged_at = now(), flagged_by = v_actor, reason = excluded.reason;
+  END IF;
+  -- Teste: fora de qualquer organização e de relatórios (arquivo lógico do dono).
+  IF p_action = 'archive_test' THEN
+    INSERT INTO private.test_inspections(inspection_id, user_id, previous_organization_id, marked_by)
+    SELECT v.id, p_user_id, v.organization_id, v_actor FROM public.vistorias v
+    WHERE v."agenteUid"::text = p_user_id::text AND v.owner_archived_at IS NULL
+    ON CONFLICT (inspection_id) DO NOTHING;
+    UPDATE public.vistorias v SET organization_id = NULL, owner_archived_at = now()
+    FROM private.test_inspections t WHERE t.inspection_id = v.id AND t.user_id = p_user_id AND v.owner_archived_at IS NULL;
+    GET DIAGNOSTICS v_inspections = ROW_COUNT;
   END IF;
   IF p_action <> 'unblock' THEN
     UPDATE public.active_sessions SET status = 'revoked', ended_at = now(), ended_by = v_actor, end_reason = 'account_' || p_action
@@ -454,10 +482,10 @@ BEGIN
     DELETE FROM auth.sessions WHERE user_id = p_user_id;
   END IF;
 
-  v_result := jsonb_build_object('ok', true, 'action', p_action, 'user_id', p_user_id);
+  v_result := jsonb_build_object('ok', true, 'action', p_action, 'user_id', p_user_id, 'inspections', v_inspections);
   INSERT INTO public.internal_access_events(actor_id, actor_role, action, target_type, target_id, result, reason, metadata)
   VALUES (v_actor, private.current_internal_role(v_actor), 'account.' || p_action, 'customer_user', p_user_id::text,
-    'allowed', left(btrim(p_reason), 500), '{}'::jsonb);
+    'allowed', left(btrim(p_reason), 500), jsonb_build_object('inspections', v_inspections));
   UPDATE public.internal_operations SET status = 'succeeded', result = v_result, completed_at = now()
   WHERE actor_id = v_actor AND operation_id = p_operation_id;
   RETURN v_result;

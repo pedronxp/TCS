@@ -8,7 +8,9 @@ export type AccountSituation =
   | 'unapproved'
   | 'member'
   | 'internal'
-  | 'archived';
+  | 'blocked'
+  | 'archived'
+  | 'test';
 
 export const SITUATION_LABEL: Record<AccountSituation, string> = {
   unlinked: 'Sem vínculo',
@@ -17,7 +19,9 @@ export const SITUATION_LABEL: Record<AccountSituation, string> = {
   unapproved: 'Não aprovada',
   member: 'Em organização',
   internal: 'Equipe interna',
+  blocked: 'Bloqueada',
   archived: 'Arquivada',
+  test: 'Conta de teste',
 };
 
 export const SITUATIONS = Object.keys(SITUATION_LABEL) as AccountSituation[];
@@ -45,6 +49,7 @@ export interface LinkAccount {
   last_inspection_at: string | null;
   inspection_count: number;
   orphan_count: number;
+  test_inspection_count: number;
   cities: AccountCity[];
 }
 
@@ -95,7 +100,8 @@ const MESSAGES: Record<string, string> = {
   internal_staff_cannot_be_linked: 'Conta da equipe interna não entra como membro. Use "Atribuir vistorias".',
   internal_staff_protected: 'Contas da equipe interna não podem ser bloqueadas nem arquivadas aqui.',
   account_profile_required: 'A conta não concluiu o cadastro (sem perfil) e não pode ser vinculada.',
-  account_archived: 'A conta está arquivada. Reative antes de vincular.',
+  account_flagged: 'A conta está bloqueada, arquivada ou marcada como teste. Libere antes de vincular.',
+  staff_management_not_allowed: 'Somente o proprietário promove contas à equipe interna.',
   inspection_selection_changed: 'As vistorias mudaram desde a prévia. Atualize a lista e selecione de novo.',
   reason_required: 'Informe uma justificativa com pelo menos 8 caracteres.',
   commercial_write_not_allowed: 'Seu papel não permite conceder planos.',
@@ -111,6 +117,19 @@ export function accountLinkError(error: unknown) {
   const message = source.message ?? '';
   const key = Object.keys(MESSAGES).find((item) => message.includes(item));
   return new Error(key ? MESSAGES[key] : message || 'Operação não concluída.');
+}
+
+/** Mesmo nome em mais de uma conta, ignorando acentos, caixa e "(…)" no fim. */
+export function duplicateAccountIds(accounts: LinkAccount[]) {
+  const groups = new Map<string, string[]>();
+  for (const account of accounts) {
+    const key = account.name
+      .normalize('NFD').replace(/\p{Diacritic}/gu, '')
+      .replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim().toLowerCase();
+    if (!key || key === 'conta sem nome') continue;
+    groups.set(key, [...(groups.get(key) ?? []), account.user_id]);
+  }
+  return new Set([...groups.values()].filter((ids) => ids.length > 1).flat());
 }
 
 /** RPCs ainda fora dos tipos gerados. O `bind` preserva o `this` do cliente. */

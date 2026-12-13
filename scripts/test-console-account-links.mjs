@@ -39,7 +39,7 @@ try {
     CREATE TABLE public.subscriptions(id uuid PRIMARY KEY DEFAULT gen_random_uuid(), user_id uuid, plan_id uuid, status text,
       trial_ends_at timestamptz, current_period_end timestamptz, grace_ends_at timestamptz, created_at timestamptz DEFAULT now());
     CREATE TABLE public.vistorias(id uuid PRIMARY KEY DEFAULT gen_random_uuid(), "agenteUid" text, organization_id uuid,
-      municipio text, endereco text, protocolo text, "dataVistoria" timestamptz, "criadoEm" timestamptz DEFAULT now());
+      municipio text, endereco text, protocolo text, "dataVistoria" timestamptz, "criadoEm" timestamptz DEFAULT now(), owner_archived_at timestamptz);
     CREATE TABLE public.revisoes_qe(vistoria_id uuid, organization_id uuid);
     CREATE TABLE public.active_sessions(user_id uuid, status text, ended_at timestamptz, ended_by uuid, end_reason text);
     CREATE TABLE private.customer_affiliation_states(user_id uuid PRIMARY KEY, state text, updated_at timestamptz);
@@ -147,9 +147,29 @@ try {
   assert.equal(await json(`SELECT count(*)::int FROM public.organization_members WHERE user_id = '${owner}'`), 0);
   await assert.rejects(json('SELECT public.internal_assign_inspections($1,$2,$3,$4,$5)', [owner, org, chosen, 'outra tentativa', op()]), /inspection_selection_changed/);
 
-  await json('SELECT public.internal_set_account_access($1,$2,$3,$4)', [individual, 'archive', 'conta de teste', op()]);
-  const after = await json('SELECT public.internal_account_links_overview()');
-  assert.equal(after.accounts.find((a) => a.user_id === individual).situation, 'archived');
+  // Bloquear, arquivar e marcar como teste são destinos distintos e reversíveis.
+  const access = (action) => json('SELECT public.internal_set_account_access($1,$2,$3,$4)', [individual, action, 'conta de teste', op()]);
+  const situation = async () => (await json('SELECT public.internal_account_links_overview()'))
+    .accounts.find((a) => a.user_id === individual);
+  await access('block');
+  assert.equal((await situation()).situation, 'blocked');
+  await access('archive');
+  assert.equal((await situation()).situation, 'archived');
+
+  // Teste: as vistorias saem da organização e do ar; desfazer devolve.
+  const inOrg = `SELECT count(*)::int FROM public.vistorias WHERE "agenteUid" = '${individual}' AND organization_id IS NOT NULL`;
+  const hidden = `SELECT count(*)::int FROM public.vistorias WHERE "agenteUid" = '${individual}' AND owner_archived_at IS NOT NULL`;
+  const before = await json(inOrg);
+  assert.ok(before > 0);
+  assert.equal((await access('archive_test')).inspections, 2);
+  assert.equal(await json(inOrg), 0);
+  assert.equal(await json(hidden), 2);
+  const tested = await situation();
+  assert.deepEqual([tested.situation, tested.inspection_count, tested.test_inspection_count], ['test', 0, 2]);
+  await assert.rejects(json('SELECT public.internal_link_account($1,$2,$3,$4,$5,$6)', [individual, org, 'agent', 'all', 'motivo de teste', op()]), /account_flagged/);
+  assert.equal((await access('unblock')).inspections, 2);
+  assert.equal(await json(inOrg), before);
+  assert.equal(await json(hidden), 0);
   await assert.rejects(json('SELECT public.internal_set_account_access($1,$2,$3,$4)', [owner, 'block', 'nao pode', op()]), /internal_staff_protected/);
 
   // Fora da equipe owner/developer, nada responde.

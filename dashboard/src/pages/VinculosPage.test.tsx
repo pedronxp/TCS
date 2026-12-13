@@ -19,6 +19,7 @@ const state = vi.hoisted(() => {
     last_inspection_at: null,
     inspection_count: 0,
     orphan_count: 0,
+    test_inspection_count: 0,
     cities: [],
     ...over,
   });
@@ -34,6 +35,11 @@ const state = vi.hoisted(() => {
           user_id: 'dono', name: 'Dono', email: 'dono@x.test', situation: 'internal', staff_role: 'owner',
           inspection_count: 2, orphan_count: 2, cities: [{ city: 'Leopoldina', total: 2, orphan: 2 }],
         }),
+        account({
+          user_id: 'venc', name: 'Lúcia Souza', email: 'lucia@x.test', situation: 'individual_expired',
+          subscription_id: 'sub-1', inspection_count: 4, orphan_count: 4,
+        }),
+        account({ user_id: 'dup', name: 'Lucia Souza (antiga)', email: 'lucia2@x.test', situation: 'test', test_inspection_count: 2 }),
       ],
       member_orphans: [
         { organization_id: 'org', organization_name: 'Prefeitura', municipality: 'Cataguases', total: 5, same_city: 4, accounts: 2 },
@@ -163,6 +169,45 @@ describe('Vínculos', () => {
     expect(state.rpc).toHaveBeenLastCalledWith('internal_set_account_access', expect.objectContaining({
       p_user_id: 'ind', p_action: 'archive',
     }));
+  });
+
+  it('renova o acesso individual vencido sem mexer em organização nem vistorias', async () => {
+    render(<VinculosPage />);
+    fireEvent.click(screen.getByRole('button', { name: 'Renovar acesso: Lúcia Souza' }));
+    fireEvent.change(screen.getByLabelText('Plano individual'), { target: { value: 'plan' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Revisar acesso' }));
+    await confirmWithPassword('Conceder acesso');
+    expect(state.rpc.mock.calls.map(([name]) => name)).toEqual(['mutate_internal_subscription']);
+    expect(state.rpc.mock.calls[0][1]).toEqual(expect.objectContaining({ p_subscription_id: 'sub-1', p_action: 'update' }));
+  });
+
+  it('arquiva como teste e promove a programador, cada um com senha', async () => {
+    state.permissions.add('staff.manage');
+    render(<VinculosPage />);
+    fireEvent.click(screen.getByRole('button', { name: 'Arquivar como teste: Lúcia Souza' }));
+    expect(screen.getByText(/4 vistoria\(s\) saem de qualquer organização/)).toBeInTheDocument();
+    await confirmWithPassword('Arquivar como teste');
+    expect(state.rpc).toHaveBeenLastCalledWith('internal_set_account_access', expect.objectContaining({
+      p_user_id: 'venc', p_action: 'archive_test',
+    }));
+
+    state.invalidate.mockReset();
+    fireEvent.click(await screen.findByRole('button', { name: 'Promover: Lúcia Souza' }));
+    await confirmWithPassword('Promover');
+    expect(state.confirm).toHaveBeenCalledTimes(2);
+    expect(state.rpc).toHaveBeenLastCalledWith('manage_internal_staff', expect.objectContaining({
+      p_user_id: 'venc', p_role: 'developer', p_status: 'active',
+    }));
+  });
+
+  it('sinaliza possíveis duplicatas e só oferece liberar a conta de teste', () => {
+    render(<VinculosPage />);
+    expect(screen.queryByRole('button', { name: /^Promover/ })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Possíveis duplicatas (2)' }));
+    expect(screen.queryByText('Ana Individual')).not.toBeInTheDocument();
+    expect(screen.getAllByText('Possível duplicata')).toHaveLength(2);
+    expect(screen.getByRole('button', { name: 'Liberar: Lucia Souza (antiga)' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Vincular: Lucia Souza (antiga)' })).not.toBeInTheDocument();
   });
 
   it('sem customer.write só consulta, e erro de carga vira aviso', () => {

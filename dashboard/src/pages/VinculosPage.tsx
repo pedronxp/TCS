@@ -14,12 +14,14 @@ import {
   SITUATIONS,
   SITUATION_LABEL,
   accountLinkRpc,
+  duplicateAccountIds,
   useAccountLinksOverview,
   type AccountSituation,
   type LinkAccount,
   type MemberOrphans,
 } from '@/hooks/useAccountLinks';
 
+type AccessAction = 'block' | 'unblock' | 'archive' | 'archive_test';
 type Editing = { kind: 'link' | 'assign' | 'access'; account: LinkAccount } | null;
 
 function lastUse(account: LinkAccount) {
@@ -34,11 +36,13 @@ export function VinculosPage() {
   const { can } = useAuth();
   const canWrite = can('customer.write');
   const canGrantPlan = can('commercial.write');
+  const canPromote = can('staff.manage');
   const queryClient = useQueryClient();
   const overview = useAccountLinksOverview();
   const [situation, setSituation] = useState<'' | AccountSituation>('');
   const [city, setCity] = useState('');
   const [search, setSearch] = useState('');
+  const [onlyDuplicates, setOnlyDuplicates] = useState(false);
   const [editing, setEditing] = useState<Editing>(null);
   const [pending, setPending] = useState<PendingAction | null>(null);
   const [key, setKey] = useState<string | null>(null);
@@ -48,9 +52,11 @@ export function VinculosPage() {
   const memberOrphans = overview.data?.member_orphans ?? [];
   const cities = [...new Set(accounts.flatMap((account) => account.cities.map((item) => item.city)))]
     .sort((a, b) => a.localeCompare(b, 'pt-BR'));
+  const duplicates = duplicateAccountIds(accounts);
   const term = search.trim().toLocaleLowerCase('pt-BR');
   const visible = accounts.filter((account) =>
     (!situation || account.situation === situation)
+    && (!onlyDuplicates || duplicates.has(account.user_id))
     && (!city || account.cities.some((item) => item.city === city))
     && (!term || `${account.name} ${account.email ?? ''}`.toLocaleLowerCase('pt-BR').includes(term)));
   const orphanTotal = accounts.reduce((sum, account) => sum + account.orphan_count, 0);
@@ -78,11 +84,20 @@ export function VinculosPage() {
     });
   }
 
-  function reviewAccess(account: LinkAccount, action: 'block' | 'unblock' | 'archive') {
+  function reviewAccess(account: LinkAccount, action: AccessAction) {
     const [title, summary] = {
       block: ['Bloquear conta', `${account.name} perde o acesso e as sessões abertas são encerradas. Nada é apagado.`],
       archive: ['Arquivar conta', `${account.name} sai da lista de pendências, perde o acesso e as sessões são encerradas. Nada é apagado.`],
-      unblock: ['Liberar conta', `${account.name} volta a poder entrar no sistema (conta aprovada).`],
+      archive_test: [
+        'Arquivar como teste',
+        `${account.name} é arquivada como conta de teste. ${account.inspection_count} vistoria(s) saem de qualquer organização e dos relatórios. “Liberar” desfaz.`,
+      ],
+      unblock: [
+        'Liberar conta',
+        account.test_inspection_count > 0
+          ? `${account.name} volta a poder entrar e ${account.test_inspection_count} vistoria(s) de teste voltam como antes.`
+          : `${account.name} volta a poder entrar no sistema (conta aprovada).`,
+      ],
     }[action];
     review({
       title,
@@ -92,6 +107,23 @@ export function VinculosPage() {
         await accountLinkRpc('internal_set_account_access', {
           p_user_id: account.user_id,
           p_action: action,
+          p_reason: reason,
+          p_operation_id: crypto.randomUUID(),
+        });
+      },
+    });
+  }
+
+  function reviewPromotion(account: LinkAccount) {
+    review({
+      title: 'Promover a programador',
+      summary: `${account.name} (${account.email ?? 'sem e-mail'}) passa a ser equipe interna, papel programador, com acesso ao console interno.`,
+      confirmLabel: 'Promover',
+      run: async (reason) => {
+        await accountLinkRpc('manage_internal_staff', {
+          p_user_id: account.user_id,
+          p_role: 'developer',
+          p_status: 'active',
           p_reason: reason,
           p_operation_id: crypto.randomUUID(),
         });
@@ -160,7 +192,7 @@ export function VinculosPage() {
             </div>
           )}
 
-          <div className="grid gap-3 sm:grid-cols-3">
+          <div className="grid gap-3 sm:grid-cols-4">
             <Input aria-label="Buscar por nome ou e-mail" placeholder="Buscar por nome ou e-mail" value={search} onChange={(event) => setSearch(event.target.value)} />
             <NativeSelect aria-label="Filtrar por situação" value={situation} onChange={(event) => setSituation(event.target.value as '' | AccountSituation)}>
               <option value="">Todas as situações</option>
@@ -170,6 +202,14 @@ export function VinculosPage() {
               <option value="">Todas as cidades</option>
               {cities.map((item) => <option key={item} value={item}>{item}</option>)}
             </NativeSelect>
+            <Button
+              type="button"
+              variant={onlyDuplicates ? 'default' : 'outline'}
+              aria-pressed={onlyDuplicates}
+              onClick={() => setOnlyDuplicates((value) => !value)}
+            >
+              Possíveis duplicatas ({duplicates.size})
+            </Button>
           </div>
 
           {visible.length === 0 ? (
@@ -181,6 +221,7 @@ export function VinculosPage() {
                   <TableCell>
                     <p className="font-medium">{account.name}</p>
                     <p className="text-xs text-muted-foreground">{account.email}</p>
+                    {duplicates.has(account.user_id) && <Badge variant="outline" className="mt-1">Possível duplicata</Badge>}
                   </TableCell>
                   <TableCell><Badge variant="outline">{SITUATION_LABEL[account.situation]}</Badge></TableCell>
                   <TableCell className="text-sm">
@@ -188,6 +229,7 @@ export function VinculosPage() {
                   </TableCell>
                   <TableCell className="text-sm">
                     <p>{account.inspection_count} ({account.orphan_count} sem organização)</p>
+                    {account.test_inspection_count > 0 && <p>{account.test_inspection_count} de teste</p>}
                     <p className="text-xs text-muted-foreground">
                       {account.cities.map((item) => `${item.city}: ${item.total}`).join(' · ')}
                     </p>
@@ -198,6 +240,8 @@ export function VinculosPage() {
                       account={account}
                       canWrite={canWrite}
                       canGrant={canGrantPlan || canWrite}
+                      canPromote={canPromote}
+                      onPromote={() => reviewPromotion(account)}
                       onEdit={(kind) => setEditing({ kind, account })}
                       onAccess={(action) => reviewAccess(account, action)}
                     />
@@ -243,12 +287,14 @@ export function VinculosPage() {
   );
 }
 
-function AccountActions({ account, canWrite, canGrant, onEdit, onAccess }: {
+function AccountActions({ account, canWrite, canGrant, canPromote, onEdit, onPromote, onAccess }: {
   account: LinkAccount;
   canWrite: boolean;
   canGrant: boolean;
+  canPromote: boolean;
   onEdit: (kind: 'link' | 'assign' | 'access') => void;
-  onAccess: (action: 'block' | 'unblock' | 'archive') => void;
+  onPromote: () => void;
+  onAccess: (action: AccessAction) => void;
 }) {
   const action = (label: string, onClick: () => void) => (
     <Button type="button" size="sm" variant="outline" aria-label={`${label}: ${account.name}`} onClick={onClick}>
@@ -263,16 +309,20 @@ function AccountActions({ account, canWrite, canGrant, onEdit, onAccess }: {
       : <span className="text-xs text-muted-foreground">—</span>;
   }
 
-  const linkable = account.has_profile && account.situation !== 'archived' && account.situation !== 'member';
+  // Cinco destinos: organização, acesso individual, equipe interna, teste/arquivada e bloqueada.
+  const { situation } = account;
+  const flagged = situation === 'blocked' || situation === 'archived' || situation === 'test';
+  const linkable = account.has_profile && !flagged && situation !== 'member';
+  const approved = linkable && situation !== 'unapproved';
   return (
     <div className="flex flex-wrap gap-2">
       {canWrite && linkable && action('Vincular', () => onEdit('link'))}
-      {canGrant && linkable && action('Conceder acesso', () => onEdit('access'))}
-      {canWrite && (account.situation === 'unapproved' || account.situation === 'archived')
-        && action('Liberar', () => onAccess('unblock'))}
-      {canWrite && account.situation !== 'archived' && account.situation !== 'unapproved'
-        && action('Bloquear', () => onAccess('block'))}
-      {canWrite && account.situation !== 'archived' && action('Arquivar', () => onAccess('archive'))}
+      {canGrant && linkable && action(situation === 'individual_expired' ? 'Renovar acesso' : 'Conceder acesso', () => onEdit('access'))}
+      {canPromote && approved && action('Promover', onPromote)}
+      {canWrite && (flagged || situation === 'unapproved') && action('Liberar', () => onAccess('unblock'))}
+      {canWrite && !flagged && action('Bloquear', () => onAccess('block'))}
+      {canWrite && situation !== 'archived' && situation !== 'test' && action('Arquivar', () => onAccess('archive'))}
+      {canWrite && situation !== 'test' && action('Arquivar como teste', () => onAccess('archive_test'))}
     </div>
   );
 }
