@@ -301,6 +301,17 @@ export const routeManifest = [
     penpot: '04 · Clientes',
   }),
   route({
+    id: 'account-links',
+    path: '/app/vinculos',
+    audience: ['owner', 'developer'],
+    permission: 'customer.read',
+    template: 'listing',
+    penpot: '04 · Clientes',
+    approvalStatus: 'approved-in-penpot',
+    visualSource: 'Penpot/TCS — Web Dashboard/04 · Clientes',
+    automatedVisualBaselines: null,
+  }),
+  route({
     id: 'customer-organization-detail',
     path: '/app/clientes/organizacoes/:recordId/:section?',
     audience: ['owner', 'developer'],

@@ -24,6 +24,7 @@ const SessionsPage = lazy(() => import('@/pages/SessionsPage').then((module) => 
 const DevicesPage = lazy(() => import('@/pages/DevicesPage').then((module) => ({ default: module.DevicesPage })));
 const SupportPage = lazy(() => import('@/pages/SupportPage').then((module) => ({ default: module.SupportPage })));
 const CustomersPage = lazy(() => import('@/pages/CustomersPage').then((module) => ({ default: module.CustomersPage })));
+const VinculosPage = lazy(() => import('@/pages/VinculosPage').then((module) => ({ default: module.VinculosPage })));
 const CustomerDetailPage = lazy(() => import('@/pages/CustomerDetailPage').then((module) => ({ default: module.CustomerDetailPage })));
 const TechnicalEventsPage = lazy(() => import('@/pages/TechnicalEventsPage').then((module) => ({ default: module.TechnicalEventsPage })));
 const AuditPage = lazy(() => import('@/pages/AuditPage').then((module) => ({ default: module.AuditPage })));
@@ -104,6 +105,7 @@ export default function PrivateApp() {
           <Route path="/app" element={<ProtectedConsole />}>
             <Route index element={<DashboardHome />} />
             <Route path="clientes" element={<ProtectedRoute requirePermission="customer.read"><CustomersPage /></ProtectedRoute>} />
+            <Route path="vinculos" element={<ProtectedRoute requirePermission="customer.read"><VinculosPage /></ProtectedRoute>} />
             <Route path="clientes/organizacoes/:recordId/:section?" element={<ProtectedRoute requirePermission="customer.read"><CustomerDetailPage kind="organization" /></ProtectedRoute>} />
             <Route path="clientes/contas/:recordId/:section?" element={<ProtectedRoute requirePermission="customer.read"><CustomerDetailPage kind="user" /></ProtectedRoute>} />
             <Route path="clientes/:customerId/usuarios/:userId/:userSection?" element={<ProtectedRoute requirePermission="customer.read"><LegacyCustomerUserRedirect /></ProtectedRoute>} />

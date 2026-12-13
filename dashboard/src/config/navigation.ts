@@ -18,6 +18,7 @@ import {
   Shield,
   Smartphone,
   KeyRound,
+  Link2,
   BellRing,
   Sparkles,
   TrendingUp,
@@ -46,6 +47,7 @@ export const OWNER_NAVIGATION: NavigationGroup[] = [
     items: [
       { to: '/app', label: 'Visão executiva', icon: Gauge, permission: 'dashboard.executive.read' },
       { to: '/app/clientes', label: 'Clientes', icon: Building2, permission: 'customer.read' },
+      { to: '/app/vinculos', label: 'Vínculos', icon: Link2, permission: 'customer.read' },
       { to: '/app/suporte', label: 'Suporte', icon: Headphones, permission: 'support.read' },
     ],
   },
@@ -99,6 +101,7 @@ export const DEVELOPER_NAVIGATION: NavigationGroup[] = [
     items: [
       { to: '/app', label: 'Saúde técnica', icon: Gauge, permission: 'dashboard.technical.read' },
       { to: '/app/clientes', label: 'Clientes', icon: Building2, permission: 'customer.read' },
+      { to: '/app/vinculos', label: 'Vínculos', icon: Link2, permission: 'customer.read' },
       { to: '/app/suporte', label: 'Suporte', icon: Headphones, permission: 'support.read' },
       { to: '/app/protocolos', label: 'Protocolos', icon: Hash, permission: 'protocol.read' },
     ],
