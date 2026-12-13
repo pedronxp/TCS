@@ -1297,7 +1297,7 @@ export default function ResultadoScreen() {
             <InsetRow
               leading={<IconTile icon="alert-triangle" color="red" />}
               title="Termo de interdição"
-              subtitle={`Documento oficial — risco ${label}`}
+              subtitle={`Documento oficial — ${label}`}
               onPress={() => setShowTermoModal(true)}
               disabled={gerando}
             />

@@ -61,10 +61,10 @@ const SLIDES: SlideData[] = [
     title: 'Risco legível em cada etapa.',
     description: 'Classificação R1 a R4 com rótulo, cor semântica e histórico para auditoria.',
     tiles: [
-      { icon: 'check-circle', title: 'R1 · Baixo', caption: 'Acompanhamento', tone: 'success' },
-      { icon: 'alert-circle', title: 'R2 · Médio', caption: 'Atenção técnica', tone: 'warning' },
-      { icon: 'alert-triangle', title: 'R3 · Alto', caption: 'Ação prioritária', tone: 'warning' },
-      { icon: 'x-octagon', title: 'R4 · Crítico', caption: 'Resposta imediata', tone: 'danger' },
+      { icon: 'check-circle', title: 'R1 · Sem risco', caption: 'Acompanhamento', tone: 'success' },
+      { icon: 'alert-circle', title: 'R2 · Risco baixo', caption: 'Atenção técnica', tone: 'warning' },
+      { icon: 'alert-triangle', title: 'R3 · Risco médio', caption: 'Ação prioritária', tone: 'warning' },
+      { icon: 'x-octagon', title: 'R4 · Risco alto', caption: 'Resposta imediata', tone: 'danger' },
     ],
   },
   {

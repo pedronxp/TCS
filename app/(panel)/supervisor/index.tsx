@@ -161,8 +161,8 @@ export default function SupervisorDashboardScreen() {
         {/* Alerta alto risco */}
         {altoRisco > 0 ? (
           <StateBanner
-            title={`${altoRisco} ${altoRisco > 1 ? 'alertas críticos' : 'alerta crítico'}`}
-            description="Vistorias de alto risco requerem atenção imediata."
+            title={`${altoRisco} ${altoRisco > 1 ? 'vistorias R3 ou R4' : 'vistoria R3 ou R4'}`}
+            description="Vistorias R3 e R4 requerem atenção imediata."
             variant="danger"
             actionLabel="Ver mapa"
             onAction={() => router.push('/(panel)/mapas')}
@@ -177,7 +177,7 @@ export default function SupervisorDashboardScreen() {
                   <SectionHeader title="Visão geral" subtitle="Operação municipal acompanhada pela supervisão" />
                   <View style={styles.metricGrid}>
                     <MetricCard value={totalVistorias} label="Vistorias da organização" detail="Total confirmado no backend" tone="primary" style={styles.metricWide} />
-                    <MetricCard value={altoRisco} label="Alertas críticos" tone="danger" style={styles.metricHalf} />
+                    <MetricCard value={altoRisco} label="R3 e R4" tone="danger" style={styles.metricHalf} />
                     <MetricCard value={agentesAtivos} label="Agentes ativos" tone="success" style={styles.metricHalf} />
                   </View>
                 </View>

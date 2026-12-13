@@ -108,9 +108,9 @@ export default function AgenteVistoriasScreen() {
       <View style={styles.statsGrid}>
         {[
           { label: 'Total', value: total, tone: 'primary' as const },
-          { label: 'Alto', value: alto, tone: 'danger' as const },
-          { label: 'Médio', value: medio, tone: 'warning' as const },
-          { label: 'Baixo', value: baixo, tone: 'success' as const },
+          { label: 'R3 e R4', value: alto, tone: 'danger' as const },
+          { label: 'Risco baixo', value: medio, tone: 'warning' as const },
+          { label: 'Sem risco', value: baixo, tone: 'success' as const },
         ].map(s => (
           <MetricCard key={s.label} {...s} style={styles.metricCard} />
         ))}
@@ -129,9 +129,9 @@ export default function AgenteVistoriasScreen() {
         onChange={setFiltro}
         options={[
           { value: 'todos', label: 'Todos' },
-          { value: 'alto', label: 'Alto' },
-          { value: 'medio', label: 'Médio' },
-          { value: 'baixo', label: 'Baixo' },
+          { value: 'alto', label: 'R3 e R4' },
+          { value: 'medio', label: 'Risco baixo' },
+          { value: 'baixo', label: 'Sem risco' },
         ]}
       />
 
