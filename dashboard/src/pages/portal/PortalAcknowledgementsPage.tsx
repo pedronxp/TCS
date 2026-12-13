@@ -113,7 +113,7 @@ export function PortalAcknowledgementsPage() {
     setBusy(`${action}-${String(item.id)}`);
     try {
       if (action === 'collect' && !collectionWindow) throw new Error('popup_blocked');
-      const rpc = supabase.rpc as unknown as (
+      const rpc = supabase.rpc.bind(supabase) as unknown as (
         name: string,
         args: Record<string, unknown>,
       ) => Promise<{ data: unknown; error: { message?: string } | null }>;

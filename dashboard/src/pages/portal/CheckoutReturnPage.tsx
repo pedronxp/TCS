@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, Navigate, useSearchParams } from 'react-router-dom';
 import { AlertCircle, CheckCircle2, Clock3, LoaderCircle, ReceiptText, ShieldCheck, XCircle } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Card, CardContent } from '@/components/ui/Card';
@@ -88,6 +88,9 @@ export function CheckoutReturnPage() {
       if (timeout) window.clearTimeout(timeout);
     };
   }, [checkoutId, refreshAccess]);
+
+  // Cobrança desligada: não há checkout para acompanhar.
+  if (access && !access.billingActive) return <Navigate to={portalHome(access.accountKind)} replace />;
 
   const content = statusContent[status];
   const Icon = content.icon;

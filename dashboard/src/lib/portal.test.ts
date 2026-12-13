@@ -109,6 +109,12 @@ describe('contrato de acesso do portal', () => {
     expect(portalSubscriptionPresentation('expired')).toMatchObject({ preservesRead: true, allowsCreate: false });
     expect(portalSubscriptionPresentation('none')).toMatchObject({ preservesRead: false, allowsCreate: false });
     expect(portalSubscriptionPresentation('active', true)).toMatchObject({ label: 'Cancelamento agendado', tone: 'warning' });
+    expect(portalSubscriptionPresentation('suspended')).toMatchObject({ label: 'Suspensa', preservesRead: true, allowsCreate: false });
+  });
+
+  it('aceita assinatura suspensa sem derrubar o contexto do portal', () => {
+    const parsed = parsePortalAccessContext({ user_id: 'u1', account_kind: 'individual', subscription_status: 'suspended' });
+    expect(parsed?.subscriptionStatus).toBe('suspended');
   });
 
   it('mantém causas de restrição explícitas e não sensíveis', () => {

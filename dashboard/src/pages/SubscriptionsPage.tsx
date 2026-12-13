@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowRight, Pencil, Plus, Search, X } from 'lucide-react';
+import { toDateTimeInput } from '@/lib/dateInput';
 import { StatusBadge } from '@/components/domain/Badges';
 import { AsyncBoundary } from '@/components/states/AsyncBoundary';
 import { Badge } from '@/components/ui/Badge';
@@ -90,13 +91,15 @@ interface SubscriptionRow {
   organizations: { display_name: string } | null;
 }
 
+const PRIORITY_PREVIEW = 4;
+
 export function SubscriptionsPage() {
   const [editing, setEditing] = useState<SubscriptionRow | 'new' | null>(null);
   const [activating, setActivating] = useState<SubscriptionRow | null>(null);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const { can } = useAuth();
-  const customers = useCustomers('', '', 0, 100);
+  const customers = useCustomers('', '', 0, Number.MAX_SAFE_INTEGER);
   const activation = useSubscriptionMutation();
   const plans = useQuery({
     queryKey: ['commercial-plans-options'],
@@ -128,6 +131,7 @@ export function SubscriptionsPage() {
   );
   const rows = useMemo(() => query.data ?? [], [query.data]);
   const metrics = useMemo(() => subscriptionMetrics(rows), [rows]);
+  const [showAll, setShowAll] = useState(false);
   const filteredRows = useMemo(() => {
     const term = search.trim().toLocaleLowerCase('pt-BR');
     return rows.filter((subscription) => {
@@ -202,7 +206,7 @@ export function SubscriptionsPage() {
             <CardHeader><h2 className="text-[17px] font-semibold">Ciclos prioritários</h2></CardHeader>
             <CardContent className="px-0 pb-4">
               <DataTable headers={['Cliente', 'Plano', 'Renovação', 'Valor', 'Status']} minWidth={680}>
-                {tableMetrics.priorityRows.map((subscription) => {
+                {(showAll ? tableMetrics.priorityRows : tableMetrics.priorityRows.slice(0, PRIORITY_PREVIEW)).map((subscription) => {
                   const customer = customerMap.get(subscription.organization_id || subscription.user_id || '');
                   return (
                     <tr key={subscription.id} className="border-t">
@@ -249,10 +253,10 @@ export function SubscriptionsPage() {
                 })}
               </DataTable>
               {filteredRows.length === 0 && <p className="px-6 py-8 text-center text-sm text-muted-foreground">Nenhuma assinatura corresponde aos filtros.</p>}
-              {filteredRows.length > tableMetrics.priorityRows.length && (
-                <p className="px-6 pt-4 text-xs font-semibold text-primary">
-                  {filteredRows.length - tableMetrics.priorityRows.length} outros ciclos correspondem aos filtros
-                </p>
+              {tableMetrics.priorityRows.length > PRIORITY_PREVIEW && (
+                <Button variant="link" size="sm" className="ml-3 mt-2" onClick={() => setShowAll((current) => !current)}>
+                  {showAll ? 'Mostrar só os prioritários' : `Mostrar todos os ${tableMetrics.priorityRows.length} ciclos`}
+                </Button>
               )}
             </CardContent>
           </Card>
@@ -390,11 +394,11 @@ function SubscriptionDialog({
     setCustomerId(customer?.customer_id || customers[0]?.customer_id || '');
     setPlanId(subscription?.plan_id || '');
     setStatus(subscription?.status || 'trial');
-    setStartsAt(dateInput(subscription?.starts_at) || dateInput(new Date().toISOString()));
-    setTrialEndsAt(dateInput(subscription?.trial_ends_at));
-    setPeriodStart(dateInput(subscription?.current_period_start) || dateInput(new Date().toISOString()));
-    setPeriodEnd(dateInput(subscription?.current_period_end));
-    setGraceEndsAt(dateInput(subscription?.grace_ends_at));
+    setStartsAt(toDateTimeInput(subscription?.starts_at) || toDateTimeInput(new Date().toISOString()));
+    setTrialEndsAt(toDateTimeInput(subscription?.trial_ends_at));
+    setPeriodStart(toDateTimeInput(subscription?.current_period_start) || toDateTimeInput(new Date().toISOString()));
+    setPeriodEnd(toDateTimeInput(subscription?.current_period_end));
+    setGraceEndsAt(toDateTimeInput(subscription?.grace_ends_at));
     const existingOverrides = jsonObject(subscription?.overrides);
     setInspectionLimit(numberFieldValue(jsonNumber(existingOverrides?.inspections_limit)));
     setStorageLimitGb(numberFieldValue(jsonNumber(existingOverrides?.storage_limit_gb)));
@@ -591,7 +595,7 @@ function SubscriptionDialog({
                   <Input id="subscription-storage-limit" type="number" min="0" step="1" inputMode="numeric" value={storageLimitGb} onChange={(event) => setStorageLimitGb(event.target.value)} placeholder="Seguir o plano" />
                 </div>
               </div>
-              <p className="mt-2 text-xs text-muted-foreground">Preencha somente o que precisar ajustar. Campos vazios mantêm os limites definidos pelo plano.</p>
+              <p className="mt-2 text-xs text-muted-foreground">Registro do que foi combinado em contrato. O servidor ainda aplica somente os limites do plano.</p>
             </section>
           </div>
 
@@ -631,7 +635,7 @@ function SubscriptionDialog({
               current_period_start: isoOrEmpty(periodStart),
               current_period_end: isoOrEmpty(periodEnd),
               grace_ends_at: isoOrEmpty(graceEndsAt),
-              overrides: buildResourceOverrides(inspectionLimit, storageLimitGb) ?? {},
+              overrides: mergeResourceOverrides(jsonObject(subscription?.overrides), buildResourceOverrides(inspectionLimit, storageLimitGb) ?? {}),
             },
             reason,
           });
@@ -664,6 +668,12 @@ function buildResourceOverrides(inspections: string, storage: string): Record<st
   }
 
   return overrides;
+}
+
+/** O payload substitui a coluna inteira: preserva o que esta tela não edita (ex.: billing_cycle). */
+function mergeResourceOverrides(existing: ReturnType<typeof jsonObject>, custom: Record<string, number>) {
+  const kept = Object.fromEntries(Object.entries(existing ?? {}).filter(([key]) => key !== 'inspections_limit' && key !== 'storage_limit_gb'));
+  return { ...kept, ...custom };
 }
 
 function DateField({
@@ -729,7 +739,6 @@ function subscriptionMetrics(rows: SubscriptionRow[]) {
     const end = new Date(row.current_period_end).getTime();
     return end >= now && end <= inThirtyDays;
   });
-  const recurring = rows.filter((row) => !['canceled', 'expired'].includes(row.status));
   const healthy = rows.filter((row) => ['trial', 'active'].includes(row.status)).length;
   const safe = renewals.filter((row) => daysUntil(row.current_period_end) > 14 && !['grace', 'past_due', 'suspended'].includes(row.status));
   const watch = renewals.filter((row) => {
@@ -737,16 +746,17 @@ function subscriptionMetrics(rows: SubscriptionRow[]) {
     return days > 7 && days <= 14 && !['grace', 'past_due', 'suspended'].includes(row.status);
   });
   const atRisk = renewals.filter((row) => !safe.includes(row) && !watch.includes(row));
-  const priorityRows = [...rows]
-    .filter((row) => row.current_period_end)
-    .sort((left, right) => new Date(left.current_period_end || 0).getTime() - new Date(right.current_period_end || 0).getTime())
-    .slice(0, 4);
+  // Vencimento mais próximo primeiro; ciclos sem data ficam no fim, mas continuam na lista.
+  const endOf = (row: SubscriptionRow) => row.current_period_end ? new Date(row.current_period_end).getTime() : Number.MAX_SAFE_INTEGER;
+  const priorityRows = [...rows].sort((left, right) => endOf(left) - endOf(right));
+  // Receita recorrente: só contratos pagantes (teste e suspensão ficam fora).
+  const paying = rows.filter((row) => ['active', 'grace', 'past_due'].includes(row.status));
   return {
     trial: rows.filter((row) => ['trial', 'trialing'].includes(row.status)).length,
     active: rows.filter((row) => row.status === 'active').length,
     grace: rows.filter((row) => row.status === 'grace').length,
     pastDue: rows.filter((row) => ['past_due', 'suspended'].includes(row.status)).length,
-    recurring: recurring.length,
+    recurring: paying.length,
     healthy,
     healthyPercent: rows.length ? Math.round(healthy * 100 / rows.length) : 100,
     renewals,
@@ -754,7 +764,7 @@ function subscriptionMetrics(rows: SubscriptionRow[]) {
     watch,
     atRisk,
     priorityRows,
-    mrrCents: recurring.reduce((total, row) => total + (monthlyPriceCents(row) || 0), 0),
+    mrrCents: paying.reduce((total, row) => total + (monthlyPriceCents(row) || 0), 0),
     renewalCents: renewals.reduce((total, row) => total + (monthlyPriceCents(row) || 0), 0),
   };
 }
@@ -765,7 +775,9 @@ function monthlyPriceCents(subscription: SubscriptionRow) {
     || [...(plan?.plan_versions ?? [])].sort((left, right) => right.version - left.version)[0];
   const configuration = jsonObject(version?.configuration);
   const commercial = jsonObject(configuration?.commercial);
-  return jsonNumber(commercial?.monthly_price_cents);
+  const cycle = jsonObject(subscription.overrides)?.billing_cycle;
+  const annual = cycle === 'annual' || cycle === 'yearly' ? jsonNumber(commercial?.annual_price_cents) : null;
+  return annual === null ? jsonNumber(commercial?.monthly_price_cents) : Math.round(annual / 12);
 }
 
 function daysUntil(value: string | null) {
@@ -797,10 +809,6 @@ function formatCurrency(cents: number | null) {
 
 function formatShortDate(value: string) {
   return new Date(value).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' });
-}
-
-function dateInput(value?: string | null) {
-  return value ? new Date(value).toISOString().slice(0, 16) : '';
 }
 
 function isoOrEmpty(value: string) {

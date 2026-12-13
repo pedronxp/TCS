@@ -8,6 +8,7 @@ export type PortalSubscriptionStatus =
   | 'active'
   | 'grace'
   | 'past_due'
+  | 'suspended'
   | 'canceled'
   | 'expired'
   | 'none';
@@ -80,6 +81,8 @@ export interface PortalAccessContext {
   // parser sempre o preenche a partir de get_portal_access_context.
   invitePermissions?: PortalInvitePermissions;
   creationAllowed: boolean;
+  /** Interruptor único de cobrança; o parser sempre preenche. */
+  billingActive?: boolean;
   restrictionCause: PortalRestrictionCause | null;
 }
 

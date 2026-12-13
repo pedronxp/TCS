@@ -1,3 +1,4 @@
+import { clearOnSignOut } from '@/lib/clearOnSignOut';
 import { lazy, Suspense } from 'react';
 import { Navigate, Outlet, Route, Routes, useParams } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -6,6 +7,7 @@ import { ProtectedRoute } from '@/components/ProtectedRoute';
 import { AppLayout } from '@/components/AppLayout';
 import { Toaster } from '@/components/ui/Sonner';
 import { AsyncLoading } from '@/components/states/AsyncBoundary';
+import { BillingGate } from '@/components/states/BillingDisabled';
 import { legacyCustomerDetailPath, legacyCustomerMemberPath } from '@/lib/customerRoutes';
 
 // Code-splitting por rota: cada página do console vira um chunk carregado sob
@@ -60,6 +62,8 @@ const queryClient = new QueryClient({
   },
 });
 
+clearOnSignOut(queryClient);
+
 function ConsoleProviders() {
   return (
     <QueryClientProvider client={queryClient}>
@@ -107,7 +111,7 @@ export default function PrivateApp() {
             <Route path="planos" element={<ProtectedRoute requirePermission="commercial.read"><PlansPage /></ProtectedRoute>} />
             <Route path="negocio/indicadores" element={<ProtectedRoute requirePermission="commercial.read"><CommercialMetricsPage /></ProtectedRoute>} />
             <Route path="assinaturas" element={<ProtectedRoute requirePermission="commercial.read"><SubscriptionsPage /></ProtectedRoute>} />
-            <Route path="faturas" element={<ProtectedRoute requirePermission="commercial.read"><FaturasPage /></ProtectedRoute>} />
+            <Route path="faturas" element={<ProtectedRoute requirePermission="commercial.read"><BillingGate><FaturasPage /></BillingGate></ProtectedRoute>} />
             <Route path="analytics" element={<ProtectedRoute requirePermission="commercial.read"><AnalyticsPage /></ProtectedRoute>} />
             <Route path="protocolos" element={<ProtectedRoute requirePermission="protocol.read"><ProtocolsPage /></ProtectedRoute>} />
             <Route path="protocolos/:inspectionId/laudo" element={<ProtectedRoute requirePermission="protocol.read"><ProtocolDocumentWorkspacePage kind="laudo" /></ProtectedRoute>} />

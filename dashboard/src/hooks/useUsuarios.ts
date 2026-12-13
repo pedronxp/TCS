@@ -61,7 +61,7 @@ export function useToggleAprovacao() {
   return useMutation({
     mutationFn: async ({ uid, action, reason }: { uid: string; action: UserAccessAction; reason: string }) => {
       const operationId = crypto.randomUUID();
-      const rpc = supabase.rpc as (name: string, args: Record<string, unknown>) => PromiseLike<{
+      const rpc = supabase.rpc.bind(supabase) as unknown as (name: string, args: Record<string, unknown>) => PromiseLike<{
         data: unknown;
         error: { message: string } | null;
       }>;

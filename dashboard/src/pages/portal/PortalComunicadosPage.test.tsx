@@ -144,6 +144,7 @@ describe('comunicados municipais do portal', () => {
     expect(screen.getByRole('checkbox', { name: 'Disparar pelo WhatsApp ao publicar' })).toBeChecked();
 
     await user.click(screen.getAllByRole('button', { name: 'Publicar agora' })[0]);
+    await user.click(await screen.findByRole('button', { name: 'Confirmar' }));
 
     await waitFor(() => {
       expect(mocks.setComunicadoStatus).toHaveBeenCalledWith('com-new', 'publicado');

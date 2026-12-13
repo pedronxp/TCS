@@ -36,6 +36,9 @@ function escapeIlike(value: string) {
 
 export async function getSignedUrl(stored: string, expiresIn = 3600): Promise<string | null> {
   if (!stored) return null;
+  // Registros antigos guardam a URL pública; o bucket é privado, então assina.
+  const legacy = /\/storage\/v1\/object\/public\/(fotos|laudos)\/([^?#]+)/.exec(stored);
+  if (legacy) stored = `${legacy[1]}:${decodeURIComponent(legacy[2])}`;
   if (stored.startsWith('http')) return stored;
   for (const [prefix, bucket] of Object.entries(BUCKETS)) {
     if (stored.startsWith(prefix)) {

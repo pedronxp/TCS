@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Archive, Bot, CalendarClock, Check, Copy, ExternalLink, Megaphone, Pencil, Send, Smartphone, Trash2, Users } from 'lucide-react';
+import { toDateInput, toDateTimeInput } from '@/lib/dateInput';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
@@ -137,6 +138,8 @@ export function PortalComunicadosPage() {
   const [draft, setDraft] = useState<DraftState>(emptyDraft);
   const [editing, setEditing] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [confirmacao, setConfirmacao] = useState<{ titulo: string; descricao: string; acao: () => void } | null>(null);
+  const confirmar = (titulo: string, descricao: string, acao: () => void) => setConfirmacao({ titulo, descricao, acao });
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [novoBairro, setNovoBairro] = useState('');
@@ -291,7 +294,7 @@ export function PortalComunicadosPage() {
   const criarSessaoMutation = useMutation({
     mutationFn: criarSessaoBot,
     onSuccess: async (sessaoId) => {
-      setStatusMessage(`Número emparelhando: abra a página do bot em /sessao/${sessaoId} (ex.: http://localhost:8787/sessao/${sessaoId}) e escaneie o QR com o celular da prefeitura.`);
+      setStatusMessage(`Número emparelhando: abra a página do bot no endereço /sessao/${sessaoId} e escaneie o QR com o celular da prefeitura.`);
       await queryClient.invalidateQueries({ queryKey: ['portal', 'bot-sessoes'] });
     },
     onError: (error: Error) => setErrorMessage(error.message),
@@ -311,8 +314,8 @@ export function PortalComunicadosPage() {
       titulo: comunicado.titulo,
       conteudo: comunicado.conteudo,
       severidade: comunicado.severidade,
-      expiraEm: comunicado.expiraEm ? comunicado.expiraEm.slice(0, 10) : '',
-      publicarEm: comunicado.publicarEm ? comunicado.publicarEm.slice(0, 16) : '',
+      expiraEm: toDateInput(comunicado.expiraEm),
+      publicarEm: toDateTimeInput(comunicado.publicarEm),
       bairrosSelecionados: comunicado.destinos
         .map((destino) => destino.bairroId)
         .filter((bairroId): bairroId is string => bairroId !== null),
@@ -530,7 +533,7 @@ export function PortalComunicadosPage() {
                     <Button type="submit" disabled={saveMutation.isPending}>
                       {saveMutation.isPending ? 'Salvando…' : 'Salvar rascunho'}
                     </Button>
-                    <Button type="button" variant="outline" disabled={saveMutation.isPending} onClick={() => void submit('publicar')}>
+                    <Button type="button" variant="outline" disabled={saveMutation.isPending} onClick={() => confirmar('Publicar comunicado?', 'O comunicado fica visível para o público assim que for publicado.', () => void submit('publicar'))}>
                       <Send />
                       Publicar agora
                     </Button>
@@ -656,7 +659,7 @@ export function PortalComunicadosPage() {
                             size="sm"
                             aria-label={`Remover comunidade ${canal.nome}`}
                             disabled={canalDeleteMutation.isPending}
-                            onClick={() => canalDeleteMutation.mutate(canal.id)}
+                            onClick={() => confirmar('Excluir canal?', 'O canal sai da lista de destinos.', () => canalDeleteMutation.mutate(canal.id))}
                           >
                             <Trash2 />
                           </Button>
@@ -708,7 +711,7 @@ export function PortalComunicadosPage() {
                             variant="ghost"
                             size="sm"
                             disabled={sessaoStatusMutation.isPending}
-                            onClick={() => sessaoStatusMutation.mutate({ id: sessao.id, status: 'banido' })}
+                            onClick={() => confirmar('Marcar número como banido?', 'O número deixa de ser usado para envios.', () => sessaoStatusMutation.mutate({ id: sessao.id, status: 'banido' }))}
                           >
                             Marcar banido
                           </Button>
@@ -756,7 +759,7 @@ export function PortalComunicadosPage() {
                           size="sm"
                           aria-label={`Remover bairro ${bairro.nome}`}
                           disabled={bairroDeleteMutation.isPending}
-                          onClick={() => bairroDeleteMutation.mutate(bairro.id)}
+                          onClick={() => confirmar('Excluir bairro?', 'O bairro deixa de poder ser escolhido como destino.', () => bairroDeleteMutation.mutate(bairro.id))}
                         >
                           <Trash2 />
                         </Button>
@@ -826,7 +829,7 @@ export function PortalComunicadosPage() {
                       </button>
                       {mayManage && comunicado.podeEditar && expandedId === comunicado.id && (
                         <div className="mt-2 flex flex-wrap gap-2">
-                          <Button variant="outline" size="sm" onClick={() => statusMutation.mutate({ id: comunicado.id, status: 'arquivado' })}>
+                          <Button variant="outline" size="sm" onClick={() => confirmar('Arquivar comunicado?', 'Ele deixa de aparecer para o público.', () => statusMutation.mutate({ id: comunicado.id, status: 'arquivado' }))}>
                             <Archive />
                             Arquivar
                           </Button>
@@ -855,10 +858,10 @@ export function PortalComunicadosPage() {
                                 <Button
                                   size="sm"
                                   disabled={botMutation.isPending}
-                                  onClick={() => botMutation.mutate({
+                                  onClick={() => confirmar('Disparar pelo WhatsApp?', 'A mensagem é enviada ao canal e não pode ser recolhida.', () => botMutation.mutate({
                                     comunicadoId: comunicado.id,
                                     canalIds: destinosPorComunicado[comunicado.id] ?? [],
-                                  })}
+                                  }))}
                                 >
                                   <Bot />
                                   Disparar pelo bot
@@ -904,7 +907,7 @@ export function PortalComunicadosPage() {
                                             variant="ghost"
                                             size="sm"
                                             disabled={botMutation.isPending}
-                                            onClick={() => botMutation.mutate({ comunicadoId: comunicado.id, canalId: canal.id })}
+                                            onClick={() => confirmar('Disparar pelo WhatsApp?', 'A mensagem é enviada ao canal e não pode ser recolhida.', () => botMutation.mutate({ comunicadoId: comunicado.id, canalId: canal.id }))}
                                           >
                                             Enviar
                                           </Button>
@@ -958,7 +961,7 @@ export function PortalComunicadosPage() {
                       </span>
                       <span className="flex flex-wrap gap-2">
                         <Button variant="outline" size="sm" onClick={() => beginEdit(comunicado)}><Pencil />Editar</Button>
-                        <Button size="sm" onClick={() => statusMutation.mutate({ id: comunicado.id, status: 'publicado' })}>
+                        <Button size="sm" onClick={() => confirmar('Publicar comunicado?', 'O comunicado fica visível para o público assim que for publicado.', () => statusMutation.mutate({ id: comunicado.id, status: 'publicado' }))}>
                           <Send />
                           Publicar agora
                         </Button>
@@ -988,7 +991,7 @@ export function PortalComunicadosPage() {
                       </span>
                       <span className="flex flex-wrap gap-2">
                         <Button variant="outline" size="sm" onClick={() => beginEdit(comunicado)}><Pencil />Editar</Button>
-                        <Button size="sm" onClick={() => statusMutation.mutate({ id: comunicado.id, status: 'publicado' })}>
+                        <Button size="sm" onClick={() => confirmar('Publicar comunicado?', 'O comunicado fica visível para o público assim que for publicado.', () => statusMutation.mutate({ id: comunicado.id, status: 'publicado' }))}>
                           <Send />
                           Publicar
                         </Button>
@@ -1037,7 +1040,7 @@ export function PortalComunicadosPage() {
                         <Button
                           variant="outline"
                           size="sm"
-                          onClick={() => statusMutation.mutate({ id: comunicado.id, status: 'publicado' })}
+                          onClick={() => confirmar('Publicar comunicado?', 'O comunicado fica visível para o público assim que for publicado.', () => statusMutation.mutate({ id: comunicado.id, status: 'publicado' }))}
                         >
                           <Send />
                           Republicar
@@ -1051,6 +1054,18 @@ export function PortalComunicadosPage() {
           )}
         </div>
       </section>
+      <AlertDialog open={confirmacao !== null} onOpenChange={(open) => { if (!open) setConfirmacao(null); }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{confirmacao?.titulo}</AlertDialogTitle>
+            <AlertDialogDescription>{confirmacao?.descricao}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancelar</AlertDialogCancel>
+            <AlertDialogAction onClick={() => confirmacao?.acao()}>Confirmar</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

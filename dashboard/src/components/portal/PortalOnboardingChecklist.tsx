@@ -138,7 +138,7 @@ function getNextAction(step: CustomerOnboardingItem, access: PortalAccessContext
   }
   if (step === 'first_operation') {
     if (access.creationAllowed && permissions.has('inspection.create')) {
-      return { kind: 'link', label: 'Iniciar primeira vistoria', path: `${root}/vistorias?nova=1` };
+      return { kind: 'link', label: 'Abrir vistorias', path: `${root}/vistorias` };
     }
     return { kind: 'unavailable', message: 'A criação de vistorias não está liberada para este acesso.' };
   }

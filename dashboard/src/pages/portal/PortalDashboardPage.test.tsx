@@ -100,7 +100,7 @@ describe('dashboard do portal', () => {
     expect(screen.getByText('12')).toBeVisible();
     expect(screen.getByText('VIS-1042')).toBeVisible();
     expect(screen.getByText('Visita ao lote 12')).toBeVisible();
-    expect(screen.getByRole('link', { name: /Iniciar nova vistoria/ })).toHaveAttribute('href', '/portal/individual/vistorias?nova=1');
+    expect(screen.getByRole('link', { name: /Ver vistorias/ })).toHaveAttribute('href', '/portal/individual/vistorias');
     const result = await axe(container);
     expect(result.violations).toEqual([]);
   });
@@ -123,7 +123,7 @@ describe('dashboard do portal', () => {
     expect(screen.getByText('Vistorias fora do seu acesso')).toBeVisible();
     expect(screen.getByText('Agenda fora do seu acesso')).toBeVisible();
     expect(screen.queryByText('VIS-1042')).not.toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: /Iniciar nova vistoria/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /Ver vistorias/ })).not.toBeInTheDocument();
   });
 
   it('mantém um skeleton estável e respeita reduced-motion', () => {

@@ -186,7 +186,7 @@ describe('relatórios e estatísticas municipais', () => {
     expect(screen.getByRole('heading', { name: 'Tabela do recorte' })).toBeVisible();
     expect(screen.getByText('TCS-001')).toBeVisible();
     expect(screen.getByRole('button', { name: /Exportar CSV/i })).toBeEnabled();
-    expect(screen.getByRole('button', { name: /Exportar PDF/i })).toBeEnabled();
+    expect(screen.queryByRole('button', { name: /Exportar PDF/i })).not.toBeInTheDocument();
     expect(screen.getByText('Por situação')).toBeVisible();
   });
 
@@ -201,17 +201,6 @@ describe('relatórios e estatísticas municipais', () => {
     fireEvent.click(screen.getByRole('button', { name: /Exportar CSV/i }));
     expect(URL.createObjectURL).toHaveBeenCalled();
     clickSpy.mockRestore();
-  });
-
-  it('avisa que a exportação em PDF ainda não está disponível', () => {
-    state.queryData = {
-      indicators: [],
-      rows: [{ id: '1', protocol: 'TCS-001', status: 'completed' }],
-      charts: [],
-    };
-    renderPage();
-    fireEvent.click(screen.getByRole('button', { name: /Exportar PDF/i }));
-    expect(screen.getByRole('alert')).toHaveTextContent('A exportação em PDF ainda não está disponível');
   });
 
   it('desabilita exportação quando a assinatura bloqueia a criação', () => {

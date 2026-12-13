@@ -1,3 +1,4 @@
+import { clearOnSignOut } from '@/lib/clearOnSignOut';
 import { useEffect, useRef, useState } from 'react';
 import { QueryClient, QueryClientProvider, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Bell, CheckCheck, RefreshCw } from 'lucide-react';
@@ -27,6 +28,8 @@ import { toast } from 'sonner';
 const inboxQueryClient = new QueryClient({
   defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } },
 });
+
+clearOnSignOut(inboxQueryClient);
 
 function realtimeConnectionAvailable() {
   const configuredUrl = import.meta.env.VITE_SUPABASE_URL as string | undefined;

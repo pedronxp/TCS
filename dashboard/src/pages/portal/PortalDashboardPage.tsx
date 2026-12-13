@@ -93,7 +93,7 @@ export function PortalDashboardPage() {
           </div>
         </div>
         {canCreateInspection && (
-          <Button asChild className="shrink-0"><Link to={`${root}/vistorias?nova=1`}>Iniciar nova vistoria <ArrowRight aria-hidden="true" /></Link></Button>
+          <Button asChild className="shrink-0"><Link to={`${root}/vistorias`}>Ver vistorias <ArrowRight aria-hidden="true" /></Link></Button>
         )}
       </header>
 

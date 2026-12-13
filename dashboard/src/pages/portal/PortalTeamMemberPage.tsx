@@ -22,6 +22,10 @@ export function PortalTeamMemberPage() {
   const mayManage = can('team.manage') && Boolean(access?.creationAllowed) && Boolean(member) && String(member?.user_id) !== access?.userId;
   const [role, setRole] = useState('agent');
   const [status, setStatus] = useState('active');
+  const roleOptions = access?.role === 'master' ? ['agent', 'supervisor', 'admin'] : ['agent', 'supervisor'];
+  const statusOptions = ['active', 'suspended', 'removed'];
+  // Valor atual fora das opções aparece como está, e só se envia o que foi escolhido.
+  const invalidChoice = !roleOptions.includes(role) || !statusOptions.includes(status);
   const [reason, setReason] = useState('');
   const [confirmation, setConfirmation] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -54,10 +58,10 @@ export function PortalTeamMemberPage() {
         <Card><CardHeader><CardTitle className="flex items-center gap-2"><ShieldCheck />Permissões e situação</CardTitle></CardHeader><CardContent>
           {!access?.creationAllowed && <p className="mb-4 rounded-md border border-warning/30 bg-warning-soft p-3 text-sm">Gestão em consulta: {portalRestrictionMessage(access?.restrictionCause ?? null)}</p>}
           {!mayManage ? <p className="text-sm text-muted-foreground">Você pode consultar este perfil. Alterações exigem permissão de gestão e assinatura regular.</p> : <form className="grid gap-4" onSubmit={submit}>
-            <div className="grid gap-4 sm:grid-cols-2"><label className="text-sm font-medium">Papel<select className="mt-2 h-11 w-full rounded-md border bg-card px-3" value={role} onChange={(event) => setRole(event.target.value)}><option value="agent">Agente</option><option value="supervisor">Supervisor</option>{access?.role === 'master' && <option value="admin">Administrador</option>}</select></label><label className="text-sm font-medium">Situação<select className="mt-2 h-11 w-full rounded-md border bg-card px-3" value={status} onChange={(event) => setStatus(event.target.value)}><option value="active">Ativo</option><option value="suspended">Suspenso</option><option value="removed">Removido</option></select></label></div>
+            <div className="grid gap-4 sm:grid-cols-2"><label className="text-sm font-medium">Papel<select className="mt-2 h-11 w-full rounded-md border bg-card px-3" value={role} onChange={(event) => setRole(event.target.value)}>{!roleOptions.includes(role) && <option value={role} disabled>{roleLabel(role)}</option>}<option value="agent">Agente</option><option value="supervisor">Supervisor</option>{access?.role === 'master' && <option value="admin">Administrador</option>}</select></label><label className="text-sm font-medium">Situação<select className="mt-2 h-11 w-full rounded-md border bg-card px-3" value={status} onChange={(event) => setStatus(event.target.value)}>{!statusOptions.includes(status) && <option value={status} disabled>{statusLabel(status)}</option>}<option value="active">Ativo</option><option value="suspended">Suspenso</option><option value="removed">Removido</option></select></label></div>
             <label className="text-sm font-medium">Justificativa<textarea className="mt-2 min-h-24 w-full rounded-md border bg-card p-3 text-sm" value={reason} onChange={(event) => setReason(event.target.value)} minLength={10} required placeholder="Explique por que o acesso será alterado" /></label>
             <label className="text-sm font-medium">Confirmação<Input className="mt-2" value={confirmation} onChange={(event) => setConfirmation(event.target.value)} placeholder="Digite CONFIRMAR" autoComplete="off" required /></label>
-            <div className="flex gap-2"><Button disabled={submitting || confirmation !== 'CONFIRMAR' || reason.trim().length < 10}>{submitting ? 'Salvando…' : 'Aplicar alteração'}</Button><Button type="button" variant="outline" onClick={() => navigate('/portal/municipal/equipe')}>Cancelar</Button></div>
+            <div className="flex gap-2"><Button disabled={submitting || invalidChoice || confirmation !== 'CONFIRMAR' || reason.trim().length < 10}>{submitting ? 'Salvando…' : 'Aplicar alteração'}</Button><Button type="button" variant="outline" onClick={() => navigate('/portal/municipal/equipe')}>Cancelar</Button></div>
           </form>}
         </CardContent></Card>
       </>}

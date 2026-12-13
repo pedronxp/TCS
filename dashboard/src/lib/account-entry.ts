@@ -121,7 +121,10 @@ export function resolveAccountEntry(input: AccountEntryInput): AccountEntryResol
 
 export async function fetchAuthenticatedInternalProfile(): Promise<unknown | null> {
   const result = await supabase.rpc('get_internal_staff_profile');
-  return result.error ? null : result.data;
+  // Quem não é da equipe recebe `null`. Erro é falha de consulta: tratá-lo como
+  // `null` levava o staff ao onboarding de cliente.
+  if (result.error) throw new Error('Não foi possível verificar seu acesso. Tente novamente.');
+  return result.data;
 }
 
 export async function resolveAuthenticatedAccountEntry(

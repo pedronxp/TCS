@@ -75,3 +75,16 @@ describe('Login interno', () => {
     expect(screen.queryByText('Manter sessão neste dispositivo')).not.toBeInTheDocument();
   });
 });
+
+describe('Login interno com acesso restrito', () => {
+  it('explica a restrição em vez de voltar ao callback (sem loop)', async () => {
+    const user = userEvent.setup();
+    const signOut = vi.fn();
+    Object.assign(authState, { session: { user: { id: 'staff' } }, signOut });
+    render(<MemoryRouter initialEntries={['/login?status=acesso-restrito']}><LoginPage /></MemoryRouter>);
+
+    await user.click(screen.getByRole('button', { name: 'Sair desta conta' }));
+    expect(signOut).toHaveBeenCalledOnce();
+    Object.assign(authState, { session: undefined, signOut: undefined });
+  });
+});

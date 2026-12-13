@@ -21,7 +21,7 @@ interface ProvisioningResponse {
 }
 
 const messages: Record<string, string> = {
-  aal2_required: 'Confirme o MFA antes de continuar.',
+  aal2_required: 'Confirme sua senha de owner ou programador e tente novamente.',
   email_already_registered: 'Este e-mail já possui uma conta de autenticação.',
   auth_provisioning_failed: 'O Supabase Auth não conseguiu criar a conta ou enviar o convite.',
   profile_provisioning_failed: 'A autenticação foi revertida porque o perfil do cliente não pôde ser criado.',

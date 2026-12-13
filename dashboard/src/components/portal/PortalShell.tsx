@@ -113,7 +113,7 @@ export function PortalShell() {
           <div className="flex shrink-0 items-center gap-2">
             <InboxBell workspace={access.accountKind} />
             {roleMunicipalityTag && <Badge variant="outline" className="hidden text-foreground sm:inline-flex">{roleMunicipalityTag}</Badge>}
-            <Badge variant={subscription.tone} className="text-foreground">{subscription.label}</Badge>
+            {access.billingActive && <Badge variant={subscription.tone} className="text-foreground">{subscription.label}</Badge>}
           </div>
         </header>
 

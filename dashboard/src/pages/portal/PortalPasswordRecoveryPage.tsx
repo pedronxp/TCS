@@ -117,11 +117,8 @@ export function PortalPasswordRecoveryPage({ mode }: { mode: 'request' | 'reset'
     const audit = await supabase.rpc('record_password_recovery_completed', {
       p_other_sessions_revoked: revokeOthers,
     });
-    if (audit.error) {
-      setSubmitting(false);
-      setMessage('Não foi possível concluir o registro de segurança.');
-      return;
-    }
+    // A senha já foi trocada: falha no registro não vira "não foi possível".
+    if (audit.error) console.warn('[recovery] registro de segurança não gravado', audit.error.message);
     if (revokeOthers) await supabase.auth.signOut({ scope: 'others' });
     window.sessionStorage.removeItem(RECOVERY_MARKER);
     await supabase.auth.signOut({ scope: 'local' });

@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Session, User } from '@supabase/supabase-js';
 import { supabase } from '@/lib/supabase';
 import { buildAuthCallbackUrl } from '@/lib/account-entry';
@@ -20,7 +20,6 @@ interface AuthContextValue {
   signIn: (email: string, password: string, captchaToken?: string | null) => Promise<{ error: string | null }>;
   signInWithGoogle: () => Promise<{ error: string | null }>;
   signOut: () => Promise<void>;
-  refreshAssurance: () => Promise<AssuranceLevel>;
   can: (permission: InternalPermission) => boolean;
   isAuthorized: boolean;
   authMessage: string | null;
@@ -94,18 +93,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
   const [authMessage, setAuthMessage] = useState<string | null>(null);
 
-  const loadProfile = useCallback(async (): Promise<InternalStaffProfile | null> => {
-    const { data, error } = await supabase.rpc('get_internal_staff_profile');
-    if (error || !data) return null;
-    return parseProfile(data);
-  }, []);
+  const profileRef = useRef<InternalStaffProfile | null>(null);
+  useEffect(() => { profileRef.current = profile; }, [profile]);
 
-  const refreshAssurance = useCallback(async (): Promise<AssuranceLevel> => {
-    const { data, error } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
-    if (error) throw error;
-    const level = (data.currentLevel ?? 'aal1') as AssuranceLevel;
-    setProfile((current) => current ? { ...current, assuranceLevel: level } : current);
-    return level;
+  // `undefined` = a consulta falhou; `null` = a conta não é da equipe.
+  const loadProfile = useCallback(async (): Promise<InternalStaffProfile | null | undefined> => {
+    for (const delay of [0, 1000, 3000]) {
+      if (delay) await new Promise((resolve) => window.setTimeout(resolve, delay));
+      const { data, error } = await supabase.rpc('get_internal_staff_profile');
+      if (!error) return data ? parseProfile(data) : null;
+    }
+    return undefined;
   }, []);
 
   useEffect(() => {
@@ -115,6 +113,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (!mounted) return;
       const nextProfile = nextSession ? await loadProfile() : null;
       if (!mounted) return;
+      if (nextSession && nextProfile === undefined) {
+        // Falha transitória: quem já estava dentro continua dentro.
+        if (profileRef.current?.userId !== nextSession.user.id) {
+          setProfile(null);
+          setAuthMessage('Não foi possível verificar seu acesso. Recarregue a página.');
+        }
+        setSession(nextSession);
+        setLoading(false);
+        return;
+      }
       if (nextSession && !nextProfile) {
         const googleIdentity = nextSession.user.identities?.some((identity) => identity.provider === 'google')
           || nextSession.user.app_metadata?.provider === 'google';
@@ -129,7 +137,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return;
       }
       setSession(nextSession);
-      setProfile(nextProfile);
+      setProfile(nextProfile ?? null);
       setLoading(false);
     }
 
@@ -154,6 +162,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (error) return { error: traduzirErroSupabase(error.message) };
 
     const nextProfile = data.user ? await loadProfile() : null;
+    if (nextProfile === undefined) return { error: 'Não foi possível verificar seu acesso. Tente novamente.' };
     if (!nextProfile) {
       await supabase.rpc('record_internal_access_denied', {
         p_action: 'console.login',
@@ -193,7 +202,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   async function signOut() {
-    await supabase.auth.signOut();
+    // Só este navegador: o app do mesmo usuário continua logado.
+    await supabase.auth.signOut({ scope: 'local' });
     setSession(null);
     setProfile(null);
   }
@@ -215,7 +225,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       signIn,
       signInWithGoogle,
       signOut,
-      refreshAssurance,
       can,
       isAuthorized,
       authMessage,

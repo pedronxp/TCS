@@ -96,7 +96,7 @@ export function SupportPage() {
   const [assignee, setAssignee] = useState('');
   const [sla, setSla] = useState('');
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const customers = useCustomers('', '', 0, 100);
+  const customers = useCustomers('', '', 0, Number.MAX_SAFE_INTEGER);
   const plans = useQuery({
     queryKey: ['support-plans', user?.id, profile?.role],
     queryFn: async () => {

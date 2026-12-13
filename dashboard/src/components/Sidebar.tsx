@@ -2,17 +2,19 @@ import { NavLink } from 'react-router-dom';
 import { LogOut, MenuSquare, X } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { cn } from '@/lib/utils';
-import { assuranceLabel, ptBrLabel } from '@/lib/ptBrLabels';
+import { ptBrLabel } from '@/lib/ptBrLabels';
 import { resolveNavigation } from '@/config/navigation';
+import { useBillingActive } from '@/hooks/useBillingActive';
 
 export function Sidebar({ open, onClose }: { open?: boolean; onClose?: () => void }) {
   const { profile, signOut, can } = useAuth();
+  const billingActive = useBillingActive();
   const groups = resolveNavigation(
     profile?.role === 'developer' ? 'developer' : 'owner',
     profile?.permissions ?? []
   ).map((group) => ({
     ...group,
-    items: group.items.filter((item) => can(item.permission)),
+    items: group.items.filter((item) => can(item.permission) && (billingActive || item.to !== '/app/faturas')),
   }));
 
   return (
@@ -84,7 +86,7 @@ export function Sidebar({ open, onClose }: { open?: boolean; onClose?: () => voi
         <div className="border-t border-sidebar-border p-4">
           <p className="truncate text-sm font-semibold text-foreground">{profile?.displayName}</p>
           <p className="text-xs text-sidebar-foreground">
-            {ptBrLabel(profile?.role)} · {assuranceLabel(profile?.assuranceLevel)}
+            {ptBrLabel(profile?.role)}
           </p>
           <button
             onClick={() => void signOut()}

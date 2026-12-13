@@ -14,6 +14,7 @@ import {
   Sparkles,
   CheckCircle2,
 } from 'lucide-react';
+import { formatLimitValue, isValidLimitInput, limitFromInput, limitToInput } from '@/lib/planLimits';
 import { supabase } from '@/lib/supabase';
 import { jsonArray, jsonNumber, jsonObject, jsonString } from '@/lib/json';
 import { useAuth } from '@/contexts/AuthContext';
@@ -654,7 +655,7 @@ function PlanEditor({ plan, featureCatalog, saving, error, onClose, onSave }: {
                           <input type="checkbox" disabled={!limit.enabled} checked={limit.unlimited} onChange={event => update({ unlimited: event.target.checked })} className="h-4 w-4 accent-primary disabled:opacity-30" />
                         </td>
                         <td className="p-3">
-                          <input type="number" min="0" disabled={!limit.enabled || limit.unlimited} value={limit.hardLimit} onChange={event => update({ hardLimit: event.target.value })} className={cn(inputClass, "w-28 py-1.5")} />
+                          <input type="number" min="0" step={resource.code === 'storage_bytes' ? 'any' : 1} disabled={!limit.enabled || limit.unlimited} value={limit.hardLimit} onChange={event => update({ hardLimit: event.target.value })} className={cn(inputClass, "w-28 py-1.5")} />
                         </td>
                         <td className="p-3">
                           <input type="number" min="1" max="100" disabled={!limit.enabled} value={limit.warningPercent} onChange={event => update({ warningPercent: event.target.value })} className={cn(inputClass, "w-20 py-1.5")} />
@@ -771,7 +772,7 @@ function createDraft(plan: PlanRow, featureCatalog: FeatureRow[]): PlanDraft {
   const features = Object.fromEntries(featureCatalog.map(feature => [feature.code, plan.plan_features.find(item => item.feature_code === feature.code)?.enabled || false]));
   const limits = Object.fromEntries(RESOURCE_META.map(resource => {
     const current = plan.plan_limits.find(item => item.resource_code === resource.code);
-    return [resource.code, { enabled: !!current, unlimited: !!current && current.hard_limit === null, hardLimit: current?.hard_limit?.toString() || '', warningPercent: String(current?.warning_percent || 80) }];
+    return [resource.code, { enabled: !!current, unlimited: !!current && current.hard_limit === null, hardLimit: limitToInput(resource.code, current?.hard_limit), warningPercent: String(current?.warning_percent || 80) }];
   })) as Record<ResourceCode, LimitDraft>;
   const sla = Object.fromEntries(PRIORITY_META.map(priority => {
     const current = plan.support_sla_policies.find(item => item.priority === priority.code);
@@ -805,7 +806,7 @@ function collectValidation(draft: PlanDraft): string[] {
   for (const resource of RESOURCE_META) {
     const limit = draft.limits[resource.code];
     if (!limit.enabled) continue;
-    if (!limit.unlimited && (!Number.isInteger(Number(limit.hardLimit)) || Number(limit.hardLimit) < 0)) out.push(`Informe um limite válido para ${resource.label}.`);
+    if (!limit.unlimited && !isValidLimitInput(resource.code, limit.hardLimit)) out.push(`Informe um limite válido para ${resource.label}.`);
     if (!Number.isInteger(Number(limit.warningPercent)) || Number(limit.warningPercent) < 1 || Number(limit.warningPercent) > 100) out.push(`O alerta de ${resource.label} deve estar entre 1% e 100%.`);
   }
   for (const priority of PRIORITY_META) {
@@ -824,7 +825,7 @@ function validateDraft(draft: PlanDraft) {
   for (const resource of RESOURCE_META) {
     const limit = draft.limits[resource.code];
     if (!limit.enabled) continue;
-    if (!limit.unlimited && (!Number.isInteger(Number(limit.hardLimit)) || Number(limit.hardLimit) < 0)) throw new Error(`Informe um limite válido para ${resource.label}.`);
+    if (!limit.unlimited && !isValidLimitInput(resource.code, limit.hardLimit)) throw new Error(`Informe um limite válido para ${resource.label}.`);
     if (!Number.isInteger(Number(limit.warningPercent)) || Number(limit.warningPercent) < 1 || Number(limit.warningPercent) > 100) throw new Error(`O alerta de ${resource.label} deve estar entre 1% e 100%.`);
   }
   for (const priority of PRIORITY_META) {
@@ -850,7 +851,7 @@ function commercialPayload(draft: PlanDraft): CommercialConfig {
 function limitsPayload(draft: PlanDraft) {
   return Object.fromEntries(RESOURCE_META.flatMap(resource => {
     const value = draft.limits[resource.code];
-    return value.enabled ? [[resource.code, { hard_limit: value.unlimited ? null : Number(value.hardLimit), warning_percent: Number(value.warningPercent) }]] : [];
+    return value.enabled ? [[resource.code, { hard_limit: value.unlimited ? null : limitFromInput(resource.code, value.hardLimit), warning_percent: Number(value.warningPercent) }]] : [];
   }));
 }
 
@@ -888,7 +889,7 @@ function formatDate(value: string | null) {
 function formatLimit(plan: PlanRow, resource: ResourceCode, label: string) {
   const limit = plan.plan_limits.find((item) => item.resource_code === resource);
   if (!limit || limit.hard_limit == null) return `${label} sem limite`;
-  return `${new Intl.NumberFormat('pt-BR').format(limit.hard_limit)} ${label}`;
+  return `${formatLimitValue(resource, limit.hard_limit)} ${label}`;
 }
 
 const DEMO_FEATURES: FeatureRow[] = [

@@ -167,7 +167,9 @@ export function StaffPage() {
     setConfirming(false);
   }
 
+  // Sem as exceções atuais o diálogo abriria vazio e salvar apagaria todas.
   function openPermissions(member: StaffRow) {
+    if (!permissionOverrides.isSuccess) return;
     const overrides = Object.fromEntries(
       (permissionOverrides.data ?? [])
         .filter((item) => item.staff_user_id === member.user_id)
@@ -179,6 +181,12 @@ export function StaffPage() {
 
   return (
     <section className="page-stack max-w-[1094px]">
+      {permissionOverrides.isError && (
+        <p role="alert" className="rounded-lg border border-destructive/20 bg-destructive-soft px-3 py-2 text-sm text-destructive">
+          Não foi possível carregar as permissões individuais. A edição fica bloqueada até recarregar.
+        </p>
+      )}
+
       <form
         id="staff-create-form"
         className="hidden"
@@ -270,7 +278,7 @@ export function StaffPage() {
                       <StatusBadge value={member.status} />
                     </div>
                     {can('staff.manage') && (
-                      <Button variant="outline" size="sm" onClick={() => openPermissions(member)}>
+                      <Button variant="outline" size="sm" disabled={!permissionOverrides.isSuccess} onClick={() => openPermissions(member)}>
                         Permissões
                       </Button>
                     )}

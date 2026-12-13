@@ -1,3 +1,4 @@
+import { clearOnSignOut } from '@/lib/clearOnSignOut';
 import { lazy, Suspense } from 'react';
 import { Navigate, Outlet, Route, Routes } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -31,6 +32,7 @@ import type { PortalAccountKind } from '@/types/portal';
 const portalQueryClient = new QueryClient({
   defaultOptions: { queries: { staleTime: 20_000, retry: 1, refetchOnWindowFocus: true } },
 });
+clearOnSignOut(portalQueryClient);
 const PortalMapPage = lazy(() => import('@/pages/portal/PortalMapPage').then((module) => ({ default: module.PortalMapPage })));
 
 function Providers() {

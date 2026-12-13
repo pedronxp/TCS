@@ -1,3 +1,4 @@
+import { csvCell } from '@/lib/csv';
 import { useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Download, RefreshCw } from 'lucide-react';
@@ -5,6 +6,7 @@ import { toast } from 'sonner';
 import { Button } from '@/components/ui/Button';
 import { Card, CardContent, CardHeader } from '@/components/ui/Card';
 import { supabase } from '@/lib/supabase';
+import { useBillingActive } from '@/hooks/useBillingActive';
 import {
   Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis,
 } from 'recharts';
@@ -48,7 +50,7 @@ const mesLabel = (yyyyMm: string) => {
 };
 
 function csvDownload(nome: string, linhas: string[][]) {
-  const csv = linhas.map(l => l.map(c => `"${String(c).replace(/"/g, '""')}"`).join(';')).join('\n');
+  const csv = linhas.map(l => l.map(csvCell).join(';')).join('\n');
   const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
@@ -60,6 +62,7 @@ function csvDownload(nome: string, linhas: string[][]) {
 
 export function AnalyticsPage() {
   const [baixando, setBaixando] = useState<string | null>(null);
+  const billingActive = useBillingActive();
 
   const { data, isLoading, refetch, isRefetching } = useQuery({
     queryKey: ['owner-analytics'],
@@ -145,9 +148,9 @@ export function AnalyticsPage() {
           <Button size="sm" variant="outline" onClick={() => exportar('orgs')} disabled={baixando !== null}>
             <Download className="mr-1 h-4 w-4" />Orgs
           </Button>
-          <Button size="sm" variant="outline" onClick={() => exportar('faturas')} disabled={baixando !== null}>
+          {billingActive && <Button size="sm" variant="outline" onClick={() => exportar('faturas')} disabled={baixando !== null}>
             <Download className="mr-1 h-4 w-4" />Faturas
-          </Button>
+          </Button>}
           <Button size="sm" variant="outline" onClick={() => void refetch()} disabled={isRefetching}>
             <RefreshCw className={`mr-1 h-4 w-4 ${isRefetching ? 'animate-spin' : ''}`} />
           </Button>
@@ -161,11 +164,11 @@ export function AnalyticsPage() {
           <p className="mt-1 text-2xl font-bold">{fmt(data.mrr_centavos)}</p>
           <p className="text-xs text-muted-foreground">Somas mensais ativas</p>
         </CardContent></Card>
-        <Card><CardContent className="p-4">
+        {billingActive && <Card><CardContent className="p-4">
           <p className="text-xs font-semibold uppercase text-muted-foreground">Recebido este mês</p>
           <p className="mt-1 text-2xl font-bold">{fmt(data.recebido_mes_centavos)}</p>
           <p className="text-xs text-muted-foreground">Comprovantes aprovados</p>
-        </CardContent></Card>
+        </CardContent></Card>}
         <Card><CardContent className="p-4">
           <p className="text-xs font-semibold uppercase text-muted-foreground">Organizações</p>
           <p className="mt-1 text-2xl font-bold">{data.organizacoes.active ?? 0} <span className="text-sm font-normal text-muted-foreground">ativas</span></p>

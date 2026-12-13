@@ -26,7 +26,7 @@ export function PortalRoute({
       </div>
     );
   }
-  if (!session) return <Navigate to={`/entrar?returnTo=${encodeURIComponent(location.pathname)}`} replace />;
+  if (!session) return <Navigate to={`/entrar?returnTo=${encodeURIComponent(location.pathname + location.search)}`} replace />;
   if (!access) return <Navigate to="/entrar?status=sem-acesso" replace />;
   if (access.accountKind !== kind) return <Navigate to={portalHome(access.accountKind)} replace />;
   if (kind === 'organization' && access.membershipStatus !== 'active') {

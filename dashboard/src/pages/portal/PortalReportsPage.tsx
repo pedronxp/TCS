@@ -1,3 +1,4 @@
+import { csvCell } from '@/lib/csv';
 import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { AlertCircle, ChartNoAxesCombined, Download, FileText, Filter, LoaderCircle, RefreshCw } from 'lucide-react';
@@ -163,31 +164,25 @@ export function PortalReportsPage() {
     setFilters((current) => ({ ...current, [key]: value }));
   }
 
-  function exportRecorte(format: 'csv' | 'pdf') {
+  function exportRecorte() {
     if (!query.data || query.data.rows.length === 0) {
       setExportError('Não há recorte disponível para exportar com os filtros atuais.');
       return;
     }
     setExportError(null);
-    setExporting(format);
+    setExporting('csv');
     try {
-      if (format === 'csv') {
-        const rows = query.data.rows;
-        const columns = Array.from(new Set(rows.flatMap((row) => Object.keys(row))));
-        const quote = (value: unknown) => `"${String(value ?? '').replace(/"/g, '""')}"`;
-        const csv = [columns.map(quote).join(';'), ...rows.map((row) => columns.map((column) => quote(row[column])).join(';'))].join('\n');
-        const suffix = suffixFromFilters(filters);
-        const blob = new Blob([`\uFEFF${csv}`], { type: 'text/csv;charset=utf-8' });
-        const url = URL.createObjectURL(blob);
-        const anchor = document.createElement('a');
-        anchor.href = url;
-        anchor.download = `tcs-relatorio-${suffix}.csv`;
-        anchor.click();
-        URL.revokeObjectURL(url);
-      } else {
-        // PDF depende de contrato de exportação ainda indisponível.
-        setExportError('A exportação em PDF ainda não está disponível no backend. Use a exportação em CSV ou solicite o endpoint no relatório de pendências.');
-      }
+      const rows = query.data.rows;
+      const columns = Array.from(new Set(rows.flatMap((row) => Object.keys(row))));
+      const csv = [columns.map(csvCell).join(';'), ...rows.map((row) => columns.map((column) => csvCell(row[column])).join(';'))].join('\n');
+      const suffix = suffixFromFilters(filters);
+      const blob = new Blob([`\uFEFF${csv}`], { type: 'text/csv;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement('a');
+      anchor.href = url;
+      anchor.download = `tcs-relatorio-${suffix}.csv`;
+      anchor.click();
+      URL.revokeObjectURL(url);
     } catch {
       setExportError('Não foi possível gerar o arquivo. Tente novamente.');
     } finally {
@@ -336,11 +331,8 @@ export function PortalReportsPage() {
               <p className="mt-1 text-xs text-muted-foreground">{query.data.rows.length} registros no filtro atual.</p>
             </div>
             <div className="flex flex-wrap gap-2">
-              <Button variant="outline" size="sm" onClick={() => exportRecorte('csv')} disabled={exporting !== null || subscriptionBlocks} title={subscriptionBlocks ? 'A assinatura não permite exportar agora.' : 'Exportar recorte atual em CSV'}>
+              <Button variant="outline" size="sm" onClick={() => exportRecorte()} disabled={exporting !== null || subscriptionBlocks} title={subscriptionBlocks ? 'A assinatura não permite exportar agora.' : 'Exportar recorte atual em CSV'}>
                 {exporting === 'csv' ? <LoaderCircle className="animate-spin motion-reduce:animate-none" aria-hidden="true" /> : <Download aria-hidden="true" />}Exportar CSV
-              </Button>
-              <Button variant="outline" size="sm" onClick={() => exportRecorte('pdf')} disabled={exporting !== null || subscriptionBlocks} title={subscriptionBlocks ? 'A assinatura não permite exportar agora.' : 'Exportar recorte atual em PDF'}>
-                {exporting === 'pdf' ? <LoaderCircle className="animate-spin motion-reduce:animate-none" aria-hidden="true" /> : <Download aria-hidden="true" />}Exportar PDF
               </Button>
             </div>
           </CardHeader>

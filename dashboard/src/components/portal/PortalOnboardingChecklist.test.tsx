@@ -91,7 +91,7 @@ describe('checklist de ativação', () => {
     expect(screen.getByText('Próximo passo')).toHaveClass('text-foreground');
     expect(screen.getByRole('heading', { name: 'Configuração inicial revisada' })).toBeVisible();
     expect(screen.getByRole('button', { name: 'Confirmar configuração' })).toBeVisible();
-    expect(screen.queryByRole('link', { name: 'Iniciar primeira vistoria' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Abrir vistorias' })).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Confirmar configuração' }));
     await waitFor(() => expect(supabaseMock.rpc).toHaveBeenCalledWith('update_customer_onboarding_checklist', {
@@ -154,6 +154,6 @@ describe('checklist de ativação', () => {
     render(<MemoryRouter><PortalOnboardingChecklist /></MemoryRouter>);
 
     expect(screen.getByText('A criação de vistorias não está liberada para este acesso.')).toBeVisible();
-    expect(screen.queryByRole('link', { name: 'Iniciar primeira vistoria' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Abrir vistorias' })).not.toBeInTheDocument();
   });
 });

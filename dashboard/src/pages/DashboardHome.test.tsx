@@ -83,6 +83,7 @@ vi.mock('@/contexts/AuthContext', () => ({
 }));
 
 vi.mock('@/lib/supabase', () => ({ supabase: { rpc: vi.fn() } }));
+vi.mock('@/hooks/useBillingActive', () => ({ useBillingActive: () => true }));
 
 afterEach(() => {
   cleanup();

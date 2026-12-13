@@ -101,15 +101,6 @@ export function SessionsPage() {
 
   return (
     <div className="page-stack space-y-6">
-      <form
-        id="session-revoke-form"
-        className="sr-only"
-        onSubmit={(event) => {
-          event.preventDefault();
-          if (can('session.terminate')) setSelected(query.data?.items.find((item) => item.status === 'active') ?? null);
-        }}
-      />
-
       <PageHeader
         eyebrow="Segurança e Acessos"
         title="Sessões"
@@ -284,7 +275,7 @@ export function SessionsPage() {
       <HighAssuranceDialog
         open={Boolean(selected)}
         title="Revogar sessão remotamente"
-        impact="O dispositivo perderá acesso imediatamente. A revogação exige motivo e fica registrada na auditoria com estado anterior e horário."
+        impact={selected ? `${selected.device_name || selected.device_id} (${selected.platform}, conta ${selected.user_id.slice(0, 8)}, iniciada em ${new Date(selected.started_at).toLocaleString('pt-BR')}) perderá acesso imediatamente. A revogação exige motivo e fica registrada na auditoria.` : ''}
         confirmLabel="Revogar sessão"
         onOpenChange={(open) => {
           if (!open) setSelected(null);

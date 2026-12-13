@@ -56,25 +56,40 @@ export interface CustomerFilters {
   limit?: number;
 }
 
+/** `limit` que pede a lista inteira de clientes. */
+export const ALL_CUSTOMERS = Number.MAX_SAFE_INTEGER;
+
 export function useCustomers(filtersOrSearch: CustomerFilters | string = {}, legacyStatus = '', legacyPage = 0, legacyLimit = 25) {
   const { search = '', status = '', municipio = '', uf = '', activityFrom = '', activityTo = '', page = 0, limit = 25 } = typeof filtersOrSearch === 'string'
     ? { search: filtersOrSearch, status: legacyStatus, page: legacyPage, limit: legacyLimit }
     : filtersOrSearch;
   return useQuery({
-    queryKey: customerKeys.list({ search, status, municipio, uf, activityFrom, activityTo, page }),
+    queryKey: customerKeys.list({ search, status, municipio, uf, activityFrom, activityTo, page, ...(limit === 25 ? {} : { limit }) }),
     queryFn: async (): Promise<CustomerPage> => {
-      const { data, error } = await supabase.rpc('list_internal_customers', {
-        p_search: search || undefined,
-        p_status: status || undefined,
-        p_municipio: municipio || undefined,
-        p_state_code: uf || undefined,
-        p_activity_from: activityFrom || undefined,
-        p_activity_to: activityTo || undefined,
-        p_limit: limit,
-        p_offset: page * limit,
-      });
-      if (error) throw error;
-      return parseCustomerPage(data);
+      const fetchPage = async (p_limit: number, p_offset: number) => {
+        const { data, error } = await supabase.rpc('list_internal_customers', {
+          p_search: search || undefined,
+          p_status: status || undefined,
+          p_municipio: municipio || undefined,
+          p_state_code: uf || undefined,
+          p_activity_from: activityFrom || undefined,
+          p_activity_to: activityTo || undefined,
+          p_limit,
+          p_offset,
+        });
+        if (error) throw error;
+        return parseCustomerPage(data);
+      };
+      if (limit !== ALL_CUSTOMERS) return fetchPage(limit, page * limit);
+      // A API entrega até 100 por vez: percorre tudo para os seletores.
+      const first = await fetchPage(100, 0);
+      const items = [...first.items];
+      while (items.length < first.total) {
+        const next = await fetchPage(100, items.length);
+        if (next.items.length === 0) break;
+        items.push(...next.items);
+      }
+      return { ...first, items };
     },
     placeholderData: keepPreviousData,
   });

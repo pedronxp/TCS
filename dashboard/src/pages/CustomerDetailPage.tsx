@@ -24,6 +24,7 @@ import {
   UnlockKeyhole,
   UserPlus,
 } from 'lucide-react';
+import { fromDateInput, toDateInput, todayInput } from '@/lib/dateInput';
 import { OrganizationFormDialog } from '@/components/customers/OrganizationFormDialog';
 import { IndividualEditDialog } from '@/components/customers/IndividualEditDialog';
 import { BrazilMunicipalityPicker, BrazilStateSelect } from '@/components/BrazilMunicipalityPicker';
@@ -815,7 +816,6 @@ function EditSubscriptionDialogForm({
 }) {
   const audience = customerKind === 'organization' ? 'organization' : 'individual';
 
-  const toDateInput = (iso: string | null | undefined) => iso ? iso.slice(0, 10) : '';
 
   const [planId, setPlanId] = useState(subscription.plan_id);
   const [status, setStatus] = useState(subscription.status);
@@ -1020,11 +1020,11 @@ function EditSubscriptionDialogForm({
             payload: {
               plan_id: planId,
               status,
-              starts_at: startsAt ? new Date(startsAt).toISOString() : '',
-              trial_ends_at: trialEndsAt ? new Date(trialEndsAt).toISOString() : '',
-              current_period_start: periodStart ? new Date(periodStart).toISOString() : '',
-              current_period_end: periodEnd ? new Date(periodEnd).toISOString() : '',
-              grace_ends_at: graceEndsAt ? new Date(graceEndsAt).toISOString() : '',
+              starts_at: fromDateInput(startsAt),
+              trial_ends_at: fromDateInput(trialEndsAt),
+              current_period_start: fromDateInput(periodStart),
+              current_period_end: fromDateInput(periodEnd),
+              grace_ends_at: fromDateInput(graceEndsAt),
               overrides,
             },
             reason,
@@ -1052,7 +1052,7 @@ function AssignPlanDialog({
   onSaved: () => void;
 }) {
   const audience = customerKind === 'organization' ? 'organization' : 'individual';
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayInput();
 
   const [planId, setPlanId] = useState('');
   const [status, setStatus] = useState('trial');
@@ -1205,9 +1205,9 @@ function AssignPlanDialog({
             payload: {
               plan_id: planId,
               status,
-              starts_at: startsAt ? new Date(startsAt).toISOString() : '',
-              trial_ends_at: trialEndsAt ? new Date(trialEndsAt).toISOString() : '',
-              current_period_start: periodStart ? new Date(periodStart).toISOString() : '',
+              starts_at: fromDateInput(startsAt),
+              trial_ends_at: fromDateInput(trialEndsAt),
+              current_period_start: fromDateInput(periodStart),
               current_period_end: '',
               grace_ends_at: '',
               overrides: {},
@@ -1224,7 +1224,7 @@ function AssignPlanDialog({
 }
 
 function Usage({ detail }: { detail: CustomerDetail }) {
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayInput();
   const fallbackCounters: CustomerUsage[] = detail.usage.length ? [] : [
     { resource_code: 'users', consumed: detail.users.length, hard_limit: null, warning_percent: null, period_start: today, period_end: today },
     { resource_code: 'sessions', consumed: detail.sessions.length, hard_limit: null, warning_percent: null, period_start: today, period_end: today },
@@ -1397,7 +1397,7 @@ function LinkExistingAgentDialog({ open, organizationId, onOpenChange, onLinked 
     queryKey: ['unlinked-agents-for-internal-link'],
     enabled: open,
     queryFn: async () => {
-      const rpc = supabase.rpc as unknown as (name: string, args: Record<string, unknown>) => Promise<{ data: unknown; error: { message: string } | null }>;
+      const rpc = supabase.rpc.bind(supabase) as unknown as (name: string, args: Record<string, unknown>) => Promise<{ data: unknown; error: { message: string } | null }>;
       const { data, error } = await rpc('list_unlinked_agents_for_internal_link', { p_limit: 200 });
       if (error) throw error;
       return Array.isArray(data)
@@ -1419,7 +1419,7 @@ function LinkExistingAgentDialog({ open, organizationId, onOpenChange, onLinked 
     const timer = window.setTimeout(() => {
       setCheckingHistory(true);
       setMessage(null);
-      const rpc = supabase.rpc as unknown as (name: string, args: Record<string, unknown>) => Promise<{ data: unknown; error: { message: string } | null }>;
+      const rpc = supabase.rpc.bind(supabase) as unknown as (name: string, args: Record<string, unknown>) => Promise<{ data: unknown; error: { message: string } | null }>;
       let expired = false;
       const timeout = new Promise<never>((_, reject) => {
         window.setTimeout(() => { expired = true; reject(new Error('inspection_history_preview_timeout')); }, 10_000);
@@ -1449,7 +1449,7 @@ function LinkExistingAgentDialog({ open, organizationId, onOpenChange, onLinked 
     }
     setSaving(true);
     setMessage(null);
-    const rpc = supabase.rpc as unknown as (name: string, args: Record<string, unknown>) => Promise<{ data: unknown; error: { message: string } | null }>;
+    const rpc = supabase.rpc.bind(supabase) as unknown as (name: string, args: Record<string, unknown>) => Promise<{ data: unknown; error: { message: string } | null }>;
     let result: { data: unknown; error: { message: string } | null };
     try {
       result = await Promise.race([
@@ -1575,7 +1575,7 @@ function MemberAccessSheet({ customerId, user, onOpenChange }: {
       if (error) throw error;
       return data;
     },
-    invalidate: [['internal-customer-detail', customerId]],
+    invalidate: [['internal-customers'], ['customer-operations', customerId]],
   });
   if (!user) return null;
   const passwordValid = password.length >= 12 && /[A-Z]/.test(password) && /[a-z]/.test(password) && /\d/.test(password);
@@ -2315,7 +2315,10 @@ function initials(value: string | null) {
 }
 
 function formatDate(value: string | null | undefined) {
-  return value ? new Date(value).toLocaleString('pt-BR') : '—';
+  if (!value) return '—';
+  // Data sem horário (meia-noite UTC) não pode voltar um dia no fuso do Brasil.
+  if (/T00:00:00(?:\.0+)?(?:Z|\+00:00)$/.test(value)) return new Date(value).toLocaleDateString('pt-BR', { timeZone: 'UTC' });
+  return new Date(value).toLocaleString('pt-BR');
 }
 
 function minimumLocalDateTime() {

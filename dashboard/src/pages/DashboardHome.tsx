@@ -27,6 +27,7 @@ import { Button } from '@/components/ui/Button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { useAuth } from '@/contexts/AuthContext';
+import { useBillingActive } from '@/hooks/useBillingActive';
 import { jsonArray, jsonNumber, jsonObject, jsonString } from '@/lib/json';
 import { supabase } from '@/lib/supabase';
 import { cn } from '@/lib/utils';
@@ -131,6 +132,7 @@ async function fetchDashboard(): Promise<DashboardData> {
 
 export function DashboardHome() {
   const { profile, can } = useAuth();
+  const billingActive = useBillingActive();
   const query = useQuery({
     queryKey: ['internal-dashboard', profile?.userId, profile?.role],
     queryFn: fetchDashboard,
@@ -143,8 +145,10 @@ export function DashboardHome() {
 
   const data = query.data;
   const technical = data?.kind === 'technical';
-  const metrics = data?.metrics ?? [];
-  const attention = data?.attention ?? [];
+  // Cobrança desligada: sem avisos de vencimento/renovação no painel.
+  const isBillingSignal = (key: string) => key === 'past_due' || key === 'renewals' || key === 'renewal';
+  const metrics = (data?.metrics ?? []).filter((metric) => billingActive || !isBillingSignal(metric.key));
+  const attention = (data?.attention ?? []).filter((item) => billingActive || !isBillingSignal(item.type));
   const actions = (technical ? technicalActions : executiveActions).filter((action) => can(action.permission));
   const firstName = profile.displayName.split(/\s+/).filter(Boolean)[0] || 'equipe';
   const greeting = timeGreeting();
@@ -180,7 +184,7 @@ export function DashboardHome() {
 
       <BotServiceStatus workspace="internal" hideWhenHealthy />
 
-      {!technical && <ExecutiveBrief metrics={metrics} attention={attention} can={can} />}
+      {!technical && <ExecutiveBrief metrics={metrics} attention={attention} can={can} billingActive={billingActive} />}
 
       {metrics.length > 0 ? (
         <MetricGrid metrics={metrics} technical={technical} />
@@ -279,7 +283,7 @@ function metricHint(metric: DashboardMetric, technical: boolean) {
   }
 }
 
-function ExecutiveBrief({ metrics, attention, can }: { metrics: DashboardMetric[]; attention: DashboardAttention[]; can: CanAccess }) {
+function ExecutiveBrief({ metrics, attention, can, billingActive }: { metrics: DashboardMetric[]; attention: DashboardAttention[]; can: CanAccess; billingActive: boolean }) {
   const pastDue = metricValue(metrics, 'past_due');
   const sla = metricValue(metrics, 'sla');
   const renewals = metricValue(metrics, 'renewals');
@@ -310,7 +314,7 @@ function ExecutiveBrief({ metrics, attention, can }: { metrics: DashboardMetric[
               <p className="mt-2 text-sm leading-6 text-muted-foreground">
                 {hasCritical
                   ? `${pastDue} assinatura(s) em risco e ${sla} SLA(s) violado(s) foram retornados pelo serviço.`
-                  : `${renewals} renovação(ões), ${support} chamado(s) abertos e ${onboarding} implantação(ões) estão no radar.`}
+                  : `${billingActive ? `${renewals} renovação(ões), ` : ''}${support} chamado(s) abertos e ${onboarding} implantação(ões) estão no radar.`}
               </p>
             </div>
             <span className={cn('grid h-12 w-12 place-items-center rounded-2xl', hasCritical ? 'bg-warning-soft text-warning' : 'bg-success-soft text-success')}>
@@ -324,8 +328,8 @@ function ExecutiveBrief({ metrics, attention, can }: { metrics: DashboardMetric[
         </CardContent>
       </Card>
       <Card className="bg-muted/40 shadow-none">
-        <CardContent className="grid grid-cols-3 gap-2.5 p-4">
-          <BriefStat label="Renovações" value={renewals} icon={CalendarClock} tone="info" to="/app/assinaturas" />
+        <CardContent className={cn('grid gap-2.5 p-4', billingActive ? 'grid-cols-3' : 'grid-cols-2')}>
+          {billingActive && <BriefStat label="Renovações" value={renewals} icon={CalendarClock} tone="info" to="/app/assinaturas" />}
           <BriefStat label="Chamados" value={support} icon={Headphones} tone="warning" to="/app/suporte" />
           <BriefStat label="Implantação" value={onboarding} icon={TrendingUp} tone="success" to="/app/clientes" />
         </CardContent>

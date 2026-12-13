@@ -1,3 +1,4 @@
+import { csvCell } from '@/lib/csv';
 import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Download, FileText, Filter, LockKeyhole, Plus, RefreshCw, Search } from 'lucide-react';
@@ -81,8 +82,7 @@ export function PortalModulePage({ section }: { section: string }) {
       : Object.entries(query.data?.summary ?? {}).map(([key, value]) => ({ indicador: summaryLabel(key), valor: value }));
     if (rows.length === 0) return;
     const columns = Array.from(new Set(rows.flatMap((row) => Object.keys(row))));
-    const quote = (value: unknown) => `"${String(value ?? '').replace(/"/g, '""')}"`;
-    const csv = [columns.map(quote).join(';'), ...rows.map((row) => columns.map((column) => quote(row[column])).join(';'))].join('\n');
+    const csv = [columns.map(csvCell).join(';'), ...rows.map((row) => columns.map((column) => csvCell(row[column])).join(';'))].join('\n');
     const url = URL.createObjectURL(new Blob([`\uFEFF${csv}`], { type: 'text/csv;charset=utf-8' }));
     const anchor = document.createElement('a');
     anchor.href = url;
@@ -109,6 +109,7 @@ export function PortalModulePage({ section }: { section: string }) {
       ) : (
         <>
           {section === 'consumo' && <ConsumptionOverview
+            showRenewal={access?.billingActive === true}
             used={access?.usage.inspections ?? 0}
             limit={access?.limits.inspections ?? null}
             renewal={access?.periodEnd ?? null}
@@ -187,14 +188,14 @@ export function PortalModulePage({ section }: { section: string }) {
   );
 }
 
-function ConsumptionOverview({ used, limit, renewal }: { used: number; limit: number | null; renewal: string | null }) {
+function ConsumptionOverview({ used, limit, renewal, showRenewal }: { used: number; limit: number | null; renewal: string | null; showRenewal: boolean }) {
   const available = limit === null ? 'Sem limite' : Math.max(limit - used, 0).toLocaleString('pt-BR');
   const renewalDate = renewal && !Number.isNaN(Date.parse(renewal)) ? new Date(renewal).toLocaleDateString('pt-BR') : 'Não informado';
   return (
     <section className="grid gap-4 sm:grid-cols-3" aria-label="Consumo disponível">
       <Card><CardContent className="p-5"><p className="text-xs font-medium uppercase tracking-[0.08em] text-muted-foreground">Vistorias usadas</p><p className="mt-3 text-2xl font-bold tabular-nums">{used.toLocaleString('pt-BR')}</p></CardContent></Card>
       <Card><CardContent className="p-5"><p className="text-xs font-medium uppercase tracking-[0.08em] text-muted-foreground">Disponível no ciclo</p><p className="mt-3 text-2xl font-bold tabular-nums">{available}</p></CardContent></Card>
-      <Card><CardContent className="p-5"><p className="text-xs font-medium uppercase tracking-[0.08em] text-muted-foreground">Renovação</p><p className="mt-3 text-2xl font-bold">{renewalDate}</p></CardContent></Card>
+      {showRenewal && <Card><CardContent className="p-5"><p className="text-xs font-medium uppercase tracking-[0.08em] text-muted-foreground">Renovação</p><p className="mt-3 text-2xl font-bold">{renewalDate}</p></CardContent></Card>}
     </section>
   );
 }

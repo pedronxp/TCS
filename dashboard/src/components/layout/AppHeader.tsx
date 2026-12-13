@@ -180,15 +180,6 @@ export function AppHeader({ onOpenMobile, density, onDensityChange, theme, onThe
               <Download />
               Exportar trilha
             </Button>
-          ) : pathname.startsWith('/app/sessoes') && can('session.terminate') ? (
-            <Button
-              type="submit"
-              form="session-revoke-form"
-              className="hidden h-11 px-5 sm:inline-flex"
-            >
-              <LogOut />
-              Revogar sessão
-            </Button>
           ) : pathname.startsWith('/app/assinaturas') && can('commercial.write') ? (
             <Button
               type="submit"

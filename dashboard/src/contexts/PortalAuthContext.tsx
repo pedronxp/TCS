@@ -67,6 +67,9 @@ export function PortalAuthProvider({ children }: { children: ReactNode }) {
   // hidratações concorrentes que podem intercalar setAccess(null)/setAccess(next)
   // e causar flash de "sem acesso".
   const hydrateRevisionRef = useRef(0);
+  // Usuário já carregado: eventos repetidos de auth atualizam em segundo plano,
+  // sem desmontar o portal nem apagar o que está sendo digitado.
+  const loadedUserRef = useRef<string | null>(null);
 
   const recordOnboardingEvent = useCallback(async (event: CustomerOnboardingEvent) => {
     if (!session) return;
@@ -88,12 +91,14 @@ export function PortalAuthProvider({ children }: { children: ReactNode }) {
     const isCurrent = () => revision === hydrateRevisionRef.current;
     setSession(nextSession);
     if (!nextSession) {
+      loadedUserRef.current = null;
       setAccess(null);
       setEntryContext(null);
       setLoading(false);
       return;
     }
-    setLoading(true);
+    const background = loadedUserRef.current === nextSession.user.id;
+    if (!background) setLoading(true);
     try {
       const internalProfile = await fetchAuthenticatedInternalProfile();
       if (!isCurrent()) return;
@@ -102,6 +107,7 @@ export function PortalAuthProvider({ children }: { children: ReactNode }) {
         setAccess(null);
         setEntryContext(internalEntryContext);
         setError(null);
+        loadedUserRef.current = nextSession.user.id;
         return;
       }
       if (nextSession.user.identities?.some((identity) => identity.provider === 'google')) {
@@ -126,9 +132,11 @@ export function PortalAuthProvider({ children }: { children: ReactNode }) {
         });
         if (!isCurrent()) return;
       }
+      loadedUserRef.current = nextSession.user.id;
       setError(null);
     } catch (cause) {
-      if (!isCurrent()) return;
+      // Falha numa atualização de fundo mantém o que já estava carregado.
+      if (!isCurrent() || background) return;
       setAccess(null);
       setEntryContext(null);
       setError(cause instanceof Error ? cause.message : 'Não foi possível carregar seu acesso.');
@@ -149,6 +157,10 @@ export function PortalAuthProvider({ children }: { children: ReactNode }) {
           expiresAt: Date.now() + 20 * 60 * 1000,
         }));
       }
+      if (event === 'TOKEN_REFRESHED') {
+        setSession(nextSession);
+        return;
+      }
       window.setTimeout(() => {
         if (mounted) void hydrate(nextSession);
       }, 0);
@@ -164,7 +176,6 @@ export function PortalAuthProvider({ children }: { children: ReactNode }) {
 
   const refreshAccess = useCallback(async () => {
     if (!session) return;
-    setLoading(true);
     await hydrate(session);
   }, [hydrate, session]);
 
@@ -295,11 +306,13 @@ export function PortalAuthProvider({ children }: { children: ReactNode }) {
   }
 
   async function signOut() {
-    const { error: signOutError } = await supabase.auth.signOut();
+    // Só este navegador: o app do mesmo usuário continua logado.
+    const { error: signOutError } = await supabase.auth.signOut({ scope: 'local' });
     if (signOutError) throw signOutError;
     // Invalida hidratações em voo para que nenhuma delas reaplique acesso
     // depois do logout (mesma proteção do ramo SIGNED_OUT do AuthContext raiz).
     hydrateRevisionRef.current += 1;
+    loadedUserRef.current = null;
     setSession(null);
     setAccess(null);
     setEntryContext(null);

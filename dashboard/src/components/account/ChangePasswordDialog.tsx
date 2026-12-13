@@ -93,6 +93,8 @@ export function ChangePasswordDialog({ open, onOpenChange }: ChangePasswordDialo
 
       toast.success('Sua senha foi alterada com sucesso. Faça login novamente.');
       handleClose(false);
+      // Senha nova derruba também as outras sessões.
+      await supabase.auth.signOut({ scope: 'others' });
       await signOut();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Não foi possível alterar a senha.');

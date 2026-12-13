@@ -10,6 +10,8 @@
 
 @layer base {
   :root, :root[data-theme="light"] {
+    --chart-1: var(--primary);
+    --shadow-preview: 0 18px 48px rgb(0 0 0 / 0.18);
     color-scheme: light;
 
     /* Monocromático minimalista (Light Padrão) */
@@ -244,6 +246,21 @@
     --border: 232 14% 30%;
     --input: 232 14% 30%;
     --ring: 265 89% 78%;
+    --success: 142 71% 45%;
+    --success-soft: 142 40% 20%;
+    --success-foreground: 142 71% 78%;
+    --warning: 38 80% 55%;
+    --warning-soft: 38 55% 18%;
+    --warning-foreground: 38 90% 75%;
+    --destructive: 0 72% 66%;
+    --destructive-soft: 0 45% 20%;
+    --destructive-foreground: 0 0% 8%;
+    --info: 210 70% 68%;
+    --info-soft: 210 45% 18%;
+    --info-foreground: 0 0% 8%;
+    --glass-bg: var(--card) / 0.92;
+    --glass-border: 0 0% 100% / 0.1;
+    --glass-shadow: 0 0% 0% / 0.5;
     --sidebar-background: 232 14% 24% / 0.9;
     --sidebar-foreground: 230 12% 70%;
     --sidebar-primary: 265 89% 78%;
@@ -274,6 +291,21 @@
     --border: 220 16% 34%;
     --input: 220 16% 34%;
     --ring: 193 43% 67%;
+    --success: 142 71% 45%;
+    --success-soft: 142 40% 20%;
+    --success-foreground: 142 71% 78%;
+    --warning: 38 80% 55%;
+    --warning-soft: 38 55% 18%;
+    --warning-foreground: 38 90% 75%;
+    --destructive: 0 72% 66%;
+    --destructive-soft: 0 45% 20%;
+    --destructive-foreground: 0 0% 8%;
+    --info: 210 70% 68%;
+    --info-soft: 210 45% 18%;
+    --info-foreground: 0 0% 8%;
+    --glass-bg: var(--card) / 0.92;
+    --glass-border: 0 0% 100% / 0.1;
+    --glass-shadow: 0 0% 0% / 0.5;
     --sidebar-background: 220 16% 28% / 0.9;
     --sidebar-foreground: 218 15% 65%;
     --sidebar-primary: 193 43% 67%;
@@ -304,6 +336,21 @@
     --border: 0 0% 30%;
     --input: 0 0% 30%;
     --ring: 43 96% 58%;
+    --success: 142 71% 45%;
+    --success-soft: 142 40% 20%;
+    --success-foreground: 142 71% 78%;
+    --warning: 38 80% 55%;
+    --warning-soft: 38 55% 18%;
+    --warning-foreground: 38 90% 75%;
+    --destructive: 0 72% 66%;
+    --destructive-soft: 0 45% 20%;
+    --destructive-foreground: 0 0% 8%;
+    --info: 210 70% 68%;
+    --info-soft: 210 45% 18%;
+    --info-foreground: 0 0% 8%;
+    --glass-bg: var(--card) / 0.92;
+    --glass-border: 0 0% 100% / 0.1;
+    --glass-shadow: 0 0% 0% / 0.5;
     --sidebar-background: 0 0% 22% / 0.9;
     --sidebar-foreground: 44 20% 65%;
     --sidebar-primary: 43 96% 58%;

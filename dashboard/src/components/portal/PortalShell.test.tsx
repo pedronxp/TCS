@@ -25,6 +25,7 @@ function municipalAccess(overrides: Partial<PortalAccessContext> = {}): PortalAc
     role: 'agent',
     membershipStatus: 'active',
     subscriptionStatus: 'active',
+    billingActive: true,
     cancelAtPeriodEnd: false,
     planId: 'plan-1',
     planVersionId: 'version-1',

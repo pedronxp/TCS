@@ -9,7 +9,7 @@ import { CheckoutReturnPage } from './CheckoutReturnPage';
 const mocks = vi.hoisted(() => ({
   rpc: vi.fn(),
   refreshAccess: vi.fn(),
-  access: { accountKind: 'individual' } as { accountKind: 'individual' | 'organization' } | null,
+  access: { accountKind: 'individual', billingActive: true } as { accountKind: 'individual' | 'organization'; billingActive: boolean } | null,
 }));
 
 vi.mock('@/lib/supabase', () => ({ supabase: { rpc: mocks.rpc } }));
@@ -22,7 +22,7 @@ function renderPage(withCheckout = true) {
 }
 
 beforeEach(() => {
-  mocks.access = { accountKind: 'individual' };
+  mocks.access = { accountKind: 'individual', billingActive: true };
   mocks.rpc.mockReset();
   mocks.refreshAccess.mockReset().mockResolvedValue(undefined);
 });

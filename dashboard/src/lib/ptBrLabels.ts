@@ -29,8 +29,4 @@ export function ptBrLabel(value: string | null | undefined, fallback = 'Não inf
   return labels[value.toLowerCase()] ?? value.replace(/_/g, ' ');
 }
 
-export function assuranceLabel(value: string | null | undefined) {
-  if (value === 'aal2') return 'Segurança reforçada';
-  if (value === 'aal1') return 'Segurança padrão';
-  return ptBrLabel(value);
-}
+

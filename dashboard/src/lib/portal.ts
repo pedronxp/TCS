@@ -25,7 +25,7 @@ const accountKinds = new Set<PortalAccountKind>(['individual', 'organization']);
 const roles = new Set<MunicipalRole>(['master', 'admin', 'supervisor', 'agent']);
 const membershipStatuses = new Set<PortalMembershipStatus>(['invited', 'active', 'suspended', 'removed']);
 const subscriptionStatuses = new Set<PortalSubscriptionStatus>([
-  'trial', 'active', 'grace', 'past_due', 'canceled', 'expired', 'none',
+  'trial', 'active', 'grace', 'past_due', 'suspended', 'canceled', 'expired', 'none',
 ]);
 const permissions = new Set<PortalPermission>([
   'dashboard.read', 'inspection.read', 'inspection.create', 'map.read',
@@ -115,6 +115,14 @@ export function parsePortalAccessContext(value: unknown, user?: User | null): Po
   if (membershipStatus && !membershipStatuses.has(membershipStatus as PortalMembershipStatus)) return null;
   if (!subscriptionStatuses.has(subscriptionStatus as PortalSubscriptionStatus)) return null;
 
+  // Cobrança desligada (também quando o servidor ainda não informa o campo):
+  // sem telas de cobrança e nenhum bloqueio causado por assinatura.
+  const billingActive = source.billing_active === true;
+  const causeFromServer = parseRestrictionCause(source.restriction_cause);
+  const liftedByBillingSwitch = !billingActive
+    && (causeFromServer === 'subscription_inactive' || causeFromServer === 'subscription_past_due')
+    && (membershipStatus === null || membershipStatus === 'active');
+
   return {
     accountKind: kind as PortalAccountKind,
     userId,
@@ -135,11 +143,13 @@ export function parsePortalAccessContext(value: unknown, user?: User | null): Po
     periodEnd: string(source.period_end),
     permissions: Array.isArray(source.permissions)
       ? source.permissions.filter((item): item is PortalPermission =>
-        typeof item === 'string' && permissions.has(item as PortalPermission))
+        typeof item === 'string' && permissions.has(item as PortalPermission)
+        && (billingActive || !item.startsWith('billing.')))
       : [],
     invitePermissions: parseInvitePermissions(source.invite_permissions),
-    creationAllowed: boolean(source.creation_allowed),
-    restrictionCause: parseRestrictionCause(source.restriction_cause),
+    creationAllowed: liftedByBillingSwitch || boolean(source.creation_allowed),
+    restrictionCause: liftedByBillingSwitch ? null : causeFromServer,
+    billingActive,
   };
 }
 
@@ -289,6 +299,7 @@ export function portalSubscriptionPresentation(
     active: { label: 'Assinatura ativa', tone: 'success' as const, preservesRead: true, allowsCreate: true },
     grace: { label: 'Em carência', tone: 'warning' as const, preservesRead: true, allowsCreate: true },
     past_due: { label: 'Pagamento pendente', tone: 'warning' as const, preservesRead: true, allowsCreate: false },
+    suspended: { label: 'Suspensa', tone: 'destructive' as const, preservesRead: true, allowsCreate: false },
     canceled: { label: 'Cancelada', tone: 'destructive' as const, preservesRead: true, allowsCreate: false },
     expired: { label: 'Expirada', tone: 'destructive' as const, preservesRead: true, allowsCreate: false },
     none: { label: 'Sem assinatura', tone: 'destructive' as const, preservesRead: false, allowsCreate: false },

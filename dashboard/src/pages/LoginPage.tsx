@@ -26,7 +26,7 @@ interface LoginLocationState {
 }
 
 export function LoginPage() {
-  const { session, signIn, signInWithGoogle, isAuthorized, loading: authLoading, authMessage } = useAuth();
+  const { session, signIn, signInWithGoogle, signOut, isAuthorized, loading: authLoading, authMessage } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
   const [email, setEmail] = useState('');
@@ -47,6 +47,22 @@ export function LoginPage() {
 
   // Cliente autenticado que caiu em /login por engano: encaminhe ao portal
   // em vez de mostrar um beco sem saída com visual divergente.
+  // O callback devolve para cá quem é da equipe sem acesso ao console: mandar
+  // de volta ao callback criaria um loop.
+  if (session && !isAuthorized && new URLSearchParams(location.search).get('status') === 'acesso-restrito') {
+    return (
+      <AuthFrame {...consoleAside} compact>
+        <Card className="w-full shadow-lg shadow-black/5">
+          <CardContent className="space-y-4 p-6">
+            <h1 className="text-[22px] font-semibold">Acesso ao console restrito</h1>
+            <p className="text-sm text-muted-foreground">Sua conta interna não tem permissão para abrir o console. Peça a liberação a um owner da TCS ou entre com outra conta.</p>
+            <Button className="w-full" onClick={() => void signOut()}>Sair desta conta</Button>
+          </CardContent>
+        </Card>
+      </AuthFrame>
+    );
+  }
+
   if (session && !isAuthorized && !submitting) {
     const search = new URLSearchParams({ source: 'console' });
     if (requestedPath) search.set('returnTo', requestedPath);

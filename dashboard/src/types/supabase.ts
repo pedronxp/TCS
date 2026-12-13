@@ -5337,6 +5337,8 @@ export type Database = {
         Returns: string
       }
       billing_daily_engine: { Args: never; Returns: Json }
+      billing_is_active: { Args: never; Returns: boolean }
+      confirm_sensitive_action: { Args: { p_password: string }; Returns: Json }
       bootstrap_individual_customer: {
         Args: { p_idempotency_key: string; p_terms_version: string }
         Returns: Json
