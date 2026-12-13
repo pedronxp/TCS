@@ -303,6 +303,30 @@ SELECT id, "dataVistoria", status, municipio, organization_id IS NOT NULL AS com
 ```
 
 
+**Conferido em 13/12 (leitura):** a alocação real usa `protocol_counters` e `individual_protocol_counters`. Séries ativas:
+`CATAGUASES` (vira `CAT`), `ORG-09F00ECE53A1` (Ubá) e `ORG-A1BEEA6D901F` (Astolfo Dutra), que recebem código sugerido.
+As 5 sem protocolo são de Cataguases, concluídas em 19/08/2026 e sem organização: `72f9a023-cda8-4f25-88af-8d609a021226`,
+`53eb9641-a886-4c42-9058-b24b60562ad7`, `9b9112b7-9c97-4953-a6c9-170b107b861e`, `0d10ce05-86c1-4fa9-b1a6-ba19d0bb354d`,
+`79f9e5ef-92a7-41d1-8d8d-cb1666c23d82`. Nenhum protocolo foi gerado.
+
+## Redefinição de senha pelo console — `20261213150000_internal_reset_password_scope.sql`
+
+**Ordem: depois da `110000`** (a migration para com erro se ela não estiver aplicada: antes disso `has_aal2()` é MFA, que ninguém
+tem). Publicar o console na mesma janela: a assinatura ganhou `p_reason` e a tela antiga deixa de funcionar.
+
+**Faz:** só owner e developer; conta de owner nunca; developer não redefine a equipe TCS; exige senha confirmada e justificativa;
+audita como `account.password_reset`. Hoje no banco o suporte redefine qualquer conta, inclusive a do owner.
+
+```sql
+SELECT p.oid::regprocedure, has_function_privilege('anon', p.oid, 'EXECUTE') FROM pg_proc p
+ WHERE p.proname = 'internal_reset_password';  -- uma linha, (uuid,text,text), false
+```
+
+## Modelos de termos no console e no servidor
+
+Publicar o console e a Edge Function `generate-inspection-laudo` (leva `_shared/documentTerms.ts`). Funcionam antes ou depois da
+`20261213130000`: sem a função no banco, modelos ligados e CPF desligado.
+
 ## 5. Registro de aplicação — 13/12/2026 (orquestrador)
 
 Aplicadas em produção via `apply_migration`, uma por vez, com as consultas de conferência antes e depois (todas com o resultado esperado).

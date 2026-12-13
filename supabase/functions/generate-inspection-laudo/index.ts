@@ -18,6 +18,7 @@ import {
 } from '../_shared/pdfDesignSystem.ts';
 import { DEFESA_CIVIL_LOGO_BASE64 } from '../_shared/defesaCivilLogo.ts';
 import { formatGeoForDocument, readExifGeo } from '../_shared/exifGps.ts';
+import { isMissingFunction, isModelDisabled, stripCpf } from '../_shared/documentTerms.ts';
 import { canonicalInspectionSnapshot, inspectionPhotoSources, resolveInspectionIssuance } from '../_shared/inspectionIssuance.ts';
 
 const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
@@ -683,6 +684,10 @@ async function issuePreservedDocument(caller: typeof admin, actorId: string, bod
     const { data: signed } = await admin.storage.from('document-evidence').createSignedUrl(existing.storage_path, 60);
     return signed?.signedUrl ? json({ ok: true, reused: true, document_id: existing.id, document_version: existing.document_version, issuance_status: existing.issuance_status, signed_url: signed.signedUrl }) : json({ ok: false, error: 'document_signing_failed' }, 502);
   }
+  // Modelo desligado não gera documento novo; os já preservados saem acima.
+  const { data: terms, error: termsError } = await caller.rpc('get_document_term_settings');
+  if (termsError && !isMissingFunction(termsError)) return json({ ok: false, error: 'document_terms_unavailable' }, 503);
+  if (isModelDisabled(terms, 'inspection_report')) return json({ ok: false, error: 'document_model_disabled' }, 409);
   const { data: allowed, error: limitError } = await caller.rpc('enforce_my_operational_rate_limit', { p_action: 'gerar_pdf' });
   if (limitError) return json({ ok:false,error:'rate_limit_unavailable' },503);
   if (allowed !== true) return json({ ok:false,error:'generation_rate_limit' },429);
@@ -694,11 +699,11 @@ async function issuePreservedDocument(caller: typeof admin, actorId: string, bod
       signature: body.technical_signature_strokes, waiverReason: typeof body.media_waiver_reason === 'string' ? body.media_waiver_reason : null });
   } catch (e) { return json({ ok: false, error: e instanceof Error ? e.message : 'invalid_issuance' }, 422); }
   const notes = typeof body.notes === 'string' ? body.notes.trim().slice(0, 20000) : '';
-  const payload = { ...inspection, documentStatus: issuance, mediaRevision: media.revision, mediaCompleteness: { expected_count: media.expected_count, available_count: media.available_count, pending_count: media.pending_count },
+  const payload = stripCpf({ ...inspection, documentStatus: issuance, mediaRevision: media.revision, mediaCompleteness: { expected_count: media.expected_count, available_count: media.available_count, pending_count: media.pending_count },
     baseLegal: typeof body.base_legal === 'string' ? body.base_legal.trim().slice(0,20000) : undefined, cargo: typeof body.technical_role === 'string' ? body.technical_role.trim().slice(0,200) : undefined,
     observacoesTecnicas: notes, responsavelNome: typeof body.requester_name === 'string' ? body.requester_name.trim().slice(0, 200) : inspection.responsavelNome,
     agentSignatureStrokes: issuance === 'final' ? body.technical_signature_strokes : null,
-    mediaWaiverReason: typeof body.media_waiver_reason === 'string' ? body.media_waiver_reason.trim().slice(0, 1000) : undefined };
+    mediaWaiverReason: typeof body.media_waiver_reason === 'string' ? body.media_waiver_reason.trim().slice(0, 1000) : undefined });
   const snapshot = { schemaVersion: 1, documentType: 'report', templateVersion: `web-${PDF_DESIGN_VERSION}`, vistoriaId: body.inspection_id, trainingMode: false, payload };
   const snapshotJson = canonicalInspectionSnapshot(snapshot);
   const sha256 = async (bytes: Uint8Array) => {
