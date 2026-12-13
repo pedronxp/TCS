@@ -10,7 +10,7 @@ import { supabase } from '../../utils/supabase';
 import { useBottomTabPadding } from '../../utils/useBottomTabPadding';
 import { PortalStateCard, PortalStatusBadge } from '../../components/portal';
 import SecaoFaturas from '../../components/billing/SecaoFaturas';
-import { AppHeader, Button, FormField, SectionHeader, StateBanner } from '../../components/ui';
+import { AppHeader, Card, IconTile, InsetGroup, InsetRow, Button, FormField, SectionHeader, StateBanner } from '../../components/ui';
 
 const RESOURCE_LABELS: Record<string, string> = {
   users: 'Agentes',
@@ -129,7 +129,7 @@ export default function AssinaturaScreen() {
             />
           ) : null}
 
-          <View style={[styles.hero, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+          <Card>
             <View style={styles.heroTop}>
               <View style={[styles.planIcon, { backgroundColor: theme.secondary }]}>
                 <Feather name="package" size={24} color={theme.primary} />
@@ -155,7 +155,7 @@ export default function AssinaturaScreen() {
                 <CommercialMetric label={needsConfirmation ? 'Fim do último ciclo' : 'Renovação'} value={formatRenewal(context.subscription?.period_end)} theme={theme} />
               </View>
             ) : null}
-          </View>
+          </Card>
           {needsConfirmation && <StateBanner variant="warning" title="Renovação pendente de confirmação" description="O último ciclo terminou. Atualize a assinatura para consultar o status registrado no servidor." />}
 
           {billingActive ? <SecaoFaturas /> : null}
@@ -169,7 +169,7 @@ export default function AssinaturaScreen() {
                 const percent = usagePercent(item) ?? 0;
                 const tone = percent >= 100 ? theme.error : percent >= item.warning_percent ? theme.warning : theme.primary;
                 return (
-                  <View key={item.resource} style={[styles.usageCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+                  <Card key={item.resource} style={styles.usageCard}>
                     <View style={styles.usageHeader}>
                       <Text style={[styles.usageLabel, { color: theme.text }]}>{RESOURCE_LABELS[item.resource] || item.resource}</Text>
                       <Text style={[styles.usageValue, { color: theme.text }]}>{item.consumed} / {item.limit ?? '∞'}</Text>
@@ -180,7 +180,7 @@ export default function AssinaturaScreen() {
                         <View style={[styles.fill, { width: `${percent}%`, backgroundColor: tone }]} />
                       </View>
                     ) : null}
-                  </View>
+                  </Card>
                 );
               })}
             </View>
@@ -190,29 +190,21 @@ export default function AssinaturaScreen() {
           {features.length === 0 ? (
             <StateBanner title="Modo de compatibilidade" description="Os recursos disponíveis permanecem liberados durante a migração." />
           ) : (
-            <View style={[styles.featureCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
-              {features.map(([code], index) => (
-                <View key={code}>
-                  <View style={styles.feature}>
-                    <View style={[styles.featureIcon, { backgroundColor: theme.successLight }]}>
-                      <Feather name="check" color={theme.success} size={17} />
-                    </View>
-                    <View style={styles.featureCopy}>
-                      <Text style={[styles.featureText, { color: theme.text }]}>{FEATURE_LABELS[code]}</Text>
-                      <Text style={[styles.featureDescription, { color: theme.textSecondary }]}>{FEATURE_DESCRIPTIONS[code] || 'Recurso liberado para este plano.'}</Text>
-                    </View>
-                  </View>
-                  {index < features.length - 1 ? <View style={[styles.divider, { backgroundColor: theme.divider }]} /> : null}
-                </View>
+            <InsetGroup separatorInset={58} style={styles.group}>
+              {features.map(([code]) => (
+                <InsetRow
+                  key={code}
+                  title={FEATURE_LABELS[code]}
+                  subtitle={FEATURE_DESCRIPTIONS[code] || 'Recurso liberado para este plano.'}
+                  leading={<IconTile icon="check" color="green" />}
+                />
               ))}
-            </View>
+            </InsetGroup>
           )}
 
           {!context?.organization ? (
-            <View style={[styles.inviteCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
-              <View style={[styles.inviteIcon, { backgroundColor: theme.secondary }]}>
-                <Feather name="link" size={20} color={theme.primary} />
-              </View>
+            <Card>
+              <IconTile icon="link" size={44} style={styles.inviteIcon} />
               <SectionHeader title="Entrar em uma prefeitura" subtitle="O convite vincula sua conta a uma organização e só pode ser usado uma vez." />
               <FormField
                 label="Código do convite"
@@ -223,7 +215,7 @@ export default function AssinaturaScreen() {
                 helperText="Use o código completo enviado pelo administrador."
               />
               <Button label="Aceitar convite" onPress={() => void acceptInvite()} fullWidth style={styles.buttonSpacing} />
-            </View>
+            </Card>
           ) : null}
 
           <View style={styles.actions}>
@@ -266,10 +258,12 @@ function CommercialMetric({ label, value, theme }: { label: string; value: strin
 }
 
 const styles = StyleSheet.create({
+  usageCard: { flexGrow: 1, flexBasis: '46%', minWidth: 144 },
+  group: { marginHorizontal: 0 },
+  inviteIcon: { marginBottom: 12 },
   container: { flex: 1 },
   content: { padding: 20, gap: 20 },
   loading: { padding: 20 },
-  hero: { padding: 20, borderRadius: 20, borderWidth: 1 },
   heroTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 18 },
   planIcon: { width: 48, height: 48, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
   eyebrow: { fontSize: 10, letterSpacing: 1.4, fontWeight: '800' },
@@ -280,22 +274,12 @@ const styles = StyleSheet.create({
   commercialLabel: { fontSize: 9, fontWeight: '800', letterSpacing: 0.7, textTransform: 'uppercase' },
   commercialValue: { fontSize: 14, fontWeight: '800', marginTop: 4 },
   usageGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-  usageCard: { flexGrow: 1, flexBasis: '46%', minWidth: 144, padding: 14, borderRadius: 16, borderWidth: 1 },
   usageHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   usageLabel: { flex: 1, fontSize: 13, fontWeight: '700' },
   usageValue: { fontSize: 13, fontWeight: '800' },
   usageDetail: { fontSize: 11, marginTop: 6 },
   track: { height: 7, borderRadius: 99, marginTop: 12, overflow: 'hidden' },
   fill: { height: 7, borderRadius: 99 },
-  featureCard: { borderWidth: 1, borderRadius: 18, paddingHorizontal: 16 },
-  feature: { flexDirection: 'row', gap: 12, alignItems: 'center', paddingVertical: 12 },
-  featureIcon: { width: 32, height: 32, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
-  featureCopy: { flex: 1, gap: 3 },
-  featureText: { fontSize: 13, fontWeight: '600' },
-  featureDescription: { fontSize: 11, lineHeight: 15 },
-  divider: { height: 1 },
-  inviteCard: { borderWidth: 1, borderRadius: 18, padding: 18 },
-  inviteIcon: { width: 42, height: 42, borderRadius: 13, alignItems: 'center', justifyContent: 'center', marginBottom: 12 },
   buttonSpacing: { marginTop: 16 },
   actions: { gap: 10 },
 });

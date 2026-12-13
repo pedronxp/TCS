@@ -1,8 +1,7 @@
 import React, { useCallback, useState } from 'react';
 import {
   View, Text, StyleSheet, TouchableOpacity, ScrollView,
-  ActivityIndicator, RefreshControl, Modal, TextInput,
-  Alert, KeyboardAvoidingView, Platform, FlatList
+  ActivityIndicator, RefreshControl, Modal, Alert, KeyboardAvoidingView, Platform, FlatList
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { router, useFocusEffect } from 'expo-router';
@@ -23,7 +22,7 @@ import {
 } from '../../../utils/database';
 import { generateUUID } from '../../../utils/uuid';
 import { AgendamentoLocal } from '../../../types/agendamento';
-import { AppHeader, Badge, Button, EmptyState, FormField, LoadingState, MetricCard, SectionHeader } from '../../../components/ui';
+import { AppHeader, Card, InsetGroup, InsetRow, Badge, Button, EmptyState, FormField, LoadingState, MetricCard, SectionHeader } from '../../../components/ui';
 import { Spacing } from '../../../constants/Spacing';
 
 interface AgentUser {
@@ -397,26 +396,23 @@ export default function AgendamentosScreen() {
           agendamentos.map(a => {
             const statusVariant = a.status === 'concluido' ? 'success' : a.status === 'cancelado' ? 'error' : a.status === 'pendente' ? 'warning' : 'neutral';
             return (
-              <TouchableOpacity
+              <Card
                 key={a.id}
-                style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border }]}
+                style={styles.card}
+                accessibilityLabel={`Abrir agendamento ${a.titulo}`}
                 onPress={() => router.push(`/(panel)/agendamentos/${a.id}`)}
-                activeOpacity={0.8}
               >
                 <View style={styles.cardTop}>
                   <Text style={[styles.cardTitulo, { color: theme.text }]} numberOfLines={2}>
                     {a.titulo}
                   </Text>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                    {a.origem === 'web' && (
-                      <View style={[styles.originBadge, { backgroundColor: `${theme.primary}18` }]}>
-                        <Feather name="globe" size={11} color={theme.primary} />
-                        <Text style={[styles.originText, { color: theme.primary }]}>FEITO NA WEB</Text>
-                      </View>
-                    )}
+                    {a.origem === 'web' && <Badge label="Feito na web" variant="info" size="sm" />}
                     <Badge label={a.status === 'concluido' ? 'Concluída' : a.status === 'cancelado' ? 'Cancelada' : a.status === 'pendente' ? 'Pendente' : a.status} variant={statusVariant} size="sm" />
                     {canCreate && (
                       <TouchableOpacity
+                        accessibilityRole="button"
+                        accessibilityLabel={`Excluir agendamento ${a.titulo}`}
                         onPress={() => handleDelete(a)}
                         hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                       >
@@ -454,7 +450,7 @@ export default function AgendamentosScreen() {
                     </Text>
                   </View>
                 )}
-              </TouchableOpacity>
+              </Card>
             );
           })
         )}
@@ -497,74 +493,61 @@ export default function AgendamentosScreen() {
               />
 
               {/* Data e hora */}
-              <Text style={[styles.fieldLabel, { color: theme.textSecondary }]}>Data e hora *</Text>
               <View style={styles.dataHoraRow}>
-                <TextInput
-                  style={[styles.input, styles.dataInput, { backgroundColor: theme.background, borderColor: dataErro ? theme.error : theme.border, color: theme.text }]}
+                <FormField
+                  label="Data"
+                  required
+                  containerStyle={styles.dataInput}
                   placeholder="DD/MM/AAAA"
-                  placeholderTextColor={theme.textSecondary}
                   value={dataInput}
                   onChangeText={handleDataChange}
                   keyboardType="numeric"
                   maxLength={10}
+                  error={dataErro ?? undefined}
                 />
-                <TextInput
-                  style={[styles.input, styles.horaInput, { backgroundColor: theme.background, borderColor: dataErro ? theme.error : theme.border, color: theme.text }]}
+                <FormField
+                  label="Hora"
+                  required
+                  containerStyle={styles.horaInput}
                   placeholder="HH:MM"
-                  placeholderTextColor={theme.textSecondary}
                   value={horaInput}
                   onChangeText={handleHoraChange}
                   keyboardType="numeric"
                   maxLength={5}
                 />
               </View>
-              {dataErro ? (
-                <Text style={[styles.fieldError, { color: theme.error }]}>{dataErro}</Text>
-              ) : null}
 
               {/* Agente atribuído */}
-              <Text style={[styles.fieldLabel, { color: theme.textSecondary }]}>Agente atribuído</Text>
-              <TouchableOpacity
-                style={[styles.input, styles.pickerBtn, { backgroundColor: theme.background, borderColor: theme.border }]}
-                onPress={() => setShowAgentePicker(!showAgentePicker)}
-              >
-                <Text style={{ color: agenteSelecionado ? theme.text : theme.textSecondary }}>
-                  {agenteSelecionado ? agenteSelecionado.name : 'Selecionar agente (opcional)'}
-                </Text>
-                <Feather name={showAgentePicker ? 'chevron-up' : 'chevron-down'} size={16} color={theme.textSecondary} />
-              </TouchableOpacity>
-
-              {showAgentePicker && (
-                <View style={[styles.pickerList, { backgroundColor: theme.background, borderColor: theme.border }]}>
-                  {agentesLoading ? (
-                    <ActivityIndicator size="small" color={theme.primary} style={{ padding: 12 }} />
-                  ) : (
-                    <>
-                      <TouchableOpacity
-                        style={[styles.pickerItem, { borderBottomColor: theme.border }]}
-                        onPress={() => { setAgenteSelecionado(null); setAgenteUid(''); setShowAgentePicker(false); }}
-                      >
-                        <Text style={{ color: theme.textSecondary }}>Sem atribuição</Text>
-                      </TouchableOpacity>
-                      {agentes.map(ag => (
-                        <TouchableOpacity
-                          key={ag.uid}
-                          style={[styles.pickerItem, { borderBottomColor: theme.border }]}
-                          onPress={() => { setAgenteSelecionado(ag); setAgenteUid(ag.uid); setShowAgentePicker(false); }}
-                        >
-                          <Text style={{ color: theme.text }}>{ag.name}</Text>
-                          {ag.municipio ? (
-                            <Text style={{ color: theme.textSecondary, fontSize: 11, marginTop: 2 }}>{ag.municipio}</Text>
-                          ) : null}
-                        </TouchableOpacity>
-                      ))}
-                      {agentes.length === 0 && !agentesLoading && (
-                        <Text style={{ color: theme.textSecondary, padding: 12 }}>Nenhum agente disponível.</Text>
-                      )}
-                    </>
-                  )}
-                </View>
-              )}
+              <InsetGroup header="Agente atribuído" style={styles.group}>
+                <InsetRow
+                  title={agenteSelecionado ? agenteSelecionado.name : 'Selecionar agente (opcional)'}
+                  trailing={<Feather name={showAgentePicker ? 'chevron-up' : 'chevron-down'} size={18} color={theme.textSecondary} />}
+                  chevron={false}
+                  onPress={() => setShowAgentePicker(!showAgentePicker)}
+                />
+                {showAgentePicker && agentesLoading ? (
+                  <ActivityIndicator size="small" color={theme.primary} style={{ padding: 12 }} />
+                ) : null}
+                {showAgentePicker && !agentesLoading ? (
+                  <InsetRow
+                    title="Sem atribuição"
+                    chevron={false}
+                    onPress={() => { setAgenteSelecionado(null); setAgenteUid(''); setShowAgentePicker(false); }}
+                  />
+                ) : null}
+                {showAgentePicker && !agentesLoading ? agentes.map(ag => (
+                  <InsetRow
+                    key={ag.uid}
+                    title={ag.name}
+                    subtitle={ag.municipio || undefined}
+                    chevron={false}
+                    onPress={() => { setAgenteSelecionado(ag); setAgenteUid(ag.uid); setShowAgentePicker(false); }}
+                  />
+                )) : null}
+                {showAgentePicker && !agentesLoading && agentes.length === 0 ? (
+                  <InsetRow title="Nenhum agente disponível." />
+                ) : null}
+              </InsetGroup>
 
               <FormField
                 label="Observações"
@@ -590,44 +573,19 @@ export default function AgendamentosScreen() {
 }
 
 const styles = StyleSheet.create({
+  card: { marginBottom: Spacing[3] },
+  group: { marginHorizontal: 0 },
   container: { flex: 1 },
-  header: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-    paddingBottom: 16, paddingHorizontal: 20, borderBottomWidth: 1,
-  },
-  backBtn: { width: 36, height: 36, justifyContent: 'center', alignItems: 'center' },
-  headerTitle: { fontSize: 18, fontWeight: '800' },
   scrollContent: { padding: Spacing[4], paddingBottom: 100 },
   metrics: { flexDirection: 'row', gap: Spacing[3], marginBottom: Spacing[5] },
   metricCard: { flex: 1, minHeight: 112 },
 
-  emptyCard: {
-    borderRadius: 20, borderWidth: 1, padding: 40,
-    alignItems: 'center', marginTop: 40,
-  },
-  emptyTitle: { fontSize: 16, fontWeight: '700', marginBottom: 6 },
-  emptyDesc: { fontSize: 14, textAlign: 'center', lineHeight: 20 },
 
-  card: {
-    borderRadius: 16, borderWidth: 1, padding: 16, marginBottom: 12,
-  },
   cardTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 8, gap: 8 },
   cardTitulo: { fontSize: 15, fontWeight: '700', flex: 1 },
-  statusBadge: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 8 },
-  statusText: { fontSize: 10, fontWeight: '800', letterSpacing: 0.5 },
-  originBadge: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8 },
-  originText: { fontSize: 9, fontWeight: '800', letterSpacing: 0.4 },
   cardMeta: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 4 },
   cardMetaText: { fontSize: 12, fontWeight: '500', flex: 1 },
 
-  fab: {
-    position: 'absolute', bottom: 32, right: 24,
-    width: 56, height: 56, borderRadius: 18,
-    justifyContent: 'center', alignItems: 'center',
-    elevation: 4,
-    shadowColor: '#000', shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.2, shadowRadius: 8,
-  },
 
   // Modal
   modalOverlay: {
@@ -645,27 +603,8 @@ const styles = StyleSheet.create({
   modalTitle: { fontSize: 18, fontWeight: '800' },
   modalContent: { padding: 20, paddingBottom: 40, gap: Spacing[4] },
 
-  fieldLabel: { fontSize: 12, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 6, marginTop: 14 },
-  input: {
-    borderWidth: 1, borderRadius: 12, padding: 14,
-    fontSize: 15, fontWeight: '500',
-  },
-  textArea: { minHeight: 90 },
   dataHoraRow: { flexDirection: 'row', gap: 10 },
   dataInput: { flex: 2 },
   horaInput: { flex: 1 },
-  fieldError: { fontSize: 12, fontWeight: '600', marginTop: 4 },
-  pickerBtn: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  pickerList: {
-    borderWidth: 1, borderRadius: 12, marginTop: 4, overflow: 'hidden',
-  },
-  pickerItem: {
-    padding: 14, borderBottomWidth: 1,
-  },
 
-  saveBtn: {
-    marginTop: 24, borderRadius: 16, padding: 18,
-    alignItems: 'center', justifyContent: 'center',
-  },
-  saveBtnText: { color: '#FFF', fontSize: 16, fontWeight: '800' },
 });

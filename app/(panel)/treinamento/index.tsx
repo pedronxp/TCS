@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { router, useFocusEffect } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -8,7 +8,7 @@ import { useTraining } from '../../../context/TrainingContext';
 import { useAuth } from '../../../context/AuthContext';
 import { getTrainingVistoriasByAgente, VistoriaLocal } from '../../../utils/database';
 import { claimPublicPreviewAttempt, getPublicPreviewAccess, PublicPreviewAccess } from '../../../services/PreviewAccessService';
-import { AppHeader, Card, EmptyState, MetricCard, StateBanner } from '../../../components/ui';
+import { AppHeader, Card, EmptyState, IconTile, InsetGroup, InsetRow, MetricCard, RISK_LABELS, RiskBadge, StateBanner, type RiskCode } from '../../../components/ui';
 import { useBottomTabPadding } from '../../../utils/useBottomTabPadding';
 
 export default function TrainingDashboardScreen() {
@@ -155,7 +155,7 @@ export default function TrainingDashboardScreen() {
             : `Acesso disponível até ${expira}. Os dados permanecem somente neste aparelho.`}
         />
 
-        {session.mode === 'training' && <View style={[styles.statusPanel, { backgroundColor: theme.surface, borderColor: theme.cardBorder }]}>
+        {session.mode === 'training' && <Card>
           <View style={styles.statusHeader}>
             <View style={[styles.statusIcon, { backgroundColor: theme.successLight }]}>
               <Feather name="users" size={18} color={theme.success} />
@@ -172,35 +172,24 @@ export default function TrainingDashboardScreen() {
             <Text style={[styles.metaText, { color: theme.textSecondary }]}>{Math.round(progress)}% da capacidade</Text>
             <Text style={[styles.metaText, { color: theme.success }]}>Dados locais</Text>
           </View>
-        </View>}
+        </Card>}
 
         <View style={styles.statsGrid}>
           <MetricCard value={history.length} label="Vistorias locais" tone="primary" style={styles.metricCard} />
           <MetricCard value={highRiskCount} label="Riscos R3/R4" tone="danger" style={styles.metricCard} />
         </View>
 
-        <TouchableOpacity
-          accessibilityRole="button"
-          accessibilityLabel="Iniciar nova vistoria de treinamento"
-          accessibilityState={{ disabled: startingInspection }}
-          style={[styles.primaryAction, { backgroundColor: theme.primary, opacity: startingInspection ? 0.72 : 1 }]}
-          onPress={iniciarVistoria}
-          disabled={startingInspection}
-          activeOpacity={0.88}
-        >
-          <View style={[styles.primaryIcon, { backgroundColor: `${theme.onPrimary}26` }]}>
-            <Feather name="plus-circle" size={30} color={theme.onPrimary} />
-          </View>
-          <View style={{ flex: 1 }}>
-            <Text style={[styles.primaryTitle, { color: theme.onPrimary }]}>Nova Vistoria</Text>
-            <Text style={[styles.primarySub, { color: `${theme.onPrimary}C7` }]}>
-              {session.mode === 'preview' ? 'Conheça o fluxo completo de demonstração' : 'Fluxo completo com os formulários da turma'}
-            </Text>
-          </View>
-            <Feather name="arrow-right" size={18} color={`${theme.onPrimary}C2`} />
-        </TouchableOpacity>
+        <InsetGroup separatorInset={70} style={styles.group}>
+          <InsetRow
+            title="Nova Vistoria"
+            subtitle={session.mode === 'preview' ? 'Conheça o fluxo completo de demonstração' : 'Fluxo completo com os formulários da turma'}
+            leading={<IconTile icon="plus" size={42} />}
+            chevron
+            disabled={startingInspection}
+            onPress={() => void iniciarVistoria()}
+          />
+        </InsetGroup>
 
-        <Text style={[styles.sectionTitle, { color: theme.textSecondary }]}>Histórico local</Text>
         {history.length === 0 ? (
           <EmptyState
             icon="clipboard"
@@ -208,41 +197,30 @@ export default function TrainingDashboardScreen() {
             description="As vistorias feitas no treinamento aparecerão aqui."
           />
         ) : (
-          history.map(item => {
-            const cor = item.nivel_risco === 'r1' ? theme.success : item.nivel_risco === 'r2' ? theme.warning : theme.error;
-            const endereco = [item.endereco_rua, item.endereco_numero].filter(Boolean).join(', ') || 'Endereço não informado';
-            return (
-              <Card
-                key={item.id}
-                style={{ marginBottom: 12 }}
-                onPress={() => router.push({
-                  pathname: '/(panel)/inspecoes/resultado',
-                  params: {
-                    id: item.id,
-                    nivelRisco: item.nivel_risco,
-                    pontuacao: String(item.pontuacao_total ?? 0),
-                    municipio: item.municipio,
-                    treinamento: '1',
-                  },
-                })}
-              >
-                <View style={styles.historyRow}>
-                  <View style={[styles.riskBadge, { backgroundColor: cor }]}>
-                    <Text style={styles.riskText}>{item.nivel_risco?.toUpperCase()}</Text>
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <Text style={[styles.historyTitle, { color: theme.text }]} numberOfLines={1}>
-                      {endereco}
-                    </Text>
-                    <Text style={[styles.historySub, { color: theme.textSecondary }]}>
-                      {item.pontuacao_total} pts · {new Date(item.data_vistoria).toLocaleDateString('pt-BR')}
-                    </Text>
-                  </View>
-                  <Feather name="chevron-right" size={17} color={theme.textSecondary} />
-                </View>
-              </Card>
-            );
-          })
+          <InsetGroup header="Histórico local" separatorInset={64} style={styles.group}>
+            {history.map(item => {
+              const codigo = /^r[1-4]$/i.test(item.nivel_risco || '') ? String(item.nivel_risco).toUpperCase() as RiskCode : null;
+              const endereco = [item.endereco_rua, item.endereco_numero].filter(Boolean).join(', ') || 'Endereço não informado';
+              return (
+                <InsetRow
+                  key={item.id}
+                  title={endereco}
+                  subtitle={`${codigo ? `${RISK_LABELS[codigo]} · ` : ''}${item.pontuacao_total} pts · ${new Date(item.data_vistoria).toLocaleDateString('pt-BR')}`}
+                  leading={codigo ? <RiskBadge code={codigo} /> : <IconTile icon="clipboard" color="gray" size={36} />}
+                  onPress={() => router.push({
+                    pathname: '/(panel)/inspecoes/resultado',
+                    params: {
+                      id: item.id,
+                      nivelRisco: item.nivel_risco,
+                      pontuacao: String(item.pontuacao_total ?? 0),
+                      municipio: item.municipio,
+                      treinamento: '1',
+                    },
+                  })}
+                />
+              );
+            })}
+          </InsetGroup>
         )}
       </ScrollView>
     </View>
@@ -250,9 +228,9 @@ export default function TrainingDashboardScreen() {
 }
 
 const styles = StyleSheet.create({
+  group: { marginHorizontal: 0 },
   container: { flex: 1 },
   scroll: { padding: 20, gap: 14 },
-  statusPanel: { borderWidth: 1, borderRadius: 18, padding: 16 },
   statusHeader: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 14 },
   statusIcon: {
     width: 42,
@@ -269,14 +247,4 @@ const styles = StyleSheet.create({
   metaText: { fontSize: 11, fontWeight: '800' },
   statsGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   metricCard: { flexGrow: 1, flexBasis: '46%' },
-  primaryAction: { flexDirection: 'row', alignItems: 'center', gap: 14, borderRadius: 18, padding: 18, marginBottom: 10 },
-  primaryIcon: { width: 46, height: 46, borderRadius: 14, backgroundColor: 'rgba(255,255,255,0.15)', alignItems: 'center', justifyContent: 'center' },
-  primaryTitle: { color: '#FFF', fontSize: 18, fontWeight: '900' },
-  primarySub: { color: 'rgba(255,255,255,0.78)', fontSize: 12, marginTop: 3 },
-  sectionTitle: { fontSize: 11, fontWeight: '900', letterSpacing: 1.3, textTransform: 'uppercase', marginBottom: 12 },
-  historyRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  riskBadge: { minWidth: 42, paddingHorizontal: 8, paddingVertical: 5, borderRadius: 8, alignItems: 'center' },
-  riskText: { color: '#FFF', fontSize: 11, fontWeight: '900' },
-  historyTitle: { fontSize: 15, fontWeight: '800' },
-  historySub: { fontSize: 12, fontWeight: '500', marginTop: 3 },
 });

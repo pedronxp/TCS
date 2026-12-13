@@ -24,7 +24,7 @@ import { resolveMobileOrganizationAccess } from '../../../services/MobileAccessS
 import { logger } from '../../../utils/logger';
 import { supabase } from '../../../utils/supabase';
 import { useBottomTabPadding } from '../../../utils/useBottomTabPadding';
-import { AppHeader, Badge, Button, EmptyState, LoadingState, StateBanner } from '../../../components/ui';
+import { Card, LargeTitle, Badge, Button, EmptyState, LoadingState, StateBanner } from '../../../components/ui';
 import { FontSize, FontWeight } from '../../../constants/Typography';
 import { Spacing } from '../../../constants/Spacing';
 
@@ -421,8 +421,8 @@ export default function AvisosScreen() {
 
   const severidadeCor: Record<Severidade, string> = {
     informacao: theme.primary,
-    alerta: '#C77A00',
-    emergencia: '#B91C1C',
+    alerta: theme.warning,
+    emergencia: theme.error,
   };
 
   async function disparar(comunicado: ComunicadoApp) {
@@ -447,7 +447,7 @@ export default function AvisosScreen() {
 
   return (
     <SafeAreaView style={[styles.safeArea, { backgroundColor: theme.background }]} edges={['top']}>
-      <AppHeader
+      <LargeTitle
         title="Avisos"
         subtitle={naoLidos > 0
           ? `${naoLidos} não lido${naoLidos === 1 ? '' : 's'}`
@@ -524,11 +524,9 @@ export default function AvisosScreen() {
           />
         )}
         {!carregando && !erro && comunicados.map((comunicado) => (
-          <TouchableOpacity
+          <Card
             key={comunicado.id}
-            style={[styles.card, { backgroundColor: theme.surface, borderColor: comunicado.lido ? theme.border : theme.primary }]}
-            activeOpacity={0.85}
-            accessibilityRole="button"
+            style={{ ...styles.card, borderColor: comunicado.lido ? theme.border : theme.primary }}
             accessibilityLabel={`Aviso: ${comunicado.titulo}`}
             onPress={() => void abrir(comunicado)}
           >
@@ -551,7 +549,7 @@ export default function AvisosScreen() {
               {formatarData(comunicado.publicado_em ?? comunicado.criado_em)}
               {comunicado.expira_em ? ` · expira em ${formatarData(comunicado.expira_em)}` : ''}
             </Text>
-          </TouchableOpacity>
+          </Card>
         ))}
       </ScrollView>
 
@@ -617,9 +615,9 @@ export default function AvisosScreen() {
 }
 
 const styles = StyleSheet.create({
+  card: { gap: Spacing[2] },
   safeArea: { flex: 1 },
   content: { padding: Spacing[4], gap: Spacing[3] },
-  card: { borderRadius: Spacing[3], borderWidth: 1, padding: Spacing[4], gap: Spacing[2] },
   cardTopo: { flexDirection: 'row', alignItems: 'center', gap: Spacing[3] },
   severidadeIndicador: { width: 10, height: 10, borderRadius: 5 },
   cardTitulos: { flex: 1, gap: 2 },

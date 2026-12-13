@@ -9,7 +9,7 @@ import { supabase } from '../../../utils/supabase';
 import { safeBack } from '../../../utils/navigationUtils';
 import { logger } from '../../../utils/logger';
 import { useBottomTabPadding } from '../../../utils/useBottomTabPadding';
-import { AppHeader, Badge, Button, FormField, LoadingState, ErrorState, StateBanner } from '../../../components/ui';
+import { AppHeader, Badge, Button, Card, FormField, LoadingState, ErrorState, StateBanner } from '../../../components/ui';
 
 const STATUS_LABEL: Record<string, string> = {
   open: 'Aberto',
@@ -190,7 +190,7 @@ export default function SuporteTicketScreen() {
           </View>
         ) : null}
 
-        <View style={[styles.formResposta, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+        <Card style={styles.formResposta}>
           <FormField
             label="Responder"
             value={resposta}
@@ -207,7 +207,7 @@ export default function SuporteTicketScreen() {
             fullWidth
             iconLeft={<Feather name="send" size={16} color="#FFFFFF" />}
           />
-        </View>
+        </Card>
       </ScrollView>}
     </KeyboardAvoidingView>
   );
@@ -226,5 +226,5 @@ const styles = StyleSheet.create({
   bolhaHora: { fontSize: 10, marginTop: 2 },
   avisoFechado: { flexDirection: 'row', gap: 8, alignItems: 'flex-start', borderTopWidth: 1, paddingTop: 12 },
   avisoFechadoTexto: { flex: 1, fontSize: 12, lineHeight: 17 },
-  formResposta: { borderWidth: 1, borderRadius: 16, padding: 14, gap: 10, marginTop: 6 },
+  formResposta: { gap: 10, marginTop: 6 },
 });

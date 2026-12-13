@@ -20,7 +20,7 @@ import { useNotifications } from '../../context/NotificationContext';
 import { useSubscription } from '../../context/SubscriptionContext';
 import { resolveMobileOrganizationAccess } from '../../services/MobileAccessService';
 import { supabase } from '../../utils/supabase';
-import { AppHeader, Badge, OptionSheet, StateBanner } from '../../components/ui';
+import { AppHeader, Card, IconTile, InsetGroup, InsetRow, Badge, OptionSheet, StateBanner } from '../../components/ui';
 import { useBottomTabPadding } from '../../utils/useBottomTabPadding';
 import {
   linkCustomerGoogleIdentity,
@@ -249,7 +249,7 @@ export default function PerfilScreen() {
             description="Solicite ao responsável a vinculação da sua conta pelo painel web para liberar os avisos e recursos municipais."
           />
         ) : null}
-        <View style={[styles.profileCard, { backgroundColor: theme.surface, borderColor: theme.cardBorder }]}>
+        <Card style={styles.profileCard}>
           <View style={[styles.avatar, { backgroundColor: theme.primary }]}>
             <Text style={[styles.avatarText, { color: theme.onPrimary }]}>{initial}</Text>
           </View>
@@ -324,10 +324,9 @@ export default function PerfilScreen() {
               { backgroundColor: authProfile?.isApproved ? theme.success : theme.warning },
             ]}
           />
-        </View>
+        </Card>
 
-        <Text style={[styles.sectionTitle, { color: theme.textSecondary }]}>Acesso e segurança</Text>
-        <View style={[styles.sectionCard, { backgroundColor: theme.surface, borderColor: theme.cardBorder }]}>
+        <InsetGroup header="Acesso e segurança" separatorInset={58} style={styles.group}>
           {editingPhone ? (
             <View style={styles.phoneEditor}>
               <Text style={[styles.editorLabel, { color: theme.text }]}>WhatsApp</Text>
@@ -379,9 +378,6 @@ export default function PerfilScreen() {
               theme={theme}
             />
           )}
-
-          <Divider color={theme.border} />
-
           <SettingsRow
             icon="bell"
             title="Notificações do aplicativo"
@@ -398,9 +394,6 @@ export default function PerfilScreen() {
             success={hasPermission && pushSupported}
             theme={theme}
           />
-
-          <Divider color={theme.border} />
-
           <SettingsRow
             icon="lock"
             title="Senha"
@@ -410,9 +403,6 @@ export default function PerfilScreen() {
             disabled={resetLoading || resetSent}
             theme={theme}
           />
-
-          <Divider color={theme.border} />
-
           <SettingsRow
             icon={googleLinked ? 'check-circle' : 'link-2'}
             iconElement={googleLinked ? undefined : <GoogleMark size={20} />}
@@ -430,7 +420,7 @@ export default function PerfilScreen() {
             success={googleLinked}
             theme={theme}
           />
-        </View>
+        </InsetGroup>
 
         {resetSent ? (
           <StateBanner
@@ -440,12 +430,16 @@ export default function PerfilScreen() {
           />
         ) : null}
 
-        <Text style={[styles.sectionTitle, { color: theme.textSecondary }]}>Preferências</Text>
-        {authProfile?.role === 'owner' ? <TouchableOpacity accessibilityRole="button" onPress={() => router.push('/(panel)/internal/modo')} style={{ padding: 18, borderWidth: 1, borderColor: theme.border, borderRadius: 14, marginBottom: 16 }}>
-          <Text style={{ color: theme.text, fontWeight: '700' }}>Modo do proprietário</Text>
-          <Text style={{ color: theme.textSecondary, marginTop: 6 }}>Escolher entre acompanhar e administrar pelo aplicativo</Text>
-        </TouchableOpacity> : null}
-        <View style={[styles.sectionCard, { backgroundColor: theme.surface, borderColor: theme.cardBorder }]}>
+        <InsetGroup header="Preferências" separatorInset={58} style={styles.group}>
+          {authProfile?.role === 'owner' ? (
+            <SettingsRow
+              icon="sliders"
+              title="Modo do proprietário"
+              description="Escolher entre acompanhar e administrar pelo aplicativo"
+              onPress={() => router.push('/(panel)/internal/modo')}
+              theme={theme}
+            />
+          ) : null}
           <SettingsRow
             icon="sun"
             title="Aparência"
@@ -454,9 +448,6 @@ export default function PerfilScreen() {
             trailingIcon="chevron-down"
             theme={theme}
           />
-
-          <Divider color={theme.border} />
-
           <SettingsRow
             icon="shield"
             title="Privacidade e LGPD"
@@ -465,9 +456,6 @@ export default function PerfilScreen() {
             trailingIcon={lgpdExpanded ? 'chevron-up' : 'chevron-down'}
             theme={theme}
           />
-
-          <Divider color={theme.border} />
-
           <SettingsRow
             icon="help-circle"
             title="Ajuda e suporte"
@@ -475,10 +463,10 @@ export default function PerfilScreen() {
             onPress={() => router.push('/(panel)/suporte')}
             theme={theme}
           />
-        </View>
+        </InsetGroup>
 
         {lgpdExpanded ? (
-          <View style={[styles.privacyCard, { backgroundColor: theme.surface, borderColor: theme.cardBorder }]}>
+          <Card style={styles.privacyCard}>
             <Text style={[styles.privacyTitle, { color: theme.text }]}>Seus dados no TCS</Text>
             <Text style={[styles.privacyText, { color: theme.textSecondary }]}>
               Usamos dados de identificação, contato, localização e evidências somente para autenticação,
@@ -490,19 +478,12 @@ export default function PerfilScreen() {
                 Nenhum dado pessoal é vendido. Você pode solicitar correção ou exclusão pelo suporte.
               </Text>
             </View>
-          </View>
+          </Card>
         ) : null}
 
-        <TouchableOpacity
-          accessibilityRole="button"
-          accessibilityLabel="Encerrar sessão"
-          activeOpacity={0.8}
-          style={[styles.logoutButton, { borderColor: `${theme.error}55` }]}
-          onPress={handleLogout}
-        >
-          <Feather name="log-out" size={18} color={theme.error} />
-          <Text style={[styles.logoutText, { color: theme.error }]}>Encerrar sessão</Text>
-        </TouchableOpacity>
+        <InsetGroup style={styles.group}>
+          <InsetRow title="Encerrar sessão" tone="danger" onPress={handleLogout} />
+        </InsetGroup>
       </ScrollView>
 
       <OptionSheet
@@ -548,54 +529,35 @@ function SettingsRow({
   trailingIcon?: React.ComponentProps<typeof Feather>['name'];
   iconElement?: React.ReactNode;
 }) {
-  const accent = success ? theme.success : theme.primary;
+  const color = success ? 'green' : 'blue';
   return (
-    <TouchableOpacity
-      accessibilityRole="button"
-      accessibilityLabel={`${title}. ${description}`}
-      accessibilityState={{ disabled }}
-      activeOpacity={0.75}
+    <InsetRow
+      title={title}
+      subtitle={description}
+      leading={iconElement
+        ? <View style={[styles.rowIcon, styles.brandIcon]}>{loading ? <ActivityIndicator size="small" color={theme.primary} /> : iconElement}</View>
+        : <IconTile icon={icon} color={color} />}
+      trailing={loading && !iconElement
+        ? <ActivityIndicator size="small" color={theme.primary} />
+        : !success && !loading ? <Feather name={trailingIcon} size={20} color={theme.textTertiary} /> : undefined}
+      chevron={false}
       disabled={disabled}
-      style={[styles.settingsRow, disabled && !success && styles.disabledRow]}
-      onPress={onPress}
-    >
-      <View style={[
-        styles.rowIcon,
-        iconElement
-          ? { backgroundColor: '#FFFFFF', borderColor: '#E5E7EB', borderWidth: 1 }
-          : { backgroundColor: `${accent}14` },
-      ]}>
-        {loading
-          ? <ActivityIndicator size="small" color={accent} />
-          : iconElement ?? <Feather name={icon} size={18} color={accent} />}
-      </View>
-      <View style={styles.rowCopy}>
-        <Text style={[styles.rowTitle, { color: success ? theme.success : theme.text }]}>{title}</Text>
-        <Text style={[styles.rowDescription, { color: theme.textSecondary }]}>{description}</Text>
-      </View>
-      {!loading && !success ? <Feather name={trailingIcon} size={18} color={theme.textSecondary} /> : null}
-    </TouchableOpacity>
+      // Vinculado/ativado não é ação: vira linha informativa, sem o esmaecido de desabilitado.
+      onPress={success ? undefined : onPress}
+    />
   );
 }
 
-function Divider({ color }: { color: string }) {
-  return <View style={[styles.divider, { backgroundColor: color }]} />;
-}
-
 const styles = StyleSheet.create({
+  profileCard: { flexDirection: 'row', alignItems: 'center', marginBottom: 20 },
+  group: { marginHorizontal: 0, marginBottom: 20 },
+  rowIcon: { width: 30, height: 30, borderRadius: 7, alignItems: 'center', justifyContent: 'center' },
+  brandIcon: { backgroundColor: '#FFFFFF', borderColor: '#E5E7EB', borderWidth: 1 },
+  privacyCard: { marginTop: -8, marginBottom: 20 },
   container: { flex: 1 },
   loadingContainer: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   scrollContent: { paddingHorizontal: 20, paddingTop: 16, paddingBottom: 100 },
 
-  profileCard: {
-    minHeight: 112,
-    borderRadius: 22,
-    borderWidth: 1,
-    padding: 16,
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 26,
-  },
   avatar: {
     width: 58,
     height: 58,
@@ -613,41 +575,6 @@ const styles = StyleSheet.create({
   municipality: { flexShrink: 1, fontSize: 11, fontWeight: '600' },
   statusDot: { width: 9, height: 9, borderRadius: 5, marginLeft: 10, alignSelf: 'flex-start' },
 
-  sectionTitle: {
-    fontSize: 11,
-    lineHeight: 15,
-    fontWeight: '800',
-    letterSpacing: 1.1,
-    textTransform: 'uppercase',
-    marginBottom: 9,
-    marginLeft: 2,
-  },
-  sectionCard: {
-    borderRadius: 20,
-    borderWidth: 1,
-    overflow: 'hidden',
-    marginBottom: 24,
-  },
-  settingsRow: {
-    minHeight: 72,
-    paddingHorizontal: 15,
-    paddingVertical: 12,
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  disabledRow: { opacity: 0.55 },
-  rowIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: 13,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: 12,
-  },
-  rowCopy: { flex: 1, minWidth: 0 },
-  rowTitle: { fontSize: 15, lineHeight: 20, fontWeight: '700' },
-  rowDescription: { fontSize: 12, lineHeight: 17, marginTop: 1 },
-  divider: { height: StyleSheet.hairlineWidth, marginLeft: 67 },
 
   editRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   nameInput: {
@@ -669,13 +596,6 @@ const styles = StyleSheet.create({
   phoneEditor: { padding: 15 },
   editorLabel: { fontSize: 13, fontWeight: '700', marginBottom: 9 },
 
-  privacyCard: {
-    borderRadius: 18,
-    borderWidth: 1,
-    padding: 16,
-    marginTop: -14,
-    marginBottom: 24,
-  },
   privacyTitle: { fontSize: 15, fontWeight: '700', marginBottom: 6 },
   privacyText: { fontSize: 12, lineHeight: 19 },
   privacyNotice: {
@@ -688,15 +608,4 @@ const styles = StyleSheet.create({
   },
   privacyNoticeText: { flex: 1, fontSize: 11, lineHeight: 17, fontWeight: '600' },
 
-  logoutButton: {
-    minHeight: 52,
-    borderRadius: 16,
-    borderWidth: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 9,
-    marginTop: 2,
-  },
-  logoutText: { fontSize: 14, fontWeight: '700' },
 });

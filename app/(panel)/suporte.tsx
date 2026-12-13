@@ -1,12 +1,12 @@
 import React, { useCallback, useState } from 'react';
-import { Alert, KeyboardAvoidingView, Platform, RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Alert, KeyboardAvoidingView, Platform, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { router, useFocusEffect } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../context/ThemeContext';
 import { supabase } from '../../utils/supabase';
 import { useBottomTabPadding } from '../../utils/useBottomTabPadding';
-import { AppHeader, Badge, Button, FormField, StateBanner } from '../../components/ui';
+import { AppHeader, Badge, Button, Card, FormField, InsetGroup, InsetRow, SectionHeader, StateBanner } from '../../components/ui';
 
 type TicketStatus = 'open' | 'in_progress' | 'waiting_customer' | 'resolved' | 'closed';
 
@@ -110,45 +110,29 @@ export default function SuporteScreen() {
         refreshControl={<RefreshControl refreshing={carregando} onRefresh={() => void carregarTickets()} tintColor={theme.primary} />}
       >
         {tickets.length > 0 && (
-          <View style={{ gap: 10 }}>
-            <Text style={[styles.sectionTitle, { color: theme.text }]}>Meus chamados</Text>
+          <InsetGroup header="Meus chamados" style={styles.group}>
             {tickets.map(t => (
-              <TouchableOpacity
+              <InsetRow
                 key={t.id}
-                style={[styles.ticket, { backgroundColor: theme.surface, borderColor: theme.border }]}
+                title={t.subject}
+                subtitle={`${t.public_code ?? '—'} · ${new Date(t.updated_at).toLocaleDateString('pt-BR')}`}
+                trailing={<Badge label={STATUS_LABEL[t.status] ?? t.status} variant={STATUS_VARIANT[t.status] ?? 'neutral'} size="sm" />}
+                chevron
+                accessibilityHint="Abre o chamado"
                 onPress={() => router.push({ pathname: '/(panel)/suporte/[id]', params: { id: t.id } })}
-                accessibilityRole="button"
-                accessibilityLabel={`Abrir chamado ${t.public_code ?? t.subject}`}
-              >
-                <View style={{ flex: 1, gap: 4 }}>
-                  <Text style={[styles.ticketTitulo, { color: theme.text }]} numberOfLines={1}>{t.subject}</Text>
-                  <Text style={[styles.ticketMeta, { color: theme.textSecondary }]}>
-                    {t.public_code ?? '—'} · {new Date(t.updated_at).toLocaleDateString('pt-BR')}
-                  </Text>
-                </View>
-                <Badge label={STATUS_LABEL[t.status] ?? t.status} variant={STATUS_VARIANT[t.status] ?? 'neutral'} size="sm" />
-                <Feather name="chevron-right" size={16} color={theme.textSecondary} />
-              </TouchableOpacity>
+              />
             ))}
-          </View>
+          </InsetGroup>
         )}
 
-        <View style={[styles.hero, { backgroundColor: theme.surface, borderColor: theme.border }]}>
-          <View style={[styles.heroIcon, { backgroundColor: theme.secondary }]}>
-            <Feather name="message-circle" size={24} color={theme.primary} />
-          </View>
-          <View style={styles.heroCopy}>
-            <Text style={[styles.heroTitle, { color: theme.text }]}>Como podemos ajudar?</Text>
-            <Text style={[styles.heroDescription, { color: theme.textSecondary }]}>Envie o contexto do problema para facilitar a análise da equipe.</Text>
-          </View>
-        </View>
+        <SectionHeader title="Como podemos ajudar?" subtitle="Envie o contexto do problema para facilitar a análise da equipe." />
 
         <StateBanner
           title="Inclua detalhes úteis"
           description="Informe a tela, o que você tentou fazer e a mensagem apresentada. Não envie senhas nem códigos de acesso."
         />
 
-        <View style={[styles.formCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+        <Card style={styles.formCard}>
           <FormField
             label="Assunto"
             required
@@ -178,7 +162,7 @@ export default function SuporteScreen() {
             size="lg"
             iconLeft={<Feather name="send" size={18} color="#FFFFFF" />}
           />
-        </View>
+        </Card>
 
         <View style={[styles.protocolNote, { borderColor: theme.border }]}>
           <Feather name="file-text" size={18} color={theme.primary} />
@@ -190,18 +174,10 @@ export default function SuporteScreen() {
 }
 
 const styles = StyleSheet.create({
+  group: { marginHorizontal: 0 },
+  formCard: { gap: 18 },
   container: { flex: 1 },
   content: { padding: 20, gap: 16 },
-  sectionTitle: { fontSize: 15, fontWeight: '800', marginBottom: 2 },
-  ticket: { flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 1, borderRadius: 14, padding: 14 },
-  ticketTitulo: { fontSize: 14, fontWeight: '700' },
-  ticketMeta: { fontSize: 11 },
-  hero: { borderWidth: 1, borderRadius: 20, padding: 18, flexDirection: 'row', alignItems: 'center', gap: 14 },
-  heroIcon: { width: 52, height: 52, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
-  heroCopy: { flex: 1 },
-  heroTitle: { fontSize: 19, fontWeight: '800' },
-  heroDescription: { fontSize: 13, lineHeight: 19, marginTop: 4 },
-  formCard: { borderWidth: 1, borderRadius: 20, padding: 18, gap: 18 },
   description: { minHeight: 150, paddingTop: 12, textAlignVertical: 'top' },
   protocolNote: { borderTopWidth: 1, paddingTop: 16, flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
   protocolText: { flex: 1, fontSize: 12, lineHeight: 18 },

@@ -17,9 +17,8 @@ import {
   deleteAgendamentoWithTombstone,
 } from '../../../utils/database';
 import { AgendamentoLocal } from '../../../types/agendamento';
-import { AppHeader, Badge, Button, EmptyState, LoadingState, StateBanner } from '../../../components/ui';
+import { AppHeader, Badge, Button, Card, EmptyState, IconTile, InsetGroup, InsetRow, LoadingState, StateBanner } from '../../../components/ui';
 import { Spacing } from '../../../constants/Spacing';
-import { TCSPalette } from '../../../constants/Colors';
 
 const STATUS_LABELS = {
   pendente: 'Pendente',
@@ -241,98 +240,31 @@ export default function AgendamentoDetalheScreen() {
             {agendamento.titulo}
           </Text>
           <Badge label={STATUS_LABELS[agendamento.status] ?? agendamento.status} variant={statusVariant} showDot />
-          {agendamento.origem === 'web' && (
-            <View style={[styles.webBadge, { backgroundColor: `${theme.primary}18` }]}>
-              <Feather name="globe" size={12} color={theme.primary} />
-              <Text style={[styles.webBadgeText, { color: theme.primary }]}>FEITO NA WEB</Text>
-            </View>
-          )}
+          {agendamento.origem === 'web' && <Badge label="Feito na web" variant="info" size="sm" />}
         </View>
 
-        {/* Data e hora */}
-        <View style={[styles.infoCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
-          <View style={styles.infoRow}>
-            <View style={[styles.infoIcon, { backgroundColor: `${theme.primary}15` }]}>
-              <Feather name="clock" size={16} color={theme.primary} />
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text style={[styles.infoLabel, { color: theme.textSecondary }]}>Data e hora agendada</Text>
-              <Text style={[styles.infoValue, { color: theme.text }]}>
-                {formatDataExtensa(agendamento.data_agendada)}
-              </Text>
-            </View>
-          </View>
-        </View>
-
-        {/* Endereço + município */}
-        <View style={[styles.infoCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
-          <View style={styles.infoRow}>
-            <View style={[styles.infoIcon, { backgroundColor: theme.secondary }]}>
-              <Feather name="map-pin" size={16} color={theme.primary} />
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text style={[styles.infoLabel, { color: theme.textSecondary }]}>Localização</Text>
-              {agendamento.endereco ? (
-                <Text style={[styles.infoValue, { color: theme.text }]}>{agendamento.endereco}</Text>
-              ) : (
-                <Text style={[styles.infoPlaceholder, { color: theme.textSecondary }]}>Endereço não informado</Text>
-              )}
-              <Text style={[styles.infoSub, { color: theme.textSecondary }]}>{agendamento.municipio}</Text>
-            </View>
-          </View>
-        </View>
-
-        {/* Agente atribuído */}
-        <View style={[styles.infoCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
-          <View style={styles.infoRow}>
-            <View style={[styles.infoIcon, { backgroundColor: theme.secondary }]}>
-              <Feather name="user" size={16} color={theme.primary} />
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text style={[styles.infoLabel, { color: theme.textSecondary }]}>Agente atribuído</Text>
-              {agendamento.agente_nome ? (
-                <Text style={[styles.infoValue, { color: theme.text }]}>{agendamento.agente_nome}</Text>
-              ) : (
-                <Text style={[styles.infoPlaceholder, { color: theme.textSecondary }]}>Sem agente atribuído</Text>
-              )}
-            </View>
-          </View>
-        </View>
+        <InsetGroup separatorInset={58} style={styles.group}>
+          <InsetRow title="Data e hora agendada" subtitle={formatDataExtensa(agendamento.data_agendada)} leading={<IconTile icon="clock" />} />
+          <InsetRow title="Localização" subtitle={agendamento.endereco || 'Endereço não informado'} leading={<IconTile icon="map-pin" color="green" />} />
+          <InsetRow title="Município" value={agendamento.municipio} leading={<IconTile icon="map" color="teal" />} />
+          <InsetRow title="Agente atribuído" subtitle={agendamento.agente_nome || 'Sem agente atribuído'} leading={<IconTile icon="user" color="indigo" />} />
+        </InsetGroup>
 
         {/* Observações */}
         {agendamento.observacoes ? (
-          <View style={[styles.infoCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
-            <View style={styles.infoRow}>
-              <View style={[styles.infoIcon, { backgroundColor: `${theme.primary}10` }]}>
-                <Feather name="file-text" size={16} color={theme.primary} />
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text style={[styles.infoLabel, { color: theme.textSecondary }]}>Observações</Text>
-                <Text style={[styles.infoValue, { color: theme.text }]}>{agendamento.observacoes}</Text>
-              </View>
-            </View>
-          </View>
+          <Card>
+            <Text style={[styles.infoLabel, { color: theme.textSecondary }]}>Observações</Text>
+            <Text style={[styles.infoValue, { color: theme.text }]} selectable>{agendamento.observacoes}</Text>
+          </Card>
         ) : null}
 
-        {/* Criado por + data */}
-        <View style={[styles.infoCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
-          <View style={styles.infoRow}>
-            <View style={[styles.infoIcon, { backgroundColor: theme.successLight }]}>
-              <Feather name="edit-3" size={16} color={theme.success} />
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text style={[styles.infoLabel, { color: theme.textSecondary }]}>Criado por</Text>
-              <Text style={[styles.infoValue, { color: theme.text }]}>
-                {agendamento.criado_por_nome ?? 'Desconhecido'}
-              </Text>
-              {agendamento.criado_em ? (
-                <Text style={[styles.infoSub, { color: theme.textSecondary }]}>
-                  {formatDataSimples(agendamento.criado_em)}
-                </Text>
-              ) : null}
-            </View>
-          </View>
-        </View>
+        <InsetGroup separatorInset={58} style={styles.group}>
+          <InsetRow
+            title="Criado por"
+            subtitle={[agendamento.criado_por_nome ?? 'Desconhecido', agendamento.criado_em ? formatDataSimples(agendamento.criado_em) : ''].filter(Boolean).join('\n')}
+            leading={<IconTile icon="edit-3" color="gray" />}
+          />
+        </InsetGroup>
 
         {/* Indicador offline */}
         {!agendamento.sincronizado && (
@@ -397,61 +329,20 @@ export default function AgendamentoDetalheScreen() {
 }
 
 const styles = StyleSheet.create({
+  group: { marginHorizontal: 0 },
   container: { flex: 1 },
-  header: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-    paddingBottom: 16, paddingHorizontal: 20, borderBottomWidth: 1,
-  },
-  backBtn: { width: 36, height: 36, justifyContent: 'center', alignItems: 'center' },
-  deleteBtn: { width: 36, height: 36, justifyContent: 'center', alignItems: 'center' },
-  headerTitle: { fontSize: 18, fontWeight: '800' },
   scrollContent: { padding: Spacing[4], paddingBottom: Spacing[8], gap: Spacing[3] },
 
   titleRow: { marginBottom: 20, gap: 10 },
   titulo: { fontSize: 22, fontWeight: '800', lineHeight: 30 },
-  statusBadge: { alignSelf: 'flex-start', paddingHorizontal: 12, paddingVertical: 5, borderRadius: 8 },
-  webBadge: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8 },
-  webBadgeText: { fontSize: 10, fontWeight: '800', letterSpacing: 0.5 },
-  statusText: { fontSize: 11, fontWeight: '800', letterSpacing: 0.5 },
 
-  infoCard: {
-    borderRadius: 16, borderWidth: 1, padding: 16, marginBottom: 12,
-  },
-  infoRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 14 },
-  infoIcon: {
-    width: 36, height: 36, borderRadius: 10,
-    justifyContent: 'center', alignItems: 'center', flexShrink: 0,
-  },
   infoLabel: { fontSize: 11, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 4 },
   infoValue: { fontSize: 15, fontWeight: '600', lineHeight: 22 },
-  infoSub: { fontSize: 12, fontWeight: '500', marginTop: 2 },
-  infoPlaceholder: { fontSize: 14, fontStyle: 'italic' },
 
-  offlineBadge: {
-    flexDirection: 'row', alignItems: 'center', borderRadius: 10,
-    borderWidth: 1, padding: 10, marginBottom: 16,
-  },
 
   actionsRow: { gap: 10, marginTop: 8 },
   actionButton: { width: '100%' },
-  actionBtn: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
-    gap: 8, borderRadius: 16, padding: 18,
-  },
-  actionBtnText: { color: '#FFF', fontSize: 15, fontWeight: '800' },
 
-  finalStatus: {
-    flexDirection: 'row', alignItems: 'center', gap: 10,
-    borderRadius: 14, borderWidth: 1, padding: 16, marginTop: 8,
-  },
-  finalStatusText: { fontSize: 15, fontWeight: '700' },
 
-  iniciarBtn: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
-    gap: 8, borderRadius: 16, padding: 18, marginTop: 8,
-  },
-  iniciarBtnText: { color: '#FFF', fontSize: 16, fontWeight: '800' },
 
-  emptyTitle: { fontSize: 18, fontWeight: '700', marginBottom: 8, textAlign: 'center' },
-  emptyDesc: { fontSize: 14, textAlign: 'center', lineHeight: 20 },
 });

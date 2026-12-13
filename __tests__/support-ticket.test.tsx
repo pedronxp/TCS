@@ -20,6 +20,7 @@ jest.mock('../components/ui', () => {
     AppHeader: ({ title, onBack }: { title: string; onBack: () => void }) =>
       <Text onPress={onBack}>{title}</Text>,
     Badge: () => null,
+    Card: () => null,
     Button: () => null,
     FormField: () => null,
     LoadingState: ({ message }: { message: string }) => <Text>{message}</Text>,

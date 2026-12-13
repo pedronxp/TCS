@@ -20,10 +20,10 @@ import { DashboardGuide } from '../../components/DashboardGuide';
 import BillingBanner from '../../components/billing/BillingBanner';
 import { AlertasRiscoWidget, QePendenciasWidget } from '../../components/dashboard/widgets';
 import { buscarLayoutDashboard, DEFAULT_LAYOUTS, LayoutItem } from '../../utils/dashboardLayout';
-import { Button, ErrorState, MetricCard, ModuleCard, SectionHeader, StateBanner } from '../../components/ui';
+import { Button, Card, ErrorState, IconTile, InsetGroup, InsetRow, LargeTitle, MetricCard, SectionHeader, StateBanner, badgeText } from '../../components/ui';
 import { useBottomTabPadding } from '../../utils/useBottomTabPadding';
 import { FontSize, FontWeight } from '../../constants/Typography';
-import { Spacing, SpacingAlias } from '../../constants/Spacing';
+import { Spacing } from '../../constants/Spacing';
 
 const WEEKDAYS = ['Domingo', 'Segunda-feira', 'Terça-feira', 'Quarta-feira', 'Quinta-feira', 'Sexta-feira', 'Sábado'];
 const MONTHS = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
@@ -137,49 +137,38 @@ export default function DashboardScreen() {
 
   return (
     <SafeAreaView style={[styles.safeArea, { backgroundColor: theme.background }]} edges={['top']}>
-      <View style={styles.header}>
-        <View style={styles.headerCopy}>
-          <Text style={[styles.date, { color: theme.textSecondary }]}>{dateLabel}</Text>
-          <Text style={[styles.greeting, { color: theme.text }]}>Olá, {firstName}</Text>
-          <View style={styles.contextRow}>
-            {organizationLabel ? (
-              <View style={[styles.contextChip, { backgroundColor: theme.secondary }]}>
-                <Feather name="briefcase" size={12} color={theme.primary} />
-                <Text style={[styles.contextText, { color: theme.primary }]} numberOfLines={1}>{organizationLabel}</Text>
+      <LargeTitle
+        title={`Olá, ${firstName}`}
+        subtitle={[dateLabel, organizationLabel, individualAccount ? 'Conta profissional' : 'Agente'].filter(Boolean).join(' · ')}
+        trailing={(
+          <View style={styles.headerActions}>
+            <DashboardGuide role="agent" />
+            <Pressable
+              onPress={() => router.push('/(panel)/agendamentos')}
+              style={styles.headerButton}
+              accessibilityRole="button"
+              accessibilityLabel="Abrir agenda"
+            >
+              <Feather name="calendar" size={22} color={theme.primary} />
+              {pendingAppointments > 0 ? (
+                <View style={[styles.notification, { backgroundColor: theme.error }]}>
+                  <Text style={[styles.notificationText, { color: theme.onError }]} maxFontSizeMultiplier={1}>{badgeText(pendingAppointments)}</Text>
+                </View>
+              ) : null}
+            </Pressable>
+            <Pressable
+              onPress={() => router.push('/(panel)/perfil')}
+              style={styles.headerButton}
+              accessibilityRole="button"
+              accessibilityLabel="Abrir perfil"
+            >
+              <View style={[styles.avatar, { backgroundColor: theme.primary }]}>
+                <Text style={[styles.avatarText, { color: theme.onPrimary }]}>{initial}</Text>
               </View>
-            ) : null}
-            <View style={[styles.contextChip, { backgroundColor: theme.secondary }]}>
-              <Text style={[styles.contextText, { color: theme.primary }]}>
-                {individualAccount ? 'Conta profissional' : 'Agente'}
-              </Text>
-            </View>
+            </Pressable>
           </View>
-        </View>
-        <View style={styles.headerActions}>
-          <DashboardGuide role="agent" />
-          <Pressable
-            onPress={() => router.push('/(panel)/agendamentos')}
-            style={[styles.headerButton, { backgroundColor: theme.surface, borderColor: theme.border }]}
-            accessibilityRole="button"
-            accessibilityLabel="Abrir agenda"
-          >
-            <Feather name="calendar" size={19} color={theme.text} />
-            {pendingAppointments > 0 ? (
-              <View style={[styles.notification, { backgroundColor: theme.error }]}>
-                <Text style={styles.notificationText}>{pendingAppointments > 9 ? '9+' : pendingAppointments}</Text>
-              </View>
-            ) : null}
-          </Pressable>
-          <Pressable
-            onPress={() => router.push('/(panel)/perfil')}
-            style={[styles.avatar, { backgroundColor: theme.primary }]}
-            accessibilityRole="button"
-            accessibilityLabel="Abrir perfil"
-          >
-            <Text style={[styles.avatarText, { color: theme.onPrimary }]}>{initial}</Text>
-          </Pressable>
-        </View>
-      </View>
+        )}
+      />
 
       <ScrollView
         contentContainerStyle={[styles.content, { paddingBottom: bottomPadding + Spacing[4] }]}
@@ -245,47 +234,38 @@ export default function DashboardScreen() {
 
             case 'acao_principal':
               return (
-                <View key={item.widget} style={[styles.primaryPanel, { backgroundColor: theme.primary }]}>
+                <Card key={item.widget} style={styles.primaryPanel}>
                   <View style={styles.primaryPanelTop}>
-                    <View style={styles.primaryIcon}>
-                      <Feather name="clipboard" size={24} color={theme.onPrimary} />
-                    </View>
+                    <IconTile icon="clipboard" size={44} />
                     <View style={styles.primaryCopy}>
-                      <Text style={[styles.primaryEyebrow, { color: `${theme.onPrimary}B8` }]}>AÇÃO PRINCIPAL</Text>
-                      <Text style={[styles.primaryTitle, { color: theme.onPrimary }]}>Nova vistoria</Text>
-                      <Text style={[styles.primaryDescription, { color: `${theme.onPrimary}C7` }]}>{isOnlineReal ? 'Inicie uma coleta técnica completa.' : 'Disponível offline e salva localmente.'}</Text>
+                      <Text style={[styles.primaryTitle, { color: theme.text }]}>Nova vistoria</Text>
+                      <Text style={[styles.primaryDescription, { color: theme.textSecondary }]}>{isOnlineReal ? 'Inicie uma coleta técnica completa.' : 'Disponível offline e salva localmente.'}</Text>
                     </View>
                   </View>
-                  <Button
-                    variant="secondary"
-                    fullWidth
-                    onPress={() => router.push('/(panel)/inspecoes/dados-iniciais')}
-                    iconRight={<Feather name="arrow-right" size={18} color={theme.primaryDark} />}
-                  >
-                    Iniciar vistoria
-                  </Button>
-                </View>
+                  <Button fullWidth onPress={() => router.push('/(panel)/inspecoes/dados-iniciais')}>Iniciar vistoria</Button>
+                </Card>
               );
 
             case 'acesso_rapido':
               return (
-                <View key={item.widget}>
-                  <SectionHeader title="Acesso rápido" subtitle="Módulos usados com mais frequência" />
-                  <View style={styles.moduleGrid}>
-                    {[
-                      { title: 'Vistorias', description: 'Histórico e laudos', icon: 'clipboard' as const, route: '/(panel)/inspecoes' },
-                      { title: 'Mapa tático', description: 'Ocorrências no território', icon: 'map-pin' as const, route: '/(panel)/mapas' },
-                      { title: 'Agenda', description: 'Tarefas atribuídas', icon: 'calendar' as const, route: '/(panel)/agendamentos' },
-                      ...(individualAccount || !access.hasOrganization
-                        ? [{ title: 'Minha conta', description: 'Plano e preferências', icon: 'user' as const, route: '/(panel)/perfil' }]
-                        : [{ title: 'Avisos', description: 'Comunicados da organização', icon: 'bell' as const, route: '/(panel)/avisos' }]),
-                    ].map(mod => (
-                      <View key={mod.title} style={styles.moduleCell}>
-                        <ModuleCard {...mod} onPress={() => router.push(mod.route as any)} />
-                      </View>
-                    ))}
-                  </View>
-                </View>
+                <InsetGroup key={item.widget} header="Acesso rápido" separatorInset={58} style={styles.group}>
+                  {[
+                    { title: 'Vistorias', description: 'Histórico e laudos', icon: 'clipboard' as const, color: 'indigo' as const, route: '/(panel)/inspecoes' },
+                    { title: 'Mapa tático', description: 'Ocorrências no território', icon: 'map-pin' as const, color: 'green' as const, route: '/(panel)/mapas' },
+                    { title: 'Agenda', description: 'Tarefas atribuídas', icon: 'calendar' as const, color: 'orange' as const, route: '/(panel)/agendamentos' },
+                    ...(individualAccount || !access.hasOrganization
+                      ? [{ title: 'Minha conta', description: 'Plano e preferências', icon: 'user' as const, color: 'gray' as const, route: '/(panel)/perfil' }]
+                      : [{ title: 'Avisos', description: 'Comunicados da organização', icon: 'bell' as const, color: 'red' as const, route: '/(panel)/avisos' }]),
+                  ].map(mod => (
+                    <InsetRow
+                      key={mod.title}
+                      title={mod.title}
+                      subtitle={mod.description}
+                      leading={<IconTile icon={mod.icon} color={mod.color} />}
+                      onPress={() => router.push(mod.route as any)}
+                    />
+                  ))}
+                </InsetGroup>
               );
 
             default:
@@ -298,32 +278,22 @@ export default function DashboardScreen() {
 }
 
 const styles = StyleSheet.create({
+  headerActions: { flexDirection: 'row', alignItems: 'center' },
+  headerButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  avatar: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
+  notificationText: { fontSize: 11, fontWeight: FontWeight.semibold },
+  primaryPanel: { gap: Spacing[4] },
+  primaryPanelTop: { flexDirection: 'row', alignItems: 'center', gap: Spacing[3] },
+  primaryTitle: { fontSize: FontSize.lg, fontWeight: FontWeight.semibold },
+  primaryDescription: { fontSize: FontSize.sm, lineHeight: 18, marginTop: 2 },
+  group: { marginHorizontal: 0 },
   loading: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   safeArea: { flex: 1 },
-  header: { paddingHorizontal: Spacing[5], paddingTop: Spacing[3], paddingBottom: Spacing[4], flexDirection: 'row', alignItems: 'flex-start', gap: Spacing[3] },
-  headerCopy: { flex: 1 },
-  date: { fontSize: FontSize.xs, fontWeight: FontWeight.medium },
-  greeting: { fontSize: 28, lineHeight: 34, fontWeight: FontWeight.extrabold, letterSpacing: -0.8, marginTop: Spacing[1] },
-  contextRow: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing[2], marginTop: Spacing[3] },
-  contextChip: { maxWidth: 180, minHeight: 28, borderRadius: SpacingAlias.radiusFull, paddingHorizontal: Spacing[2], flexDirection: 'row', alignItems: 'center', gap: Spacing[1] },
-  contextText: { fontSize: FontSize.xs, fontWeight: FontWeight.semibold, flexShrink: 1 },
-  headerActions: { flexDirection: 'row', alignItems: 'center', gap: Spacing[2] },
-  headerButton: { width: 44, height: 44, borderRadius: SpacingAlias.radiusMd, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
-  avatar: { width: 44, height: 44, borderRadius: SpacingAlias.radiusMd, alignItems: 'center', justifyContent: 'center' },
   avatarText: { fontSize: FontSize.md, fontWeight: FontWeight.bold },
   notification: { position: 'absolute', top: -4, right: -4, minWidth: 17, height: 17, borderRadius: 9, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 3 },
-  notificationText: { color: '#FFFFFF', fontSize: 9, fontWeight: FontWeight.extrabold },
   content: { paddingHorizontal: Spacing[5], gap: Spacing[8] },
   metricGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing[3] },
   metricWide: { width: '100%', minHeight: 102 },
   metricHalf: { width: '48%', flexGrow: 1, minHeight: 96 },
-  primaryPanel: { borderRadius: SpacingAlias.radiusXl, padding: Spacing[5], gap: Spacing[5] },
-  primaryPanelTop: { flexDirection: 'row', alignItems: 'flex-start', gap: Spacing[4] },
-  primaryIcon: { width: 48, height: 48, borderRadius: SpacingAlias.radiusMd, backgroundColor: 'rgba(255,255,255,0.14)', alignItems: 'center', justifyContent: 'center' },
   primaryCopy: { flex: 1 },
-  primaryEyebrow: { color: 'rgba(255,255,255,0.72)', fontSize: FontSize.xs, fontWeight: FontWeight.extrabold, letterSpacing: 1 },
-  primaryTitle: { color: '#FFFFFF', fontSize: FontSize.xl, fontWeight: FontWeight.bold, marginTop: Spacing[1] },
-  primaryDescription: { color: 'rgba(255,255,255,0.78)', fontSize: FontSize.sm, lineHeight: 18, marginTop: Spacing[1] },
-  moduleGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing[3] },
-  moduleCell: { width: '48%', flexGrow: 1, minWidth: 150 },
 });
