@@ -26,7 +26,8 @@ const { createKeyedOperationQueue } = require('./session-operation-queue');
 const { createHeartbeatHealth } = require('./heartbeat-health');
 const { createSingleFlight } = require('./single-flight');
 const { selecionarCanalRecemCriado, lerCanalDeNotificacaoMex, normalizarRespostaCriacaoCanal } = require('./newsletter-recovery');
-const { classifyDisconnect, describeDisconnect, resolveConnectTimeoutMs, pairingPreparationChanged, removeCurrentSession, canPersistSessionCredentials, normalizePairingPhone, pairingPhoneMatches, formatPairingCode, classifyDeliveryOutcome, isBroadcastRoomJid, isAllowedDashboardOrigin } = require('./session-lifecycle');
+const { classifyDisconnect, describeDisconnect, resolveConnectTimeoutMs, pairingPreparationChanged, removeCurrentSession, canPersistSessionCredentials, normalizePairingPhone, pairingPhoneMatches, formatPairingCode, classifyDeliveryOutcome,
+  isDeliveryUncertain, isBroadcastRoomJid, isAllowedDashboardOrigin } = require('./session-lifecycle');
 
 // Carrega ./.env (KEY=VALUE por linha) se existir.
 (function carregarEnvLocal() {
@@ -375,6 +376,8 @@ async function iniciarSessaoSemLock(linha, tentativaReconexao = 0) {
   });
   sessao.socket = socket;
   registrarConfirmacoesDeCanal(sessao, socket);
+  // Zera quando a conexão abre: o limite vale para falhas seguidas.
+  let tentativas = tentativaReconexao;
 
   socket.ev.on('creds.update', () => {
     void runSessionOperation(sessao.id, async () => {
@@ -419,6 +422,7 @@ async function iniciarSessaoSemLock(linha, tentativaReconexao = 0) {
       await reportarSessao(sessao);
     }
     if (connection === 'open') {
+      tentativas = 0;
       sessao.qr = null;
       let connectedPhone = sessao.telefone;
       try {
@@ -474,7 +478,7 @@ async function iniciarSessaoSemLock(linha, tentativaReconexao = 0) {
       const resultado = classifyDisconnect({
         code: codigo,
         loggedOutCode: DisconnectReason.loggedOut,
-        attempt: tentativaReconexao,
+        attempt: tentativas,
         maxAttempts: MAX_RECONNECT_ATTEMPTS,
       });
       const diagnostico = describeDisconnect({ code: codigo, error: lastDisconnect?.error });
@@ -486,9 +490,9 @@ async function iniciarSessaoSemLock(linha, tentativaReconexao = 0) {
         : resultado.state === 'awaiting_qr'
           ? `${diagnostico} O pareamento continua ativo e fará uma nova tentativa.`
         : resultado.retry
-          ? `${diagnostico} Tentativa ${tentativaReconexao + 1} de ${MAX_RECONNECT_ATTEMPTS}.`
+          ? `${diagnostico} Tentativa ${tentativas + 1} de ${MAX_RECONNECT_ATTEMPTS}.`
           : `${diagnostico} Limite de reconexões atingido; reconecte pelo painel.`;
-      log('sessao', `${sessao.orgNome}: conexão fechada — ${resultado.clearCredentials ? 'requer novo vínculo' : resultado.retry ? `tentativa ${tentativaReconexao + 1}/${MAX_RECONNECT_ATTEMPTS}` : 'reconexão automática encerrada'}`);
+      log('sessao', `${sessao.orgNome}: conexão fechada — ${resultado.clearCredentials ? 'requer novo vínculo' : resultado.retry ? `tentativa ${tentativas + 1}/${MAX_RECONNECT_ATTEMPTS}` : 'reconexão automática encerrada'}`);
       await reportarSessao(sessao, resultado.state);
 
       if (resultado.databaseStatus) {
@@ -499,7 +503,12 @@ async function iniciarSessaoSemLock(linha, tentativaReconexao = 0) {
         removeCurrentSession(sessoes, sessao.id, sessao);
       } else if (resultado.retry) {
         sessao.retryTimer = setTimeout(() => {
-          iniciarSessao(linha, tentativaReconexao + 1).catch((erro) => log('sessao', `Reconexão falhou ${linha.id}`, erro));
+          iniciarSessao(linha, tentativas + 1).catch((erro) => {
+            log('sessao', `Reconexão falhou ${linha.id}`, erro);
+            // Sem isto a sessão fica registrada sem socket e nunca é recriada.
+            const atual = sessoes.get(linha.id);
+            if (atual) removeCurrentSession(sessoes, linha.id, atual);
+          });
         }, resultado.delayMs);
       } else {
         removeCurrentSession(sessoes, sessao.id, sessao);
@@ -707,6 +716,7 @@ async function processarFila() {
     const tentativas = [];
     let sucesso = null;
     let enviosTentados = 0;
+    let incerto = false;
     for (const candidato of candidatos) {
       const sessao = sessoes.get(candidato.sessaoId);
       if (!sessao || sessao.fase !== 'vinculado' || !sameOrganization(canal.organization_id, sessao.orgId)) {
@@ -722,13 +732,20 @@ async function processarFila() {
         const mensagem = String((erro && erro.message) || erro).slice(0, 200);
         tentativas.push({ telefone: candidato.telefone, erro: mensagem });
         log('envio', `Falha com ${candidato.telefone} em "${canal.nome}"`, erro);
+        // Tempo esgotado não prova que não saiu: tentar outro número duplicaria.
+        if (isDeliveryUncertain(erro)) {
+          incerto = true;
+          break;
+        }
       }
     }
 
-    const resultado = classifyDeliveryOutcome({ success: Boolean(sucesso), attemptedSends: enviosTentados });
+    const resultado = incerto ? 'incerto' : classifyDeliveryOutcome({ success: Boolean(sucesso), attemptedSends: enviosTentados });
     if (resultado === 'enviado' && sucesso) {
       await finalizarEnvio(item.id, sucesso.sessaoId, 'enviado', null, tentativas);
       log('envio', `Enviado em "${canal.nome}" pelo número ${sucesso.telefone}${tentativas.length ? ` (após ${tentativas.length} falha${tentativas.length === 1 ? '' : 's'})` : ''}`);
+    } else if (resultado === 'incerto') {
+      await finalizarEnvio(item.id, null, 'incerto', 'Sem confirmação do WhatsApp. Confira no grupo antes de reenviar.', tentativas);
     } else if (resultado === 'pendente') {
       await devolverEnvioParaFila(item.id, 'Aguardando a conexão de um número autorizado para este grupo.');
     } else {
@@ -825,11 +842,14 @@ function authorizeSession({ manage = false } = {}) {
 const canReadSession = authorizeSession();
 const canManageSession = authorizeSession({ manage: true });
 
+// Liveness do processo. Depender do Supabase aqui faz a hospedagem reiniciar o
+// bot (e derrubar as sessões) quando só o banco está fora.
 app.get('/healthz', (_req, res) => {
   const heartbeat = heartbeatHealth.snapshot();
   res.set('Cache-Control', 'no-store');
-  res.status(heartbeat.ok ? 200 : 503).json({
-    ok: heartbeat.ok,
+  res.status(200).json({
+    ok: true,
+    database: heartbeat.ok,
     heartbeat: {
       lastSuccessAt: heartbeat.lastSuccessAt,
       ageMs: heartbeat.ageMs,

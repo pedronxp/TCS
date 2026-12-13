@@ -20,10 +20,10 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: Setup Node.js
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: '22.13'
           cache: 'npm'
@@ -44,7 +44,7 @@ jobs:
           EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.EXPO_PUBLIC_SUPABASE_ANON_KEY || 'placeholder-key' }}
 
       - name: Upload coverage
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: always()
         with:
           name: coverage
@@ -60,10 +60,10 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: Setup Node.js
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: '22.13'
           cache: 'npm'
@@ -87,10 +87,10 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: Setup Node.js
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: '22.13'
           cache: 'npm'
@@ -128,6 +128,33 @@ jobs:
       - name: Validate local acknowledgement migration
         run: npm run test:document-acknowledgement-sqlite
 
+      - name: Validate official protocol allocation
+        run: npm run test:official-protocol-allocation
+
+  bot-tests:
+    name: WhatsApp bot tests
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: bot-whatsapp
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: '22.13'
+          cache: 'npm'
+          cache-dependency-path: bot-whatsapp/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run bot tests
+        run: npm test
+
   dashboard-visual-regression:
     name: Dashboard visual regression
     runs-on: windows-latest
@@ -137,7 +164,7 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 0
 
@@ -162,7 +189,7 @@ jobs:
 
       - name: Setup Node.js
         if: steps.dashboard_changes.outputs.changed == 'true'
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: '22.13'
           cache: 'npm'
@@ -181,7 +208,7 @@ jobs:
         run: npm run test:visual
 
       - name: Upload visual regression diagnostics
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: failure() && steps.dashboard_changes.outputs.changed == 'true'
         with:
           name: dashboard-visual-regression

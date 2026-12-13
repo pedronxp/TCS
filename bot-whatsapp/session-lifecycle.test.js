@@ -181,3 +181,10 @@ test('nova preparação limpa novamente credenciais antes de iniciar outro socke
   const server = fs.readFileSync(path.join(__dirname, 'index.js'), 'utf8');
   assert.match(server, /reiniciarSessao\(\{ \.\.\.linha, org_nome: orgNome \}, \{ sair: true \}\)/);
 });
+
+test('tempo esgotado no envio não passa para outro número', () => {
+  const { isDeliveryUncertain } = require('./session-lifecycle');
+  assert.equal(isDeliveryUncertain(new Error('Timed Out')), true);
+  assert.equal(isDeliveryUncertain({ output: { statusCode: 408 } }), true);
+  assert.equal(isDeliveryUncertain(new Error('Connection Closed')), false);
+});

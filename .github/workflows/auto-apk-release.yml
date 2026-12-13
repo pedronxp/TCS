@@ -10,14 +10,19 @@ on:
       - 'eas.json'
       - 'package.json'
       - 'package-lock.json'
+      - 'components/**'
+      - 'services/**'
+      - 'utils/**'
+      - 'context/**'
+      - 'constants/**'
   workflow_dispatch:
     inputs:
       profile:
-        description: 'Build profile (preview | production)'
+        description: 'Build profile (só preview gera APK; production gera AAB e fica fora deste fluxo)'
         required: true
-        default: 'production'
+        default: 'preview'
         type: choice
-        options: [preview, production]
+        options: [preview]
       version:
         description: 'Versao do app. Vazio = bump patch automatico'
         required: false
@@ -55,18 +60,22 @@ jobs:
       BUILD_PROFILE: ${{ github.event.inputs.profile || 'preview' }}
       INPUT_VERSION: ${{ github.event.inputs.version || '' }}
       INPUT_VERSION_CODE: ${{ github.event.inputs.version_code || '' }}
-      MANDATORY_UPDATE: ${{ github.event.inputs.mandatory || 'true' }}
+      # Publicação por push não bloqueia quem está na versão anterior. Para voltar
+      # a forçar, defina a variável do repositório AUTO_RELEASE_MANDATORY=true.
+      MANDATORY_UPDATE: ${{ github.event.inputs.mandatory || vars.AUTO_RELEASE_MANDATORY || 'false' }}
       NOTIFY_USERS: ${{ github.event.inputs.notify_users || 'true' }}
       RELEASE_REPO: ${{ vars.APK_RELEASE_REPO || 'pedronxp/TCS-apk-releases' }}
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
+          # Ponta atual da branch: uma execução na fila não repete a versão anterior.
+          ref: ${{ github.ref }}
           token: ${{ secrets.RELEASE_COMMIT_TOKEN || github.token }}
 
       - name: Setup Node 22
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: '22'
           cache: 'npm'
@@ -100,10 +109,11 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add app.json package.json package-lock.json
           git commit -m "chore(release): publish apk v${{ steps.version.outputs.version }}" || echo "No version changes to commit"
+          git pull --rebase
           git push
 
       - name: Setup EAS CLI
-        uses: expo/expo-github-action@v9
+        uses: expo/expo-github-action@5273c2136bd09c2a341fe3340d3e767ce5a13015 # v9
         with:
           eas-version: latest
           token: ${{ secrets.EXPO_TOKEN }}
@@ -270,16 +280,17 @@ jobs:
             > push-users.json
 
           python3 - <<'PY'
-          import json, urllib.request
+          import json, os, urllib.request
           rows = json.load(open('push-users.json', encoding='utf-8'))
           tokens = sorted({row.get('fcmToken') for row in rows if row.get('fcmToken')})
           if not tokens:
               print('No push tokens found')
               raise SystemExit(0)
 
+          mandatory = os.environ.get('MANDATORY_UPDATE', 'false').lower() == 'true'
           payloads = [{
               'to': token,
-              'title': 'Atualizacao obrigatoria disponivel',
+              'title': 'Atualizacao obrigatoria disponivel' if mandatory else 'Nova versao disponivel',
               'body': 'Abra o app para baixar e instalar a nova versao.',
               'data': {'tipo': 'app_update', 'version': '${{ steps.version.outputs.version }}'},
               'sound': 'default',

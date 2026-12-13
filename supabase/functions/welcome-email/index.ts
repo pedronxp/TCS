@@ -4,10 +4,9 @@
  * Envia um e-mail de boas-vindas personalizado assim que o usuário
  * confirma o cadastro no TCS — Relatório de Risco.
  *
- * Pode ser chamado:
- *   1. Diretamente pela app após `supabase.auth.getSession()` retornar
- *      sessão válida pela primeira vez (primeiro login pós-confirmação).
- *   2. Via Supabase Database Webhook na tabela `auth.users`
+ * Pode ser chamado (sempre autenticado):
+ *   1. Pelo próprio usuário logado, e só para o e-mail da própria conta.
+ *   2. Via Supabase Database Webhook, com `Authorization: Bearer <service_role>`, na tabela `auth.users`
  *      (event: INSERT, filter: email_confirmed_at IS NOT NULL).
  *
  * Body esperado (POST JSON):
@@ -16,6 +15,7 @@
  *   Payload de Database Webhook do Supabase (record.email / record.raw_user_meta_data)
  */
 
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.100.0';
 import { DEFESA_CIVIL_LOGO_BASE64 } from '../_shared/defesaCivilLogo.ts';
 
 const RESEND_API_KEY = Deno.env.get('RESEND_API_KEY') ?? '';
@@ -29,6 +29,19 @@ const corsHeaders = {
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
 };
+
+const escapeHtml = (value: string) => value.replace(/[&<>"']/g, (char) => `&#${char.charCodeAt(0)};`);
+
+/** `'service'` para o servidor; para um usuário logado, o e-mail dele. */
+async function authorizedRecipient(req: Request): Promise<'service' | string | null> {
+  const token = req.headers.get('Authorization')?.replace(/^Bearer\s+/i, '');
+  if (!token) return null;
+  const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '';
+  if (serviceRoleKey && token === serviceRoleKey) return 'service';
+  const admin = createClient(Deno.env.get('SUPABASE_URL')!, serviceRoleKey, { auth: { persistSession: false, autoRefreshToken: false } });
+  const { data } = await admin.auth.getUser(token);
+  return data.user?.email?.toLowerCase() ?? null;
+}
 
 // ─── Template de Boas-vindas ──────────────────────────────────────────────────
 
@@ -205,6 +218,13 @@ Deno.serve(async (req: Request) => {
   }
 
   try {
+    const recipient = await authorizedRecipient(req);
+    if (!recipient) {
+      return new Response(JSON.stringify({ error: 'unauthorized' }), {
+        status: 401,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
+    }
     const body = await req.json();
 
     // Suporta tanto payload direto { email, name }
@@ -230,10 +250,17 @@ Deno.serve(async (req: Request) => {
       });
     }
 
-    const html = templateWelcome(email, name);
+    if (recipient !== 'service' && email.toLowerCase() !== recipient) {
+      return new Response(JSON.stringify({ error: 'forbidden' }), {
+        status: 403,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
+    }
+
+    const html = templateWelcome(escapeHtml(email), escapeHtml(String(name).slice(0, 120)));
     await sendViaResend(email, '🎉 Bem-vindo ao TCS — Relatório de Risco!', html);
 
-    console.log(`[welcome-email] ✅ Enviado para ${email}`);
+    console.log('[welcome-email] enviado');
 
     return new Response(JSON.stringify({ success: true }), {
       status: 200,

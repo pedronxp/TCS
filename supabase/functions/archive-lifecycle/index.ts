@@ -233,6 +233,8 @@ Deno.serve(async (request) => {
         const bucket = separator > 0 ? raw.slice(0, separator) : 'fotos';
         const path = separator > 0 ? raw.slice(separator + 1) : raw;
         const key = `foto_${index + 1}`;
+        // Nunca mover objeto de outro bucket (document-evidence, comprovantes…).
+        if (!['fotos', 'vistorias'].includes(bucket) || path.split('/').includes('..')) continue;
         const photo = await moveFile(
           bucket, path, driveToken, inspectionFolder, `${key}.jpg`, key,
         );

@@ -2,7 +2,11 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 
 const EXPO_PUSH_URL = 'https://exp.host/--/api/v2/push/send';
 
-Deno.serve(async () => {
+Deno.serve(async (request) => {
+  // Só o agendamento (pg_cron, com a chave de serviço do Vault) pode disparar.
+  if (request.headers.get('Authorization') !== `Bearer ${Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')}`) {
+    return new Response(JSON.stringify({ error: 'unauthorized' }), { status: 401 });
+  }
   const supabase = createClient(
     Deno.env.get('SUPABASE_URL')!,
     Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!,
@@ -76,7 +80,7 @@ Deno.serve(async () => {
             to,
             title: '⏰ Token expirando',
             body: `Token de ${token.municipio} expira em ${tempoTexto}. Gere um novo se necessário.`,
-            data: { tipo: 'token_expirando', municipio: token.municipio, codigo: token.codigo },
+            data: { tipo: 'token_expirando', municipio: token.municipio },
             sound: 'default',
             channelId: 'tokens',
             priority: 'normal',

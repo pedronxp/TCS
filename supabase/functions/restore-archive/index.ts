@@ -124,6 +124,14 @@ function legacyEntries(claim: Claim): ArchiveEntry[] {
 }
 
 function storageDestination(entry: ArchiveEntry, claim: Claim, index: number) {
+  const destination = resolveStorageDestination(entry, claim, index);
+  if (!['fotos', 'vistorias', 'laudos'].includes(destination.bucket) || destination.path.split('/').includes('..')) {
+    throw new Error('invalid_restore_destination');
+  }
+  return destination;
+}
+
+function resolveStorageDestination(entry: ArchiveEntry, claim: Claim, index: number) {
   if (entry.bucket && entry.path) return { bucket: entry.bucket, path: entry.path };
   if (entry.key === 'laudo' || entry.name === 'laudo.pdf') {
     return {

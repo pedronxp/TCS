@@ -96,6 +96,8 @@ async function loadImage(value: unknown): Promise<{ bytes: Uint8Array; extension
   if (!reference) return null;
   try {
     if (!reference.bucket) {
+      // Só o storage deste projeto: a URL vem de dado gravado pelo cliente (SSRF).
+      if (!reference.path.startsWith(`${Deno.env.get('SUPABASE_URL')}/storage/v1/object/`)) return null;
       const response = await fetch(reference.path);
       if (!response.ok) return null;
       return {
@@ -103,6 +105,7 @@ async function loadImage(value: unknown): Promise<{ bytes: Uint8Array; extension
         extension: reference.path.split('?')[0].split('.').pop()?.toLowerCase() || 'jpg',
       };
     }
+    if (!['fotos', 'vistorias'].includes(reference.bucket)) return null;
     if (reference.path.startsWith('/') || reference.path.split('/').includes('..')) return null;
     const { data, error } = await admin.storage.from(reference.bucket).download(reference.path);
     if (error || !data) return null;

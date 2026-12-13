@@ -103,6 +103,11 @@ function classifyDeliveryOutcome({ success, attemptedSends }) {
   return attemptedSends > 0 ? 'falhou' : 'pendente';
 }
 
+/** Erro de envio em que a mensagem pode já ter sido entregue. */
+function isDeliveryUncertain(error) {
+  return error?.output?.statusCode === 408 || /timed?\s?out/i.test(String(error?.message || error));
+}
+
 function isBroadcastRoomJid(value) {
   return typeof value === 'string' && /^\d+@newsletter$/.test(value);
 }
@@ -149,6 +154,7 @@ module.exports = {
   pairingPhoneMatches,
   formatPairingCode,
   classifyDeliveryOutcome,
+  isDeliveryUncertain,
   isBroadcastRoomJid,
   isAllowedDashboardOrigin,
 };
