@@ -14,6 +14,10 @@ import { AppHeader, Badge, Button, ConfirmSheet, FormField, StateBanner } from '
 const STORAGE_KEY = '@risco_config_v1';
 const CACHE_TTL_MS = 24 * 60 * 60 * 1000;
 
+/** Configurações salvas antes da escala atual trazem rótulos antigos. */
+const comRotulosOficiais = <T extends { nivel: string }>(itens: T[]) =>
+  itens.map(item => ({ ...item, label: riscoLabel(item.nivel) }));
+
 const DEFAULT_CONFIG = [
   { nivel: 'r1', label: 'Sem risco', cor: '#2E7D5A', descricao: 'Monitoramento preventivo', minPontos: 0, maxPontos: 24 },
   { nivel: 'r2', label: 'Risco baixo', cor: '#A66B22', descricao: 'Vistoria técnica necessária', minPontos: 25, maxPontos: 49 },
@@ -41,7 +45,7 @@ export default function RiscoConfigScreen() {
       if (stored) {
         const { config: cachedConfig, timestamp } = JSON.parse(stored) as { config: typeof DEFAULT_CONFIG; timestamp: number };
         if (Date.now() - (timestamp || 0) < CACHE_TTL_MS && Array.isArray(cachedConfig)) {
-          setConfig(cachedConfig);
+          setConfig(comRotulosOficiais(cachedConfig));
           setSyncStatus('local');
           return;
         }
@@ -54,7 +58,7 @@ export default function RiscoConfigScreen() {
           .eq('municipio', profile.municipio)
           .single();
         if (data?.configuracao) {
-          setConfig(data.configuracao as typeof DEFAULT_CONFIG);
+          setConfig(comRotulosOficiais(data.configuracao as typeof DEFAULT_CONFIG));
           await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify({ config: data.configuracao, timestamp: Date.now() }));
           setSyncStatus('cloud');
         }

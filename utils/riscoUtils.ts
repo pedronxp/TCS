@@ -227,6 +227,7 @@ const NIVEL_RISCO_MAP: Record<string, NivelRisco> = {
   critico: 'r4',
   muito_alto: 'r4',
   risco_critico: 'r4',
+  risco_muito_alto: 'r4',
   risco_iminente: 'r4',
 };
 
@@ -659,6 +660,17 @@ export function calcularRiscoFormulario(params: {
   };
 }
 
+/**
+ * Nas classificações estruturais o texto vem da opção escolhida: o gravado pode
+ * ser da escala antiga, em que "Risco alto" era R3.
+ */
+function respostaDeRegraSalva(regra: { id?: unknown; respostaId?: unknown; resposta?: unknown }): string {
+  const classificacao = ['fundacao_inexistente', 'estrutura_pilares_vigas_inexistente'].includes(String(regra.id))
+    ? RESPOSTAS_CLASSIFICACAO_RISCO_ESTRUTURAL[String(regra.respostaId)]
+    : undefined;
+  return classificacao?.resposta ?? String(regra.resposta || regra.respostaId || '');
+}
+
 export function parseCalculoRiscoSnapshot(raw: unknown): CalculoRiscoSnapshot | null {
   if (!raw) return null;
   try {
@@ -709,10 +721,13 @@ export function parseCalculoRiscoSnapshot(raw: unknown): CalculoRiscoSnapshot | 
         ? snapshot.regrasCondicionais.map(regra => ({
           id: String(regra.id || ''),
           label: String(regra.label || ''),
-          descricao: String(regra.descricao || ''),
+          descricao: String(regra.descricao || '').replace(
+            /como risco baixo, médio, alto ou (?:crítico|muito alto)/gi,
+            'em um dos quatro níveis: sem risco, risco baixo, médio ou alto',
+          ),
           perguntaId: String(regra.perguntaId || ''),
           respostaId: String(regra.respostaId || ''),
-          resposta: String(regra.resposta || regra.respostaId || ''),
+          resposta: respostaDeRegraSalva(regra),
           efeito: String(regra.efeito || ''),
           nivelMinimo: regra.nivelMinimo ? normalizarNivelRisco(regra.nivelMinimo, 'r1') : undefined,
           pontuacaoMinima: regra.pontuacaoMinima !== undefined
@@ -819,7 +834,9 @@ export function resolverApresentacaoRisco(params: {
   if (snapshot?.resultadoCodigo && snapshot.resultadoLabel) {
     return {
       codigo: snapshot.resultadoCodigo,
-      label: snapshot.resultadoLabel,
+      label: /^r[1-4]$/.test(snapshot.resultadoCodigo)
+        ? riscoLabel(snapshot.resultadoCodigo)
+        : snapshot.resultadoLabel,
       cor: snapshot.resultadoCor || riscoColor(snapshot.nivelRisco),
       conduta: snapshot.resultadoConduta || riscoConduta(snapshot.nivelRisco),
       nivelCompatibilidade: snapshot.nivelRisco,

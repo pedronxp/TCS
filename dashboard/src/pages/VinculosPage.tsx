@@ -36,10 +36,12 @@ function lastUse(account: LinkAccount) {
 const inScope = (account: LinkAccount) => !FILTER_ONLY.includes(account.situation);
 
 export function VinculosPage() {
-  const { can } = useAuth();
+  const { can, profile } = useAuth();
+  // O servidor só deixa o proprietário gerar chaves individuais.
+  const canCreateKey = profile?.role === 'owner';
   const permissions = {
     write: can('customer.write'),
-    grant: can('commercial.write') || can('customer.write'),
+    grant: can('commercial.write') || canCreateKey,
     promote: can('staff.manage'),
   };
   const queryClient = useQueryClient();
@@ -193,7 +195,7 @@ export function VinculosPage() {
       {action?.destination === 'link' && <LinkSheet account={action.account} organizations={organizations} onClose={close} onDone={refresh} />}
       {action?.destination === 'assign' && <AssignSheet account={action.account} organizations={organizations} onClose={close} onDone={refresh} />}
       {action?.destination === 'access' && (
-        <AccessSheet account={action.account} canGrantPlan={can('commercial.write')} canCreateKey={permissions.write} onClose={close} onDone={refresh} onKey={setKey} />
+        <AccessSheet account={action.account} canGrantPlan={can('commercial.write')} canCreateKey={canCreateKey} onClose={close} onDone={refresh} onKey={setKey} />
       )}
       {action?.destination === 'promote' && <PromoteSheet account={action.account} onClose={close} onDone={refresh} />}
       {(action?.destination === 'block' || action?.destination === 'unblock' || action?.destination === 'retire') && (

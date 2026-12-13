@@ -231,7 +231,7 @@ export default function MasterDashboardScreen() {
         {stats.altoRisco > 0 && (
           <StateBanner
             variant="danger"
-            title={`${stats.altoRisco} ${stats.altoRisco > 1 ? 'alertas críticos globais' : 'alerta crítico global'}`}
+            title={`${stats.altoRisco} ${stats.altoRisco > 1 ? 'alertas globais de risco R3 e R4' : 'alerta global de risco R3 e R4'}`}
             description="Existem vistorias de alto risco que exigem acompanhamento."
             actionLabel="Ver vistorias"
             onAction={() => router.push('/(panel)/inspecoes')}

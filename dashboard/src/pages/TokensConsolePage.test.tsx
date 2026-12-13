@@ -48,6 +48,6 @@ describe('Tokens de convite', () => {
     fireEvent.change(screen.getByLabelText('Sua senha'), { target: { value: 'senha' } });
     fireEvent.click(screen.getByRole('button', { name: 'Revogar token' }));
     await waitFor(() => expect(rpc).toHaveBeenCalledTimes(2));
-    expect(rpc.mock.calls.map(([name]) => name)).toEqual(['confirm_sensitive_action', 'revoke_console_invite_token']);
+    expect(rpc.mock.calls.map(([name]) => name)).toEqual(['confirm_sensitive_action', 'web_revoke_console_invite_token']);
   });
 });

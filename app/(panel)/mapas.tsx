@@ -19,7 +19,7 @@ import { hasValidCoordinates, normalizeCoordinatePair } from '../../utils/coordi
 import type { ValidCoordinates } from '../../utils/coordinateUtils';
 import { navSystemBottom } from '../../utils/useBottomTabPadding';
 import { safeBack } from '../../utils/navigationUtils';
-import { resolverApresentacaoRisco } from '../../utils/riscoUtils';
+import { normalizarNivelRisco as normalizeNivel, resolverApresentacaoRisco } from '../../utils/riscoUtils';
 import { matchesInspectionForm } from '../../utils/inspectionFormFilter';
 import { Button, EmptyState, IconTile, LoadingState, OptionSheet, RiskBadge } from '../../components/ui';
 import { TCSTheme } from '../../constants/Colors';
@@ -48,7 +48,7 @@ interface AgendamentoMarker {
   status: string;
 }
 
-type FilterKey    = 'todos' | 'alto' | 'medio' | 'baixo';
+type FilterKey    = 'todos' | 'muito_alto' | 'alto' | 'medio' | 'baixo';
 type FilterPeriodo = '7d' | '30d' | 'todos';
 type MapStyle     = 'padrao' | 'satelite' | 'relevo' | 'escuro';
 
@@ -78,7 +78,8 @@ const DARK_MAP_STYLE = [
 
 const FILTERS: { key: FilterKey; label: string }[] = [
   { key: 'todos', label: 'Todos' },
-  { key: 'alto',  label: 'R3 e R4' },
+  { key: 'muito_alto', label: 'Risco alto' },
+  { key: 'alto',  label: 'Risco médio' },
   { key: 'medio', label: 'Risco baixo' },
   { key: 'baixo', label: 'Sem risco' },
 ];
@@ -86,7 +87,8 @@ const FILTERS: { key: FilterKey; label: string }[] = [
 // Selos R1–R4 mostrados em cada chip (só apresentação; o filtro está em filteredMarkers).
 const FILTER_CODES: Record<FilterKey, ('R1' | 'R2' | 'R3' | 'R4')[]> = {
   todos: [],
-  alto: ['R3', 'R4'],
+  muito_alto: ['R4'],
+  alto: ['R3'],
   medio: ['R2'],
   baixo: ['R1'],
 };
@@ -97,14 +99,6 @@ const FORMULARIO_LABELS: Record<string, string> = {
   risco_inundacao_v1: 'Alagamento',
   avaliacao_arvore_cbmmg_v1: 'Árvores',
 };
-
-// Normaliza níveis legados (alto/medio/baixo → r3/r2/r1)
-function normalizeNivel(nivel: string): string {
-  if (nivel === 'alto')  return 'r3';
-  if (nivel === 'medio') return 'r2';
-  if (nivel === 'baixo') return 'r1';
-  return nivel;
-}
 
 function getRiscoColor(nivel: string, theme: TCSTheme): string {
   const n = normalizeNivel(nivel);
@@ -602,7 +596,8 @@ export default function MapasScreen() {
   const filteredMarkers = markers.filter(m => {
     if (!matchesInspectionForm(m.formularioId, formularioFilter)) return false;
     const n = normalizeNivel(m.nivelRisco);
-    if (filter === 'alto'  && !(n === 'r3' || n === 'r4')) return false;
+    if (filter === 'muito_alto' && n !== 'r4') return false;
+    if (filter === 'alto' && n !== 'r3') return false;
     if (filter === 'medio' && n !== 'r2') return false;
     if (filter === 'baixo' && n !== 'r1') return false;
     if (filtroPeriodo !== 'todos' && m.dataVistoria) {

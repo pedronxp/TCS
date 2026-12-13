@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Loader2, ShieldCheck } from 'lucide-react';
 import { confirmSensitiveAction } from '@/lib/sensitiveAction';
 import { Button } from '@/components/ui/Button';
@@ -24,6 +24,7 @@ export function HighRiskDialog({ open, title, description, confirmLabel, require
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const lock = useRef(false);
 
   useEffect(() => {
     if (!open) return;
@@ -35,9 +36,10 @@ export function HighRiskDialog({ open, title, description, confirmLabel, require
 
   async function confirm(event: FormEvent) {
     event.preventDefault();
+    if (lock.current) return;
     if (requireReason && reason.trim().length < 8) { setError('Informe uma justificativa com pelo menos 8 caracteres.'); return; }
     if (!password) { setError('Informe sua senha.'); return; }
-    setBusy(true); setError(null);
+    lock.current = true; setBusy(true); setError(null);
     try {
       await confirmSensitiveAction(password);
       await onConfirm(reason.trim());
@@ -45,12 +47,12 @@ export function HighRiskDialog({ open, title, description, confirmLabel, require
       onClose();
     }
     catch (cause) { setError(cause instanceof Error ? cause.message : 'Operação não concluída.'); }
-    finally { setPassword(''); setBusy(false); }
+    finally { lock.current = false; setPassword(''); setBusy(false); }
   }
 
   return (
     <Dialog open={open} onOpenChange={(nextOpen) => { if (!nextOpen && !busy) onClose(); }}>
-      <DialogContent className="max-w-md motion-reduce:animate-none">
+      <DialogContent className="max-w-md max-h-[90dvh] overflow-y-auto motion-reduce:animate-none">
         <DialogHeader className="pr-8 text-left">
           <div className="flex items-start gap-3">
             <span className="mt-0.5 rounded-full bg-muted p-1.5">
@@ -72,6 +74,7 @@ export function HighRiskDialog({ open, title, description, confirmLabel, require
                 value={reason}
                 onChange={(event) => setReason(event.target.value)}
                 rows={3}
+                maxLength={500}
                 className="mt-2"
                 placeholder="Explique por que esta ação é necessária"
               />

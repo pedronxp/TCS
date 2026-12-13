@@ -12,8 +12,19 @@ import {
   riscoLabel,
   riscoParaRevisao,
   RISCO_CORES,
+  resolverApresentacaoRisco,
 } from '../riscoUtils';
 import { RiskFill } from '../../constants/Colors';
+
+describe('cálculos salvos na escala antiga', () => {
+  it('não lê o "Risco alto" antigo (R3) como o R4 de hoje', () => {
+    const snapshot = parseCalculoRiscoSnapshot({
+      itens: [],
+      regrasCondicionais: [{ id: 'fundacao_inexistente', respostaId: 'alto', resposta: 'Risco alto' }],
+    });
+    expect(snapshot?.regrasCondicionais?.[0].resposta).toBe('Risco médio');
+  });
+});
 
 describe('RISCO_CORES', () => {
   it('acompanha os tokens de risco do design system', () => {
@@ -394,6 +405,10 @@ describe('calcularRiscoFormulario', () => {
     expect(calculo.nivelRisco).toBe(nivel);
     expect(calculo.regrasCondicionais?.[0].perguntaId).toBe(classificacaoId);
     expect(calculo.regrasCondicionais?.[0].respostaId).toBe(classificacao);
+    if (classificacao === 'critico') {
+      expect(calculo.regrasCondicionais?.[0].resposta).toBe('Risco alto');
+      expect(calculo.regrasCondicionais?.[0].descricao).toContain('médio ou alto');
+    }
     expect(calculo.regrasCondicionais?.[0].justificativa).toContain('Evidencia opcional');
     expect(parseCalculoRiscoSnapshot(JSON.stringify(calculo))?.regrasCondicionais?.[0].nivelMinimo).toBe(nivel);
   });
@@ -423,6 +438,23 @@ describe('normalizacao e formatacao', () => {
     expect(normalizarNivelRisco('alto')).toBe('r3');
     expect(riscoLabel('critico')).toBe('Risco alto');
     expect(riscoColor('baixo')).toBe(RiskFill.R1);
+  });
+
+  it.each(['r4', 'critico', 'Crítico', 'muito_alto', 'Muito alto', 'risco muito alto'])('exibe %s como R4 com o rótulo oficial e a cor do token', (alias) => {
+    expect(normalizarNivelRisco(alias)).toBe('r4');
+    expect(riscoLabel(alias)).toBe('Risco alto');
+    expect(riscoColor(alias)).toBe(RiskFill.R4);
+  });
+
+  it('atualiza o rotulo legado do snapshot sem perder a metodologia ou a cor', () => {
+    const apresentacao = resolverApresentacaoRisco({ calculoRisco: {
+      versaoRegra: 'risco_0_10_v1', escala: { min: 0, max: 10 }, tipoCalculo: 'soma_total',
+      pontuacaoTotal: 8, nivelRisco: 'r4', limites: [], itens: [],
+      resultadoCodigo: 'r4', resultadoLabel: 'Crítico', resultadoCor: '#DC2626',
+    } });
+    expect(apresentacao.label).toBe('Risco alto');
+    expect(apresentacao.codigo).toBe('r4');
+    expect(apresentacao.cor).toBe('#DC2626');
   });
 
   it('formata pontuacao decimal em padrao pt-BR simples', () => {

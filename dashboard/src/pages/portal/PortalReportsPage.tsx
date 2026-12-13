@@ -42,7 +42,7 @@ const riskOptions: Array<{ value: string; label: string }> = [
   { value: 'baixo', label: 'Baixo' },
   { value: 'médio', label: 'Médio' },
   { value: 'alto', label: 'Alto' },
-  { value: 'crítico', label: 'Crítico' },
+  { value: 'crítico', label: 'Muito alto' },
 ];
 
 type ReportingResult = {
@@ -76,7 +76,10 @@ function chart(key: string, label: string, entries: Array<Record<string, unknown
     series: entries.flatMap((entry) => {
       const value = Number(entry[valueKey]);
       const itemLabel = typeof entry[labelKey] === 'string' ? entry[labelKey] : null;
-      return itemLabel && Number.isFinite(value) ? [{ label: itemLabel, value }] : [];
+      const displayLabel = key === 'risk' && itemLabel && ['r4', 'critico', 'risco critico', 'muito alto', 'muito_alto'].includes(itemLabel.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase())
+        ? 'Muito alto'
+        : itemLabel;
+      return displayLabel && Number.isFinite(value) ? [{ label: displayLabel, value }] : [];
     }),
   };
 }
@@ -120,8 +123,10 @@ export function parseReportingResult(value: unknown): ReportingResult {
 
 export function toReportingRpcFilters(filters: Filters, now = new Date()): Record<string, string> {
   const daysByPeriod: Record<string, number> = { last_7_days: 6, last_30_days: 29, last_90_days: 89 };
-  const from = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() - (daysByPeriod[filters.period] ?? 0)));
-  if (filters.period === 'this_year') from.setUTCMonth(0, 1);
+  const from = new Date(now.getTime());
+  from.setHours(0, 0, 0, 0);
+  from.setDate(from.getDate() - (daysByPeriod[filters.period] ?? 0));
+  if (filters.period === 'this_year') from.setMonth(0, 1);
   const payload: Record<string, string> = { from: from.toISOString(), to: now.toISOString() };
   if (filters.form !== 'all') payload.formId = filters.form;
   if (filters.risk !== 'all') payload.risk = filters.risk;
@@ -164,25 +169,57 @@ export function PortalReportsPage() {
     setFilters((current) => ({ ...current, [key]: value }));
   }
 
-  function exportRecorte() {
+  function exportRecorte(format: 'csv' | 'pdf') {
     if (!query.data || query.data.rows.length === 0) {
       setExportError('Não há recorte disponível para exportar com os filtros atuais.');
       return;
     }
     setExportError(null);
-    setExporting('csv');
+    setExporting(format);
     try {
       const rows = query.data.rows;
       const columns = Array.from(new Set(rows.flatMap((row) => Object.keys(row))));
-      const csv = [columns.map(csvCell).join(';'), ...rows.map((row) => columns.map((column) => csvCell(row[column])).join(';'))].join('\n');
-      const suffix = suffixFromFilters(filters);
-      const blob = new Blob([`\uFEFF${csv}`], { type: 'text/csv;charset=utf-8' });
-      const url = URL.createObjectURL(blob);
-      const anchor = document.createElement('a');
-      anchor.href = url;
-      anchor.download = `tcs-relatorio-${suffix}.csv`;
-      anchor.click();
-      URL.revokeObjectURL(url);
+      if (format === 'csv') {
+        const csv = [columns.map(csvCell).join(';'), ...rows.map((row) => columns.map((column) => csvCell(row[column])).join(';'))].join('\n');
+        const suffix = suffixFromFilters(filters);
+        const blob = new Blob([`\uFEFF${csv}`], { type: 'text/csv;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const anchor = document.createElement('a');
+        anchor.href = url;
+        anchor.download = `tcs-relatorio-${suffix}.csv`;
+        anchor.click();
+        URL.revokeObjectURL(url);
+      } else {
+        const popup = window.open('', '_blank');
+        if (!popup) {
+          setExportError('Permita novas janelas neste site para abrir o relatório e salvar em PDF.');
+          return;
+        }
+        popup.opener = null;
+        const escape = (value: unknown) => {
+          const element = document.createElement('span');
+          element.textContent = String(value ?? '');
+          return element.innerHTML;
+        };
+        const range = toReportingRpcFilters(filters);
+        const indicators = query.data.indicators.map((item) =>
+          `<li><strong>${escape(item.label)}</strong> ${escape(formatIndicator(item.value))}</li>`,
+        ).join('');
+        const headers = columns.map((column) => `<th>${escape(humanize(column))}</th>`).join('');
+        const body = rows.map((row) =>
+          `<tr>${columns.map((column) => `<td>${escape(formatCell(row[column]))}</td>`).join('')}</tr>`,
+        ).join('');
+        popup.document.write(`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">
+          <title>TCS - Relatório de indicadores</title>
+          <style>@page{size:A4 landscape;margin:14mm}body{font:12px/1.5 Inter,Arial,sans-serif;color:#172033}h1{font-size:22px}table{width:100%;border-collapse:collapse;font-size:10px;table-layout:fixed}th,td{border:1px solid #CBD5E1;padding:6px;text-align:left;overflow-wrap:anywhere}th{background:#F8FAFC}tr{break-inside:avoid}thead{display:table-header-group}ul{display:flex;flex-wrap:wrap;gap:24px;list-style:none;padding:0}</style>
+          </head><body><h1>Relatório de indicadores</h1>
+          <p>${escape(access?.organizationName ?? access?.displayName ?? 'TCS')} · ${escape(new Date(range.from).toLocaleDateString('pt-BR'))} a ${escape(new Date(range.to).toLocaleDateString('pt-BR'))}</p>
+          <ul>${indicators}</ul><table><thead><tr>${headers}</tr></thead><tbody>${body}</tbody></table>
+          </body></html>`);
+        popup.document.close();
+        popup.focus();
+        popup.print();
+      }
     } catch {
       setExportError('Não foi possível gerar o arquivo. Tente novamente.');
     } finally {
@@ -331,8 +368,11 @@ export function PortalReportsPage() {
               <p className="mt-1 text-xs text-muted-foreground">{query.data.rows.length} registros no filtro atual.</p>
             </div>
             <div className="flex flex-wrap gap-2">
-              <Button variant="outline" size="sm" onClick={() => exportRecorte()} disabled={exporting !== null || subscriptionBlocks} title={subscriptionBlocks ? 'A assinatura não permite exportar agora.' : 'Exportar recorte atual em CSV'}>
+              <Button variant="outline" size="sm" onClick={() => exportRecorte('csv')} disabled={exporting !== null || subscriptionBlocks} title={subscriptionBlocks ? 'A assinatura não permite exportar agora.' : 'Exportar recorte atual em CSV'}>
                 {exporting === 'csv' ? <LoaderCircle className="animate-spin motion-reduce:animate-none" aria-hidden="true" /> : <Download aria-hidden="true" />}Exportar CSV
+              </Button>
+              <Button variant="outline" size="sm" onClick={() => exportRecorte('pdf')} disabled={exporting !== null || subscriptionBlocks} title={subscriptionBlocks ? 'A assinatura não permite exportar agora.' : 'Exportar recorte atual em PDF'}>
+                {exporting === 'pdf' ? <LoaderCircle className="animate-spin motion-reduce:animate-none" aria-hidden="true" /> : <Download aria-hidden="true" />}Exportar PDF
               </Button>
             </div>
           </CardHeader>
@@ -410,6 +450,8 @@ function suffixFromFilters(filters: Filters) {
 }
 
 function humanize(value: string) {
+  const riskKey = value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  if (['r4', 'critico', 'risco critico', 'muito alto', 'muito_alto', 'risco muito alto'].includes(riskKey)) return 'Muito alto';
   const normalized = value.replace(/_/g, ' ');
   return normalized.charAt(0).toLocaleUpperCase('pt-BR') + normalized.slice(1);
 }

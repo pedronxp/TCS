@@ -57,6 +57,7 @@ const TREINAMENTO = item('Treinamento', 'Entrar em uma turma com código', 'book
 const PAINEL = item('Painel interno', 'Indicadores do seu perfil', 'activity', 'blue', '/internal');
 const ADMINISTRAR = item('Administrar TCS', 'Clientes, contas, equipe e auditoria', 'shield', 'indigo', '/internal/administracao');
 const MODO = item('Modo de uso', 'Acompanhar ou administrar e operar', 'sliders', 'gray', '/internal/modo');
+const TURMAS = item('Gerenciar turmas', 'Criar salas, códigos e vagas do treinamento', 'book-open', 'orange', '/master/treinamentos');
 
 const fieldOperationItems: Record<MobileFieldOperation, ModuleItem> = {
   'new-inspection': NOVA,
@@ -77,16 +78,16 @@ function sectionsForRole(role: string | undefined, permissions: readonly string[
   ];
 
   if (role === 'owner' && ownerMode === 'operate') {
-    return section([NOVA, VISTORIAS, MAPA, AVISOS_INTERNOS, RELATORIOS], [QE], [], [ADMINISTRAR], [PERFIL, MODO]);
+    return section([NOVA, VISTORIAS, MAPA, AVISOS_INTERNOS, RELATORIOS], [QE], [], [ADMINISTRAR, TURMAS], [PERFIL, MODO]);
   }
   if (role === 'owner') {
-    return section([PAINEL, VISTORIAS, MAPA, AVISOS_INTERNOS, AGENDA, RELATORIOS], [QE], [EQUIPE], [MUNICIPIOS], [PERFIL, MODO]);
+    return section([PAINEL, VISTORIAS, MAPA, AVISOS_INTERNOS, AGENDA, RELATORIOS], [QE], [EQUIPE], [MUNICIPIOS, TURMAS], [PERFIL, MODO]);
   }
   if (isInternalMobileRole(role)) {
     const field = getMobileFieldOperations(permissions).map(operation => fieldOperationItems[operation]);
     return section([...field, PAINEL, ...(role === 'developer' ? [AVISOS_INTERNOS] : [])], [], [], [], [PERFIL]);
   }
-  if (role === 'master_admin') return section([VISTORIAS, MAPA, AVISOS, AGENDA, RELATORIOS], [QE], [EQUIPE], [MUNICIPIOS], CONTA);
+  if (role === 'master_admin') return section([VISTORIAS, MAPA, AVISOS, AGENDA, RELATORIOS], [QE], [EQUIPE], [MUNICIPIOS, TURMAS], CONTA);
   if (role === 'admin') return section([VISTORIAS, MAPA, AVISOS, AGENDA, RELATORIOS], [QE], [EQUIPE, GRUPOS], [ESTATISTICAS, PERSONALIZAR], CONTA);
   if (role === 'supervisor') return section([VISTORIAS, MAPA, AVISOS, AGENDA, RELATORIOS], [QE], [GRUPOS], [], CONTA);
   return section([NOVA, VISTORIAS, MAPA, AVISOS, AGENDA, RELATORIOS], [], [], [], CONTA);
