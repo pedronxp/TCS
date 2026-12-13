@@ -20,6 +20,7 @@ import { HighRiskDialog } from '@/components/ui/HighRiskDialog';
 import { Input } from '@/components/ui/Input';
 import { Label } from '@/components/ui/Label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/Select';
+import { useBillingActive } from '@/hooks/useBillingActive';
 import { useAuth } from '@/contexts/AuthContext';
 import { useCustomers } from '@/hooks/useCustomers';
 import { useSubscriptionMutation } from '@/hooks/useSubscriptionMutation';
@@ -94,6 +95,7 @@ interface SubscriptionRow {
 const PRIORITY_PREVIEW = 4;
 
 export function SubscriptionsPage() {
+  const billingActive = useBillingActive();
   const [editing, setEditing] = useState<SubscriptionRow | 'new' | null>(null);
   const [activating, setActivating] = useState<SubscriptionRow | null>(null);
   const [search, setSearch] = useState('');
@@ -205,7 +207,7 @@ export function SubscriptionsPage() {
           <Card className="min-w-0 shadow-none">
             <CardHeader><h2 className="text-[17px] font-semibold">Ciclos prioritários</h2></CardHeader>
             <CardContent className="px-0 pb-4">
-              <DataTable headers={['Cliente', 'Plano', 'Renovação', 'Valor', 'Status']} minWidth={680}>
+              <DataTable headers={['Cliente', 'Plano', 'Renovação', ...(billingActive ? ['Valor'] : []), 'Status']} minWidth={680}>
                 {(showAll ? tableMetrics.priorityRows : tableMetrics.priorityRows.slice(0, PRIORITY_PREVIEW)).map((subscription) => {
                   const customer = customerMap.get(subscription.organization_id || subscription.user_id || '');
                   return (
@@ -215,7 +217,7 @@ export function SubscriptionsPage() {
                       </td>
                       <td className="p-3 text-muted-foreground">{subscription.plans?.name || '—'}</td>
                       <td className="p-3">{subscription.current_period_end ? formatShortDate(subscription.current_period_end) : '—'}</td>
-                      <td className="p-3 font-semibold">{formatCurrency(monthlyPriceCents(subscription))}</td>
+                      {billingActive && <td className="p-3 font-semibold">{formatCurrency(monthlyPriceCents(subscription))}</td>}
                       <td className="p-3 pr-6">
                         <div className="flex flex-wrap items-center gap-2">
                           <StatusBadge value={subscription.status} />
@@ -301,8 +303,9 @@ export function SubscriptionsPage() {
 }
 
 function RevenuePortfolio({ metrics }: { metrics: ReturnType<typeof subscriptionMetrics> }) {
+  const billingActive = useBillingActive();
   const signals = [
-    ['Renovações próximas', metrics.renewals.length, formatCompactCurrency(metrics.renewalCents)],
+    ['Renovações próximas', metrics.renewals.length, billingActive ? formatCompactCurrency(metrics.renewalCents) : 'nos próximos 30 dias'],
     ['Base saudável', `${metrics.healthyPercent}%`, `${metrics.healthy} ciclos sem risco`],
     ['Exigem atenção', metrics.atRisk.length, metrics.atRisk.length ? 'priorize antes do vencimento' : 'nenhum ciclo crítico'],
   ] as const;
@@ -311,9 +314,9 @@ function RevenuePortfolio({ metrics }: { metrics: ReturnType<typeof subscription
       <div className="grid gap-7 xl:grid-cols-[minmax(240px,1.25fr)_repeat(3,minmax(0,1fr))] xl:items-end">
         <div>
           <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-muted-foreground">Carteira recorrente</p>
-          <p className="mt-3 text-sm text-muted-foreground">Receita contratada e decisões que precisam acontecer antes do próximo ciclo.</p>
-          <strong className="mt-5 block text-4xl font-bold tracking-[-0.045em] tabular-nums">{formatCompactCurrency(metrics.mrrCents)}</strong>
-          <p className="mt-1 text-xs font-medium text-muted-foreground">MRR em {metrics.recurring} {metrics.recurring === 1 ? 'assinatura vigente' : 'assinaturas vigentes'}</p>
+          <p className="mt-3 text-sm text-muted-foreground">{billingActive ? 'Receita contratada e decisões' : 'Decisões'} que precisam acontecer antes do próximo ciclo.</p>
+          <strong className="mt-5 block text-4xl font-bold tracking-[-0.045em] tabular-nums">{billingActive ? formatCompactCurrency(metrics.mrrCents) : metrics.recurring}</strong>
+          <p className="mt-1 text-xs font-medium text-muted-foreground">{billingActive ? `MRR em ${metrics.recurring} ` : ''}{metrics.recurring === 1 ? 'assinatura vigente' : 'assinaturas vigentes'}</p>
         </div>
         {signals.map(([label, value, detail]) => (
           <div key={label} className="border-l border-border/80 pl-5">
@@ -328,6 +331,7 @@ function RevenuePortfolio({ metrics }: { metrics: ReturnType<typeof subscription
 }
 
 function RenewalRadar({ metrics }: { metrics: ReturnType<typeof subscriptionMetrics> }) {
+  const billingActive = useBillingActive();
   const total = Math.max(1, metrics.renewals.length);
   const buckets = [
     ['Seguro', metrics.safe.length, 'bg-success', 'text-success'],
@@ -337,7 +341,7 @@ function RenewalRadar({ metrics }: { metrics: ReturnType<typeof subscriptionMetr
   return (
     <aside className="rounded-2xl border border-border/80 bg-muted/70 p-6">
       <p className="text-[10px] font-bold uppercase tracking-wider text-primary">Radar de renovação</p>
-      <strong className="mt-4 block text-[24px]">{formatCompactCurrency(metrics.renewalCents)}</strong>
+      <strong className="mt-4 block text-[24px]">{billingActive ? formatCompactCurrency(metrics.renewalCents) : metrics.renewals.length}</strong>
       <p className="mt-1 text-[11px] text-muted-foreground">em ciclos nos próximos 30 dias</p>
       <div className="mt-8 space-y-7">
         {buckets.map(([label, value, bar]) => {
@@ -410,6 +414,7 @@ function SubscriptionDialog({
   const selectedPlan = plans.find((plan) => plan.id === planId);
   const planChanged = Boolean(subscription) && subscription?.plan_id !== planId && Boolean(planId);
   const transition = transitionCaption(status, planChanged);
+  const billingActive = useBillingActive();
   const calculatedMrr = useMemo(() => {
     if (!subscription) return null;
     return monthlyPriceCents(subscription);
@@ -566,10 +571,10 @@ function SubscriptionDialog({
               <section className="rounded-lg border bg-muted/30 p-4">
                 <h3 className="mb-3 text-sm font-semibold uppercase tracking-wide text-muted-foreground">Indicadores</h3>
                 <div className="grid gap-4 sm:grid-cols-3">
-                  <div>
+                  {billingActive && <div>
                     <p className="text-xs text-muted-foreground">MRR Calculado</p>
                     <p className="mt-1 text-lg font-semibold">{formatCurrency(calculatedMrr)}</p>
-                  </div>
+                  </div>}
                   <div>
                     <p className="text-xs text-muted-foreground">Criado em</p>
                     <p className="mt-1 text-sm">{new Date(subscription.created_at).toLocaleDateString('pt-BR')}</p>

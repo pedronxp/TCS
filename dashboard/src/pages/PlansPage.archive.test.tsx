@@ -5,6 +5,7 @@ import { axe } from 'vitest-axe';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { PlansPage } from './PlansPage';
 
+vi.mock('@/hooks/useBillingActive', () => ({ useBillingActive: () => true }));
 vi.mock('@/contexts/AuthContext', () => ({
   useAuth: () => ({ can: () => true }),
 }));

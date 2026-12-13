@@ -2,6 +2,7 @@ import { Component, lazy, Suspense, type ReactNode } from 'react';
 import { BrowserRouter, Outlet, Route, Routes } from 'react-router-dom';
 import { PublicLayout } from '@/components/layout/PublicLayout';
 import { CommercialPage } from '@/pages/public/CommercialPage';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { PlansCatalogPage } from '@/pages/public/PlansCatalogPage';
 import { AuthCallbackPage } from '@/pages/AuthCallbackPage';
 import { Skeleton } from '@/components/ui/Skeleton';
@@ -52,6 +53,9 @@ function PrivateAppFallback() {
 // montado enquanto o usuário navega entre /login e /app/*.
 // Sem esse wrapper, cada rota montaria um novo PrivateApp separado,
 // destruindo o AuthProvider ao fazer o redirect de /login → /app.
+// O catálogo público consulta o interruptor de cobrança.
+const publicQueryClient = new QueryClient();
+
 function PrivateAppShell() {
   return (
     <Suspense fallback={<PrivateAppFallback />}>
@@ -67,7 +71,7 @@ export default function App() {
         <Route path="/auth/callback" element={<AuthCallbackBoundary><AuthCallbackPage /></AuthCallbackBoundary>} />
         <Route element={<PublicLayout />}>
           <Route index element={<CommercialPage />} />
-          <Route path="/planos" element={<PlansCatalogPage />} />
+          <Route path="/planos" element={<QueryClientProvider client={publicQueryClient}><PlansCatalogPage /></QueryClientProvider>} />
         </Route>
         <Route element={<PrivateAppShell />}>
           <Route path="/login" element={<Outlet />} />

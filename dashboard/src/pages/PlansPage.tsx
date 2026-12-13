@@ -17,6 +17,7 @@ import {
 import { formatLimitValue, isValidLimitInput, limitFromInput, limitToInput } from '@/lib/planLimits';
 import { supabase } from '@/lib/supabase';
 import { jsonArray, jsonNumber, jsonObject, jsonString } from '@/lib/json';
+import { useBillingActive } from '@/hooks/useBillingActive';
 import { useAuth } from '@/contexts/AuthContext';
 import { HighRiskDialog } from '@/components/ui/HighRiskDialog';
 import { usePlanMutation } from '@/hooks/usePlanMutation';
@@ -142,6 +143,7 @@ const DEFAULT_COMMERCIAL: CommercialConfig = {
 export function PlansPage({ demo = false }: { demo?: boolean }) {
   const { can } = useAuth();
   const canWrite = can('commercial.write');
+  const billingActive = useBillingActive();
   const [plans, setPlans] = useState<PlanRow[]>(demo ? createDemoPlans() : []);
   const [features, setFeatures] = useState<FeatureRow[]>(demo ? DEMO_FEATURES : []);
   const [loading, setLoading] = useState(!demo);
@@ -359,7 +361,7 @@ export function PlansPage({ demo = false }: { demo?: boolean }) {
           <div className="mb-5 flex items-center justify-between gap-4 border-b border-border/60 pb-4">
             <div>
               <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Visão Rápida</p>
-              <h2 className="text-lg font-bold text-foreground mt-0.5">Resumo de Recursos e Preços</h2>
+              <h2 className="text-lg font-bold text-foreground mt-0.5">{billingActive ? 'Resumo de Recursos e Preços' : 'Resumo de Recursos'}</h2>
             </div>
             <Badge variant="secondary" className="rounded-lg">{visiblePlans.length} exibidos</Badge>
           </div>
@@ -370,7 +372,7 @@ export function PlansPage({ demo = false }: { demo?: boolean }) {
               return (
                 <div key={plan.id} className="rounded-xl border border-border/60 bg-muted/30 p-4 hover:border-primary/40 transition-all">
                   <span className="text-xs font-bold text-foreground">{plan.name}</span>
-                  <p className="mt-2 text-xl font-extrabold text-primary">{formatPrice(commercial.monthly_price_cents)}</p>
+                  {billingActive && <p className="mt-2 text-xl font-extrabold text-primary">{formatPrice(commercial.monthly_price_cents)}</p>}
                   <p className="mt-1 text-xs text-muted-foreground">
                     {formatLimit(plan, 'users', 'usuários')} · Suporte {SUPPORT_LABEL[commercial.support_tier]}
                   </p>
@@ -405,7 +407,7 @@ export function PlansPage({ demo = false }: { demo?: boolean }) {
         <HighRiskDialog
           open
           title="Confirmar publicação de versão"
-          description="Preços, limites de consumo e políticas de SLA serão vinculados a esta versão na auditoria."
+          description={billingActive ? 'Preços, limites de consumo e políticas de SLA serão vinculados a esta versão na auditoria.' : 'Limites de consumo e políticas de SLA serão vinculados a esta versão na auditoria.'}
           confirmLabel="Salvar Versão Comercial"
           onClose={() => setPendingSave(null)}
           onConfirm={async reason => {
@@ -419,6 +421,7 @@ export function PlansPage({ demo = false }: { demo?: boolean }) {
 }
 
 function PlanCard({ plan, features, featured, onEdit }: { plan: PlanRow; features: FeatureRow[]; featured?: boolean; onEdit?: () => void }) {
+  const billingActive = useBillingActive();
   const commercial = getCommercial(plan);
   const enabledFeatures = plan.plan_features.filter(item => item.enabled);
   const normalSla = plan.support_sla_policies.find(item => item.priority === 'normal');
@@ -452,14 +455,14 @@ function PlanCard({ plan, features, featured, onEdit }: { plan: PlanRow; feature
           {plan.description || 'Sem descrição comercial.'}
         </p>
 
-        <div className="mt-5 pt-4 border-t border-border/40">
+        {billingActive && <div className="mt-5 pt-4 border-t border-border/40">
           <div className="flex items-baseline gap-1">
             <span className={cn('text-3xl font-extrabold tracking-tight', featured ? 'text-primary-foreground' : 'text-foreground')}>
               {formatPrice(commercial.monthly_price_cents)}
             </span>
             <span className={cn('text-xs font-medium', featured ? 'text-primary-foreground/70' : 'text-muted-foreground')}>/ mês</span>
           </div>
-        </div>
+        </div>}
 
         <div className="mt-5 space-y-2.5 flex-1">
           {[
@@ -509,6 +512,7 @@ function PlanEditor({ plan, featureCatalog, saving, error, onClose, onSave }: {
   onClose: () => void;
   onSave: (draft: PlanDraft) => void;
 }) {
+  const billingActive = useBillingActive();
   const baseline = useMemo(() => createDraft(plan, featureCatalog), [plan, featureCatalog]);
   const [draft, setDraft] = useState<PlanDraft>(() => createDraft(plan, featureCatalog));
   const set = <K extends keyof PlanDraft>(key: K, value: PlanDraft[K]) => setDraft(current => ({ ...current, [key]: value }));
@@ -573,14 +577,14 @@ function PlanEditor({ plan, featureCatalog, saving, error, onClose, onSave }: {
           </EditorSection>
 
           {/* Condições Comerciais */}
-          <EditorSection icon={<BadgeDollarSign />} title="Preço e Validade" description="Valores monetários e período de testes.">
+          <EditorSection icon={<BadgeDollarSign />} title={billingActive ? 'Preço e Validade' : 'Validade'} description={billingActive ? 'Valores monetários e período de testes.' : 'Período de testes e carência.'}>
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-              <Field label="Mensal (R$)">
+              {billingActive && <Field label="Mensal (R$)">
                 <input type="number" min="0" step="0.01" placeholder="Sob consulta" value={draft.monthlyPrice} onChange={event => set('monthlyPrice', event.target.value)} className={inputClass} />
-              </Field>
-              <Field label="Anual (R$)">
+              </Field>}
+              {billingActive && <Field label="Anual (R$)">
                 <input type="number" min="0" step="0.01" placeholder="Sob consulta" value={draft.annualPrice} onChange={event => set('annualPrice', event.target.value)} className={inputClass} />
-              </Field>
+              </Field>}
               <Field label="Trial (Dias)">
                 <input type="number" min="0" max="365" value={draft.trialDays} onChange={event => set('trialDays', event.target.value)} className={inputClass} />
               </Field>

@@ -16,7 +16,11 @@ Nada foi apagado: tabelas, RPCs, telas, bucket `comprovantes` e a integração M
 | contextos (`get_subscription_context`, `get_portal_access_context`, `get_customer_entry_context`) | informam `billing_active=false`; portal perde `billing.*` e o bloqueio por assinatura |
 | App | sem faturas, banner, anexo de comprovante, preço/renovação; nenhuma rota bloqueada |
 | Portal | sem menu/rota de assinatura, selo de status, renovação e retorno de checkout |
-| Console | sem menu Faturas (a rota mostra "Cobrança desativada"), export de faturas, "Recebido este mês", renovações e atrasos na home |
+| Console | sem menu Faturas (a rota mostra "Cobrança desativada"), export de faturas, "Recebido este mês", renovações e atrasos na home; sem valores em R$ em Planos, Assinaturas e Analytics |
+| Site público (`/planos`) | planos pelo que incluem, sem valores; chamada para solicitar acesso |
+
+O site público é anônimo: para os preços voltarem nele ao religar, aplique também
+`supabase/migrations/20261213120000_billing_is_active_public.sql`.
 
 Os clientes (app e web) tratam o campo ausente como **desligado**, então a decisão vale mesmo antes
 de a migration ser aplicada no que depende só da tela. O bloqueio **no servidor** só some depois de aplicá-la.

@@ -5,6 +5,9 @@ import { axe } from 'vitest-axe';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { PlansPage } from './PlansPage';
 
+const billing = vi.hoisted(() => ({ active: true }));
+vi.mock('@/hooks/useBillingActive', () => ({ useBillingActive: () => billing.active }));
+
 vi.mock('@/contexts/AuthContext', () => ({
   useAuth: () => ({ can: () => true }),
 }));
@@ -13,9 +16,16 @@ vi.mock('@/hooks/usePlanMutation', () => ({
   usePlanMutation: () => ({ mutateAsync: vi.fn() }),
 }));
 
-afterEach(cleanup);
+afterEach(() => { cleanup(); billing.active = true; });
 
 describe('Catálogo de planos', () => {
+  it('com a cobrança desligada não mostra valores em reais', () => {
+    billing.active = false;
+    const { container } = render(<PlansPage demo />);
+    expect(screen.getByRole('heading', { name: 'Resumo de Recursos' })).toBeVisible();
+    expect(container.textContent).not.toMatch(/R\$|\/ mês/);
+  });
+
   it('reproduz catálogo, versionamento e comparativo comercial', () => {
     render(<PlansPage demo />);
 

@@ -3,12 +3,27 @@ import '@testing-library/jest-dom/vitest';
 import { cleanup, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { axe } from 'vitest-axe';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PlansCatalogPage } from './PlansCatalogPage';
 
+const billing = vi.hoisted(() => ({ active: true }));
+vi.mock('@/hooks/useBillingActive', () => ({ useBillingActive: () => billing.active }));
+
+beforeEach(() => { billing.active = true; });
 afterEach(cleanup);
 
 describe('catálogo público de planos', () => {
+  it('com a cobrança desligada mostra o que cada plano inclui, sem valores nem contratação', async () => {
+    billing.active = false;
+    const { container } = render(<MemoryRouter><PlansCatalogPage /></MemoryRouter>);
+    expect(screen.getAllByRole('article')).toHaveLength(5);
+    expect(container.textContent).not.toMatch(/R\$|\/ mês|anual|contrata|proposta|preço|valor/i);
+    expect(screen.queryByRole('link', { name: 'Continuar para criar conta' })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Solicitar acesso ao Individual Básico' })).toHaveAttribute('href', expect.stringContaining('mailto:comercial@tcs.app'));
+    expect(screen.getByText('30 vistorias por mês')).toBeVisible();
+    expect((await axe(container)).violations).toEqual([]);
+  });
+
   it('separa planos individuais e municipais com valores e limites aprovados', () => {
     render(<MemoryRouter><PlansCatalogPage /></MemoryRouter>);
 

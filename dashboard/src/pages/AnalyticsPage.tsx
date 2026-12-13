@@ -139,7 +139,7 @@ export function AnalyticsPage() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold">Analytics</h1>
-          <p className="text-sm text-muted-foreground">Receita, cobrança e operação em tempo real.</p>
+          <p className="text-sm text-muted-foreground">{billingActive ? 'Receita, cobrança e operação em tempo real.' : 'Operação em tempo real.'}</p>
         </div>
         <div className="flex flex-wrap gap-2">
           <Button size="sm" variant="outline" onClick={() => exportar('vistorias')} disabled={baixando !== null}>
@@ -159,11 +159,11 @@ export function AnalyticsPage() {
 
       {/* KPI cards */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Card><CardContent className="p-4">
+        {billingActive && <Card><CardContent className="p-4">
           <p className="text-xs font-semibold uppercase text-muted-foreground">MRR</p>
           <p className="mt-1 text-2xl font-bold">{fmt(data.mrr_centavos)}</p>
           <p className="text-xs text-muted-foreground">Somas mensais ativas</p>
-        </CardContent></Card>
+        </CardContent></Card>}
         {billingActive && <Card><CardContent className="p-4">
           <p className="text-xs font-semibold uppercase text-muted-foreground">Recebido este mês</p>
           <p className="mt-1 text-2xl font-bold">{fmt(data.recebido_mes_centavos)}</p>
@@ -185,7 +185,7 @@ export function AnalyticsPage() {
 
       {/* Gráficos em barras */}
       <div className="grid gap-4 lg:grid-cols-2">
-        <Card>
+        {billingActive && <Card>
           <CardHeader><h2 className="text-sm font-semibold">Receita (últimos 6 meses)</h2></CardHeader>
           <CardContent className="h-64">
             <ResponsiveContainer width="100%" height="100%">
@@ -198,7 +198,7 @@ export function AnalyticsPage() {
               </BarChart>
             </ResponsiveContainer>
           </CardContent>
-        </Card>
+        </Card>}
 
         <Card>
           <CardHeader><h2 className="text-sm font-semibold">Vistorias (últimos 6 meses)</h2></CardHeader>
