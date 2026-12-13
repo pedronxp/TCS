@@ -71,6 +71,7 @@ import {
   useCustomerOperations,
 } from '@/hooks/useCustomerOperations';
 import { useSubscriptionMutation } from '@/hooks/useSubscriptionMutation';
+import { protocolDisplay } from '../../../utils/protocoloDisplay';
 import { supabase } from '@/lib/supabase';
 import { ptBrLabel } from '@/lib/ptBrLabels';
 import { cn } from '@/lib/utils';
@@ -1664,7 +1665,7 @@ function Inspections({ detail }: { detail: CustomerDetail }) {
     <DataTable headers={['Protocolo', 'Risco', 'Agente/endereço', 'Data', 'Status']}>
       {detail.inspections.map((inspection) => (
         <tr key={inspection.id} className="border-t">
-          <td className="p-3 font-mono text-xs">{inspection.protocol || inspection.id.slice(0, 8)}</td>
+          <td className="p-3 font-mono text-xs">{protocolDisplay(inspection.protocol).value}</td>
           <td className="p-3"><StatusBadge value={inspection.risk} /></td>
           <td className="p-3">
             <strong>{inspection.agent_name || individualAgentName || '—'}</strong>
@@ -2068,7 +2069,7 @@ function Documents({ operations, customerId }: { operations: CustomerOperations;
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
                   <p className="font-mono text-xs text-muted-foreground">Protocolo</p>
-                  <p className="mt-1 font-semibold">{item.protocol || item.id.slice(0, 8)}</p>
+                  <p className="mt-1 font-semibold">{protocolDisplay(item.protocol).value}</p>
                 </div>
                 {documentStatus(item)}
               </div>
@@ -2095,7 +2096,7 @@ function Documents({ operations, customerId }: { operations: CustomerOperations;
         <DataTable headers={['Protocolo', 'Risco', 'Vistoria', 'Situação do laudo', 'Geração', 'Ação']}>
           {operations.documents.map((item) => (
             <tr key={item.id} className="border-t">
-              <td className="p-3 font-mono text-xs">{item.protocol || item.id.slice(0, 8)}</td>
+              <td className="p-3 font-mono text-xs">{protocolDisplay(item.protocol).value}</td>
               <td className="p-3"><StatusBadge value={item.risk} /></td>
               <td className="p-3">{formatDate(item.occurred_at)}</td>
               <td className="p-3">{documentStatus(item)}</td>
@@ -2143,7 +2144,7 @@ function Reports({ operations }: { operations: CustomerOperations }) {
     <DataTable headers={['Protocolo', 'Formulário', 'Versão', 'Pontuação', 'Risco', 'Geração']}>
       {operations.reports.map((item) => (
         <tr key={item.id} className="border-t">
-          <td className="p-3 font-mono text-xs">{item.protocol || item.id.slice(0, 8)}</td>
+          <td className="p-3 font-mono text-xs">{protocolDisplay(item.protocol).value}</td>
           <td className="p-3">{item.form_id || '—'}</td>
           <td className="p-3">{item.form_version ?? '—'}</td>
           <td className="p-3">{item.score ?? '—'}</td>
@@ -2279,7 +2280,7 @@ function buildRecentActivity(detail: CustomerDetail) {
     activities.push({
       key: `inspection-${inspection.id}`,
       at: inspection.occurred_at,
-      label: `Vistoria ${inspection.protocol || inspection.id.slice(0, 8)} registrada${inspection.agent_name ? ` por ${inspection.agent_name}` : ''}`,
+      label: `Vistoria · ${protocolDisplay(inspection.protocol).value} · registrada${inspection.agent_name ? ` por ${inspection.agent_name}` : ''}`,
     });
   });
   detail.users.forEach((user) => {

@@ -19,6 +19,7 @@ import {
   type FiltroRisco,
   type NivelRisco,
 } from '@/hooks/useOcorrencias';
+import { protocolDisplay } from '../../../utils/protocoloDisplay';
 import { supabase } from '@/lib/supabase';
 import { cn } from '@/lib/utils';
 import { PageHeader } from '@/components/domain/PageHeader';
@@ -115,7 +116,7 @@ function PainelDetalhe({ vistoria, onClose }: { vistoria: Vistoria; onClose: () 
           <div>
             <p className="mb-0.5 text-xs text-muted-foreground">Vistoria</p>
             <h2 className="text-sm font-bold text-foreground">
-              {vistoria.protocolo ?? vistoria.id.slice(0, 8).toUpperCase()}
+              {protocolDisplay(vistoria.protocolo).value}
             </h2>
           </div>
           <button

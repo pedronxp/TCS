@@ -18,6 +18,7 @@ import {
 } from '../_shared/pdfDesignSystem.ts';
 import { DEFESA_CIVIL_LOGO_BASE64 } from '../_shared/defesaCivilLogo.ts';
 import { formatGeoForDocument, readExifGeo } from '../_shared/exifGps.ts';
+import { protocolDisplay, protocolLabel } from '../_shared/protocolDisplay.ts';
 import { isMissingFunction, isModelDisabled, stripCpf } from '../_shared/documentTerms.ts';
 import { canonicalInspectionSnapshot, inspectionPhotoSources, resolveInspectionIssuance } from '../_shared/inspectionIssuance.ts';
 
@@ -216,10 +217,7 @@ export async function buildPdf(inspection: Record<string, unknown>): Promise<Uin
   const margin = PDF_PAGE.marginPt;
   const contentWidth = pageSize[0] - margin * 2;
   const contentBottom = PDF_PAGE.footerHeightPt + 22;
-  const protocol = pdfText(
-    readInspectionField(inspection, 'protocolo')
-      || String(readInspectionField(inspection, 'id') || '').slice(0, 8).toUpperCase(),
-  ) || '-';
+  const protocol = protocolDisplay(pdfText(readInspectionField(inspection, 'protocolo'))).value;
   const riskLevel = pdfText(
     readInspectionField(inspection, 'nivelRisco', 'nivel_risco') || 'não classificado',
   ).toLowerCase();
@@ -253,7 +251,7 @@ export async function buildPdf(inspection: Record<string, unknown>): Promise<Uin
       font: bold,
       color: color(PDF_COLORS.navy),
     });
-    const meta = `Protocolo ${protocol}`;
+    const meta = protocolLabel(protocol);
     page.drawText(meta, {
       x: pageSize[0] - margin - regular.widthOfTextAtSize(meta, 8),
       y: headerTop - 23,
@@ -650,7 +648,7 @@ export async function buildPdf(inspection: Record<string, unknown>): Promise<Uin
       color: color(PDF_COLORS.line),
     });
     const footerLeft = `Defesa Civil - Relatório Técnico de Vistoria - ${PDF_DESIGN_LABEL}`;
-    const footerRight = `Página ${index + 1}/${document.getPageCount()} - Protocolo ${protocol}`;
+    const footerRight = `Página ${index + 1}/${document.getPageCount()} - ${protocolLabel(protocol)}`;
     item.drawText(footerLeft, {
       x: margin,
       y: 23,
