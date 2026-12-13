@@ -289,7 +289,7 @@ describe('laudoPdfBuilder', () => {
     const html = await buildLaudoHtml({ ...baseLaudo, layout: 'oficio' });
     expect(html).toContain('lx-head');
     expect(html).toContain('Identificação');
-    expect(html).toContain('R4 — Crítico');
+    expect(html).toContain('R4 — Risco alto');
     expect(html).toContain('9,6 pontos');
     expect(html).toContain('data:image/jpeg;base64,');
     expect(html).not.toMatch(/class="risk-panel/);
@@ -309,7 +309,7 @@ describe('laudoPdfBuilder', () => {
     const html = await buildLaudoHtml({ ...baseLaudo, layout: 'resumo' });
     expect(html).toContain('lr-quad');
     expect(html).toContain('lr-addr');
-    expect(html).toContain('R4 — Crítico');
+    expect(html).toContain('R4 — Risco alto');
     expect(html).toContain('Paulo Pedro');
     expect(html).toContain('data:image/jpeg;base64,');
   });

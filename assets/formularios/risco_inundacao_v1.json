@@ -14,10 +14,10 @@
   "descricao": "Vistoria visual de campo para avaliar inundação, alagamento e enxurrada, seus efeitos sobre pessoas, imóveis, vias e equipamentos públicos.",
   "classificacao": {
     "limites": [
-      { "max": 2.0, "nivel": "r1", "label": "R1 — BAIXO — Sem ameaça imediata identificada", "cor": "verde" },
-      { "max": 3.9, "nivel": "r2", "label": "R2 — MÉDIO — Monitoramento e medidas preventivas", "cor": "amarelo" },
-      { "max": 6.9, "nivel": "r3", "label": "R3 — ALTO — Intervenção e restrição preventiva necessárias", "cor": "laranja" },
-      { "max": 10.0, "nivel": "r4", "label": "R4 — CRÍTICO — Evacuação, isolamento ou interdição quando aplicável", "cor": "vermelho" }
+      { "max": 2.0, "nivel": "r1", "label": "R1 — Sem risco — Sem ameaça imediata identificada", "cor": "verde" },
+      { "max": 3.9, "nivel": "r2", "label": "R2 — Risco baixo — Monitoramento e medidas preventivas", "cor": "amarelo" },
+      { "max": 6.9, "nivel": "r3", "label": "R3 — Risco médio — Intervenção e restrição preventiva necessárias", "cor": "laranja" },
+      { "max": 10.0, "nivel": "r4", "label": "R4 — Risco alto — Evacuação, isolamento ou interdição quando aplicável", "cor": "vermelho" }
     ]
   },
   "fases": [

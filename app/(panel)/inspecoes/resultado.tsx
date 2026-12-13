@@ -1160,7 +1160,7 @@ export default function ResultadoScreen() {
         {/* RESUMO — só o selo de risco mantém cor semântica; resto neutro */}
         <View style={[styles.summaryCard, { backgroundColor: theme.surface, borderColor: theme.cardBorder }]}>
           <View style={styles.summaryTopRow}>
-            <Badge label={isAvaliacaoArvore ? label : `Risco ${label}`} variant={riskVariant} showDot />
+            <Badge label={label} variant={riskVariant} showDot />
             <Text style={[styles.summaryPoints, { color: theme.textSecondary }]}>
               {formatarPontuacaoRisco(vistoria?.pontuacaoTotal ?? 0)} pontos
             </Text>

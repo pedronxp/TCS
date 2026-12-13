@@ -424,7 +424,7 @@ export default function LaudoScreen() {
           </View>
           <View style={{ flex: 1 }}>
             <Text style={[styles.nivelLabel, { color: theme.textSecondary }]}>{isAvaliacaoArvore ? 'RESULTADO CBMMG' : 'NÍVEL DE RISCO'}</Text>
-            <Badge label={isAvaliacaoArvore ? nivel : `Risco ${nivel}`} variant={riskVariant} size="sm" showDot />
+            <Badge label={nivel} variant={riskVariant} size="sm" showDot />
           </View>
           <Text style={[styles.pontuacao, { color: cor }]}>{formatarPontuacaoRisco(vistoria.pontuacaoTotal ?? 0)}<Text style={{ fontSize: 14 }}>pts</Text></Text>
         </View>

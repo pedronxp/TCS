@@ -690,7 +690,7 @@ export default function RelatorioScreen() {
           {/* Badge de risco */}
           <View style={[s.riscoBanner, telaCompacta && s.riscoBannerCompacto, { backgroundColor: cor }]}>
             <Text style={s.bannerLabel}>{isAvaliacaoArvore ? 'RESULTADO CBMMG' : 'NÍVEL DE RISCO'}</Text>
-            <Text style={[s.bannerNivel, telaCompacta && s.bannerNivelCompacto]}>{isAvaliacaoArvore ? label : `RISCO ${label}`}</Text>
+            <Text style={[s.bannerNivel, telaCompacta && s.bannerNivelCompacto]}>{isAvaliacaoArvore ? label : label.toUpperCase()}</Text>
             <Text style={s.bannerPts}>{formatarPontuacaoRisco(draft.pontuacaoTotal)} pontos acumulados</Text>
           </View>
 

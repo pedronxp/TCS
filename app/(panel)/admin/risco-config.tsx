@@ -7,6 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../../context/ThemeContext';
 import { useAuth } from '../../../context/AuthContext';
 import { supabase } from '../../../utils/supabase';
+import { riscoLabel } from '../../../utils/riscoUtils';
 import { useBottomTabPadding } from '../../../utils/useBottomTabPadding';
 import { AppHeader, Badge, Button, ConfirmSheet, FormField, StateBanner } from '../../../components/ui';
 
@@ -14,10 +15,10 @@ const STORAGE_KEY = '@risco_config_v1';
 const CACHE_TTL_MS = 24 * 60 * 60 * 1000;
 
 const DEFAULT_CONFIG = [
-  { nivel: 'r1', label: 'Baixo Risco', cor: '#2E7D5A', descricao: 'Monitoramento preventivo', minPontos: 0, maxPontos: 24 },
-  { nivel: 'r2', label: 'Risco Médio', cor: '#A66B22', descricao: 'Vistoria técnica necessária', minPontos: 25, maxPontos: 49 },
-  { nivel: 'r3', label: 'Risco Alto', cor: '#C45F2A', descricao: 'Laudo de engenheiro obrigatório', minPontos: 50, maxPontos: 74 },
-  { nivel: 'r4', label: 'Risco Crítico', cor: '#B24A4A', descricao: 'Recomendar interdição imediata', minPontos: 75, maxPontos: 9999 },
+  { nivel: 'r1', label: 'Sem risco', cor: '#2E7D5A', descricao: 'Monitoramento preventivo', minPontos: 0, maxPontos: 24 },
+  { nivel: 'r2', label: 'Risco baixo', cor: '#A66B22', descricao: 'Vistoria técnica necessária', minPontos: 25, maxPontos: 49 },
+  { nivel: 'r3', label: 'Risco médio', cor: '#C45F2A', descricao: 'Laudo de engenheiro obrigatório', minPontos: 50, maxPontos: 74 },
+  { nivel: 'r4', label: 'Risco alto', cor: '#B24A4A', descricao: 'Recomendar interdição imediata', minPontos: 75, maxPontos: 9999 },
 ];
 
 export default function RiscoConfigScreen() {
@@ -68,13 +69,13 @@ export default function RiscoConfigScreen() {
   const salvar = async () => {
     for (let i = 0; i < config.length; i++) {
       if (!config[i].descricao.trim() || config[i].maxPontos < config[i].minPontos) {
-        Alert.alert('Configuração inválida', `Revise descrição e intervalo de ${config[i].label}.`);
+        Alert.alert('Configuração inválida', `Revise descrição e intervalo de ${riscoLabel(config[i].nivel)}.`);
         return;
       }
       if (i > 0 && config[i].minPontos !== config[i - 1].maxPontos + 1) {
         Alert.alert(
           'Configuração inválida',
-          `O intervalo de ${config[i].label} deve começar em ${config[i - 1].maxPontos + 1}, sem lacunas ou sobreposição.`,
+          `O intervalo de ${riscoLabel(config[i].nivel)} deve começar em ${config[i - 1].maxPontos + 1}, sem lacunas ou sobreposição.`,
         );
         return;
       }
@@ -169,7 +170,7 @@ export default function RiscoConfigScreen() {
                 <View style={[styles.riskIcon, { backgroundColor: visual.background }]}>
                   <Feather name="alert-triangle" size={18} color={visual.color} />
                 </View>
-                <Text style={[styles.cardTitle, { color: theme.text }]}>{item.label}</Text>
+                <Text style={[styles.cardTitle, { color: theme.text }]}>{riscoLabel(item.nivel)}</Text>
                 <Badge label={item.nivel.toUpperCase()} variant={item.nivel as any} size="sm" />
               </View>
 

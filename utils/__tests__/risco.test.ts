@@ -412,7 +412,7 @@ describe('normalizacao e formatacao', () => {
   it('normaliza aliases e acentos antes de exibir label/cor', () => {
     expect(normalizarNivelRisco('Medio')).toBe('r2');
     expect(normalizarNivelRisco('alto')).toBe('r3');
-    expect(riscoLabel('critico')).toBe('CRÍTICO');
+    expect(riscoLabel('critico')).toBe('Risco alto');
     expect(riscoColor('baixo')).toBe('#10B981');
   });
 

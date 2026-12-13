@@ -151,25 +151,25 @@ const RESPOSTAS_CLASSIFICACAO_RISCO_ESTRUTURAL: Record<string, {
   efeito: string;
 }> = {
   baixo: {
-    resposta: 'Risco baixo',
+    resposta: 'Sem risco',
     nivelMinimo: 'r1',
     pontuacaoMinima: 0,
     efeito: 'Mantém o risco em no mínimo R1.',
   },
   medio: {
-    resposta: 'Risco médio',
+    resposta: 'Risco baixo',
     nivelMinimo: 'r2',
     pontuacaoMinima: 2.1,
     efeito: 'Classifica o risco em no mínimo R2.',
   },
   alto: {
-    resposta: 'Risco alto',
+    resposta: 'Risco médio',
     nivelMinimo: 'r3',
     pontuacaoMinima: 4.0,
     efeito: 'Classifica o risco em no mínimo R3.',
   },
   critico: {
-    resposta: 'Risco crítico',
+    resposta: 'Risco alto',
     nivelMinimo: 'r4',
     pontuacaoMinima: 7.0,
     efeito: 'Classifica o risco em no mínimo R4.',
@@ -190,10 +190,10 @@ const ORDEM_NIVEL_RISCO: Record<NivelRisco, number> = {
 
 /** Labels de exibição para cada nível de risco */
 export const RISCO_LABELS: Record<NivelRisco, string> = {
-  r1: 'BAIXO',
-  r2: 'MÉDIO',
-  r3: 'ALTO',
-  r4: 'CRÍTICO',
+  r1: 'Sem risco',
+  r2: 'Risco baixo',
+  r3: 'Risco médio',
+  r4: 'Risco alto',
 };
 
 /** Cores de exibição para cada nível de risco */
@@ -478,7 +478,7 @@ function identificarRegrasCondicionaisEstruturais(params: {
       perguntaId: 'est_q1',
       id: 'fundacao_inexistente',
       label: 'Fundação inexistente',
-      descricao: 'A ausência de fundação observável deve ser classificada pelo agente como risco baixo, médio, alto ou crítico.',
+      descricao: 'A ausência de fundação observável deve ser classificada pelo agente em um dos quatro níveis: sem risco, risco baixo, médio ou alto.',
       classificacaoPerguntaId: 'est_q1_inexistente_classificacao_risco',
       explicacaoPerguntaId: 'est_q1_inexistente_explicacao',
     },
@@ -486,7 +486,7 @@ function identificarRegrasCondicionaisEstruturais(params: {
       perguntaId: 'est_q2',
       id: 'estrutura_pilares_vigas_inexistente',
       label: 'Estrutura principal inexistente',
-      descricao: 'A ausência de pilares e vigas observáveis deve ser classificada pelo agente como risco baixo, médio, alto ou crítico.',
+      descricao: 'A ausência de pilares e vigas observáveis deve ser classificada pelo agente em um dos quatro níveis: sem risco, risco baixo, médio ou alto.',
       classificacaoPerguntaId: 'est_q2_inexistente_classificacao_risco',
       explicacaoPerguntaId: 'est_q2_inexistente_explicacao',
     },
@@ -784,7 +784,7 @@ export function riscoConduta(nivel: string): string {
     r1: 'A estrutura apresenta condições adequadas. Recomenda-se monitoramento preventivo periódico e manutenção de rotina.',
     r2: 'Foram identificadas irregularidades. Recomenda-se laudo técnico complementar e medidas de reforço estrutural em curto prazo.',
     r3: 'ATENÇÃO: Risco elevado detectado. Recomenda-se interdição preventiva imediata e evacuação até laudo estrutural por engenheiro habilitado.',
-    r4: 'EMERGÊNCIA: Risco crítico à vida. Evacuar imediatamente. Acionar defesa civil municipal e corpo de bombeiros. Interdição obrigatória.',
+    r4: 'EMERGÊNCIA: risco alto, com ameaça à vida. Evacuar imediatamente. Acionar defesa civil municipal e corpo de bombeiros. Interdição obrigatória.',
   };
   return map[normalizarNivelRisco(nivel)];
 }
