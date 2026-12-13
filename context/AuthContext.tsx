@@ -2,7 +2,9 @@ import React, { createContext, useCallback, useContext, useEffect, useState } fr
 import { Session } from '@supabase/supabase-js';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { AppState, Platform } from 'react-native';
+import * as SecureStore from 'expo-secure-store';
 import { supabase } from '../utils/supabase';
+import { isTransientError } from '../utils/transientError';
 import {
   buildInternalStaffAppProfile,
   type InternalMobileRole,
@@ -59,6 +61,25 @@ async function loadProfileFromCache(uid: string): Promise<UserProfile | null> {
   }
 }
 
+/**
+ * Sem rede e com o access token vencido, o getSession não devolve a sessão,
+ * embora ela continue guardada no aparelho. Recupera a sessão e o perfil já
+ * aprovado para o app abrir offline; o auto-refresh renova quando a rede voltar.
+ */
+async function restoreOfflineSession(): Promise<{ session: Session; profile: UserProfile } | null> {
+  try {
+    const key = (supabase.auth as unknown as { storageKey?: string }).storageKey;
+    if (!key) return null;
+    const raw = await SecureStore.getItemAsync(key);
+    const stored = raw ? (JSON.parse(raw) as Session) : null;
+    if (!stored?.refresh_token || !stored.user?.id) return null;
+    const profile = await loadProfileFromCache(stored.user.id);
+    return profile?.isApproved ? { session: stored, profile } : null;
+  } catch {
+    return null;
+  }
+}
+
 type FetchProfileResult = UserProfile | null | 'timeout';
 
 async function fetchProfile(_userId: string): Promise<FetchProfileResult> {
@@ -73,7 +94,8 @@ async function fetchProfile(_userId: string): Promise<FetchProfileResult> {
 
     if (result === 'timeout') return 'timeout';
 
-    const { data, error } = result;
+    const { data, error, status } = result;
+    if (error && isTransientError(error, status)) return 'timeout';
     if (error || !data) return null;
     const profile = data as UserProfile;
     return {
@@ -95,14 +117,14 @@ async function fetchAuthorizedProfile(session: Session): Promise<FetchProfileRes
       const result = await Promise.race([queryPromise, timeoutPromise]);
       if (result === 'timeout') return 'timeout';
 
-      const { data, error } = result;
-      if (error) return null;
+      const { data, error, status } = result;
+      if (error) return isTransientError(error, status) ? 'timeout' : null;
       return buildInternalStaffAppProfile(
         session,
         data as InternalStaffProfilePayload | null,
       );
-    } catch {
-      return null;
+    } catch (cause) {
+      return isTransientError(cause) ? 'timeout' : null;
     }
   };
 
@@ -156,6 +178,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setTimeout(() => reject(new Error('getSession timeout')), 8000)
     );
 
+    const openFromDevice = async (revision: number) => {
+      const offline = await restoreOfflineSession();
+      if (!offline || !isCurrent(revision)) return;
+      setSession(offline.session);
+      setProfile(offline.profile);
+    };
+    const bootRevision = authRevision;
+
     Promise.race([supabase.auth.getSession(), getSessionTimeout])
       .then(async (result: any) => {
         if (result.error) {
@@ -163,6 +193,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           if (msg.includes('Refresh Token') || msg.includes('refresh_token')) {
             // Token inválido — limpar sessão do SecureStore e redirecionar para login
             await supabase.auth.signOut().catch(() => {});
+          } else if (isTransientError(result.error, result.error.status)) {
+            await openFromDevice(bootRevision);
           }
           return;
         }
@@ -201,8 +233,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         if (msg.includes('Refresh Token') || msg.includes('refresh_token')) {
           // Token inválido/expirado — limpar sessão do SecureStore e redirecionar para login
           await supabase.auth.signOut().catch(() => {});
+        } else if (isTransientError(err)) {
+          // Timeout de getSession sem token inválido: pode ser offline.
+          await openFromDevice(bootRevision);
         }
-        // Timeout de getSession sem token inválido — não deslogar (pode ser offline)
       })
       .finally(() => {
         clearTimeout(safetyTimer);

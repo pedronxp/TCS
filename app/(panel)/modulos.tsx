@@ -179,7 +179,7 @@ export default function ModulosScreen() {
       ...section,
       items: section.items.filter(item => {
         if (item.route === '/(panel)/admin/relatorios' && ['agent', 'supervisor'].includes(userProfile?.role ?? '')) {
-          return Boolean(subscriptionContext) && ['reports_basic', 'reports_advanced', 'reports_institutional'].some(hasFeature);
+          return ['reports_basic', 'reports_advanced', 'reports_institutional'].some(hasFeature);
         }
         if (item.requiresOrganization && !organizationId) return false;
         if (!item.feature || !subscriptionContext?.features) return true;

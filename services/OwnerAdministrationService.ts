@@ -33,7 +33,7 @@ export const OWNER_ADMIN_CAPABILITIES = [
   { key: 'forms', title: 'Formulários', detail: 'Consultar e ativar formulários globais e municipais', icon: 'file-text' },
   { key: 'support', title: 'Suporte', detail: 'Chamados abertos e acompanhamento de atendimento', icon: 'help-circle' },
   { key: 'audit', title: 'Auditoria', detail: 'Ações, responsáveis, motivos e resultados', icon: 'list' },
-  { key: 'security', title: 'Confirmar acesso administrativo', detail: 'Verificar segundo fator para ações protegidas', icon: 'lock' },
+  { key: 'security', title: 'Confirmar acesso administrativo', detail: 'Confirmar a senha para ações protegidas', icon: 'lock' },
 ] as const;
 
 export async function listOwnerAdminSection(section: string): Promise<OwnerRecord[]> {
@@ -71,7 +71,7 @@ export async function listOwnerAdminSection(section: string): Promise<OwnerRecor
 export function ownerActionError(cause: unknown): string {
   const message = cause instanceof Error ? cause.message : String(cause);
   if (message.includes('is ambiguous')) return 'O servidor não conseguiu concluir a consulta. Tente novamente após a correção do serviço.';
-  if (message.includes('aal2')) return 'Confirme seu segundo fator em “Confirmar acesso administrativo” e repita a ação.';
+  if (message.includes('aal2')) return 'Confirme sua senha de owner ou programador e repita a ação.';
   if (message.includes('42501') || message.includes('not_allowed') || message.includes('forbidden')) return 'O servidor não autorizou esta ação. Atualize sua sessão e confirme as permissões da conta.';
   return message;
 }

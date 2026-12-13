@@ -1,3 +1,5 @@
+> **⚠ SUPERADO em 2026-12-12.** Este documento é histórico. A direção visual em vigor é o TCS Design System 5 "TCS Campo" — ver [00-fonte-de-verdade.md](design-system/00-fonte-de-verdade.md). Cores, risco R1–R4 e medidas daqui **não** valem mais.
+
 # Sistema de Design — Padrão de Cores TCS
 
 **Versão:** 2.0 — Redesign Minimalista + Glass

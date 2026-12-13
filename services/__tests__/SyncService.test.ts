@@ -21,6 +21,11 @@ jest.mock('../../services/StorageService', () => ({
   uploadLaudoPdf: jest.fn().mockResolvedValue('https://storage.example.com/laudo.pdf'),
 }));
 
+let mockLaudoExiste = true;
+jest.mock('expo-file-system', () => ({
+  File: jest.fn().mockImplementation(() => ({ get exists() { return mockLaudoExiste; }, delete: jest.fn() })),
+}));
+
 jest.mock('expo-task-manager', () => ({
   defineTask: jest.fn(),
 }));
@@ -83,6 +88,7 @@ jest.mock('../../utils/database', () => ({
   incrementTentativasSync: jest.fn(),
   resetTentativasSync: jest.fn(),
   getDb: jest.fn(() => ({ runSync: jest.fn() })),
+  getVistoriaById: jest.fn().mockReturnValue(null),
   getAgendamentosNaoSincronizados: jest.fn().mockReturnValue([]),
   markAgendamentoSincronizado: jest.fn(),
   deleteAgendamento: jest.fn(),
@@ -103,7 +109,7 @@ let mockSyncPendingDocumentAcknowledgements: jest.Mock;
 
 // ─── Import do módulo em teste (uma única vez) ────────────────────────────────
 
-import { syncPendentes, forceSyncAll, cancelAutoRetry } from '../SyncService';
+import { syncPendentes, forceSyncAll, cancelAutoRetry, withInspectionSyncLock, LIMITE_ENVIO_VISTORIA_MS } from '../SyncService';
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
@@ -417,10 +423,29 @@ describe('syncPendentes', () => {
 
   it('sincroniza agendamento pendente (status != deletado)', async () => {
     mockGetVistoriasNaoSincronizadas.mockReturnValue([]);
+    mockGetAgendamentosNaoSincronizados.mockReturnValue([makeAgendamento({ criado_por_uid: 'uid-1' })]);
+
+    await syncPendentes();
+
+    expect(mockMarkAgendamentoSincronizado).toHaveBeenCalledWith('ag-1');
+  });
+
+  it('não envia em nome próprio o agendamento pendente criado por outra conta no aparelho', async () => {
     mockGetAgendamentosNaoSincronizados.mockReturnValue([makeAgendamento()]);
 
     await syncPendentes();
 
+    expect(mockRpcFn).not.toHaveBeenCalledWith('upsert_operational_appointment', expect.anything());
+    expect(mockMarkAgendamentoSincronizado).not.toHaveBeenCalled();
+  });
+
+  it('agente designado conclui agendamento de outra pessoa sem tentar recriá-lo', async () => {
+    mockGetAgendamentosNaoSincronizados.mockReturnValue([makeAgendamento({ status: 'concluido', vistoria_id: 'v-1' })]);
+
+    await syncPendentes();
+
+    expect(mockRpcFn).toHaveBeenCalledWith('transition_operational_appointment', { p_id: 'ag-1', p_status: 'concluido', p_inspection_id: 'v-1' });
+    expect(mockRpcFn).not.toHaveBeenCalledWith('upsert_operational_appointment', expect.anything());
     expect(mockMarkAgendamentoSincronizado).toHaveBeenCalledWith('ag-1');
   });
 
@@ -532,13 +557,30 @@ describe('syncPendentes', () => {
       expect.any(String)
     );
 
-    expect(mockUpsertFn).toHaveBeenCalledTimes(1);
-    const payload = mockUpsertFn.mock.calls[0][0];
+    // 1º envio registra a vistoria (o upload exige que ela exista); 2º leva a foto.
+    expect(mockUpsertFn).toHaveBeenCalledTimes(2);
+    expect(mockUpsertFn.mock.invocationCallOrder[0]).toBeLessThan(uploadImageFromLocalUri.mock.invocationCallOrder[0]);
+    expect(mockUpsertFn.mock.calls[0][0].fotoUrl).toBeNull();
+    const payload = mockUpsertFn.mock.calls[1][0];
     const fotoUrlNoPayload = Array.isArray(payload) ? payload[0].fotoUrl : payload.fotoUrl;
     expect(fotoUrlNoPayload).toMatch(/^https:\/\//);
     expect(fotoUrlNoPayload).not.toMatch(/^file:\/\//);
 
     expect(resultado.sucesso).toBe(1);
+  });
+
+  it('tira da fila o PDF que não existe mais no aparelho', async () => {
+    const { uploadLaudoPdf } = require('../../services/StorageService');
+    mockLaudoExiste = false;
+    mockGetVistoriasNaoSincronizadas.mockReturnValue([makeVistoria({ laudo_local_uri: 'file:///cache/sumiu.pdf' })]);
+
+    try {
+      await syncPendentes();
+    } finally {
+      mockLaudoExiste = true;
+    }
+
+    expect(uploadLaudoPdf).not.toHaveBeenCalled();
   });
 
   it('envia PDF criado offline antes de marcar a vistoria como sincronizada', async () => {
@@ -554,7 +596,7 @@ describe('syncPendentes', () => {
     const resultado = await syncPendentes();
 
     expect(uploadLaudoPdf).toHaveBeenCalledWith('file:///cache/laudo.pdf', 'v-1', 'SP');
-    const payload = mockUpsertFn.mock.calls[0][0];
+    const payload = mockUpsertFn.mock.calls[mockUpsertFn.mock.calls.length - 1][0];
     const vistoria = Array.isArray(payload) ? payload[0] : payload;
     expect(vistoria.laudo_url).toBe('https://storage.example.com/laudo.pdf');
     expect(vistoria.laudo_gerado_em).toBe(geradoEm);
@@ -640,5 +682,53 @@ describe('syncPendentes', () => {
     expect(resultado).toEqual({ sucesso: 0, falha: 1 });
     expect(mockIncrementTentativas).not.toHaveBeenCalled();
     expect(mockMarkErroSync).not.toHaveBeenCalled();
+  });
+});
+
+describe('withInspectionSyncLock', () => {
+  it('serializa duas operações da mesma vistoria', async () => {
+    const order: string[] = [];
+    let release: () => void = () => {};
+    const first = withInspectionSyncLock('v-1', async () => {
+      order.push('inicio-1');
+      await new Promise<void>(resolve => { release = resolve; });
+      order.push('fim-1');
+    });
+    const second = withInspectionSyncLock('v-1', async () => { order.push('inicio-2'); });
+    await new Promise(resolve => setImmediate(resolve));
+    expect(order).toEqual(['inicio-1']);
+    release();
+    await Promise.all([first, second]);
+    expect(order).toEqual(['inicio-1', 'fim-1', 'inicio-2']);
+  });
+});
+
+describe('fila de vistorias sob a trava', () => {
+  it('relê a vistoria depois de adquirir a trava', async () => {
+    const dbMock = jest.requireMock('../../utils/database');
+    const { uploadLaudoPdf } = require('../../services/StorageService');
+    mockGetVistoriasNaoSincronizadas.mockReturnValue([makeVistoria({ laudo_local_uri: 'file:///cache/antigo.pdf' })]);
+    dbMock.getVistoriaById.mockReturnValueOnce(makeVistoria());
+
+    await syncPendentes();
+
+    expect(uploadLaudoPdf).not.toHaveBeenCalled();
+  });
+
+  it('segue para a próxima quando outro envio não termina', async () => {
+    jest.useFakeTimers();
+    let soltar!: () => void;
+    const preso = withInspectionSyncLock('v-1', () => new Promise<void>(resolve => { soltar = resolve; }));
+    mockGetVistoriasNaoSincronizadas.mockReturnValue([makeVistoria()]);
+    try {
+      const rodada = syncPendentes(true);
+      await jest.advanceTimersByTimeAsync(LIMITE_ENVIO_VISTORIA_MS + 1000);
+      await expect(rodada).resolves.toEqual({ sucesso: 0, falha: 1 });
+    } finally {
+      cancelAutoRetry();
+      soltar();
+      await preso;
+      jest.useRealTimers();
+    }
   });
 });

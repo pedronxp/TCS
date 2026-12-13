@@ -85,7 +85,7 @@ export function watchInspectionReviewNotifications(userId: string): () => void {
         if (!active || error) return;
         const item = data?.items?.find((entry: { id: string; event_type: string }) =>
           entry.id === row.event_id && ['qe.review_approved', 'qe.review_returned'].includes(entry.event_type));
-        if (item) await localNotification(item.title, item.body, { tipo: 'qe_resultado' });
+        if (item) await localNotification(item.title, item.body, { tipo: 'qe_resultado', vistoria_id: item.payload?.vistoria_id });
       })().catch(() => logger.warn('notifications', 'Não foi possível exibir o aviso de revisão.'));
     }).subscribe();
   return () => {

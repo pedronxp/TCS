@@ -15,6 +15,8 @@ export interface UsageItem {
 
 export interface SubscriptionContextValue {
   enforced: boolean;
+  /** Interruptor único de cobrança; ausente = desligado. */
+  billing_active?: boolean;
   organization: { id: string; display_name: string; status: string } | null;
   membership: { role: 'master' | 'admin' | 'supervisor' | 'agent'; status: 'invited' | 'active' | 'suspended' | 'removed' } | null;
   subscription: { id: string; status: SubscriptionStatus; period_start: string; period_end: string | null; grace_ends_at: string | null; renewal_required?: boolean; billing_cycle?: string } | null;
@@ -53,7 +55,7 @@ const SubscriptionContext = createContext<Value>({
   loading: false,
   error: null,
   refresh: async () => {},
-  hasFeature: () => false,
+  hasFeature: (code) => featureIsAvailable(null, code),
 });
 
 export function SubscriptionProvider({ children }: { children: React.ReactNode }) {

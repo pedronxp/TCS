@@ -11,6 +11,12 @@ import Svg, { Polyline } from 'react-native-svg';
 import { SignatureStroke } from '../types/documentAcknowledgement';
 import { useTheme } from '../context/ThemeContext';
 
+// Os mesmos tetos de normalizeSignatureStrokes: passar deles invalidaria a assinatura só no envio.
+const MAX_STROKES = 80;
+const MAX_POINTS_PER_STROKE = 2000;
+/** Fração da área abaixo da qual o ponto novo não muda o desenho. */
+const MIN_POINT_DISTANCE = 0.004;
+
 interface SignaturePadProps {
   value: SignatureStroke[];
   onChange: (strokes: SignatureStroke[]) => void;
@@ -53,6 +59,7 @@ export function SignaturePad({
     onMoveShouldSetPanResponderCapture: () => !disabled,
     onPanResponderGrant: event => {
       onInteractionChange?.(true);
+      if (strokesRef.current.length >= MAX_STROKES) return;
       const next = [...strokesRef.current, { points: [pointFromEvent(event)] }];
       strokesRef.current = next;
       onChange(next);
@@ -60,9 +67,13 @@ export function SignaturePad({
     onPanResponderMove: event => {
       const current = strokesRef.current;
       if (current.length === 0) return;
+      const { points } = current[current.length - 1];
+      const point = pointFromEvent(event);
+      const last = points[points.length - 1];
+      if (points.length >= MAX_POINTS_PER_STROKE || (last && Math.hypot(point.x - last.x, point.y - last.y) < MIN_POINT_DISTANCE)) return;
       const next = current.map((stroke, index) =>
         index === current.length - 1
-          ? { points: [...stroke.points, pointFromEvent(event)] }
+          ? { points: [...stroke.points, point] }
           : stroke
       );
       strokesRef.current = next;

@@ -54,6 +54,10 @@ function RootNavigator() {
     const tipo = typeof data?.tipo === 'string' ? data.tipo : '';
     if (tipo === 'atribuicao' || tipo === 'vistoria_salva' || tipo === 'sync' || tipo === 'vistoria_deletada') {
       router.push('/(panel)/inspecoes');
+    } else if (tipo === 'qe_resultado') {
+      router.push(typeof data.vistoria_id === 'string' ? `/(panel)/inspecoes/${data.vistoria_id}` : '/(panel)/inspecoes');
+    } else if (tipo === 'alto_risco' || tipo === 'atribuicao_nova' || tipo === 'documento_gerado') {
+      router.push('/(panel)/inspecoes');
     } else if (tipo === 'qe_fila_nova') {
       router.push('/(panel)/qe');
     } else if (tipo === 'suporte_resposta') {

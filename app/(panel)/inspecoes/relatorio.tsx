@@ -19,11 +19,12 @@ import { parseProtocolo } from '../../../utils/uuid';
 import { buildTermoInterdicaoHtml, buildLaudoHtml, LaudoData } from '../../../utils/laudoPdfBuilder';
 import { buildShareMessage } from '../../../utils/shareUtils';
 import { useAuth } from '../../../context/AuthContext';
+import { useConnectivity } from '../../../context/ConnectivityContext';
 import { useTraining } from '../../../context/TrainingContext';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { supabase } from '../../../utils/supabase';
 import { notificarDocumentoGerado } from '../../../services/NotificationService';
-import { prepareGeneratedDocument } from '../../../services/DocumentAcknowledgementService';
+import { allowPdfGeneration, findPreservedDocument, issueDocument, preservedPdfUri, withDocumentLock } from '../../../services/InspectionDocumentService';
 import { syncPendentes } from '../../../services/SyncService';
 import { documentReleaseMessage, resolveDocumentRelease } from '../../../services/DocumentReleaseWorkflow';
 import { DOCUMENT_TEMPLATE_VERSIONS, GeneratedDocumentType, isAcknowledgementEnabled } from '../../../types/documentAcknowledgement';
@@ -223,6 +224,7 @@ export default function RelatorioScreen() {
   const insets = useSafeAreaInsets();
   const { draft, updateField } = useReport();
   const { profile } = useAuth();
+  const { isOnlineReal } = useConnectivity();
   const { isExpired, exit, revalidate } = useTraining();
   const [gerando, setGerando] = useState(false);
   const [docTracking, setDocTracking] = useState<{
@@ -286,10 +288,10 @@ export default function RelatorioScreen() {
       || !profile?.uid
       || !isAcknowledgementEnabled(documentType, profile.organizationId, isTrainingReport)
     ) {
-      return { documentId: null, enabled: false, errorMessage: null };
+      return { documentId: null, enabled: false, errorMessage: null, cancelled: false };
     }
     try {
-      const document = await prepareGeneratedDocument({
+      const document = await issueDocument({
         vistoriaId: draft.vistoriaId,
         documentType,
         templateVersion: DOCUMENT_TEMPLATE_VERSIONS[documentType],
@@ -298,13 +300,15 @@ export default function RelatorioScreen() {
         previewHtml: html,
         createdBy: profile.uid,
       });
+      if (!document) return { documentId: null, enabled: true, errorMessage: null, cancelled: true };
       void syncPendentes().catch(() => null);
-      return { documentId: document.id, enabled: true, errorMessage: null };
+      return { documentId: document.id, enabled: true, errorMessage: null, cancelled: false };
     } catch (error) {
       return {
         documentId: null,
         enabled: true,
         errorMessage: error instanceof Error ? error.message : String(error),
+        cancelled: false,
       };
     }
   };
@@ -410,8 +414,14 @@ export default function RelatorioScreen() {
     await executarExportarPDF();
   };
 
+  const podeEmitir = async () => isTrainingReport || allowPdfGeneration(isOnlineReal);
+
   const executarExportarPDF = async () => {
-    if (!(await ensureTrainingActionsAllowed())) return;
+    await withDocumentLock(draft.vistoriaId, emitirPdf);
+  };
+
+  const emitirPdf = async () => {
+    if (!(await ensureTrainingActionsAllowed()) || !(await podeEmitir())) return;
 
     setGerando(true);
     try {
@@ -440,6 +450,7 @@ export default function RelatorioScreen() {
       const html = await buildLaudoHtml(dados);
       const { uri } = await Print.printToFileAsync({ html, base64: false });
       const acknowledgementDocument = await prepararCiencia('report', dados, html, uri);
+      if (acknowledgementDocument.cancelled) return;
       const protocolo = draft.protocolo || '';
       // Registrar geração
       if (!isTrainingReport && draft.vistoriaId) {
@@ -484,12 +495,17 @@ export default function RelatorioScreen() {
   };
 
   const gerarTermoInterdicao = async () => {
+    await withDocumentLock(draft.vistoriaId, emitirTermo);
+  };
+
+  const emitirTermo = async () => {
     if (!(await ensureTrainingActionsAllowed())) return;
 
     if (!termoForm.nomeNotificado.trim()) {
       Alert.alert('Campo obrigatório', 'Preencha o nome do notificado.');
       return;
     }
+    if (!(await podeEmitir())) return;
     setGerando(true);
     setShowTermoModal(false);
     try {
@@ -513,6 +529,7 @@ export default function RelatorioScreen() {
         html,
         uri,
       );
+      if (acknowledgementDocument.cancelled) return;
       // Registrar geração
       if (!isTrainingReport && draft?.vistoriaId) {
         const agora = new Date().toISOString();
@@ -556,10 +573,23 @@ export default function RelatorioScreen() {
   };
 
   const imprimir = async () => {
+    await withDocumentLock(draft.vistoriaId, emitirImpressao);
+  };
+
+  const emitirImpressao = async () => {
     if (!(await ensureTrainingActionsAllowed())) return;
 
     setGerando(true);
     try {
+      // Havendo versão preservada, imprime exatamente ela, sem criar outra.
+      const preservado = findPreservedDocument(draft.vistoriaId);
+      if (preservado) {
+        const existente = await preservedPdfUri(preservado);
+        if (existente) await Print.printAsync({ uri: existente });
+        else Alert.alert('Documento indisponível agora', 'Não foi possível abrir a versão já gerada. Confira a conexão; nenhuma versão nova foi criada.');
+        return;
+      }
+      if (!(await podeEmitir())) return;
       const dados: LaudoData = {
         documentStatus: 'preliminary',
         id: draft.vistoriaId,
@@ -586,6 +616,7 @@ export default function RelatorioScreen() {
       const html = await buildLaudoHtml(dados);
       const { uri } = await Print.printToFileAsync({ html, base64: false });
       const acknowledgementDocument = await prepararCiencia('report', dados, html, uri);
+      if (acknowledgementDocument.cancelled) return;
       await liberarDocumento(acknowledgementDocument, 'Relatório', () => Print.printAsync({ html }));
     } catch {
       Alert.alert('Erro', 'Não foi possível abrir a impressão.');

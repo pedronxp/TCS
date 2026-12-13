@@ -74,7 +74,7 @@ export default function UsuariosScreen() {
   const toggleAprovacao = (user: any) => {
     // Defesa em profundidade: checar role antes de executar a ação,
     // independente da guarda de navegação em _layout.tsx.
-    if (!profile?.role || !['admin', 'master_admin'].includes(profile.role)) {
+    if (!profile?.role || !['owner', 'admin', 'master_admin'].includes(profile.role)) {
       Alert.alert('Sem permissão', 'Você não tem permissão para alterar o acesso de usuários.');
       return;
     }
@@ -119,7 +119,7 @@ export default function UsuariosScreen() {
 
   const handleChangePassword = async () => {
     // Defesa em profundidade: checar role antes de executar ação sensível.
-    if (!profile?.role || !['admin', 'master_admin'].includes(profile.role)) {
+    if (!profile?.role || !['owner', 'admin', 'master_admin'].includes(profile.role)) {
       Alert.alert('Sem permissão', 'Você não tem permissão para redefinir senhas.');
       return;
     }

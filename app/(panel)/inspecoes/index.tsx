@@ -25,6 +25,8 @@ import { router, useFocusEffect } from 'expo-router';
 import { supabase } from '../../../utils/supabase';
 import { deleteVistoriaOffline, getOfficialVistoriaById, getVistoriasByAgente, getVistoriasByMunicipio, getAllVistorias, getTrainingVistoriasByAgente, VistoriaLocal } from '../../../utils/database';
 import { logger } from '../../../utils/logger';
+import { municipalInspectionFilter } from '../../../utils/inspectionScope';
+import { discardLocalDocuments } from '../../../services/InspectionDocumentService';
 import { syncPendentes, forceSyncAll } from '../../../services/SyncService';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useBottomTabPadding } from '../../../utils/useBottomTabPadding';
@@ -160,7 +162,10 @@ export default function InspecoesListScreen() {
         : ['master_admin', 'owner'].includes(perfil.role)
         ? getAllVistorias()
         : isAdmin
-          ? getVistoriasByMunicipio(perfil.municipio)
+          // O que o próprio administrador fez fora do município continua na lista.
+          ? Array.from(new Map(
+              [...getVistoriasByMunicipio(perfil.municipio), ...getVistoriasByAgente(perfil.uid)].map(v => [v.id, v]),
+            ).values()).sort((a, b) => String(b.data_vistoria).localeCompare(String(a.data_vistoria)))
           : getVistoriasByAgente(perfil.uid);
 
       setVistorias(locais);
@@ -181,8 +186,9 @@ export default function InspecoesListScreen() {
 
         if (!isAdmin) {
           query = query.eq('agenteUid', perfil.uid);
-        } else if (!['master_admin', 'owner'].includes(perfil.role) && perfil.municipio) {
-          query = query.eq('municipio', perfil.municipio);
+        } else {
+          const filtroMunicipal = municipalInspectionFilter(perfil);
+          if (filtroMunicipal) query = query.or(filtroMunicipal);
         }
         // master_admin e owner: sem filtro — veem todas as vistorias do sistema.
 
@@ -281,6 +287,7 @@ export default function InspecoesListScreen() {
       Alert.alert('Registro já enviado', 'Preserve os anexos pendentes. Use o arquivamento administrativo para retirar uma vistoria da operação.');
       return;
     }
+    await discardLocalDocuments(deleteCandidate.id);
     deleteVistoriaOffline(deleteCandidate.id);
     setDeleteCandidate(null);
     if (activeProfile) await fetchVistorias(activeProfile);

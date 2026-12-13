@@ -26,11 +26,11 @@ import { uploadLaudoPdf } from '../../../services/StorageService';
 import { useConnectivity } from '../../../context/ConnectivityContext';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useBottomTabPadding } from '../../../utils/useBottomTabPadding';
-import { checkRateLimit } from '../../../utils/rateLimitUtils';
 import { registrarAuditoria } from '../../../utils/auditLogger';
 import { safeBack } from '../../../utils/navigationUtils';
 import { logger } from '../../../utils/logger';
-import { loadRemoteInspectionDocuments, prepareGeneratedDocument } from '../../../services/DocumentAcknowledgementService';
+import { loadRemoteInspectionDocuments } from '../../../services/DocumentAcknowledgementService';
+import { allowPdfGeneration, findPreservedDocument, issueDocument, persistPendingLaudo, preservedPdfUri, withDocumentLock } from '../../../services/InspectionDocumentService';
 import { canReviewInspectionQuality, fetchInspectionQuality } from '../../../services/InspectionQualityService';
 import { resolveInspectionDocumentPolicy } from '../../../services/InspectionDocumentPolicy';
 import { canReadCachedInspection, loadInspectionEvidence } from '../../../services/InspectionEvidenceService';
@@ -39,6 +39,7 @@ import { resolveDocumentRelease } from '../../../services/DocumentReleaseWorkflo
 import { DOCUMENT_TEMPLATE_VERSIONS, GeneratedDocumentType, isAcknowledgementEnabled, SignatureStroke } from '../../../types/documentAcknowledgement';
 import { listAcknowledgementHistory } from '../../../utils/documentAcknowledgementDatabase';
 import { SignaturePad } from '../../../components/SignaturePad';
+import { hasMinimumSignature } from '../../../utils/documentIntegrity';
 import {
   AppHeader,
   Badge,
@@ -163,7 +164,6 @@ export default function ResultadoScreen() {
   currentDraftIdRef.current = draft?.vistoriaId;
   const evidenceRequestRef = useRef(0);
   const mountedRef = useRef(true);
-  const generationLockRef = useRef(false);
   const loadRequestRef = useRef(0);
   const [loading, setLoading] = useState(true);
   const [gerando, setGerando] = useState(false);
@@ -192,6 +192,9 @@ export default function ResultadoScreen() {
   const [layoutSheetVisible, setLayoutSheetVisible] = useState(false);
   const [versionsSheetVisible, setVersionsSheetVisible] = useState(false);
   const [laudoLayout, setLaudoLayout] = useState<LaudoLayout>('ficha');
+  // A geração começa no mesmo toque da escolha do modelo, antes do re-render.
+  const layoutRef = useRef(laudoLayout);
+  layoutRef.current = laudoLayout;
   const [lastPdfUri, setLastPdfUri] = useState<string | null>(null);
 
   useEffect(() => {
@@ -480,7 +483,7 @@ export default function ResultadoScreen() {
       foto_url: vistoria?.foto_url ?? (vistoria?.fotosUrls?.[0] ?? null),
       fotosUrls: vistoria?.fotosUrls ?? (vistoria?.foto_url ? [vistoria.foto_url] : null),
       modoTreinamento: isolatedMode,
-      layout: laudoLayout,
+      layout: layoutRef.current,
       documentStatus: !isolatedMode && !isConnected ? 'preliminary' : policy.documentStatus,
       mediaCompleteness: mediaStatus ?? { expected_count: null, available_count: 0, pending_count: null },
       mediaWaiverReason: mediaStatus?.waiver_reason || undefined,
@@ -508,7 +511,7 @@ export default function ResultadoScreen() {
     if (isolatedMode || !vistoria?.id) return;
     const agora = new Date().toISOString();
     if (!isConnected) {
-      queueLaudoUpload(vistoria.id, uri, agora);
+      queueLaudoUpload(vistoria.id, await persistPendingLaudo(vistoria.id, uri), agora);
       setVistoria((prev: any) => prev ? { ...prev, laudo_gerado_em: agora } : prev);
       return;
     }
@@ -525,7 +528,7 @@ export default function ResultadoScreen() {
       if (!error) void syncPendentes().catch(() => null);
       setVistoria((prev: any) => prev ? { ...prev, laudo_url: laudoUrl, laudo_gerado_em: agora } : prev);
     } else {
-      queueLaudoUpload(vistoria.id, uri, agora);
+      queueLaudoUpload(vistoria.id, await persistPendingLaudo(vistoria.id, uri), agora);
     }
   };
 
@@ -542,10 +545,10 @@ export default function ResultadoScreen() {
     uri: string
   ) => {
     if (!vistoria?.id || !activeProfile?.uid || !isAcknowledgementEnabled(documentType, profile?.organizationId, isolatedMode)) {
-      return { documentId: null, errorCode: null, errorMessage: null, enabled: false };
+      return { documentId: null, errorCode: null, errorMessage: null, enabled: false, cancelled: false, pdfUri: uri };
     }
     try {
-      const document = await prepareGeneratedDocument({
+      const document = await issueDocument({
         vistoriaId: vistoria.id,
         documentType,
         templateVersion: DOCUMENT_TEMPLATE_VERSIONS[documentType],
@@ -555,8 +558,11 @@ export default function ResultadoScreen() {
         createdBy: activeProfile.uid,
         trainingMode: isolatedMode,
       });
+      if (!document) {
+        return { documentId: null, errorCode: null, errorMessage: null, enabled: true, cancelled: true, pdfUri: uri };
+      }
       refreshAcknowledgementHistory();
-      return { documentId: document.id, errorCode: null, errorMessage: null, enabled: true };
+      return { documentId: document.id, errorCode: null, errorMessage: null, enabled: true, cancelled: false, pdfUri: document.pdfLocalUri || uri };
     } catch (error) {
       logger.warn('vistoria', 'Documento gerado sem preparar ciência eletrônica', {
         documentType,
@@ -568,6 +574,8 @@ export default function ResultadoScreen() {
         errorCode: 'local_preparation_failed',
         errorMessage: error instanceof Error ? error.message : String(error),
         enabled: true,
+        cancelled: false,
+        pdfUri: uri,
       };
     }
   };
@@ -592,33 +600,52 @@ export default function ResultadoScreen() {
     await liberar();
   };
 
-  const gerarPdf = async (agentSignatureStrokes?: SignatureStroke[]) => {
-    if (generationLockRef.current) return;
-    generationLockRef.current = true;
-    try {
-      if (!(await ensureTrainingActionsAllowed())) return;
-
-      if (profile?.uid && !isolatedMode) {
-        const { allowed, message, reason } = await checkRateLimit('gerar_pdf', { offline: !isConnected });
-        if (!allowed) {
-          Alert.alert(reason === 'unavailable' ? 'Verificação indisponível' : 'Limite atingido', message || 'Muitas gerações de PDF. Aguarde alguns minutos.');
-          return;
-        }
+  /** Uma emissão por vez nesta vistoria, com o indicador de carregamento. */
+  const executarComTrava = async (falha: string, acao: () => Promise<void>) => {
+    if (!vistoria?.id) return;
+    await withDocumentLock(vistoria.id, async () => {
+      try {
+        if (!(await ensureTrainingActionsAllowed())) return;
+        await acao();
+      } catch (error) {
+        logger.error('vistoria', falha, {
+          vistoriaId: vistoria.id,
+          erro: error instanceof Error ? error.message : String(error),
+        });
+        Alert.alert('Erro', falha);
+      } finally {
+        setGerando(false);
       }
+    });
+  };
 
-      setGerando(true);
-      const dados = buildDados(agentSignatureStrokes);
-      const html = await buildLaudoHtml(dados);
-      const { uri } = await Print.printToFileAsync({ html, base64: false });
-      const acknowledgementDocument = await prepararCiencia('report', dados, html, uri);
-      if (acknowledgementDocument.enabled && !acknowledgementDocument.documentId) {
-        await liberarDocumento(acknowledgementDocument, async () => {});
-        return;
-      }
-      setLastPdfUri(uri);
+  const podeEmitir = async () => isolatedMode || !profile?.uid || allowPdfGeneration(isConnected);
 
-      // O PDF completo do app é a cópia oficial enviada ao Storage.
-      salvarLaudoNoStorage(uri).catch(() => null);
+  /** Gera e preserva uma versão do relatório. Devolve null quando nada deve ser liberado. */
+  const emitirRelatorio = async (agentSignatureStrokes?: SignatureStroke[]) => {
+    if (!(await podeEmitir())) return null;
+    setGerando(true);
+    const dados = buildDados(agentSignatureStrokes);
+    const html = await buildLaudoHtml(dados);
+    const { uri } = await Print.printToFileAsync({ html, base64: false });
+    const emitido = await prepararCiencia('report', dados, html, uri);
+    if (emitido.cancelled) return null;
+    if (emitido.enabled && !emitido.documentId) {
+      await liberarDocumento(emitido, async () => {});
+      return null;
+    }
+    setLastPdfUri(emitido.pdfUri);
+
+    // O PDF completo do app é a cópia oficial enviada ao Storage.
+    salvarLaudoNoStorage(emitido.pdfUri).catch(() => null);
+    return emitido;
+  };
+
+  const gerarPdf = (agentSignatureStrokes?: SignatureStroke[]) => executarComTrava(
+    'Não foi possível gerar o PDF. Tente novamente.',
+    async () => {
+      const emitido = await emitirRelatorio(agentSignatureStrokes);
+      if (!emitido) return;
 
       if (profile?.uid && !isolatedMode) {
         registrarAuditoria({
@@ -626,146 +653,106 @@ export default function ResultadoScreen() {
           adminUid: profile.uid,
           adminNome: profile.name || '—',
           adminRole: profile.role,
-            municipio: vistoria?.municipio || profile.municipio || '',
-            organizationId: profile.organizationId ?? null,
-            alvoId: vistoria?.id,
-          detalhes: { protocolo: vistoria?.protocolo, nivel_risco: vistoria?.nivelRisco, layout: laudoLayout },
+          municipio: vistoria?.municipio || profile.municipio || '',
+          organizationId: profile.organizationId ?? null,
+          alvoId: vistoria?.id,
+          detalhes: { protocolo: vistoria?.protocolo, nivel_risco: vistoria?.nivelRisco, layout: layoutRef.current },
         });
       }
 
-      await liberarDocumento(acknowledgementDocument, async () => {
-        const disponivel = await Sharing.isAvailableAsync();
-        if (disponivel) {
-          await Sharing.shareAsync(uri, {
+      await liberarDocumento(emitido, async () => {
+        if (await Sharing.isAvailableAsync()) {
+          await Sharing.shareAsync(emitido.pdfUri, {
             mimeType: 'application/pdf',
             dialogTitle: 'TCS — Relatório de Risco',
             UTI: 'com.adobe.pdf',
           });
         } else {
-          Alert.alert('PDF Gerado', `Arquivo salvo em:\n${uri}`);
+          Alert.alert('PDF Gerado', `Arquivo salvo em:\n${emitido.pdfUri}`);
         }
       });
-    } catch {
-      Alert.alert('Erro', 'Não foi possível gerar o PDF. Tente novamente.');
-    } finally {
-      setGerando(false);
-      generationLockRef.current = false;
-    }
+    },
+  );
+
+  /**
+   * PDF já existente para imprimir ou compartilhar: nunca cria versão nova.
+   * 'indisponivel' significa que há um documento, mas ele não pode ser aberto agora.
+   */
+  const pdfExistente = async (): Promise<string | null | 'indisponivel'> => {
+    if (lastPdfUri) return lastPdfUri;
+    const preservado = vistoria?.id ? findPreservedDocument(vistoria.id) : null;
+    if (preservado) return (await preservedPdfUri(preservado)) ?? 'indisponivel';
+    if (!isolatedMode && vistoria?.laudo_gerado_em && (documentsLoading || documentsError)) return 'indisponivel';
+    return null;
   };
 
-  const imprimir = async (agentSignatureStrokes?: SignatureStroke[]) => {
-    if (!(await ensureTrainingActionsAllowed())) return;
+  const temPdfExistente = () => Boolean(lastPdfUri || (vistoria?.id && findPreservedDocument(vistoria.id)));
 
-    // Reaproveita o arquivo gerado nesta sessão — sem pedir assinatura de novo
-    // e sem criar versão nova do documento.
-    if (lastPdfUri) {
+  const avisarPdfIndisponivel = () => Alert.alert(
+    'Documento indisponível agora',
+    'Não foi possível abrir a versão já gerada. Confira a conexão e tente novamente; nenhuma versão nova foi criada.',
+  );
+
+  const imprimir = (agentSignatureStrokes?: SignatureStroke[]) => executarComTrava(
+    'Não foi possível abrir a impressão.',
+    async () => {
       setGerando(true);
-      try {
-        await Print.printAsync({ uri: lastPdfUri });
-      } catch {
-        Alert.alert('Erro', 'Não foi possível abrir a impressão.');
-      } finally {
-        setGerando(false);
-      }
-      return;
-    }
+      const existente = await pdfExistente();
+      if (existente === 'indisponivel') { avisarPdfIndisponivel(); return; }
+      if (existente) { await Print.printAsync({ uri: existente }); return; }
+      const emitido = await emitirRelatorio(agentSignatureStrokes);
+      if (!emitido) return;
+      await liberarDocumento(emitido, () => Print.printAsync({ uri: emitido.pdfUri }));
+    },
+  );
 
-    setGerando(true);
-    try {
-      const dados = buildDados(agentSignatureStrokes);
-      const html = await buildLaudoHtml(dados);
-      const { uri } = await Print.printToFileAsync({ html, base64: false });
-      const acknowledgementDocument = await prepararCiencia('report', dados, html, uri);
-      if (acknowledgementDocument.enabled && !acknowledgementDocument.documentId) {
-        await liberarDocumento(acknowledgementDocument, async () => {});
-        return;
-      }
-      setLastPdfUri(uri);
-      salvarLaudoNoStorage(uri).catch(() => null);
-      await liberarDocumento(acknowledgementDocument, () => Print.printAsync({ html }));
-    } catch {
-      Alert.alert('Erro', 'Não foi possível abrir a impressão.');
-    } finally {
-      setGerando(false);
-    }
-  };
-
-  const compartilhar = async (agentSignatureStrokes?: SignatureStroke[]) => {
-    if (!(await ensureTrainingActionsAllowed())) return;
-
-    // Reaproveita o arquivo gerado nesta sessão — sem nova assinatura/versão.
-    if (lastPdfUri) {
+  const compartilhar = (agentSignatureStrokes?: SignatureStroke[]) => executarComTrava(
+    'Não foi possível compartilhar o laudo.',
+    async () => {
       setGerando(true);
-      try {
-        const canShare = await Sharing.isAvailableAsync();
-        if (canShare) {
-          await Sharing.shareAsync(lastPdfUri, {
-            mimeType: 'application/pdf',
-            dialogTitle: `TCS — ${protocolDisplay(vistoria?.protocolo).value}`,
-            UTI: 'com.adobe.pdf',
-          });
-        }
-      } catch {
-        Alert.alert('Erro', 'Não foi possível compartilhar o laudo.');
-      } finally {
-        setGerando(false);
-      }
-      return;
-    }
-
-    setGerando(true);
-    try {
-      const dados = buildDados(agentSignatureStrokes);
-      const html = await buildLaudoHtml(dados);
-      const { uri } = await Print.printToFileAsync({ html, base64: false });
-      const acknowledgementDocument = await prepararCiencia('report', dados, html, uri);
-      if (acknowledgementDocument.enabled && !acknowledgementDocument.documentId) {
-        await liberarDocumento(acknowledgementDocument, async () => {});
-        return;
-      }
-      setLastPdfUri(uri);
-
       const protocolo = protocolDisplay(vistoria?.protocolo).value;
-      const mensagem = buildShareMessage({
-        protocolo,
-        endereco: vistoria?.endereco || 'Endereço não informado',
-        municipio: vistoria?.municipio || municipioParam || '',
-        municipio_agente: vistoria?.municipio_agente ?? null,
-        nivelRisco: vistoria?.nivelRisco || 'r1',
-        formularioId: vistoria?.formularioId,
-        formularioTitulo: vistoria?.formularioId === 'avaliacao_arvore_cbmmg_v1' ? 'Avaliação de Árvore de Risco - CBMMG' : undefined,
-        pontuacaoTotal: vistoria?.pontuacaoTotal,
-        calculoRisco: vistoria?.calculoRisco,
-        agenteNome: vistoria?.agenteNome || activeProfile?.name || 'Agente',
-        dataVistoria: vistoria?.dataVistoria || new Date().toISOString(),
-      });
+      let uri = await pdfExistente();
+      if (uri === 'indisponivel') { avisarPdfIndisponivel(); return; }
+      let emitido = null;
+      if (!uri) {
+        emitido = await emitirRelatorio(agentSignatureStrokes);
+        if (!emitido) return;
+        uri = emitido.pdfUri;
+      }
+      const arquivo = uri;
 
-      // Upload para Storage em background
-      salvarLaudoNoStorage(uri).catch(() => null);
-
-      await liberarDocumento(acknowledgementDocument, async () => {
-        const canShare = await Sharing.isAvailableAsync();
-        if (canShare) {
-          await Sharing.shareAsync(uri, {
+      const enviar = async () => {
+        if (await Sharing.isAvailableAsync()) {
+          await Sharing.shareAsync(arquivo, {
             mimeType: 'application/pdf',
             dialogTitle: `TCS — ${protocolo}`,
             UTI: 'com.adobe.pdf',
           });
-        } else {
-          await Share.share({ message: mensagem, title: 'TCS — Relatório de Risco' });
+          return;
         }
-      });
-    } catch {
-      Alert.alert('Erro', 'Não foi possível compartilhar o laudo.');
-    } finally {
-      setGerando(false);
-    }
-  };
+        const mensagem = buildShareMessage({
+          protocolo,
+          endereco: vistoria?.endereco || 'Endereço não informado',
+          municipio: vistoria?.municipio || municipioParam || '',
+          municipio_agente: vistoria?.municipio_agente ?? null,
+          nivelRisco: vistoria?.nivelRisco || 'r1',
+          formularioId: vistoria?.formularioId,
+          formularioTitulo: vistoria?.formularioId === 'avaliacao_arvore_cbmmg_v1' ? 'Avaliação de Árvore de Risco - CBMMG' : undefined,
+          pontuacaoTotal: vistoria?.pontuacaoTotal,
+          calculoRisco: vistoria?.calculoRisco,
+          agenteNome: vistoria?.agenteNome || activeProfile?.name || 'Agente',
+          dataVistoria: vistoria?.dataVistoria || new Date().toISOString(),
+        });
+        await Share.share({ message: mensagem, title: 'TCS — Relatório de Risco' });
+      };
+
+      if (emitido) await liberarDocumento(emitido, enviar);
+      else await enviar();
+    },
+  );
 
   /** Gera o Termo de Interdição */
   const gerarTermoInterdicao = async (agentSignatureStrokes?: SignatureStroke[]) => {
-    if (!(await ensureTrainingActionsAllowed())) return;
-
     if (!termoForm.nomeNotificado.trim()) {
       // Não usar Alert dentro de Modal no Android — usar estado inline
       setTermoNomeErro(true);
@@ -775,37 +762,26 @@ export default function ResultadoScreen() {
     setShowTermoModal(false);
     // Aguardar modal fechar antes de iniciar a geração
     await new Promise(resolve => setTimeout(resolve, 300));
-    setGerando(true);
-    try {
+    await executarComTrava('Não foi possível gerar o Termo de Interdição.', async () => {
+      if (!(await podeEmitir())) return;
+      setGerando(true);
       const dados = buildDados(agentSignatureStrokes);
       const html = buildTermoInterdicaoHtml(dados, termoForm);
       const { uri } = await Print.printToFileAsync({ html, base64: false });
-      const acknowledgementDocument = await prepararCiencia('interdiction_term', { ...dados, notified: termoForm }, html, uri);
-      if (acknowledgementDocument.enabled && !acknowledgementDocument.documentId) {
-        await liberarDocumento(acknowledgementDocument, async () => {});
-        return;
-      }
-      await liberarDocumento(acknowledgementDocument, async () => {
-        const disponivel = await Sharing.isAvailableAsync();
-        if (disponivel) {
-          await Sharing.shareAsync(uri, {
+      const emitido = await prepararCiencia('interdiction_term', { ...dados, notified: termoForm }, html, uri);
+      if (emitido.cancelled) return;
+      await liberarDocumento(emitido, async () => {
+        if (await Sharing.isAvailableAsync()) {
+          await Sharing.shareAsync(emitido.pdfUri, {
             mimeType: 'application/pdf',
             dialogTitle: 'TCS — Termo de Interdição',
             UTI: 'com.adobe.pdf',
           });
         } else {
-          Alert.alert('PDF Gerado', `Termo de Interdição salvo em:\n${uri}`);
+          Alert.alert('PDF Gerado', `Termo de Interdição salvo em:\n${emitido.pdfUri}`);
         }
       });
-    } catch (error) {
-      logger.error('vistoria', 'Erro ao gerar Termo de Interdição', {
-        vistoriaId: vistoria?.id,
-        erro: error instanceof Error ? error.message : String(error),
-      });
-      Alert.alert('Erro', 'Não foi possível gerar o Termo de Interdição.');
-    } finally {
-      setGerando(false);
-    }
+    });
   };
 
   /** Ações de documento passam por aqui: assinatura do agente é pedida só 1x por sessão da tela. */
@@ -821,6 +797,10 @@ export default function ResultadoScreen() {
 
   const solicitarAssinaturaAgente = (action: 'generate' | 'print' | 'share' | 'term') => {
     if (gerando) return;
+    if (action === 'term' && !termoForm.nomeNotificado.trim()) {
+      setTermoNomeErro(true);
+      return;
+    }
     if (!isolatedMode && (!vistoria?.agenteUid || vistoria.agenteUid !== activeProfile?.uid)) {
       if (action === 'term') {
         Alert.alert('Responsabilidade técnica', 'A emissão de termo exige o responsável técnico. Sua conta não pode assinar em nome do autor desta vistoria.');
@@ -832,16 +812,35 @@ export default function ResultadoScreen() {
       ]);
       return;
     }
-    if (agentSignature.length > 0 || agentSignatureImage) {
+    // Reimprimir ou reenviar o documento existente não exige assinar de novo.
+    if (((action === 'print' || action === 'share') && temPdfExistente()) || agentSignature.length > 0 || agentSignatureImage) {
       void executarAcaoDocumento(action, agentSignature);
       return;
     }
     setPendingGenerationAction(action);
+    // Dois modais irmãos não abrem um sobre o outro no iOS; os dados do termo ficam no estado.
+    if (action === 'term') setShowTermoModal(false);
     setShowAgentSignatureModal(true);
   };
 
-  const abrirCopiaSalva = useCallback(() => {
-    if (vistoria?.laudo_url) void Linking.openURL(vistoria.laudo_url);
+  /** Desistir descarta o rabisco: ele não pode assinar o próximo documento. */
+  const cancelarAssinaturaAgente = () => {
+    setShowAgentSignatureModal(false);
+    setPendingGenerationAction(null);
+    setAgentSignature([]);
+    setAgentSignatureImage(null);
+  };
+
+  const abrirCopiaSalva = useCallback(async () => {
+    if (!vistoria?.laudo_url) return;
+    try {
+      // O valor salvo é um caminho do Storage ("laudos:..."), não um endereço.
+      const url = await getSignedUrl(vistoria.laudo_url);
+      if (!url) throw new Error('signed_url_unavailable');
+      await Linking.openURL(url);
+    } catch {
+      Alert.alert('Não foi possível abrir a cópia', 'Confira a conexão e tente novamente.');
+    }
   }, [vistoria?.laudo_url]);
 
   /**
@@ -881,6 +880,7 @@ export default function ResultadoScreen() {
   };
 
   const escolherLayoutEGerar = (layout: LaudoLayout) => {
+    layoutRef.current = layout;
     setLaudoLayout(layout);
     void AsyncStorage.setItem(LAUDO_LAYOUT_STORAGE_KEY, layout).catch(() => null);
     setLayoutSheetVisible(false);
@@ -973,8 +973,8 @@ export default function ResultadoScreen() {
   };
 
   const confirmarAssinaturaAgente = () => {
-    if (agentSignature.length === 0 && !agentSignatureImage) {
-      Alert.alert('Assinatura necessária', 'O agente responsável deve assinar antes da emissão deste documento.');
+    if (!agentSignatureImage && !(agentSignature.length > 0 && hasMinimumSignature(agentSignature))) {
+      Alert.alert('Assinatura necessária', 'Faça a assinatura completa do agente responsável antes de emitir o documento.');
       return;
     }
     const action = pendingGenerationAction;
@@ -1024,9 +1024,11 @@ export default function ResultadoScreen() {
   // como 'technical_report' (tela de laudo). A ciência do morador vale para
   // qualquer uma das duas versões — considerá-las separadas deixava a
   // ciência coletada invisível.
-  const activeReportAcknowledgement = currentAcknowledgements.find(
+  const reportAcknowledgements = currentAcknowledgements.filter(
     item => item.document.documentType === 'report' || item.document.documentType === 'technical_report',
-  ) ?? null;
+  );
+  const activeReportAcknowledgement = reportAcknowledgements.find(item => item.event)
+    ?? reportAcknowledgements[0] ?? null;
   const acknowledgementRequiresInspectionSync = !isolatedMode && !vistoria?.protocolo;
   const displayedEvidence = Array.from(new Set([
     vistoria?.foto_url,
@@ -1222,7 +1224,10 @@ export default function ResultadoScreen() {
                 {qeLinha.detail}
               </Text>
               {qe?.status === 'devolvida' && qe.parecer ? (
-                <Text style={[styles.timelineNote, { color: theme.warning }]}>Parecer: {qe.parecer}</Text>
+                <Text style={[styles.timelineNote, { color: theme.warning }]}>
+                  Parecer: {qe.parecer}
+                  {'\n'}O reenvio para nova revisão ainda não está disponível. Registre a correção nas fotos ou no relatório técnico e avise o supervisor.
+                </Text>
               ) : null}
               {qeError ? <Button label="Tentar consultar novamente" variant="ghost" onPress={() => setQeRefresh(value => value + 1)} /> : null}
               {!isolatedMode && canReviewInspectionQuality(profile?.role) ? (
@@ -1560,7 +1565,7 @@ export default function ResultadoScreen() {
         visible={showAgentSignatureModal}
         animationType="slide"
         transparent
-        onRequestClose={() => setShowAgentSignatureModal(false)}
+        onRequestClose={cancelarAssinaturaAgente}
       >
         <View style={styles.modalOverlay}>
           <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.modalKav}>
@@ -1573,7 +1578,7 @@ export default function ResultadoScreen() {
                   <Text style={[styles.modalTitle, { color: theme.text }]}>Assinatura do agente</Text>
                   <Text style={[styles.modalSubtitle, { color: theme.textSecondary }]}>Será incorporada à versão imutável do documento.</Text>
                 </View>
-                <TouchableOpacity onPress={() => setShowAgentSignatureModal(false)} accessibilityLabel="Fechar">
+                <TouchableOpacity onPress={cancelarAssinaturaAgente} accessibilityLabel="Fechar">
                   <Feather name="x" size={22} color={theme.textSecondary} />
                 </TouchableOpacity>
               </View>
@@ -1616,7 +1621,7 @@ export default function ResultadoScreen() {
                 </View>
               </View>
               <View style={[styles.modalActions, { borderTopColor: theme.border }]}>
-                <Button label="Cancelar" variant="ghost" onPress={() => setShowAgentSignatureModal(false)} style={{ flex: 1 }} />
+                <Button label="Cancelar" variant="ghost" onPress={cancelarAssinaturaAgente} style={{ flex: 1 }} />
                 <Button label="Assinar e continuar" onPress={confirmarAssinaturaAgente} style={{ flex: 2 }} />
               </View>
             </View>

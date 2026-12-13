@@ -4,6 +4,7 @@ import type { SubscriptionContextValue } from '../../context/SubscriptionContext
 function context(overrides: Partial<SubscriptionContextValue> = {}): SubscriptionContextValue {
   return {
     enforced: true,
+    billing_active: true,
     organization: null,
     membership: null,
     subscription: { id: 's1', status: 'active', period_start: '2026-07-01', period_end: null, grace_ends_at: null },
@@ -22,9 +23,19 @@ describe('subscription entitlements', () => {
     expect(subscriptionAllowsCreation(context({ subscription: { ...subscription, renewal_required: undefined } }))).toBe(false);
     expect(needsSubscriptionConfirmation({ ...subscription, renewal_required: undefined })).toBe(true);
   });
-  it('does not grant creation or paid features before a verified context exists', () => {
-    expect(subscriptionAllowsCreation(null)).toBe(false);
-    expect(featureIsAvailable(null, 'inspection_standard')).toBe(false);
+  it('treats a missing context as unknown, not denied (server enforces on write)', () => {
+    expect(subscriptionAllowsCreation(null)).toBe(true);
+    expect(featureIsAvailable(null, 'inspection_standard')).toBe(true);
+  });
+
+  it.each([false, undefined])('never blocks by subscription status while billing is off (%s)', billing_active => {
+    for (const status of ['suspended', 'past_due', 'canceled', 'expired'] as const) {
+      const off = context({ billing_active, subscription: { ...context().subscription!, status, period_end: '2020-01-01' } });
+      expect(subscriptionAllowsCreation(off)).toBe(true);
+      expect(featureIsAvailable(off, 'inspection_standard')).toBe(true);
+      expect(featureIsAvailable(off, 'inspection_arv')).toBe(false);
+    }
+    expect(featureIsAvailable(context({ billing_active, subscription: null, features: {} }), 'inspection_arv')).toBe(true);
   });
   it('does not reuse an elapsed paid cycle or grace deadline as a creation grant', () => {
     const now = Date.parse('2026-11-12T00:00:00Z');
@@ -64,9 +75,18 @@ describe('subscription entitlements', () => {
   });
 
   it('enforces municipal membership permissions', () => {
-    expect(canManageOrganization('coordinator', 'invite_supervisor')).toBe(true);
+    expect(canManageOrganization('master', 'invite_supervisor')).toBe(true);
+    expect(canManageOrganization('admin', 'end_session')).toBe(true);
     expect(canManageOrganization('supervisor', 'invite_agent')).toBe(true);
     expect(canManageOrganization('supervisor', 'invite_supervisor')).toBe(false);
     expect(canManageOrganization('agent', 'end_session')).toBe(false);
+  });
+});
+
+describe('featureStatus', () => {
+  it('não trata contexto desconhecido como negado', () => {
+    const { featureStatus, featureIsAvailable } = require('../subscription');
+    expect(featureStatus(null, 'reports_basic')).toBe('unknown');
+    expect(featureIsAvailable(null, 'reports_basic')).toBe(true);
   });
 });

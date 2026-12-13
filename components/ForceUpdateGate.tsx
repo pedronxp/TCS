@@ -44,7 +44,9 @@ export function ForceUpdateGate({ children }: { children: ReactNode }) {
     if (showLoading) setState({ status: 'checking' });
     try {
       const decision = await withTimeout(checkAndroidAppUpdate(), UPDATE_CHECK_TIMEOUT_MS);
+      // Erro de rede lança; config nula significa regra retirada no servidor.
       if (decision.config) await AsyncStorage.setItem(UPDATE_CACHE_KEY, JSON.stringify(decision.config));
+      else await AsyncStorage.removeItem(UPDATE_CACHE_KEY);
       setState(decision.mustUpdate ? { status: 'blocked', decision, source: 'remote' } : { status: 'allowed' });
     } catch {
       const cached = await readCachedDecision();

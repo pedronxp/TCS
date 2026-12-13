@@ -5,7 +5,7 @@ import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../context/ThemeContext';
 import { useSubscription } from '../../context/SubscriptionContext';
-import { needsSubscriptionConfirmation, usagePercent } from '../../utils/subscription';
+import { canCoordinateOrganization, isBillingActive, needsSubscriptionConfirmation, usagePercent } from '../../utils/subscription';
 import { supabase } from '../../utils/supabase';
 import { useBottomTabPadding } from '../../utils/useBottomTabPadding';
 import { PortalStateCard, PortalStatusBadge } from '../../components/portal';
@@ -61,9 +61,10 @@ export default function AssinaturaScreen() {
   const insets = useSafeAreaInsets();
   const bottomPad = useBottomTabPadding();
   const { context, loading, error, refresh } = useSubscription();
-  const needsConfirmation = needsSubscriptionConfirmation(context?.subscription);
+  const billingActive = isBillingActive(context);
+  const needsConfirmation = billingActive && needsSubscriptionConfirmation(context?.subscription);
   const [inviteToken, setInviteToken] = React.useState('');
-  const canCoordinate = ['owner', 'coordinator', 'supervisor'].includes(context?.membership?.role || '');
+  const canCoordinate = canCoordinateOrganization(context?.membership?.role);
   const usage = (context?.usage || []).filter(item => {
     if (item.resource === 'storage_bytes') return false;
     if (context?.plan?.audience === 'individual' && item.resource === 'invitations') return false;
@@ -137,7 +138,8 @@ export default function AssinaturaScreen() {
                 status={context?.subscription?.status}
                 label={error ? 'Dados não atualizados'
                   : needsConfirmation ? 'Renovação a confirmar'
-                  : !context?.subscription ? (context?.enforced ? 'Não configurada' : 'Migração sem bloqueios') : undefined}
+                  : !context?.subscription ? (context?.enforced && billingActive ? 'Não configurada' : 'Migração sem bloqueios')
+                  : !billingActive ? 'Cobrança desativada' : undefined}
               />
             </View>
             <Text style={[styles.eyebrow, { color: theme.primary }]}>PLANO ATUAL</Text>
@@ -145,7 +147,7 @@ export default function AssinaturaScreen() {
             <Text style={[styles.organization, { color: theme.textSecondary }]}>
               {context?.organization?.display_name || 'Conta individual'}
             </Text>
-            {context?.plan?.commercial ? (
+            {billingActive && context?.plan?.commercial ? (
               <View style={[styles.commercialGrid, { borderTopColor: theme.border }]}>
                 <CommercialMetric label="Mensalidade" value={formatPrice(context.plan.commercial.monthly_price_cents)} theme={theme} />
                 <CommercialMetric label="Teste" value={`${context.plan.commercial.trial_days || 0} dias`} theme={theme} />
@@ -156,7 +158,7 @@ export default function AssinaturaScreen() {
           </View>
           {needsConfirmation && <StateBanner variant="warning" title="Renovação pendente de confirmação" description="O último ciclo terminou. Atualize a assinatura para consultar o status registrado no servidor." />}
 
-          <SecaoFaturas />
+          {billingActive ? <SecaoFaturas /> : null}
 
           <SectionHeader title="Consumo" subtitle="Uso atual dos limites contratados" />
           {usage.length === 0 ? (

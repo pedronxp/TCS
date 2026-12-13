@@ -31,6 +31,7 @@ async function registerSession(replace = false) {
 export function SessionLifecycle() {
   const { session, signOut } = useAuth();
   const conflictShown = useRef(false);
+  const terminationShown = useRef(false);
 
   useEffect(() => {
     if (!session) return;
@@ -40,9 +41,10 @@ export function SessionLifecycle() {
     const heartbeat = async () => {
       try {
         const { data, error } = await supabase.rpc('heartbeat_active_session');
-        if (shouldTerminateAfterHeartbeat(data, !!error) && active) {
+        if (shouldTerminateAfterHeartbeat(data, !!error) && active && !terminationShown.current) {
+          terminationShown.current = true;
           Alert.alert('Sessão encerrada', 'Esta sessão foi encerrada remotamente. Entre novamente para continuar.', [
-            { text: 'OK', onPress: () => signOut() },
+            { text: 'OK', onPress: () => { terminationShown.current = false; signOut(); } },
           ], { cancelable: false });
         }
       } catch { /* offline: próxima janela tentará novamente */ }

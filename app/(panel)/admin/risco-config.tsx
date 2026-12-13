@@ -155,6 +155,11 @@ export default function RiscoConfigScreen() {
           description="A pontuação é calculada pela soma dos pesos. As faixas precisam ser contínuas e não podem se sobrepor."
           variant={syncStatus === 'local' ? 'warning' : 'info'}
         />
+        <StateBanner
+          title="Estas faixas ainda não entram no cálculo"
+          description="O risco da vistoria é definido pelas faixas de cada formulário. Alterar os valores aqui não muda resultados nem laudos."
+          variant="warning"
+        />
 
         {config.map((item, index) => {
           const visual = riskVisual(item.nivel);

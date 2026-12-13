@@ -6,6 +6,7 @@ import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../context/ThemeContext';
 import { useSubscription } from '../../context/SubscriptionContext';
+import { canCoordinateOrganization } from '../../utils/subscription';
 import { supabase } from '../../utils/supabase';
 import { AppHeader, Button, EmptyState, FormField, LoadingState, SectionHeader, StateBanner } from '../../components/ui';
 import { FontSize, FontWeight } from '../../constants/Typography';
@@ -38,7 +39,7 @@ export default function CoordenacaoScreen() {
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
-  const allowed = ['owner', 'coordinator', 'supervisor'].includes(context?.membership?.role || '');
+  const allowed = canCoordinateOrganization(context?.membership?.role);
 
   const load = useCallback(async (refresh = false) => {
     if (refresh) setRefreshing(true);

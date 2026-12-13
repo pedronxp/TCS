@@ -9,6 +9,7 @@ import {
   fetchMinhasFaturas,
   formatarData,
 } from '../../utils/billing';
+import { isBillingActive } from '../../utils/subscription';
 
 const DIAS_AVISO = 10;
 
@@ -24,9 +25,11 @@ export default function BillingBanner() {
   const { context } = useSubscription();
   const [proxima, setProxima] = useState<BillingInvoice | null>(null);
 
+  const cobrancaAtiva = isBillingActive(context);
+
   useEffect(() => {
     let ativo = true;
-    if (!profile?.organizationId) return;
+    if (!cobrancaAtiva || !profile?.organizationId) return;
     fetchMinhasFaturas()
       .then(lista => {
         if (!ativo) return;
@@ -37,13 +40,15 @@ export default function BillingBanner() {
       })
       .catch(() => { /* banner opcional — falha silenciosa */ });
     return () => { ativo = false; };
-  }, [profile?.organizationId]);
+  }, [cobrancaAtiva, profile?.organizationId]);
 
   const orgSuspensa = context?.organization?.status === 'suspended'
     || context?.subscription?.status === 'suspended'
     || context?.subscription?.status === 'past_due';
 
   const irParaCobranca = () => router.push('/(panel)/assinatura');
+
+  if (!cobrancaAtiva) return null;
 
   if (orgSuspensa) {
     return (

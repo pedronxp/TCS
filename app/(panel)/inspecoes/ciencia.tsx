@@ -167,15 +167,17 @@ export default function ElectronicAcknowledgementScreen() {
         createdBy: profile.uid,
         trainingMode: document.trainingMode,
       });
+      // A coleta já está salva: falha no envio não pode virar "não foi possível registrar".
       if (isOnlineReal && !document.trainingMode) {
-        await syncPendentes();
+        await syncPendentes().catch(() => null);
       }
-      setEvent(getAcknowledgementEvent(created.id));
+      const saved = getAcknowledgementEvent(created.id);
+      setEvent(saved);
       Alert.alert(
         document.trainingMode ? 'Treinamento registrado' : 'Ciência salva',
-        isOnlineReal || document.trainingMode
+        document.trainingMode || saved?.syncStatus === 'confirmed'
           ? 'O resultado foi registrado. Confira o estado e o protocolo abaixo.'
-          : 'A coleta está pendente de sincronização e ainda não possui protocolo definitivo.'
+          : 'A coleta está salva neste aparelho, pendente de sincronização e ainda sem protocolo definitivo.'
       );
     } catch (error) {
       Alert.alert('Não foi possível registrar', error instanceof Error ? error.message : 'Revise os dados e tente novamente.');
@@ -189,9 +191,14 @@ export default function ElectronicAcknowledgementScreen() {
     if (!event || !isOnlineReal) return;
     retryAcknowledgementEvent(event.id);
     setSubmitting(true);
-    await syncPendentes();
-    setSubmitting(false);
-    reload();
+    try {
+      await syncPendentes();
+    } catch {
+      Alert.alert('Sincronização não concluída', 'A coleta continua salva neste aparelho. Tente novamente.');
+    } finally {
+      setSubmitting(false);
+      reload();
+    }
   };
 
   const shareReceipt = async (combined: boolean) => {

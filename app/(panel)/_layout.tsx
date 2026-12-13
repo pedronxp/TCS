@@ -14,6 +14,7 @@ import { BottomNavBar } from '../../components/BottomNavBar';
 import { pingSupabaseKeepAlive } from '../../services/KeepAliveService';
 import { useAuth } from '../../context/AuthContext';
 import { useSubscription } from '../../context/SubscriptionContext';
+import { isBillingActive } from '../../utils/subscription';
 import { useTraining } from '../../context/TrainingContext';
 import { canAccessMobileFieldOperation } from '../../services/MobileAccessService';
 import { canAccessPanelRoute } from '../../services/OwnerExperienceService';
@@ -52,13 +53,16 @@ function useRouteGuard() {
     if (localInspectionTest) return;
 
     // ── Bloqueio por suspensão de cobrança (F3) ──
-    // Org/assinatura suspensa → só acessa cobrança, suporte e dashboard.
-    const suspensa =
+    // Org/assinatura suspensa → só acessa cobrança, suporte, dashboard e perfil
+    // (para sair da conta) e a lista de vistorias (somente leitura).
+    // Inerte enquanto a cobrança estiver desligada.
+    const suspensa = isBillingActive(subscriptionContext) && (
       subscriptionContext?.organization?.status === 'suspended' ||
-      subscriptionContext?.subscription?.status === 'suspended';
+      subscriptionContext?.subscription?.status === 'suspended');
     if (suspensa) {
-      const permitidas = ['assinatura', 'suporte', 'dashboard'];
-      if (!permitidas.includes(section)) {
+      const permitidas = ['assinatura', 'suporte', 'dashboard', 'perfil', 'modulos'];
+      const leituraDeVistorias = section === 'inspecoes' && ['index', '[id]', undefined].includes(segments[2]);
+      if (!permitidas.includes(section) && !leituraDeVistorias) {
         logger.warn('auth', `Acesso bloqueado (suspensão): seção "${section}"`);
         router.replace('/(panel)/assinatura');
         return;
@@ -88,7 +92,7 @@ function useRouteGuard() {
 
     const operationalReports = nestedRoute === 'admin/relatorios' && ['agent', 'supervisor'].includes(profile.role);
     if (operationalReports && (subscriptionLoading || (!subscriptionContext && !subscriptionError))) return;
-    const reportsAllowed = Boolean(subscriptionContext) && ['reports_basic', 'reports_advanced', 'reports_institutional'].some(hasFeature);
+    const reportsAllowed = ['reports_basic', 'reports_advanced', 'reports_institutional'].some(hasFeature);
     if (!canAccessPanelRoute(profile.role, nestedRoute, reportsAllowed)) {
       logger.warn('auth', `Acesso negado à seção "${section}" para papel "${profile.role}" — redirecionando`);
       // Redireciona para dashboard sem permissão de navegar de volta
@@ -156,7 +160,6 @@ function PanelContent() {
         <Stack.Screen name="inspecoes/dados-iniciais" />
         <Stack.Screen name="inspecoes/selecao-formulario" />
         <Stack.Screen name="inspecoes/wizard" />
-        <Stack.Screen name="inspecoes/risco" />
         <Stack.Screen name="inspecoes/resultado" />
         <Stack.Screen name="inspecoes/relatorio" />
         <Stack.Screen name="inspecoes/foto" />

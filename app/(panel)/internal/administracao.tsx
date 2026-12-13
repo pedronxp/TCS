@@ -9,6 +9,7 @@ import { useBottomTabPadding } from '../../../utils/useBottomTabPadding';
 import { supabase } from '../../../utils/supabase';
 import { generateUUID } from '../../../utils/uuid';
 import { listOwnerAdminSection, listOwnerCustomers, OWNER_ADMIN_CAPABILITIES, ownerActionError, ownerItems, ownerMutation, ownerRpc, type OwnerRecord } from '../../../services/OwnerAdministrationService';
+import { confirmSensitiveAction } from '../../../services/SensitiveActionService';
 import { OWNER_CONSOLE_SECTIONS } from '../../../services/OwnerConsoleService';
 
 type PendingAction = { title: string; rpc: string; args: OwnerRecord; operationId: string };
@@ -38,9 +39,9 @@ export function OwnerAdministration({ initialSection = 'home' }: { initialSectio
   const [saving, setSaving] = useState(false);
   const mutationLock = useRef(false);
   const request = useRef(0);
-  const [mfaCode, setMfaCode] = useState('');
-  const [mfaBusy, setMfaBusy] = useState(false);
-  const [mfaMessage, setMfaMessage] = useState<string | null>(null);
+  const [password, setPassword] = useState('');
+  const [confirming, setConfirming] = useState(false);
+  const [passwordMessage, setPasswordMessage] = useState<string | null>(null);
   const [staffDraft, setStaffDraft] = useState<OwnerRecord | null>(null);
   const [noticeTitle, setNoticeTitle] = useState('');
   const [noticeBody, setNoticeBody] = useState('');
@@ -91,13 +92,14 @@ export function OwnerAdministration({ initialSection = 'home' }: { initialSectio
   useEffect(() => { void load(); return () => { request.current++; }; }, [load]);
 
   const begin = (title: string, rpc: string, args: OwnerRecord) => {
-    setReason(''); setActionError(null); setMfaCode(''); setMfaMessage(null);
+    setReason(''); setActionError(null); setPassword(''); setPasswordMessage(null);
     setAction({ title, rpc, args, operationId: generateUUID() });
   };
   const execute = async () => {
-    if (!action || mutationLock.current || reason.trim().length < 8) return;
+    if (!action || mutationLock.current || reason.trim().length < 8 || !password) return;
     mutationLock.current = true; setSaving(true); setActionError(null);
     try {
+      await confirmSensitiveAction(password);
       const result = await ownerMutation(action.rpc, action.args, reason, action.operationId);
       if (action.rpc === 'create_notification_campaign') {
         setNoticeTitle('');
@@ -111,21 +113,16 @@ export function OwnerAdministration({ initialSection = 'home' }: { initialSectio
       setAction(null); setStaffDraft(null); await load();
       Alert.alert('Atualizado', 'A ação foi registrada no histórico administrativo.');
     } catch (cause) { setActionError(ownerActionError(cause)); }
-    finally { mutationLock.current = false; setSaving(false); }
+    finally { setPassword(''); mutationLock.current = false; setSaving(false); }
   };
-  const verifyMfa = async () => {
-    if (mfaBusy) return;
-    setMfaBusy(true); setMfaMessage(null);
+  const confirmPassword = async () => {
+    if (confirming || !password) return;
+    setConfirming(true); setPasswordMessage(null);
     try {
-      const { data, error: listError } = await supabase.auth.mfa.listFactors();
-      if (listError) throw listError;
-      const factor = data.totp.find(item => item.status === 'verified');
-      if (!factor) throw new Error('Esta conta ainda não tem um autenticador configurado. Configure o segundo fator na segurança da conta antes de executar ações protegidas.');
-      const { error: verifyError } = await supabase.auth.mfa.challengeAndVerify({ factorId: factor.id, code: mfaCode });
-      if (verifyError) throw verifyError;
-      setMfaCode(''); setActionError(null); setMfaMessage('Acesso confirmado. Você já pode repetir a ação administrativa.');
-    } catch (cause) { setMfaMessage(ownerActionError(cause)); }
-    finally { setMfaBusy(false); }
+      await confirmSensitiveAction(password);
+      setActionError(null); setPasswordMessage('Senha confirmada. Nos próximos 5 minutos você pode executar as ações administrativas.');
+    } catch (cause) { setPasswordMessage(ownerActionError(cause)); }
+    finally { setPassword(''); setConfirming(false); }
   };
   const card = { backgroundColor: theme.surface, borderColor: theme.border };
   const textStyle = { color: theme.text };
@@ -259,7 +256,7 @@ export function OwnerAdministration({ initialSection = 'home' }: { initialSectio
       {!loading && !error && section === 'support' ? rows.map((ticket, index) => <View key={ticket.id || index} style={[styles.card, card]}><Text style={[styles.title, textStyle]}>{ticket.subject || ticket.public_code || 'Chamado'}</Text>{line('Situação', ticket.status)}{line('Prioridade', ticket.priority)}{line('Responsável', ticket.assigned_to)}</View>) : null}
       {!loading && !error && section === 'audit' ? rows.map((event, index) => <View key={event.id || index} style={[styles.card, card]}><Text style={[styles.title, textStyle]}>{event.summary || event.action || event.event_type}</Text>{line('Responsável', event.actor_name || event.actor_id)}{line('Resultado', event.result)}{line('Motivo', event.reason)}{line('Data', event.occurred_at || event.created_at)}</View>) : null}
       {!loading && !error && section === 'archived' ? rows.map(inspection => <View key={inspection.id} style={[styles.card, card]}><Text style={[styles.title, textStyle]}>{inspection.protocolo}</Text><Text style={muted}>{inspection.agenteNome} · {inspection.endereco}</Text>{line('Arquivada em', inspection.owner_archived_at)}{link('Consultar vistoria', () => router.push({ pathname: '/(panel)/inspecoes/[id]', params: { id: inspection.id } }))}{link('Restaurar vistoria', () => begin('Restaurar vistoria arquivada', 'set_owner_inspection_archived', { p_inspection_id: inspection.id, p_archived: false }))}</View>) : null}
-      {section === 'security' ? <View style={[styles.card, card]}><Text style={muted}>Informe o código atual do autenticador vinculado à sua conta. Esta confirmação mantém as mesmas proteções usadas pelo painel web.</Text><TextInput style={inputStyle} value={mfaCode} onChangeText={setMfaCode} keyboardType="number-pad" maxLength={6} accessibilityLabel="Código do autenticador" />{mfaMessage ? <Text style={textStyle}>{mfaMessage}</Text> : null}<Button label={mfaBusy ? 'Confirmando…' : 'Confirmar segundo fator'} disabled={mfaBusy || mfaCode.length !== 6} onPress={() => void verifyMfa()} /></View> : null}
+      {section === 'security' ? <View style={[styles.card, card]}><Text style={muted}>Informe a senha da sua conta. A confirmação vale por 5 minutos e só nesta sessão.</Text><TextInput style={inputStyle} value={password} onChangeText={setPassword} secureTextEntry autoCapitalize="none" autoCorrect={false} accessibilityLabel="Sua senha" />{passwordMessage ? <Text style={textStyle}>{passwordMessage}</Text> : null}<Button label={confirming ? 'Confirmando…' : 'Confirmar senha'} disabled={confirming || !password} onPress={() => void confirmPassword()} /></View> : null}
     </ScrollView>
     <Modal visible={!!action} animationType="slide" onRequestClose={() => { if (!saving) setAction(null); }}>
       <SafeAreaView style={{ flex: 1, backgroundColor: theme.background }}>
@@ -268,12 +265,8 @@ export function OwnerAdministration({ initialSection = 'home' }: { initialSectio
         {action?.rpc === 'create_notification_campaign' ? <Text style={textStyle}>{action.args.p_title}{'\n'}{action.args.p_body}</Text> : null}
         <Text style={muted}>Informe o motivo para confirmar.</Text><TextInput accessibilityLabel="Motivo da ação" multiline value={reason} onChangeText={setReason} maxLength={500} placeholder="Motivo (mínimo de 8 caracteres)" placeholderTextColor={theme.textSecondary} style={[inputStyle, { minHeight: 110, textAlignVertical: 'top' }]} />
         {actionError ? <Text accessibilityRole="alert" style={{ color: theme.error }}>{actionError}</Text> : null}
-        {actionError?.includes('segundo fator') ? <>
-          <TextInput style={inputStyle} value={mfaCode} onChangeText={setMfaCode} keyboardType="number-pad" maxLength={6} accessibilityLabel="Código do autenticador" />
-          <Button label={mfaBusy ? 'Confirmando…' : 'Confirmar segundo fator'} disabled={mfaBusy || mfaCode.length !== 6} onPress={() => void verifyMfa()} />
-        </> : null}
-        {mfaMessage ? <Text accessibilityRole="alert" style={textStyle}>{mfaMessage}</Text> : null}
-        <Button label={saving ? 'Salvando…' : 'Confirmar ação'} disabled={saving || reason.trim().length < 8} onPress={() => void execute()} />
+        <TextInput style={inputStyle} value={password} onChangeText={setPassword} secureTextEntry autoCapitalize="none" autoCorrect={false} placeholder="Sua senha" placeholderTextColor={theme.textSecondary} accessibilityLabel="Sua senha" />
+        <Button label={saving ? 'Salvando…' : 'Confirmar ação'} disabled={saving || reason.trim().length < 8 || !password} onPress={() => void execute()} />
         <Button label="Cancelar" variant="secondary" disabled={saving} onPress={() => setAction(null)} />
       </ScrollView></KeyboardAvoidingView></SafeAreaView>
     </Modal>

@@ -25,11 +25,12 @@ it('keeps the verified account during refresh failure and isolates a new actor',
   mockActor = 'actor-b';
   view.rerender(<SubscriptionProvider><Consumer /></SubscriptionProvider>);
   await waitFor(() => expect(AsyncStorage.getItem).toHaveBeenCalledWith('@subscription_context:actor-b'));
-  expect(screen.getByText('none:false')).toBeTruthy();
+  // Sem contexto do novo usuário: desconhecido (não bloqueia), e nada herdado.
+  expect(screen.getByText('none:true')).toBeTruthy();
 });
 it('restores only this actor cache offline and rejects elapsed cached grants', async () => {
   jest.mocked(supabase.rpc).mockRejectedValue(new Error('offline'));
-  jest.mocked(AsyncStorage.getItem).mockResolvedValue(JSON.stringify({ ...verified, subscription: { status: 'active', period_end: '2020-01-01' } }));
+  jest.mocked(AsyncStorage.getItem).mockResolvedValue(JSON.stringify({ ...verified, billing_active: true, subscription: { status: 'active', period_end: '2020-01-01' } }));
   render(<SubscriptionProvider><Consumer /></SubscriptionProvider>);
   await screen.findByText('Verified:false');
   expect(AsyncStorage.getItem).toHaveBeenCalledWith('@subscription_context:actor-a');

@@ -58,6 +58,8 @@ jest.mock('../../utils/documentAcknowledgementDatabase', () => ({
   refreshRemoteDocumentPreview: jest.fn(),
   reconcileRemoteDocumentAvailability: jest.fn(),
   getNextDocumentVersion: jest.fn().mockReturnValue({ version: 1, supersedesId: null }),
+  listAcknowledgementEventsForDocument: jest.fn().mockReturnValue([]),
+  listGeneratedDocuments: jest.fn().mockReturnValue([]),
   listPendingAcknowledgementEvents: jest.fn(),
   listPendingGeneratedDocuments: jest.fn(),
   markAcknowledgementConfirmed: jest.fn(),
@@ -65,6 +67,7 @@ jest.mock('../../utils/documentAcknowledgementDatabase', () => ({
   markAcknowledgementSuperseded: jest.fn(),
   markAcknowledgementSignatureUploaded: jest.fn(),
   markAcknowledgementSyncing: jest.fn(),
+  recoverInterruptedAcknowledgementSync: jest.fn(),
   saveAcknowledgementEvent: jest.fn(),
   saveGeneratedDocument: jest.fn(),
   updateGeneratedDocumentRemote: jest.fn(),
@@ -458,5 +461,42 @@ describe('DocumentAcknowledgementService', () => {
     mockRpc.mockResolvedValue({ data: null, error: { code: '42501', message: 'document_scope_denied' } });
     await expect(syncPendingDocumentAcknowledgements()).resolves.toEqual({ success: 0, failed: 1 });
     expect(databaseMock.markAcknowledgementFailed).toHaveBeenCalledWith(pendingEvent.id, 'authorization_denied');
+  });
+
+  it('exige confirmação para substituir uma versão que já tem ciência (B10)', async () => {
+    databaseMock.findReusableGeneratedDocument.mockReturnValue(null);
+    databaseMock.listGeneratedDocuments.mockReturnValueOnce([{ ...document, documentType: 'report', status: 'available' }]);
+    databaseMock.listAcknowledgementEventsForDocument.mockReturnValueOnce([{ syncStatus: 'confirmed' } as any]);
+    await expect(prepareGeneratedDocument({
+      vistoriaId: document.vistoriaId, documentType: 'report', templateVersion: 'v1', payload: {},
+      pdfUri: 'file:///novo.pdf', previewHtml: '<p/>', createdBy: 'owner',
+    })).rejects.toThrow('acknowledged_version_exists');
+    expect(databaseMock.saveGeneratedDocument).not.toHaveBeenCalled();
+  });
+
+  it('ignora o token das URLs assinadas ao comparar versões (B10)', async () => {
+    databaseMock.findReusableGeneratedDocument.mockReturnValue({ ...document, status: 'available' });
+    const integridade = require('../../utils/documentIntegrity');
+    const base = 'https://x.supabase.co/storage/v1/object/sign/fotos/a.jpg';
+    await prepareGeneratedDocument({
+      vistoriaId: document.vistoriaId, documentType: 'report', templateVersion: 'v1',
+      payload: { fotosUrls: [`${base}?token=abc`] },
+      pdfUri: 'file:///novo.pdf', previewHtml: '<p/>', createdBy: 'owner',
+    });
+    expect(integridade.hashCanonical).toHaveBeenLastCalledWith(expect.objectContaining({ payload: { fotosUrls: [base] } }));
+  });
+
+  it('não coleta ciência em versão substituída nem duplica o resultado da mesma versão', async () => {
+    const coleta = {
+      documentId: document.id, outcome: 'refused' as const, declaration: { version: '1', text: 'x' },
+      declarationAccepted: false, recipientName: 'Maria', recipientRelationship: 'Moradora',
+      reason: 'não quis', createdBy: 'owner',
+    };
+    databaseMock.getGeneratedDocument.mockReturnValueOnce({ ...document, status: 'superseded' });
+    await expect(createAcknowledgementEvent(coleta as any)).rejects.toThrow('substituída');
+    databaseMock.getGeneratedDocument.mockReturnValueOnce({ ...document, status: 'available' });
+    databaseMock.listAcknowledgementEventsForDocument.mockReturnValueOnce([{ syncStatus: 'pending' } as any]);
+    await expect(createAcknowledgementEvent(coleta as any)).rejects.toThrow('já tem um resultado');
+    expect(databaseMock.saveAcknowledgementEvent).not.toHaveBeenCalled();
   });
 });

@@ -220,6 +220,24 @@ export function clearGeneratedDocumentLocalFile(id: string): void {
   ensureDocumentAcknowledgementSchema().runSync(`UPDATE generated_documents_local SET pdf_local_uri = NULL WHERE id = ?`, [id]);
 }
 
+/** Apaga os pacotes de uma vistoria descartada. Devolve os arquivos que sobraram para remover. */
+export function purgeLocalDocumentsForInspection(vistoriaId: string): string[] {
+  const db = ensureDocumentAcknowledgementSchema();
+  const files = db.getAllSync<{ pdf_local_uri: string }>(
+    `SELECT pdf_local_uri FROM generated_documents_local WHERE vistoria_id = ? AND pdf_local_uri IS NOT NULL`,
+    [vistoriaId],
+  ).map(row => row.pdf_local_uri);
+  db.withTransactionSync(() => {
+    db.runSync(
+      `DELETE FROM document_ack_events_local
+        WHERE document_id IN (SELECT id FROM generated_documents_local WHERE vistoria_id = ?)`,
+      [vistoriaId],
+    );
+    db.runSync(`DELETE FROM generated_documents_local WHERE vistoria_id = ?`, [vistoriaId]);
+  });
+  return files;
+}
+
 export function saveAcknowledgementEvent(event: LocalAcknowledgementEvent): void {
   ensureDocumentAcknowledgementSchema().runSync(
     `INSERT INTO document_ack_events_local (
@@ -286,6 +304,20 @@ export function listPendingAcknowledgementEvents(limit = 20): LocalAcknowledgeme
       ORDER BY occurred_at_device ASC LIMIT ?`,
     [limit]
   ).map(mapEvent);
+}
+
+/**
+ * Um envio interrompido (app encerrado no meio) deixa o evento em 'syncing', que
+ * nenhuma fila volta a ler. Só chame quando não houver envio em andamento.
+ * O servidor é idempotente por client_event_id, então reenviar não duplica.
+ */
+export function recoverInterruptedAcknowledgementSync(): void {
+  ensureDocumentAcknowledgementSchema().runSync(
+    `UPDATE document_ack_events_local
+        SET sync_status = CASE WHEN attempts >= 8 THEN 'failed' ELSE 'pending' END,
+            error_code = 'network_error'
+      WHERE sync_status = 'syncing'`,
+  );
 }
 
 export function markAcknowledgementSyncing(id: string): void {

@@ -1,3 +1,5 @@
+> **⚠ SUPERADO em 2026-12-12.** Este documento é histórico. A direção visual em vigor é o TCS Design System 5 "TCS Campo" — ver [00-fonte-de-verdade.md](../../design-system/00-fonte-de-verdade.md). Cores, risco R1–R4 e medidas daqui **não** valem mais.
+
 # Design — Identidade Visual TCS (Graphite Esmeralda + Coruja Sentinela)
 
 **Data:** 2026-10-17 · **Status:** Aprovado por Pedro (escolha em canvas pen.dev com 3 variações de UI e 3 de mascote)

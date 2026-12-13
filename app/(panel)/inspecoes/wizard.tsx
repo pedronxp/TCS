@@ -9,7 +9,8 @@ import { useLocalSearchParams, router } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
 import { useTheme } from '../../../context/ThemeContext';
 import { supabase } from '../../../utils/supabase';
-import { insertTrainingVistoria, insertVistoria, markErroSync, markSincronizado, storeOfficialProtocol, updateAgendamentoVistoriaId, getFormularioCacheById, updateVistoriaMedia } from '../../../utils/database';
+import { insertTrainingVistoria, insertVistoria, markErroSync, markSincronizado, storeOfficialProtocol, updateAgendamentoVistoriaId, getFormularioCacheById, updateVistoriaMedia, getVistoriaById } from '../../../utils/database';
+import { withInspectionSyncLock } from '../../../services/SyncService';
 import { useConnectivity } from '../../../context/ConnectivityContext';
 import { useAuth } from '../../../context/AuthContext';
 import { useTraining } from '../../../context/TrainingContext';
@@ -30,9 +31,9 @@ import { subscriptionLimitSyncMessage } from '../../../utils/subscriptionSync';
 import { WizardParams } from '../../../types/vistoria';
 import {
   calcularRiscoFormulario,
+  calcularRiscoPonderadoElemento,
   CalculoRiscoSnapshot,
   LimiteRisco,
-  limitarPontuacaoRisco,
   resolverApresentacaoRisco,
 } from '../../../utils/riscoUtils';
 import {
@@ -133,6 +134,9 @@ const FORM_IMAGES: Record<string, any> = {
 /** Respostas: id_pergunta → { opcaoId | texto_livre } */
 type Respostas = Record<string, string>;
 
+/** Teto de espera do envio imediato; a vistoria já está salva no aparelho. */
+export const ESPERA_MAXIMA_ENVIO_MS = 25_000;
+
 export default function WizardAvaliacaoScreen() {
   const params = useLocalSearchParams<Record<string, string>>();
   const { theme } = useTheme();
@@ -156,8 +160,24 @@ export default function WizardAvaliacaoScreen() {
   const [limites, setLimites] = useState<LimiteRisco[]>([]);
   const [tipoCalculo, setTipoCalculo] = useState<string>('soma_total');
   const [faseConfigs, setFaseConfigs] = useState<{id: string; peso: number}[]>([]);
-  const draftKey = `@draft_wizard_${testMode ? 'test_' + profile?.uid + '_' : ''}${params.formularioId}_v${params.formularioVersao || '1'}`;
+  // O rascunho é de um atendimento: agente mais agendamento ou endereço. Sem isso,
+  // as respostas de um imóvel eram oferecidas na vistoria do seguinte.
+  const atendimento = params.agendamentoId || [params.cep, params.rua, params.numero, params.bairro, params.municipio]
+    .map(valor => String(valor || '').trim().toLowerCase())
+    .join('|');
+  const draftKey = `@draft_wizard_${testMode ? 'test_' : ''}${activeProfile?.uid || ''}_${params.formularioId}_v${params.formularioVersao || '1'}_${atendimento}`;
   const autoSaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Vistoria já gravada: nenhum salvamento pendente pode recriar o rascunho.
+  const rascunhoDescartado = useRef(false);
+  const rascunhoPendente = useRef<{ respostas: Respostas; step: number } | null>(null);
+
+  const gravarRascunhoPendente = () => {
+    if (autoSaveTimer.current) clearTimeout(autoSaveTimer.current);
+    const rascunho = rascunhoPendente.current;
+    rascunhoPendente.current = null;
+    if (!rascunho || rascunhoDescartado.current) return;
+    AsyncStorage.setItem(draftKey, JSON.stringify(rascunho)).catch(() => null);
+  };
   const riscoAnim = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
@@ -186,21 +206,20 @@ export default function WizardAvaliacaoScreen() {
         } catch { /* draft inválido */ }
       }
     });
-    return () => {
-      if (autoSaveTimer.current) clearTimeout(autoSaveTimer.current);
-    };
+    // Sair da tela antes do intervalo não pode perder a última resposta.
+    return gravarRascunhoPendente;
   }, []);
 
-  // Auto-save debounced a cada mudança nas respostas
+  // Auto-save debounced a cada mudança nas respostas ou de pergunta
+  useEffect(() => {
+    if (Object.keys(respostas).length === 0) return;
+    rascunhoPendente.current = { respostas, step };
+    if (autoSaveTimer.current) clearTimeout(autoSaveTimer.current);
+    autoSaveTimer.current = setTimeout(gravarRascunhoPendente, 800);
+  }, [respostas, step]);
+
   const setResposta = (perguntaId: string, valor: string) => {
-    setRespostas(r => {
-      const updated = { ...r, [perguntaId]: valor };
-      if (autoSaveTimer.current) clearTimeout(autoSaveTimer.current);
-      autoSaveTimer.current = setTimeout(() => {
-        AsyncStorage.setItem(draftKey, JSON.stringify({ respostas: updated, step })).catch(() => null);
-      }, 800);
-      return updated;
-    });
+    setRespostas(r => ({ ...r, [perguntaId]: valor }));
   };
 
   /**
@@ -367,7 +386,7 @@ export default function WizardAvaliacaoScreen() {
     nivel: string,
     pontuacao: number,
   ): CalculoRiscoSnapshot => ({
-    versaoRegra: 'ponderada_max_elemento_legacy',
+    versaoRegra: 'ponderada_max_elemento_v2',
     escala: { min: 0, max: 10 },
     formularioId: params.formularioId,
     formularioSystemCode: params.formularioSystemCode || undefined,
@@ -404,25 +423,8 @@ export default function WizardAvaliacaoScreen() {
         return raw * (cfg?.peso ?? 1);
       });
 
-      if (weighted.length === 0) {
-        const calculo = montarSnapshotPonderado('r1', 0);
-        return { nivel: 'r1', pontuacao: 0, calculo };
-      }
-
-      const maxScore = Math.max(...weighted);
-      const mediaScore = weighted.reduce((a, b) => a + b, 0) / weighted.length;
-      // Critério: elementos com score > 10 classificados como Alto/Muito Alto
-      const countAltoPlus = weighted.filter(s => s > 10).length;
-
-      let nivel: string;
-      if (maxScore >= 15 || countAltoPlus >= 2) nivel = 'r4';
-      else if (maxScore >= 11) nivel = 'r3';
-      else if (maxScore >= 6 || mediaScore >= 6) nivel = 'r2';
-      else nivel = 'r1';
-
-      const pontuacao = limitarPontuacaoRisco(maxScore);
-      const calculo = montarSnapshotPonderado(nivel, pontuacao);
-      return { nivel, pontuacao, calculo };
+      const { nivel, pontuacao } = calcularRiscoPonderadoElemento(weighted);
+      return { nivel, pontuacao, calculo: montarSnapshotPonderado(nivel, pontuacao) };
     }
 
     const calculo = calcularRiscoFormulario({
@@ -535,14 +537,9 @@ export default function WizardAvaliacaoScreen() {
     if (finalizacaoEmAndamento.current) return;
     finalizacaoEmAndamento.current = true;
     setSalvando(true);
+    // Fase 1: gravar no aparelho. Só uma falha aqui permite tentar de novo.
+    let salva;
     try {
-      if (!isolatedMode && activeProfile?.uid) {
-        const { allowed, message, reason } = await checkRateLimit('criar_vistoria', { offline: !isConnected });
-        if (!allowed) {
-          Alert.alert(reason === 'unavailable' ? 'Verificação indisponível' : 'Limite atingido', message || 'Muitas vistorias criadas hoje. Aguarde para continuar.');
-          return;
-        }
-      }
       if (!activeProfile?.uid) throw new Error('Perfil não carregado — tente novamente.');
 
       const { nivel, pontuacao, calculo } = calcularNivelRisco(perguntasVisiveis, respostasVisiveis);
@@ -619,132 +616,183 @@ export default function WizardAvaliacaoScreen() {
         ).catch(() => null);
       }
 
-      // 2. Tentar sync imediato se online
-      if (isConnected && !isolatedMode) {
-        // Primeiro cria a vistoria e aloca o protocolo. A autorização de upload
-        // só existe depois disso; tentar subir a foto antes fazia o Storage negar
-        // a mídia e o protocolo acabava salvo sem as evidências.
-        const mediaManifest = await prepareInspectionMedia(vistoriaLocal);
-        const { data, error } = await supabase.rpc('sync_finalized_inspection', { p_inspection: {
-          id,
-          agenteUid: vistoriaLocal.agente_uid,
-          agenteNome: vistoriaLocal.agente_nome,
-          municipio: vistoriaLocal.municipio,
-          municipio_agente: vistoriaLocal.municipio_agente,
-          enderecoRua: vistoriaLocal.endereco_rua,
-          enderecoNumero: vistoriaLocal.endereco_numero,
-          enderecoBairro: vistoriaLocal.endereco_bairro,
-          enderecoCep: vistoriaLocal.endereco_cep,
-          responsavelNome: vistoriaLocal.responsavel_nome,
-          latitude: vistoriaLocal.latitude ?? null,
-          longitude: vistoriaLocal.longitude ?? null,
-          dataVistoria: vistoriaLocal.data_vistoria,
-          formularioId: vistoriaLocal.formulario_id,
-          formularioVersao: vistoriaLocal.formulario_versao,
-          respostasJson: JSON.stringify(stripLocalMediaReferences(JSON.parse(vistoriaLocal.respostas_json))),
-          calculoRisco: calculo,
-          nivelRisco: nivel,
-          pontuacaoTotal: pontuacao,
-          endereco: `${params.rua}, ${params.numero} - ${params.bairro}`,
-          fotoUrl: null,
-          fotosUrls: [],
-          media_manifest: mediaManifest,
-          status: 'concluida',
-        }});
-        if (!error) {
-          if (typeof data?.protocol === 'string') storeOfficialProtocol(id, data.protocol);
-          // Regrava o solicitante após a alocação do protocolo. Isso protege o
-          // dado caso uma versão anterior do servidor retorne cedo por já haver
-          // protocolo para este mesmo ID.
-          if (vistoriaLocal.responsavel_nome) {
-            const { error: requesterError } = await supabase.rpc('update_inspection_requester', {
-              p_inspection_id: id,
-              p_requester_name: vistoriaLocal.responsavel_nome,
-            });
-            if (requesterError) logger.warn('sync', 'Solicitante ficará pendente para nova sincronização', { id, erro: requesterError.message });
-          }
-          const imagensLocais = [fotoUri, ...fotosAdicionais].filter((uri): uri is string => Boolean(uri));
-          if (imagensLocais.length === 0) {
-            markSincronizado(id);
-            logger.info('sync', `Vistoria sincronizada imediatamente apos salvar`, { id });
-          } else {
-            const imagensRemotas: string[] = [];
-            for (const imagem of imagensLocais) {
-              try {
-                imagensRemotas.push(imagem.startsWith('file://') ? await uploadImageFromLocalUri(imagem, id) : imagem);
-              } catch (cause: any) {
-                logger.warn('sync', 'Foto ficará pendente para nova sincronização', { id, erro: cause?.message });
-                break;
-              }
-            }
-            if (imagensRemotas.length === imagensLocais.length) {
-              const finishedManifest = await finishInspectionMedia({ ...vistoriaLocal, foto_url: imagensRemotas[0] ?? null, fotos_urls: JSON.stringify(imagensRemotas.slice(1)) }, mediaManifest);
-              const { error: mediaError } = await supabase.rpc('update_inspection_media', {
-                p_inspection_id: id,
-                p_primary_photo: imagensRemotas[0] ?? null,
-                p_extra_photos: imagensRemotas.slice(1),
-                p_media_manifest: finishedManifest,
-              });
-              if (!mediaError) {
-                updateVistoriaMedia(id, imagensRemotas[0] ?? null, imagensRemotas.slice(1));
-                markSincronizado(id);
-              } else {
-                markErroSync(id, subscriptionLimitSyncMessage(mediaError));
-              }
-            } else {
-              // Keep successful uploads locally so a retry sends only missing files.
-              // The original order is preserved, including any still-local slots.
-              const mixedMedia = imagensLocais.map((uri, index) => imagensRemotas[index] ?? uri);
-              updateVistoriaMedia(id, mixedMedia[0] ?? null, mixedMedia.slice(1));
-              const partialManifest = await finishInspectionMedia({ ...vistoriaLocal, foto_url: mixedMedia[0] ?? null, fotos_urls: JSON.stringify(mixedMedia.slice(1)) }, mediaManifest);
-              if (imagensRemotas.length > 0) {
-                await supabase.rpc('update_inspection_media', {
-                  p_inspection_id: id, p_primary_photo: imagensRemotas[0], p_extra_photos: imagensRemotas.slice(1), p_media_manifest: partialManifest,
-                });
-              }
-              markErroSync(id, 'Dados enviados; mídia local pendente de upload.');
-            }
-          }
+      salva = { id, nivel, pontuacao, calculo, fotoUri, fotosAdicionais, municipio: municipioVistoria, vistoriaLocal };
+    } catch (e: any) {
+      logger.error('vistoria', 'Erro crítico ao salvar vistoria', { erro: e?.message });
+      Alert.alert('Erro ao salvar', e?.message || 'Não foi possível salvar a vistoria. Tente novamente.');
+      finalizacaoEmAndamento.current = false;
+      setSalvando(false);
+      return;
+    }
+
+    // A partir daqui a vistoria existe no aparelho: o rascunho some já, e a trava
+    // continua ativa para que um segundo toque não crie outra vistoria.
+    rascunhoDescartado.current = true;
+    if (autoSaveTimer.current) clearTimeout(autoSaveTimer.current);
+    AsyncStorage.removeItem(draftKey).catch(() => null);
+
+    const { id, nivel, pontuacao, calculo, fotoUri, fotosAdicionais, vistoriaLocal } = salva;
+
+    if (params.agendamentoId && !isolatedMode) {
+      try {
+        updateAgendamentoVistoriaId(params.agendamentoId, id);
+      } catch {
+        // não crítico — agendamento pode ser sincronizado depois
+      }
+    }
+
+    // Fase 2: envio imediato. Nenhuma falha aqui desfaz o que foi salvo.
+    const enviar = async () => {
+      // O limite vale para o envio, nunca para a gravação local.
+      if (activeProfile?.uid) {
+        const { allowed, message, reason } = await checkRateLimit('criar_vistoria');
+        if (!allowed) {
+          const aviso = message || 'Muitas vistorias criadas hoje. Aguarde para continuar.';
+          markErroSync(id, aviso);
+          Alert.alert(
+            reason === 'unavailable' ? 'Vistoria salva no aparelho' : 'Limite atingido',
+            `${aviso} A vistoria está salva no aparelho e ficará pendente de envio.`,
+          );
+          return;
+        }
+      }
+      // Primeiro cria a vistoria e aloca o protocolo. A autorização de upload
+      // só existe depois disso; tentar subir a foto antes fazia o Storage negar
+      // a mídia e o protocolo acabava salvo sem as evidências.
+      const mediaManifest = await prepareInspectionMedia(vistoriaLocal);
+      const { data, error } = await supabase.rpc('sync_finalized_inspection', { p_inspection: {
+        id,
+        agenteUid: vistoriaLocal.agente_uid,
+        agenteNome: vistoriaLocal.agente_nome,
+        municipio: vistoriaLocal.municipio,
+        municipio_agente: vistoriaLocal.municipio_agente,
+        enderecoRua: vistoriaLocal.endereco_rua,
+        enderecoNumero: vistoriaLocal.endereco_numero,
+        enderecoBairro: vistoriaLocal.endereco_bairro,
+        enderecoCep: vistoriaLocal.endereco_cep,
+        responsavelNome: vistoriaLocal.responsavel_nome,
+        latitude: vistoriaLocal.latitude ?? null,
+        longitude: vistoriaLocal.longitude ?? null,
+        dataVistoria: vistoriaLocal.data_vistoria,
+        formularioId: vistoriaLocal.formulario_id,
+        formularioVersao: vistoriaLocal.formulario_versao,
+        respostasJson: JSON.stringify(stripLocalMediaReferences(JSON.parse(vistoriaLocal.respostas_json))),
+        calculoRisco: calculo,
+        nivelRisco: nivel,
+        pontuacaoTotal: pontuacao,
+        endereco: `${params.rua}, ${params.numero} - ${params.bairro}`,
+        fotoUrl: null,
+        fotosUrls: [],
+        media_manifest: mediaManifest,
+        status: 'concluida',
+      }});
+      if (!error) {
+        if (typeof data?.protocol === 'string') storeOfficialProtocol(id, data.protocol);
+        // Regrava o solicitante após a alocação do protocolo. Isso protege o
+        // dado caso uma versão anterior do servidor retorne cedo por já haver
+        // protocolo para este mesmo ID.
+        if (vistoriaLocal.responsavel_nome) {
+          const { error: requesterError } = await supabase.rpc('update_inspection_requester', {
+            p_inspection_id: id,
+            p_requester_name: vistoriaLocal.responsavel_nome,
+          });
+          if (requesterError) logger.warn('sync', 'Solicitante ficará pendente para nova sincronização', { id, erro: requesterError.message });
+        }
+        const imagensLocais = [fotoUri, ...fotosAdicionais].filter((uri): uri is string => Boolean(uri));
+        if (imagensLocais.length === 0) {
+          markSincronizado(id);
+          logger.info('sync', `Vistoria sincronizada imediatamente apos salvar`, { id });
         } else {
-          // Sem este estado local, a falha imediata ficava apenas no log e a
-          // pessoa não conseguia identificar por que o protocolo não chegou.
-          markErroSync(id, subscriptionLimitSyncMessage(error));
-          logger.warn('sync', `Falha no sync imediato — ficará pendente`, { id, erro: error.message });
+          const imagensRemotas: string[] = [];
+          for (const imagem of imagensLocais) {
+            try {
+              imagensRemotas.push(imagem.startsWith('file://') ? await uploadImageFromLocalUri(imagem, id) : imagem);
+            } catch (cause: any) {
+              logger.warn('sync', 'Foto ficará pendente para nova sincronização', { id, erro: cause?.message });
+              break;
+            }
+          }
+          if (imagensRemotas.length === imagensLocais.length) {
+            const finishedManifest = await finishInspectionMedia({ ...vistoriaLocal, foto_url: imagensRemotas[0] ?? null, fotos_urls: JSON.stringify(imagensRemotas.slice(1)) }, mediaManifest);
+            const { error: mediaError } = await supabase.rpc('update_inspection_media', {
+              p_inspection_id: id,
+              p_primary_photo: imagensRemotas[0] ?? null,
+              p_extra_photos: imagensRemotas.slice(1),
+              p_media_manifest: finishedManifest,
+            });
+            if (!mediaError) {
+              updateVistoriaMedia(id, imagensRemotas[0] ?? null, imagensRemotas.slice(1));
+              markSincronizado(id);
+            } else {
+              markErroSync(id, subscriptionLimitSyncMessage(mediaError));
+            }
+          } else {
+            // Keep successful uploads locally so a retry sends only missing files.
+            // The original order is preserved, including any still-local slots.
+            const mixedMedia = imagensLocais.map((uri, index) => imagensRemotas[index] ?? uri);
+            updateVistoriaMedia(id, mixedMedia[0] ?? null, mixedMedia.slice(1));
+            const partialManifest = await finishInspectionMedia({ ...vistoriaLocal, foto_url: mixedMedia[0] ?? null, fotos_urls: JSON.stringify(mixedMedia.slice(1)) }, mediaManifest);
+            if (imagensRemotas.length > 0) {
+              await supabase.rpc('update_inspection_media', {
+                p_inspection_id: id, p_primary_photo: imagensRemotas[0], p_extra_photos: imagensRemotas.slice(1), p_media_manifest: partialManifest,
+              });
+            }
+            markErroSync(id, 'Dados enviados; mídia local pendente de upload.');
+          }
         }
       } else {
-        logger.info('vistoria', isolatedMode ? `Treinamento - vistoria mantida somente no aparelho` : `Offline - vistoria ficará pendente de sincronização`, { id });
+        // Sem este estado local, a falha imediata ficava apenas no log e a
+        // pessoa não conseguia identificar por que o protocolo não chegou.
+        markErroSync(id, subscriptionLimitSyncMessage(error));
+        logger.warn('sync', `Falha no sync imediato — ficará pendente`, { id, erro: error.message });
       }
 
       // Vincular agendamento à vistoria criada e marcar como concluído
-      if (params.agendamentoId && !isolatedMode) {
+      if (params.agendamentoId) {
         try {
-          updateAgendamentoVistoriaId(params.agendamentoId, id);
-          if (isConnected) {
-            await supabase.rpc('transition_operational_appointment', {
-              p_id: params.agendamentoId,
-              p_status: 'concluido',
-              p_inspection_id: id,
-            });
-          }
+          await supabase.rpc('transition_operational_appointment', {
+            p_id: params.agendamentoId,
+            p_status: 'concluido',
+            p_inspection_id: id,
+          });
         } catch {
           // não crítico — agendamento pode ser sincronizado depois
         }
       }
+    };
 
-      // Limpar rascunho após salvar com sucesso
-      AsyncStorage.removeItem(draftKey).catch(() => null);
+    // A trava dura até o envio terminar, mesmo depois de a tela parar de
+    // esperar: a fila não pode mandar a mesma vistoria em paralelo.
+    const enviarSobTrava = () => withInspectionSyncLock(id, async () => {
+      if (getVistoriaById(id)?.sincronizado === 1) return;
+      try {
+        await enviar();
+      } catch (e: any) {
+        logger.warn('sync', 'Falha no envio imediato; a vistoria ficará pendente', { id, erro: e?.message });
+        markErroSync(id, e?.message || 'Envio pendente.');
+      }
+    });
 
-      router.replace({
-        pathname: '/(panel)/inspecoes/resultado',
-        params: { id, formularioId: params.formularioId, nivelRisco: nivel, pontuacao: pontuacao.toString(), offline: isolatedMode || !isConnected ? '1' : '0', municipio: vistoriaLocal.municipio, treinamento: formalTrainingMode ? '1' : '0', teste: testMode ? '1' : '0' }
-      });
-    } catch (e: any) {
-      logger.error('vistoria', 'Erro crítico ao salvar vistoria', { erro: e.message });
-      Alert.alert('Erro ao salvar', 'Não foi possível salvar a vistoria. Tente novamente.');
-    } finally {
-      finalizacaoEmAndamento.current = false;
-      setSalvando(false);
+    if (isConnected && !isolatedMode) {
+      let limiteEspera: ReturnType<typeof setTimeout> | undefined;
+      try {
+        await Promise.race([
+          enviarSobTrava(),
+          new Promise<void>(resolve => { limiteEspera = setTimeout(resolve, ESPERA_MAXIMA_ENVIO_MS); }),
+        ]);
+      } catch {
+        // só chega aqui se nem o erro pôde ser anotado: segue não sincronizada
+      } finally {
+        if (limiteEspera) clearTimeout(limiteEspera);
+      }
+    } else {
+      logger.info('vistoria', isolatedMode ? `Treinamento - vistoria mantida somente no aparelho` : `Offline - vistoria ficará pendente de sincronização`, { id });
     }
+
+    router.replace({
+      pathname: '/(panel)/inspecoes/resultado',
+      params: { id, formularioId: params.formularioId, nivelRisco: nivel, pontuacao: pontuacao.toString(), offline: isolatedMode || !isConnected ? '1' : '0', municipio: salva.municipio, treinamento: formalTrainingMode ? '1' : '0', teste: testMode ? '1' : '0' }
+    });
   };
 
   const avancar = () => {

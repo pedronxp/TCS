@@ -65,7 +65,6 @@ jest.mock('expo-file-system', () => {
 });
 
 jest.mock('../../utils/imageCompression', () => ({
-  EVIDENCE_IMAGE_MAX_WIDTH: 854,
   compressAndPersistImage: jest.fn(async (uri: string) => uri),
 }));
 

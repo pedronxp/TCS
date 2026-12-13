@@ -125,7 +125,7 @@ export default function QeRevisarScreen() {
       router.replace('/(panel)/qe');
       Alert.alert(
         aprovado ? 'Vistoria aprovada' : 'Vistoria devolvida',
-        aprovado ? 'A vistoria foi aprovada na revisão de qualidade.' : 'O agente será notificado para corrigir e reenviar.',
+        aprovado ? 'A vistoria foi aprovada na revisão de qualidade.' : 'O agente será notificado com o parecer. O reenvio para nova revisão ainda não está disponível no aplicativo; combine a correção com o agente.',
       );
     } catch (e: any) {
       Alert.alert('Erro', e?.message || 'Não foi possível registrar a revisão.');

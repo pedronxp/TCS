@@ -8,6 +8,7 @@ import { useTraining } from '../../../context/TrainingContext';
 import { useConnectivity } from '../../../context/ConnectivityContext';
 import { supabase } from '../../../utils/supabase';
 import { getInactiveSystemFormCodes, getFormulariosCache, replaceSystemFormCatalog, upsertFormulariosCache } from '../../../utils/database';
+import { lerCodigoSistemaCache, serializarClassificacaoCache } from '../../../utils/formularioCache';
 import {
   AppHeader,
   Button,
@@ -122,6 +123,12 @@ const getFormIcon = (item: FormularioItem): string => {
   return 'file-text';
 };
 
+/**
+ * Cobrança desativada (decisão de 12/12/2026): a assinatura não bloqueia o uso de
+ * formulários. Volte para true quando a cobrança for religada.
+ */
+const BLOQUEIO_POR_ASSINATURA: boolean = false;
+
 export default function SelecaoFormularioScreen() {
   const { theme, isDark } = useTheme();
   const insets = useSafeAreaInsets();
@@ -201,7 +208,7 @@ export default function SelecaoFormularioScreen() {
             perguntas_json: JSON.stringify(f.perguntas || []),
             municipio: f.municipio ?? null,
             atualizado_em: f.atualizadoEm || new Date().toISOString(),
-            classificacao_json: f.classificacao ? JSON.stringify(f.classificacao) : null,
+            classificacao_json: serializarClassificacaoCache(f.classificacao, (f as any).codigoSistema),
             fases_json: f.fases ? JSON.stringify(f.fases) : null,
             tipo_calculo: (f as any).tipoCalculo ?? null,
           })));
@@ -225,6 +232,7 @@ export default function SelecaoFormularioScreen() {
           .filter(f => f.status === 'publicado')
           .map(f => ({
             id: f.id,
+            systemCode: lerCodigoSistemaCache(f.classificacao_json),
             titulo: f.titulo,
             descricao: 'Modelo criado pela sua equipe.',
             versao: f.versao,
@@ -244,6 +252,7 @@ export default function SelecaoFormularioScreen() {
           .filter(f => f.status === 'publicado')
           .map(f => ({
             id: f.id,
+            systemCode: lerCodigoSistemaCache(f.classificacao_json),
             titulo: f.titulo,
             descricao: 'Modelo criado pela sua equipe.',
             versao: f.versao,
@@ -275,7 +284,7 @@ export default function SelecaoFormularioScreen() {
     const featureCode = form.featureCode || (normalizedTitle.includes('arv') || normalizedTitle.includes('arvore')
       ? 'inspection_arv'
       : 'inspection_standard');
-    if (!isTrainingActive && !(params.teste === '1' && ['owner', 'support', 'developer'].includes(profile?.role ?? '')) && !hasFeature(featureCode)) {
+    if (BLOQUEIO_POR_ASSINATURA && !isTrainingActive && !(params.teste === '1' && ['owner', 'support', 'developer'].includes(profile?.role ?? '')) && !hasFeature(featureCode)) {
       Alert.alert('Recurso não incluído', 'Este modelo não está disponível no plano atual.', [
         { text: 'Agora não', style: 'cancel' },
         { text: 'Ver assinatura', onPress: () => router.push('/(panel)/assinatura') },

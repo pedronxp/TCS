@@ -6,12 +6,13 @@ export type InspectionEvidence = { primary: string | null; extras: string[] };
 /** Offline cache follows the actor's established scope; it is not global to a shared phone. */
 export function canReadCachedInspection(
   actor: { uid: string; role: string; municipio?: string | null } | null | undefined,
-  record: { agente_uid: string; municipio?: string | null },
+  record: { agente_uid: string; municipio?: string | null; municipio_agente?: string | null },
 ): boolean {
   if (!actor?.uid) return false;
   if (actor.role === 'owner' || actor.role === 'master_admin') return true;
   if (record.agente_uid === actor.uid) return true;
-  return ['admin', 'supervisor'].includes(actor.role) && Boolean(actor.municipio?.trim()) && actor.municipio === record.municipio;
+  return ['admin', 'supervisor'].includes(actor.role) && Boolean(actor.municipio?.trim())
+    && (actor.municipio === record.municipio || actor.municipio === record.municipio_agente);
 }
 
 function cachedEvidence(local: LocalEvidence): InspectionEvidence {

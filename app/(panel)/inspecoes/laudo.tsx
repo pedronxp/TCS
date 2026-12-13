@@ -12,13 +12,14 @@ import { useTheme } from '../../../context/ThemeContext';
 import { useAuth } from '../../../context/AuthContext';
 import { supabase } from '../../../utils/supabase';
 import { logger } from '../../../utils/logger';
+import { municipalInspectionFilter } from '../../../utils/inspectionScope';
 import { buildLaudoHtml, buildTermoInterdicaoHtml, LaudoData } from '../../../utils/laudoPdfBuilder';
 import { formatarPontuacaoRisco, parseCalculoRiscoSnapshot, resolverApresentacaoRisco } from '../../../utils/riscoUtils';
 import { formatarData } from '../../../utils/htmlUtils';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { notificarDocumentoGerado } from '../../../services/NotificationService';
 import { getSignedUrl, uploadLaudoPdf } from '../../../services/StorageService';
-import { prepareGeneratedDocument } from '../../../services/DocumentAcknowledgementService';
+import { allowPdfGeneration, issueDocument, withDocumentLock } from '../../../services/InspectionDocumentService';
 import { syncPendentes } from '../../../services/SyncService';
 import { documentReleaseMessage, resolveDocumentRelease } from '../../../services/DocumentReleaseWorkflow';
 import { DOCUMENT_TEMPLATE_VERSIONS, GeneratedDocumentType, isAcknowledgementEnabled } from '../../../types/documentAcknowledgement';
@@ -138,12 +139,13 @@ export default function LaudoScreen() {
 
   const loadVistoria = async () => {
     try {
-      // Filtrar por município para evitar acesso a vistorias de outros municípios
+      // Escopo por perfil: agente vê as próprias; gestão acompanha o município
       let query = supabase.from('vistorias').select('*').eq('id', id);
       if (profile && profile.role === 'agent') {
         query = query.eq('agenteUid', profile.uid);
-      } else if (profile?.municipio && !['master_admin', 'owner'].includes(profile.role)) {
-        query = query.eq('municipio', profile.municipio);
+      } else {
+        const filtroMunicipal = municipalInspectionFilter(profile);
+        if (filtroMunicipal) query = query.or(filtroMunicipal);
       }
       const { data, error } = await query.single();
       if (error) throw error;
@@ -168,10 +170,10 @@ export default function LaudoScreen() {
     pdfUri: string,
   ) => {
     if (!profile?.uid || !isAcknowledgementEnabled(documentType, profile.organizationId)) {
-      return { documentId: null, enabled: false, errorMessage: null };
+      return { documentId: null, enabled: false, errorMessage: null, cancelled: false };
     }
     try {
-      const document = await prepareGeneratedDocument({
+      const document = await issueDocument({
         vistoriaId: vistoria.id,
         documentType,
         templateVersion: DOCUMENT_TEMPLATE_VERSIONS[documentType],
@@ -180,8 +182,9 @@ export default function LaudoScreen() {
         previewHtml: html,
         createdBy: profile.uid,
       });
+      if (!document) return { documentId: null, enabled: true, errorMessage: null, cancelled: true };
       void syncPendentes().catch(() => null);
-      return { documentId: document.id, enabled: true, errorMessage: null };
+      return { documentId: document.id, enabled: true, errorMessage: null, cancelled: false };
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : String(error);
       logger.warn('vistoria', 'Documento técnico gerado sem preparar ciência eletrônica', {
@@ -189,7 +192,7 @@ export default function LaudoScreen() {
         vistoriaId: vistoria.id,
         erro: errorMessage,
       });
-      return { documentId: null, enabled: true, errorMessage };
+      return { documentId: null, enabled: true, errorMessage, cancelled: false };
     }
   };
 
@@ -232,6 +235,11 @@ export default function LaudoScreen() {
 
   const executarGerarPDF = async () => {
     if (!vistoria) return;
+    await withDocumentLock(vistoria.id, emitirLaudo);
+  };
+
+  const emitirLaudo = async () => {
+    if (!(await allowPdfGeneration(true))) return;
     setGerando(true);
     try {
       const dados: LaudoData = {
@@ -259,6 +267,7 @@ export default function LaudoScreen() {
       const html = await buildLaudoHtml(dados);
       const { uri } = await Print.printToFileAsync({ html, base64: false });
       const acknowledgementDocument = await prepararCiencia('technical_report', dados, html, uri);
+      if (acknowledgementDocument.cancelled) return;
       const agora = new Date().toISOString();
       const laudoUrl = await uploadLaudoPdf(uri, vistoria.id, vistoria.municipio || 'geral');
       if (!laudoUrl) throw new Error('Falha ao enviar o documento oficial.');
@@ -313,6 +322,11 @@ export default function LaudoScreen() {
     if (!vistoria) return;
     setShowTermoModal(false);
     await new Promise(resolve => setTimeout(resolve, 300));
+    await withDocumentLock(vistoria.id, emitirTermo);
+  };
+
+  const emitirTermo = async () => {
+    if (!(await allowPdfGeneration(true))) return;
     setGerando(true);
     try {
       const laudoData = {
@@ -332,6 +346,7 @@ export default function LaudoScreen() {
         html,
         uri,
       );
+      if (acknowledgementDocument.cancelled) return;
       // Registrar geração no Supabase
       const agora = new Date().toISOString();
       supabase.rpc('mark_inspection_document_generated', {

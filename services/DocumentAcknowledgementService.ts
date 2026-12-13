@@ -21,6 +21,8 @@ import {
   refreshRemoteDocumentPreview,
   reconcileRemoteDocumentAvailability,
   getNextDocumentVersion,
+  listAcknowledgementEventsForDocument,
+  listGeneratedDocuments,
   listPendingAcknowledgementEvents,
   listPendingGeneratedDocuments,
   markAcknowledgementConfirmed,
@@ -28,6 +30,7 @@ import {
   markAcknowledgementSuperseded,
   markAcknowledgementSignatureUploaded,
   markAcknowledgementSyncing,
+  recoverInterruptedAcknowledgementSync,
   saveAcknowledgementEvent,
   saveGeneratedDocument,
   updateGeneratedDocumentRemote,
@@ -57,6 +60,37 @@ interface PrepareGeneratedDocumentInput<TPayload extends object> {
   previewHtml: string;
   createdBy: string;
   trainingMode?: boolean;
+  /** Obrigatório para substituir uma versão que já tem ciência registrada. */
+  replaceAcknowledged?: boolean;
+}
+
+export class AcknowledgedVersionError extends Error {
+  constructor() {
+    super('acknowledged_version_exists');
+    this.name = 'AcknowledgedVersionError';
+  }
+}
+
+function hasAcknowledgedVersion(vistoriaId: string, documentType: GeneratedDocumentType): boolean {
+  return listGeneratedDocuments(vistoriaId).some(document =>
+    document.documentType === documentType
+    && document.status !== 'superseded'
+    && listAcknowledgementEventsForDocument(document.id).some(event => event.syncStatus !== 'superseded'));
+}
+
+/**
+ * URLs assinadas mudam de token a cada carregamento. Sem remover o token, o mesmo
+ * conteúdo ganhava outro hash (e outra versão) toda vez que a tela era reaberta.
+ */
+function stripSignedUrlTokens<T>(value: T): T {
+  if (typeof value === 'string') {
+    return (value.includes('/storage/v1/object/sign/') ? value.split('?')[0] : value) as T;
+  }
+  if (Array.isArray(value)) return value.map(stripSignedUrlTokens) as T;
+  if (value && typeof value === 'object' && !(value instanceof Date)) {
+    return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, stripSignedUrlTokens(item)])) as T;
+  }
+  return value;
 }
 
 interface FinalizationResult {
@@ -101,7 +135,7 @@ export async function prepareGeneratedDocument<TPayload extends object>(
     input.templateVersion,
     input.vistoriaId,
     Boolean(input.trainingMode),
-    input.payload
+    stripSignedUrlTokens(input.payload)
   );
   const contentSnapshot = canonicalize(snapshot);
   const contentHash = await hashCanonical(snapshot);
@@ -117,6 +151,10 @@ export async function prepareGeneratedDocument<TPayload extends object>(
   // This prevents repeated taps from creating an unlimited version sequence.
   const reusable = findReusableGeneratedDocument(input.vistoriaId, input.documentType, contentHash);
   if (reusable) return confirmFinalIssuance(reusable);
+
+  if (!input.replaceAcknowledged && hasAcknowledgedVersion(input.vistoriaId, input.documentType)) {
+    throw new AcknowledgedVersionError();
+  }
 
   const documentId = generateUUID();
   const documentDirectory = FileSystem.documentDirectory;
@@ -167,6 +205,12 @@ export async function createAcknowledgementEvent(
 ): Promise<LocalAcknowledgementEvent> {
   const document = getGeneratedDocument(input.documentId);
   if (!document) throw new Error('Documento não encontrado neste dispositivo');
+  if (document.status === 'superseded') {
+    throw new Error('Esta versão foi substituída. Abra a versão atual do documento.');
+  }
+  if (listAcknowledgementEventsForDocument(document.id).some(event => event.syncStatus !== 'superseded')) {
+    throw new Error('Esta versão já tem um resultado de ciência registrado.');
+  }
   const name = input.recipientName.trim();
   const relationship = input.recipientRelationship.trim();
   if (name.length < 2 || relationship.length < 2) {
@@ -326,7 +370,19 @@ async function cleanupConfirmedDocument(document: LocalGeneratedDocument, remote
   clearGeneratedDocumentLocalFile(document.id);
 }
 
-export async function syncPendingDocumentAcknowledgements(): Promise<{ success: number; failed: number }> {
+let acknowledgementSyncInFlight: Promise<{ success: number; failed: number }> | null = null;
+
+/** Chamadas simultâneas compartilham o mesmo envio, o que torna segura a recuperação de 'syncing'. */
+export function syncPendingDocumentAcknowledgements(): Promise<{ success: number; failed: number }> {
+  if (!acknowledgementSyncInFlight) {
+    acknowledgementSyncInFlight = sendPendingAcknowledgements()
+      .finally(() => { acknowledgementSyncInFlight = null; });
+  }
+  return acknowledgementSyncInFlight;
+}
+
+async function sendPendingAcknowledgements(): Promise<{ success: number; failed: number }> {
+  recoverInterruptedAcknowledgementSync();
   let success = 0;
   let failed = 0;
   for (const event of listPendingAcknowledgementEvents()) {

@@ -27,6 +27,21 @@ export const RISCO_0_10_LIMITES: LimiteRisco[] = [
   { max: 10.0, nivel: 'r4' },
 ];
 
+/** Regra aplicada a modelos personalizados cuja soma máxima passa de 10. */
+export const REGRA_RISCO_PROPORCIONAL_0_10_V1 = 'risco_proporcional_0_10_v1';
+
+/**
+ * Fallback descrito no CONTEXT.md para modelos sem faixas próprias
+ * (R1 0-24, R2 25-49, R3 50-74, R4 75+), em percentual da soma máxima
+ * e convertido para a escala 0-10.
+ */
+export const RISCO_PROPORCIONAL_LIMITES: LimiteRisco[] = [
+  { max: 2.4, nivel: 'r1' },
+  { max: 4.9, nivel: 'r2' },
+  { max: 7.4, nivel: 'r3' },
+  { max: 10.0, nivel: 'r4' },
+];
+
 export interface OpcaoRiscoCalculo {
   id: string;
   texto?: string;
@@ -105,6 +120,8 @@ export interface CalculoRiscoSnapshot {
   fonteMetodologica?: string;
   somaBruta?: number;
   tetoAplicado?: number;
+  /** Só em modelos proporcionais: maior soma possível das perguntas visíveis. */
+  pontuacaoMaximaPossivel?: number;
   resultadoCodigo?: string;
   resultadoLabel?: string;
   resultadoCor?: string;
@@ -290,6 +307,86 @@ export function calcularNivelRiscoPorPontuacao(
 
   const ultimo = sorted[sorted.length - 1];
   return ultimo ? normalizarNivelRisco(ultimo.nivel, 'r4') : 'r4';
+}
+
+function somaMaximaPossivel(perguntas: PerguntaRiscoCalculo[]): number {
+  return arredondarPontuacaoRisco(perguntas.reduce((total, pergunta) => {
+    if (pergunta.auxiliarCalculo) return total;
+    if (pergunta.tipo !== 'cards' && pergunta.tipo !== 'multipla_escolha') return total;
+    const pesos = (pergunta.opcoes || []).map(opcao => Number(opcao.pesoRisco) || 0);
+    return total + Math.max(0, ...pesos);
+  }, 0));
+}
+
+/**
+ * Modelos personalizados aceitam pesos de 0 a 100 por opção, mas o sistema
+ * inteiro (laudo, servidor, console) trabalha em 0-10. Cortar a soma em 10
+ * achatava o resultado; quando a soma máxima passa de 10, a pontuação vira
+ * proporcional a ela. Modelos que já cabem em 0-10 não mudam.
+ */
+function escalarModeloPersonalizado(
+  somaBruta: number,
+  somaMaxima: number,
+  limitesProprios: LimiteRisco[] | null | undefined,
+): { pontuacao: number; nivel: NivelRisco; limites: LimiteRisco[] } | null {
+  if (somaMaxima <= RISCO_ESCALA_MAXIMA) return null;
+  const paraEscala = (valor: number) => limitarPontuacaoRisco((valor / somaMaxima) * RISCO_ESCALA_MAXIMA);
+  const proporcional = paraEscala(somaBruta);
+  const proprios = (limitesProprios || [])
+    .filter(limite => Number.isFinite(Number(limite.max)))
+    .map(limite => ({ max: Number(limite.max), nivel: limite.nivel }))
+    .sort((a, b) => a.max - b.max);
+
+  if (!proprios.length) {
+    return {
+      pontuacao: proporcional,
+      nivel: calcularNivelRiscoPorPontuacao(proporcional, RISCO_PROPORCIONAL_LIMITES),
+      limites: RISCO_PROPORCIONAL_LIMITES,
+    };
+  }
+  // Faixas que terminam em até 10 já estão na escala 0-10.
+  if (proprios[proprios.length - 1].max <= RISCO_ESCALA_MAXIMA) {
+    return { pontuacao: proporcional, nivel: calcularNivelRiscoPorPontuacao(proporcional, proprios), limites: proprios };
+  }
+  // Faixas em pontos brutos: o nível sai da soma sem corte. Quando todos os
+  // cortes reais são <= 10 (ex.: 1/3/5/9999), a pontuação exibida continua a mesma.
+  const cortesAcimaDaEscala = proprios.slice(0, -1).some(limite => limite.max > RISCO_ESCALA_MAXIMA);
+  return {
+    pontuacao: cortesAcimaDaEscala ? proporcional : limitarPontuacaoRisco(somaBruta),
+    nivel: calcularNivelRiscoPorPontuacao(somaBruta, proprios),
+    limites: cortesAcimaDaEscala
+      ? proprios.map(limite => ({ max: paraEscala(limite.max), nivel: limite.nivel }))
+      : proprios,
+  };
+}
+
+/**
+ * Cálculo por elemento (`ponderada_max_elemento`). Os cortes 6/11/15 são em
+ * pontos ponderados; a pontuação exibida é levada para a faixa 0-10 do mesmo
+ * nível, para que R3 e R4 não apareçam ambos como 10.
+ */
+export function calcularRiscoPonderadoElemento(pontosPorElemento: number[]): { nivel: NivelRisco; pontuacao: number } {
+  if (!pontosPorElemento.length) return { nivel: 'r1', pontuacao: 0 };
+  const maior = Math.max(...pontosPorElemento);
+  const media = pontosPorElemento.reduce((a, b) => a + b, 0) / pontosPorElemento.length;
+  const elementosAltos = pontosPorElemento.filter(pontos => pontos > 10).length;
+
+  let nivel: NivelRisco;
+  if (maior >= 15 || elementosAltos >= 2) nivel = 'r4';
+  else if (maior >= 11) nivel = 'r3';
+  else if (maior >= 6 || media >= 6) nivel = 'r2';
+  else nivel = 'r1';
+
+  const faixas: Record<NivelRisco, [number, number, number, number]> = {
+    // [pontos de, pontos até, escala de, escala até]
+    r1: [0, 6, 0, 2.0],
+    r2: [6, 11, 2.1, 3.9],
+    r3: [11, 15, 4.0, 6.9],
+    r4: [15, 30, 7.0, 10],
+  };
+  const [de, ate, escalaDe, escalaAte] = faixas[nivel];
+  const posicao = Math.min(1, Math.max(0, (maior - de) / (ate - de)));
+  return { nivel, pontuacao: limitarPontuacaoRisco(escalaDe + posicao * (escalaAte - escalaDe)) };
 }
 
 function identificarRegrasCondicionais(params: {
@@ -498,11 +595,14 @@ export function calcularRiscoFormulario(params: {
   const metodologia = configuracao?.metodologia;
   const teto = metodologia?.escala?.teto ?? RISCO_ESCALA_MAXIMA;
   const somaBruta = arredondarPontuacaoRisco(total);
-  const pontuacaoBase = limitarPontuacaoRiscoComTeto(total, teto);
+  const somaMaxima = somaMaximaPossivel(params.perguntas);
+  const escalado = metodologia ? null : escalarModeloPersonalizado(somaBruta, somaMaxima, params.limites);
+  const pontuacaoBase = escalado?.pontuacao ?? limitarPontuacaoRiscoComTeto(total, teto);
   const pontuacaoMinimaAgravante = maxPontuacaoMinima([...agravantes, ...regrasCondicionais]);
   const pontuacaoTotal = limitarPontuacaoRiscoComTeto(Math.max(pontuacaoBase, pontuacaoMinimaAgravante), teto);
-  let nivelRisco = calcularNivelRiscoPorPontuacao(pontuacaoTotal, limites);
-  const resultadoMetodologico = resolverFaixaMetodologica(params.formularioId, pontuacaoTotal);
+  let nivelRisco = escalado?.nivel ?? calcularNivelRiscoPorPontuacao(pontuacaoTotal, limites);
+  // Pelo código de sistema: o modelo publicado usa UUID e perderia o quadro metodológico.
+  const resultadoMetodologico = resolverFaixaMetodologica(formularioRef, pontuacaoTotal);
   if (resultadoMetodologico) nivelRisco = resultadoMetodologico.nivelCompatibilidade;
   if (agravantes.some(agravante => agravante.nivelMinimo === 'r4')) {
     nivelRisco = 'r4';
@@ -530,7 +630,9 @@ export function calcularRiscoFormulario(params: {
 
   return {
     versaoRegra: params.versaoRegra
-      || (metodologia ? `${metodologia.id}_v${metodologia.versao}` : REGRA_RISCO_0_10_V1),
+      || (metodologia
+        ? `${metodologia.id}_v${metodologia.versao}`
+        : escalado ? REGRA_RISCO_PROPORCIONAL_0_10_V1 : REGRA_RISCO_0_10_V1),
     escala: { min: 0, max: RISCO_ESCALA_MAXIMA },
     formularioId: params.formularioId,
     formularioSystemCode: params.formularioSystemCode,
@@ -539,7 +641,8 @@ export function calcularRiscoFormulario(params: {
     pontuacaoBase,
     pontuacaoTotal,
     nivelRisco,
-    limites,
+    limites: escalado?.limites ?? limites,
+    pontuacaoMaximaPossivel: escalado ? somaMaxima : undefined,
     itens,
     agravantes,
     regrasCondicionais,
@@ -629,6 +732,9 @@ export function parseCalculoRiscoSnapshot(raw: unknown): CalculoRiscoSnapshot | 
         : undefined,
       tetoAplicado: snapshot.tetoAplicado !== undefined
         ? arredondarPontuacaoRisco(Number(snapshot.tetoAplicado ?? RISCO_ESCALA_MAXIMA))
+        : undefined,
+      pontuacaoMaximaPossivel: snapshot.pontuacaoMaximaPossivel !== undefined
+        ? arredondarPontuacaoRisco(Number(snapshot.pontuacaoMaximaPossivel))
         : undefined,
       resultadoCodigo: snapshot.resultadoCodigo ? String(snapshot.resultadoCodigo) : undefined,
       resultadoLabel: snapshot.resultadoLabel ? String(snapshot.resultadoLabel) : undefined,

@@ -135,6 +135,12 @@ export function decodePath(stored: string): { bucket: string; remotePath: string
   return null;
 }
 
+/** `.../storage/v1/object/public/fotos/a/b.jpg` → `fotos:a/b.jpg`. */
+export function legacyPublicPath(stored: string): string | null {
+  const match = /\/storage\/v1\/object\/public\/(fotos|laudos)\/([^?#]+)/.exec(stored);
+  return match ? `${match[1]}:${decodeURIComponent(match[2])}` : null;
+}
+
 /**
  * Gera uma URL assinada a partir de um valor persistido (encodePath) ou de
  * uma URL http já assinada (retorna diretamente, sem nova assinatura).
@@ -146,7 +152,10 @@ export async function getSignedUrl(
 ): Promise<string | null> {
   if (!stored) return null;
 
-  // URL já assinada ou pública — retorna como está
+  // Registros antigos guardam a URL pública; o bucket é privado, então assina.
+  const legacy = legacyPublicPath(stored);
+  if (legacy) stored = legacy;
+  // URL já assinada — retorna como está
   if (stored.startsWith('http')) return stored;
 
   // Arquivos ainda locais precisam continuar visíveis no modo offline e no PDF.

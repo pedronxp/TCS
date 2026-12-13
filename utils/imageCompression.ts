@@ -4,13 +4,13 @@ import { Image } from 'react-native';
 import { logger } from './logger';
 
 export const DEFAULT_IMAGE_QUALITY = 0.72;
-export const DEFAULT_IMAGE_MAX_WIDTH = 1280;
-export const EVIDENCE_IMAGE_MAX_WIDTH = 854;
+/** Vale para o maior lado: foto em pé também fica dentro de 1280 px. */
+export const DEFAULT_IMAGE_MAX_SIDE = 1280;
 
 type CompressAndPersistImageOptions = {
   directoryName?: string;
   filePrefix?: string;
-  maxWidth?: number;
+  maxSide?: number;
   quality?: number;
 };
 
@@ -19,11 +19,11 @@ function uniqueJpegName(prefix: string): string {
   return `${prefix}_${Date.now()}_${suffix}.jpg`;
 }
 
-async function getImageWidth(uri: string): Promise<number | null> {
+async function getImageSize(uri: string): Promise<{ width: number; height: number } | null> {
   return new Promise(resolve => {
     Image.getSize(
       uri,
-      width => resolve(width),
+      (width, height) => resolve({ width, height }),
       () => resolve(null),
     );
   });
@@ -55,15 +55,17 @@ export async function compressAndPersistImage(
   const directoryName = options.directoryName ?? 'fotos';
   const directory = `${documentDirectory}${directoryName.replace(/^\/+|\/+$/g, '')}/`;
   const targetUri = `${directory}${uniqueJpegName(options.filePrefix ?? 'foto')}`;
-  const maxWidth = options.maxWidth ?? DEFAULT_IMAGE_MAX_WIDTH;
+  const maxSide = options.maxSide ?? DEFAULT_IMAGE_MAX_SIDE;
   const quality = options.quality ?? DEFAULT_IMAGE_QUALITY;
 
   await FileSystem.makeDirectoryAsync(directory, { intermediates: true });
 
   try {
-    const width = await getImageWidth(uri);
+    const size = await getImageSize(uri);
     const actions: Parameters<typeof ImageManipulator.manipulateAsync>[1] =
-      width && width > maxWidth ? [{ resize: { width: maxWidth } }] : [];
+      size && Math.max(size.width, size.height) > maxSide
+        ? [{ resize: size.width >= size.height ? { width: maxSide } : { height: maxSide } }]
+        : [];
     const compressed = await ImageManipulator.manipulateAsync(
       uri,
       actions,

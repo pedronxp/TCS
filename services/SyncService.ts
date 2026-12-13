@@ -1,3 +1,4 @@
+import { File } from 'expo-file-system';
 import { AppState, AppStateStatus } from 'react-native';
 import * as TaskManager from 'expo-task-manager';
 import * as BackgroundFetch from 'expo-background-fetch';
@@ -13,6 +14,7 @@ import {
   resetTentativasSync,
   VistoriaLocal,
   getDb,
+  getVistoriaById,
   getAgendamentosNaoSincronizados,
   markAgendamentoSincronizado,
   deleteAgendamento,
@@ -33,7 +35,6 @@ import {
 // ─── Configuração ──────────────────────────────────────────────────────────
 
 const MAX_TENTATIVAS_SYNC = 5;
-const BATCH_SIZE = 20;
 const VACUUM_INTERVAL_MS = 24 * 60 * 60 * 1000; // 24 horas
 const VACUUM_LAST_KEY = '@vacuum_last_run';
 
@@ -90,6 +91,40 @@ async function notificarDesistiu(falhas: number): Promise<void> {
 let _syncInProgress = false;
 let _retryTimer: ReturnType<typeof setTimeout> | null = null;
 let _currentRetryAttempt = 0;
+
+const _inspectionLocks = new Map<string, Promise<unknown>>();
+
+/** Quanto a fila espera por uma vistoria antes de seguir para a próxima. */
+export const LIMITE_ENVIO_VISTORIA_MS = 180_000;
+
+/** `false` quando o prazo acaba antes. A tarefa continua e mantém a trava dela. */
+async function terminouNoPrazo(tarefa: Promise<unknown>, ms: number): Promise<boolean> {
+  let relogio: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      tarefa.then(() => true),
+      new Promise<boolean>(resolve => { relogio = setTimeout(() => resolve(false), ms); }),
+    ]);
+  } finally {
+    if (relogio) clearTimeout(relogio);
+  }
+}
+
+/**
+ * Serializa o envio de uma mesma vistoria. Quem sincroniza fora de
+ * `syncPendentes` (o envio imediato ao concluir a vistoria) deve usar esta
+ * trava para não correr em paralelo com a fila.
+ */
+export async function withInspectionSyncLock<T>(inspectionId: string, task: () => Promise<T>): Promise<T> {
+  const previous = _inspectionLocks.get(inspectionId) ?? Promise.resolve();
+  const current = previous.catch(() => undefined).then(task);
+  _inspectionLocks.set(inspectionId, current);
+  try {
+    return await current;
+  } finally {
+    if (_inspectionLocks.get(inspectionId) === current) _inspectionLocks.delete(inspectionId);
+  }
+}
 
 // ─── Controle de VACUUM ────────────────────────────────────────────────────
 
@@ -160,13 +195,6 @@ export async function syncPendentes(isRetry = false): Promise<{ sucesso: number;
       return { ...vistoria, tentativas_sync: 0, erro_sync: null };
     });
 
-    // Sincronizar agendamentos mesmo quando não há vistorias pendentes
-    try {
-      await syncAgendamentos();
-    } catch (e: any) {
-      logger.warn('sync', `Falha no sync de agendamentos: ${e?.message}`);
-    }
-
     if (pendentes.length > 0) {
       logger.info('sync', `Iniciando sync: ${pendentes.length} pendente(s)${isRetry ? ` (retry #${_currentRetryAttempt})` : ''}`);
     }
@@ -185,89 +213,76 @@ export async function syncPendentes(isRetry = false): Promise<{ sucesso: number;
       });
     });
 
-    // Processar em lotes para reduzir número de requests
-    for (let i = 0; i < elegiveis.length; i += BATCH_SIZE) {
-      const lote = elegiveis.slice(i, i + BATCH_SIZE);
+    // Uma vistoria por vez, sob a trava dela: registro, mídia e confirmação.
+    for (const vistoria of elegiveis) {
+      // Depois do prazo, o resultado tardio não entra mais na contagem desta rodada.
+      let abandonada = false;
+      let iniciada = false;
+      const envio = withInspectionSyncLock(vistoria.id, async () => {
+        if (abandonada) return;
+        iniciada = true;
+        // Relê depois da trava: o envio imediato pode ter concluído ou já
+        // subido parte das fotos enquanto a fila aguardava.
+        const atual = getVistoriaById(vistoria.id);
+        if (atual?.sincronizado === 1) return;
 
-      // --- Passo Intermediário: Processar uploads de fotos ---
-      const loteProntoParaSync: typeof lote = [];
-      for (let v of lote) {
+        let v: VistoriaLocal = atual ?? vistoria;
         try {
-            const media = await prepareInspectionMedia(v);
-            v = await processarImagensVistoria(v);
-            (v as VistoriaLocal & { media_manifest: InspectionMediaManifest }).media_manifest = await finishInspectionMedia(v, media);
-            loteProntoParaSync.push(v);
+          const media = await prepareInspectionMedia(v);
+          if (hasMidiaLocalPendente(v)) await registrarVistoriaAntesDaMidia(v, media);
+          v = await processarImagensVistoria(v);
+          (v as VistoriaLocal & { media_manifest: InspectionMediaManifest }).media_manifest = await finishInspectionMedia(v, media);
         } catch (err: any) {
-            const tentativaAtual = (v.tentativas_sync ?? 0) + 1;
-            incrementTentativasSync(v.id);
-            markErroSync(v.id, `Erro Upload Imagem: ${err.message ?? 'Desconhecido'}`);
-            falha++;
-            logger.error('sync', `Falha Mídia individual (tentativa ${tentativaAtual}/${MAX_TENTATIVAS_SYNC})`, {
-                id: v.id, erro: err.message,
-            });
+          const tentativaAtual = (v.tentativas_sync ?? 0) + 1;
+          incrementTentativasSync(v.id);
+          markErroSync(v.id, `Erro Upload Imagem: ${err.message ?? 'Desconhecido'}`);
+          if (!abandonada) falha++;
+          logger.error('sync', `Falha Mídia individual (tentativa ${tentativaAtual}/${MAX_TENTATIVAS_SYNC})`, {
+            id: v.id, erro: err.message,
+          });
+          return;
         }
-      }
 
-      const payloads = loteProntoParaSync.map(buildSupabasePayload);
-
-      if (payloads.length === 0) continue;
-
-      try {
-        const allocationResults = await Promise.all(
-          payloads.map(p_inspection => supabase.rpc('sync_finalized_inspection', { p_inspection }))
-        );
-        const allocationFailure = allocationResults.find(result => result.error)?.error;
-        if (allocationFailure) throw allocationFailure;
-
-        // Marcar como concluido apenas quando os dados e a midia remota estiverem completos.
-        loteProntoParaSync.forEach((v, index) => {
-          const protocol = allocationResults[index]?.data?.protocol;
-          if (typeof protocol === 'string') storeOfficialProtocol(v.id, protocol);
+        try {
+          const { data, error } = await supabase.rpc('sync_finalized_inspection', { p_inspection: buildSupabasePayload(v) });
+          if (error) throw error;
+          if (typeof data?.protocol === 'string') storeOfficialProtocol(v.id, data.protocol);
+          // Marcar como concluido apenas quando os dados e a midia remota estiverem completos.
           if (hasMidiaLocalPendente(v)) {
             incrementTentativasSync(v.id);
             markErroSync(v.id, 'Dados enviados; mídia local pendente de upload.');
-            falha++;
+            if (!abandonada) falha++;
             logger.warn('sync', 'Dados sincronizados, mas a vistoria permanece pendente por midia local', { id: v.id });
           } else {
             markSincronizado(v.id);
-            sucesso++;
+            if (!abandonada) sucesso++;
           }
-        });
-        logger.info('sync', `Lote sincronizado: ${loteProntoParaSync.length} vistoria(s)`, {
-          indices: `${i}–${i + loteProntoParaSync.length - 1}`,
-        });
-      } catch (e: any) {
-        // Lote falhou — tentar individualmente para isolar o registro problemático
-        for (const vistoria of loteProntoParaSync) {
-          try {
-            const { data, error: errSingle } = await supabase.rpc(
-              'sync_finalized_inspection',
-              { p_inspection: buildSupabasePayload(vistoria) }
-            );
-            if (errSingle) throw errSingle;
-            if (typeof data?.protocol === 'string') storeOfficialProtocol(vistoria.id, data.protocol);
-            if (hasMidiaLocalPendente(vistoria)) {
-              incrementTentativasSync(vistoria.id);
-              markErroSync(vistoria.id, 'Dados enviados; mídia local pendente de upload.');
-              falha++;
-              logger.warn('sync', 'Dados sincronizados, mas a vistoria permanece pendente por midia local', { id: vistoria.id });
-            } else {
-              markSincronizado(vistoria.id);
-              sucesso++;
-            }
-          } catch (e2: any) {
-            const bloqueadoPorLimite = isSubscriptionLimitError(e2);
-            const tentativaAtual = (vistoria.tentativas_sync ?? 0) + (bloqueadoPorLimite ? 0 : 1);
-            if (bloqueadoPorLimite) bloqueiosLimite++;
-            else incrementTentativasSync(vistoria.id);
-            markErroSync(vistoria.id, subscriptionLimitSyncMessage(e2));
-            falha++;
-            logger.error('sync', bloqueadoPorLimite ? 'Sincronização aguardando liberação de limite' : `Falha individual (tentativa ${tentativaAtual}/${MAX_TENTATIVAS_SYNC})`, {
-              id: vistoria.id, endereco: vistoria.endereco_rua, erro: e2.message,
-            });
-          }
+        } catch (e: any) {
+          const bloqueadoPorLimite = isSubscriptionLimitError(e);
+          const tentativaAtual = (v.tentativas_sync ?? 0) + (bloqueadoPorLimite ? 0 : 1);
+          if (bloqueadoPorLimite) { if (!abandonada) bloqueiosLimite++; }
+          else incrementTentativasSync(v.id);
+          markErroSync(v.id, subscriptionLimitSyncMessage(e));
+          if (!abandonada) falha++;
+          logger.error('sync', bloqueadoPorLimite ? 'Sincronização aguardando liberação de limite' : `Falha individual (tentativa ${tentativaAtual}/${MAX_TENTATIVAS_SYNC})`, {
+            id: v.id, endereco: v.endereco_rua, erro: e.message,
+          });
         }
+      });
+
+      if (!await terminouNoPrazo(envio, LIMITE_ENVIO_VISTORIA_MS)) {
+        abandonada = true;
+        falha++;
+        envio.catch(e => logger.warn('sync', 'Envio demorado terminou com erro', { id: vistoria.id, erro: e?.message }));
+        logger.warn('sync', iniciada ? 'Envio da vistoria demorou demais; a fila segue' : 'Vistoria presa em outro envio; fica para a próxima rodada', { id: vistoria.id });
       }
+    }
+
+    // Depois das vistorias: a conclusão de um agendamento aponta para a vistoria.
+    try {
+      await syncAgendamentos(actorUid);
+    } catch (e: any) {
+      logger.warn('sync', `Falha no sync de agendamentos: ${e?.message}`);
     }
 
     // Evidence added by an authorized operator to another author's inspection
@@ -490,6 +505,10 @@ function isLocalFileUri(value: unknown): value is string {
   return typeof value === 'string' && value.startsWith('file://');
 }
 
+function localFileExists(uri: string): boolean {
+  try { return new File(uri).exists !== false; } catch { return true; }
+}
+
 function hasMidiaLocalPendente(v: VistoriaLocal): boolean {
   if (isLocalFileUri(v.foto_url)) return true;
   if (isLocalFileUri(v.laudo_local_uri)) return true;
@@ -503,59 +522,82 @@ function hasMidiaLocalPendente(v: VistoriaLocal): boolean {
 }
 
 /**
- * Sincroniza agendamentos pendentes (criados/editados/excluídos offline).
- * - Agendamentos com sincronizado=0 e sem tombstone: upsert no Supabase
- * - Agendamentos com tombstone (status='deletado'): delete no Supabase + remove local
+ * O servidor só autoriza o upload de arquivos de uma vistoria que já existe.
+ * Registra os dados primeiro; a mídia segue depois e é confirmada no segundo
+ * envio. Uma falha aqui não interrompe o fluxo: o envio principal a reporta.
  */
-async function syncAgendamentos(): Promise<void> {
+async function registrarVistoriaAntesDaMidia(v: VistoriaLocal, media: InspectionMediaManifest): Promise<void> {
+  const { data, error } = await supabase.rpc('sync_finalized_inspection', {
+    p_inspection: buildSupabasePayload({ ...v, media_manifest: media } as VistoriaLocal),
+  });
+  if (error) {
+    logger.warn('sync', 'Não foi possível registrar a vistoria antes do upload', { id: v.id, erro: error.message });
+    return;
+  }
+  if (typeof data?.protocol === 'string') storeOfficialProtocol(v.id, data.protocol);
+}
+
+/**
+ * Sincroniza agendamentos pendentes (criados/editados/excluídos offline).
+ * - tombstone (status='deletado'): delete no Supabase + remove local
+ * - concluído/cancelado: transição; só cria antes se o registro ainda não existe
+ * - pendente: criação, apenas pelo próprio autor (o aparelho pode ser compartilhado)
+ * A autorização é sempre do servidor.
+ */
+async function syncAgendamentos(actorUid: string): Promise<void> {
   const pendentes = getAgendamentosNaoSincronizados();
   if (pendentes.length === 0) return;
 
   logger.info('sync', `Sincronizando ${pendentes.length} agendamento(s) pendente(s)`);
 
   for (const ag of pendentes) {
+    const proprio = !ag.criado_por_uid || ag.criado_por_uid === actorUid;
+    const criar = () => supabase.rpc('upsert_operational_appointment', {
+      p_payload: {
+        id: ag.id,
+        titulo: ag.titulo,
+        endereco: ag.endereco ?? null,
+        municipio: ag.municipio,
+        data_agendada: ag.data_agendada,
+        agente_uid: ag.agente_uid ?? null,
+        lat: ag.lat ?? null,
+        lng: ag.lng ?? null,
+        observacoes: ag.observacoes ?? null,
+      },
+    });
     try {
       if (ag.status === 'deletado') {
         // Tombstone: excluir do Supabase e remover registro local
         const { error } = await supabase.rpc('delete_operational_appointment', { p_id: ag.id });
-        if (!error) {
-          deleteAgendamento(ag.id);
-          logger.info('sync', `Agendamento deletado remotamente`, { id: ag.id });
-        } else {
-          logger.warn('sync', `Falha ao deletar agendamento remoto`, { id: ag.id, erro: error.message });
-        }
-      } else {
-        // Criar ou atualizar no Supabase
-        const { error } = await supabase.rpc('upsert_operational_appointment', {
-          p_payload: {
-            id: ag.id,
-            titulo: ag.titulo,
-            endereco: ag.endereco ?? null,
-            municipio: ag.municipio,
-            data_agendada: ag.data_agendada,
-            agente_uid: ag.agente_uid ?? null,
-            lat: ag.lat ?? null,
-            lng: ag.lng ?? null,
-            observacoes: ag.observacoes ?? null,
-          },
-        });
-        if (!error && (ag.status === 'concluido' || ag.status === 'cancelado')) {
-          const { error: transitionError } = await supabase.rpc('transition_operational_appointment', {
-            p_id: ag.id,
-            p_status: ag.status,
-            p_inspection_id: ag.vistoria_id ?? null,
-          });
-          if (transitionError) throw transitionError;
-        }
-        if (!error) {
-          markAgendamentoSincronizado(ag.id);
-          logger.info('sync', `Agendamento sincronizado`, { id: ag.id, status: ag.status });
-        } else {
-          logger.warn('sync', `Falha ao sincronizar agendamento`, { id: ag.id, erro: error.message });
-        }
+        if (error) throw error;
+        deleteAgendamento(ag.id);
+        logger.info('sync', `Agendamento deletado remotamente`, { id: ag.id });
+        continue;
       }
+      if (ag.status === 'concluido' || ag.status === 'cancelado') {
+        const transicionar = () => supabase.rpc('transition_operational_appointment', {
+          p_id: ag.id,
+          p_status: ag.status,
+          p_inspection_id: ag.vistoria_id ?? null,
+        });
+        let { error } = await transicionar();
+        if (error && proprio && /appointment_not_found/.test(error.message)) {
+          // Criado offline: ainda não existe no servidor.
+          const { error: createError } = await criar();
+          if (createError) throw createError;
+          ({ error } = await transicionar());
+        }
+        if (error) throw error;
+      } else {
+        if (!proprio) continue;
+        const { error } = await criar();
+        // appointment_conflict: o registro já existe e é de outra pessoa; vale o do servidor.
+        if (error && !/appointment_conflict/.test(error.message)) throw error;
+      }
+      markAgendamentoSincronizado(ag.id);
+      logger.info('sync', `Agendamento sincronizado`, { id: ag.id, status: ag.status });
     } catch (e: any) {
-      logger.error('sync', `Erro ao processar agendamento`, { id: ag.id, erro: e?.message });
+      logger.warn('sync', `Falha ao sincronizar agendamento`, { id: ag.id, erro: e?.message });
     }
   }
 }
@@ -676,8 +718,15 @@ async function processarImagensVistoria(v: VistoriaLocal): Promise<VistoriaLocal
   }
 
   // Processa PDF de laudo criado enquanto o dispositivo estava offline.
+  if (isLocalFileUri(v.laudo_local_uri) && !localFileExists(v.laudo_local_uri)) {
+    // O PDF sumiu do aparelho: sai da fila em vez de tentar para sempre.
+    logger.warn('sync', 'PDF do laudo não existe mais no aparelho; gere o laudo novamente', { id: v.id });
+    v.laudo_local_uri = null;
+    sofreuAlteracao = true;
+  }
   if (isLocalFileUri(v.laudo_local_uri)) {
     try {
+      const enviado = v.laudo_local_uri;
       const laudoUrl = await uploadLaudoPdf(v.laudo_local_uri, v.id, v.municipio || 'geral');
       if (!laudoUrl) throw new Error('Upload do laudo não retornou URL');
       const { error: finalizeError } = await supabase.rpc('finalize_inspection_laudo_generation', {
@@ -690,6 +739,10 @@ async function processarImagensVistoria(v: VistoriaLocal): Promise<VistoriaLocal
       v.laudo_gerado_em = v.laudo_gerado_em ?? new Date().toISOString();
       v.laudo_local_uri = null;
       sofreuAlteracao = true;
+      // Apaga só a cópia criada para a fila (B12).
+      if (enviado.includes('/laudos-pendentes/')) {
+        try { new File(enviado).delete(); } catch { /* cópia já removida */ }
+      }
     } catch (e: any) {
       logger.warn('sync', 'Falha ao subir laudo; vistoria permanecerá pendente', {
         id: v.id,

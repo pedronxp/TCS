@@ -71,8 +71,11 @@ function createDocumentAcknowledgementSchema(database: SQLite.SQLiteDatabase): v
 
 export function getDb(): SQLite.SQLiteDatabase {
   if (!db) {
-    db = SQLite.openDatabaseSync(DB_NAME);
-    runMigrations(db);
+    // Só guarda a conexão depois de migrar: se a migration falhar, a próxima
+    // chamada tenta de novo em vez de usar um banco pela metade.
+    const opened = SQLite.openDatabaseSync(DB_NAME);
+    runMigrations(opened);
+    db = opened;
   }
   return db;
 }

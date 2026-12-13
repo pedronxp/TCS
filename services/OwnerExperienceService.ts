@@ -33,6 +33,9 @@ const routeRoles: Record<string, readonly string[]> = {
   qe: ['owner', 'supervisor', 'admin', 'master_admin'],
   master: ['owner', 'master_admin'],
   internal: ['owner', 'developer', 'support', 'auditor'],
+  equipe: ['owner', 'supervisor', 'admin', 'master_admin'],
+  agente: ['owner', 'supervisor', 'admin', 'master_admin'],
+  grupos: ['owner', 'supervisor', 'admin', 'master_admin'],
 };
 export function canAccessPanelSection(role: string, section: string): boolean {
   return !routeRoles[section] || routeRoles[section].includes(role);

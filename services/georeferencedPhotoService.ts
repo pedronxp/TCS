@@ -34,7 +34,7 @@ import {
   ExifGeo,
 } from '../supabase/functions/_shared/exifGps';
 import { sha256Bytes } from '../utils/documentIntegrity';
-import { compressAndPersistImage, EVIDENCE_IMAGE_MAX_WIDTH } from '../utils/imageCompression';
+import { compressAndPersistImage } from '../utils/imageCompression';
 import { logger } from '../utils/logger';
 import { aplicarCarimboFoto, criarCarimboFoto } from './photoStampService';
 
@@ -264,7 +264,7 @@ export async function solicitarPermissaoCamera(): Promise<boolean> {
 interface OpcoesCompressao {
   directoryName?: string;
   filePrefix?: string;
-  maxWidth?: number;
+  maxSide?: number;
 }
 
 /**
@@ -300,11 +300,14 @@ export async function capturarFotoGeorreferenciada(
   const permissaoLocalizacao = await pedirPermissaoLocalizacao();
   const posicaoGps = permissaoLocalizacao ? await obterPosicaoAtual() : null;
 
-  let uriPersistida = await compressAndPersistImage(result.assets[0].uri, {
+  const destino = {
     directoryName: opcoes.directoryName ?? 'fotos/evidencias',
     filePrefix: opcoes.filePrefix ?? 'evidencia',
-    maxWidth: opcoes.maxWidth ?? EVIDENCE_IMAGE_MAX_WIDTH,
-  });
+    maxSide: opcoes.maxSide,
+  };
+
+  // Intermediário sem perda perceptível: a única compressão a 72% é a do arquivo final.
+  let uriPersistida = await compressAndPersistImage(result.assets[0].uri, { ...destino, quality: 1 });
 
   // O GPS do aparelho tem precedência: ele é a posição real do agente.
   // O EXIF original só entra quando não houve fixo novo.
@@ -316,11 +319,7 @@ export async function capturarFotoGeorreferenciada(
     const carimbo = await criarCarimboFoto(posicao, capturedAt);
     const temporaria = await aplicarCarimboFoto({ uri: uriPersistida, carimbo });
     // A composição gera outro JPEG: EXIF e hash pertencem ao arquivo FINAL.
-    uriPersistida = await compressAndPersistImage(temporaria, {
-      directoryName: opcoes.directoryName ?? 'fotos/evidencias',
-      filePrefix: opcoes.filePrefix ?? 'evidencia',
-      maxWidth: opcoes.maxWidth ?? EVIDENCE_IMAGE_MAX_WIDTH,
-    });
+    uriPersistida = await compressAndPersistImage(temporaria, destino);
     if (uriPersistida === temporaria && temporaria !== originalPersistida) {
       throw new Error('Não foi possível persistir o JPEG carimbado.');
     }
@@ -328,7 +327,8 @@ export async function capturarFotoGeorreferenciada(
       try { await new File(temporaria).delete(); } catch { /* limpeza temporária */ }
     }
   } catch (error) {
-    uriPersistida = originalPersistida;
+    // Sem carimbo, a foto ainda sai na qualidade de evidência.
+    uriPersistida = await compressAndPersistImage(originalPersistida, destino);
     avisoCarimbo = 'A foto foi preservada, mas não foi possível gravar a localização visível. Tire outra foto para tentar novamente.';
     logger.warn('storage', 'Foto preservada sem carimbo visual', { erro: String(error) });
   }
@@ -368,7 +368,7 @@ export async function registrarGeorreferenciaDaGaleria(
   const uriPersistida = await compressAndPersistImage(uriOrigem, {
     directoryName: opcoes.directoryName ?? 'fotos/evidencias',
     filePrefix: opcoes.filePrefix ?? 'evidencia',
-    maxWidth: opcoes.maxWidth ?? EVIDENCE_IMAGE_MAX_WIDTH,
+    maxSide: opcoes.maxSide,
   });
 
   // A compressão descarta o EXIF: a coordenada precisa ser lida ANTES dela.

@@ -140,6 +140,13 @@ export default function AgendamentosScreen() {
           );
           const idsRemotos = new Set(mapped.map(a => a.id));
 
+          // Excluídos no servidor saem do cache. Só dentro do recorte consultado
+          // e quando a resposta não veio truncada pelo limite da API.
+          const master = ['master_admin', 'owner'].includes(profile.role);
+          const removidos = data.length >= 1000 ? [] : locais.filter(a => a.sincronizado === 1 && !idsRemotos.has(a.id)
+            && (master || (a.municipio === profile.municipio && (!isAgent || !a.agente_uid || a.agente_uid === profile.uid))));
+          removidos.forEach(a => deleteAgendamento(a.id));
+
           mapped.forEach(a => {
             if (!pendentesPorId.has(a.id)) insertAgendamento(a);
           });

@@ -13,6 +13,8 @@ import { getSignedUrl } from '../../../services/StorageService';
 import { useConnectivity } from '../../../context/ConnectivityContext';
 import { supabase } from '../../../utils/supabase';
 import { logger } from '../../../utils/logger';
+import { municipalInspectionFilter } from '../../../utils/inspectionScope';
+import { discardLocalDocuments } from '../../../services/InspectionDocumentService';
 import { getOfficialVistoriaById, deleteVistoriaOffline } from '../../../utils/database';
 import { formatarPontuacaoRisco, resolverApresentacaoRisco } from '../../../utils/riscoUtils';
 import { protocolDisplay } from '../../../utils/protocoloDisplay';
@@ -114,12 +116,13 @@ export default function VistoriaDetalhesScreen() {
         {
           text: 'Excluir',
           style: 'destructive',
-          onPress: () => {
+          onPress: async () => {
             const current = getOfficialVistoriaById(id as string);
             if (!current || !canDiscardUnsynchronizedInspection(current)) {
               Alert.alert('Sincronização atualizada', 'O registro mudou. Atualize a vistoria antes de continuar.');
               return;
             }
+            await discardLocalDocuments(id as string);
             deleteVistoriaOffline(id as string);
             router.replace('/(panel)/inspecoes');
           },
@@ -140,10 +143,9 @@ export default function VistoriaDetalhesScreen() {
       if (profile?.role === 'agent') {
         query = query.eq('agenteUid', profile.uid);
       }
-      // Admin e supervisor só veem vistorias do seu município
-      if (profile && !['master_admin', 'owner'].includes(profile.role) && profile.municipio) {
-        query = query.eq('municipio', profile.municipio);
-      }
+      // Admin e supervisor acompanham o município; o agente vê as próprias, onde quer que sejam
+      const filtroMunicipal = municipalInspectionFilter(profile);
+      if (filtroMunicipal) query = query.or(filtroMunicipal);
 
       let { data, error } = await query.single();
       if (error && (error as any)?.code !== 'PGRST116') {
@@ -159,9 +161,7 @@ export default function VistoriaDetalhesScreen() {
         if (profile?.role === 'agent') {
           fallbackQuery = fallbackQuery.eq('agenteUid', profile.uid);
         }
-        if (profile && !['master_admin', 'owner'].includes(profile.role) && profile.municipio) {
-          fallbackQuery = fallbackQuery.eq('municipio', profile.municipio);
-        }
+        if (filtroMunicipal) fallbackQuery = fallbackQuery.or(filtroMunicipal);
 
         const fallbackRemote = await fallbackQuery.single();
         data = fallbackRemote.data;
