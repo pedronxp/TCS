@@ -5,7 +5,8 @@ import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../../context/ThemeContext';
 import { useBottomTabPadding } from '../../../utils/useBottomTabPadding';
-import { AppHeader, Button, LoadingState, StateBanner } from '../../../components/ui';
+import { TextStyles } from '../../../constants/Typography';
+import { AppHeader, Button, InsetGroup, LoadingState, Segmented, StateBanner } from '../../../components/ui';
 import {
   buscarLayoutDashboard,
   DashboardRole,
@@ -16,10 +17,10 @@ import {
   WIDGET_SETS,
 } from '../../../utils/dashboardLayout';
 
-const ROLE_TABS: { role: DashboardRole; label: string }[] = [
-  { role: 'agent', label: 'Agente' },
-  { role: 'supervisor', label: 'Supervisor' },
-  { role: 'admin', label: 'Admin' },
+const ROLE_TABS: { value: DashboardRole; label: string }[] = [
+  { value: 'agent', label: 'Agente' },
+  { value: 'supervisor', label: 'Supervisor' },
+  { value: 'admin', label: 'Admin' },
 ];
 
 /**
@@ -96,17 +97,7 @@ export default function PersonalizarDashboardScreen() {
       </View>
 
       <View style={styles.tabs}>
-        {ROLE_TABS.map(t => (
-          <TouchableOpacity
-            key={t.role}
-            style={[styles.tab, { borderColor: role === t.role ? theme.primary : theme.border, backgroundColor: role === t.role ? `${theme.primary}18` : 'transparent' }]}
-            onPress={() => setRole(t.role)}
-            accessibilityRole="button"
-            accessibilityLabel={`Editar dashboard de ${t.label}`}
-          >
-            <Text style={[styles.tabTexto, { color: role === t.role ? theme.primary : theme.textSecondary }]}>{t.label}</Text>
-          </TouchableOpacity>
-        ))}
+        <Segmented options={ROLE_TABS} value={role} onChange={setRole} accessibilityLabel="Editar dashboard do papel" style={styles.segmented} />
       </View>
 
       {carregando ? (
@@ -119,34 +110,38 @@ export default function PersonalizarDashboardScreen() {
             description="Quem tiver esse papel na sua equipe verá o painel nessa ordem. Banners automáticos (offline/cobrança) são sempre exibidos."
           />
 
-          {layout.map((item, index) => {
-            const def = widgets.find(w => w.id === item.widget);
-            if (!def) return null;
-            return (
-              <View key={item.widget} style={[styles.item, { backgroundColor: theme.surface, borderColor: theme.border }]}>
-                <View style={styles.ordemCol}>
-                  <TouchableOpacity onPress={() => mover(index, -1)} disabled={index === 0} style={styles.seta}
-                    accessibilityRole="button" accessibilityLabel={`Mover ${def.nome} para cima`}>
-                    <Feather name="chevron-up" size={18} color={index === 0 ? theme.textSecondary : theme.primary} />
-                  </TouchableOpacity>
-                  <TouchableOpacity onPress={() => mover(index, 1)} disabled={index === layout.length - 1} style={styles.seta}
-                    accessibilityRole="button" accessibilityLabel={`Mover ${def.nome} para baixo`}>
-                    <Feather name="chevron-down" size={18} color={index === layout.length - 1 ? theme.textSecondary : theme.primary} />
-                  </TouchableOpacity>
+          <InsetGroup footer="De cima para baixo." style={styles.group}>
+            {layout.map((item, index) => {
+              const def = widgets.find(w => w.id === item.widget);
+              if (!def) return null;
+              return (
+                <View key={item.widget} style={styles.item}>
+                  <View style={styles.ordemCol}>
+                    <TouchableOpacity onPress={() => mover(index, -1)} disabled={index === 0} style={styles.seta}
+                      accessibilityRole="button" accessibilityLabel={`Mover ${def.nome} para cima`}
+                      accessibilityState={{ disabled: index === 0 }}>
+                      <Feather name="chevron-up" size={20} color={index === 0 ? theme.textTertiary : theme.primary} />
+                    </TouchableOpacity>
+                    <TouchableOpacity onPress={() => mover(index, 1)} disabled={index === layout.length - 1} style={styles.seta}
+                      accessibilityRole="button" accessibilityLabel={`Mover ${def.nome} para baixo`}
+                      accessibilityState={{ disabled: index === layout.length - 1 }}>
+                      <Feather name="chevron-down" size={20} color={index === layout.length - 1 ? theme.textTertiary : theme.primary} />
+                    </TouchableOpacity>
+                  </View>
+                  <View style={styles.info}>
+                    <Text style={[styles.nome, { color: theme.text }]}>{def.nome}</Text>
+                    <Text style={[styles.descricao, { color: theme.textSecondary }]}>{def.descricao}</Text>
+                  </View>
+                  <Switch
+                    value={item.visivel}
+                    onValueChange={() => alternar(index)}
+                    trackColor={{ true: theme.primary, false: theme.border }}
+                    accessibilityLabel={`Ativar ou desativar ${def.nome}`}
+                  />
                 </View>
-                <View style={styles.info}>
-                  <Text style={[styles.nome, { color: theme.text }]}>{def.nome}</Text>
-                  <Text style={[styles.descricao, { color: theme.textSecondary }]}>{def.descricao}</Text>
-                </View>
-                <Switch
-                  value={item.visivel}
-                  onValueChange={() => alternar(index)}
-                  trackColor={{ true: theme.primary, false: theme.border }}
-                  accessibilityLabel={`Ativar ou desativar ${def.nome}`}
-                />
-              </View>
-            );
-          })}
+              );
+            })}
+          </InsetGroup>
 
           <View style={{ gap: 10, marginTop: 8 }}>
             <Button
@@ -155,7 +150,7 @@ export default function PersonalizarDashboardScreen() {
               loading={salvando}
               disabled={!sujo}
               fullWidth
-              iconLeft={<Feather name="save" size={18} color="#FFFFFF" />}
+              iconLeft={<Feather name="save" size={18} color={theme.onPrimary} />}
             />
             <Button
               label="Restaurar padrão do sistema"
@@ -173,14 +168,14 @@ export default function PersonalizarDashboardScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  tabs: { flexDirection: 'row', gap: 8, paddingHorizontal: 16, paddingVertical: 10 },
-  tab: { flex: 1, borderWidth: 1.5, borderRadius: 10, paddingVertical: 8, alignItems: 'center' },
-  tabTexto: { fontSize: 13, fontWeight: '700' },
+  tabs: { paddingHorizontal: 16, paddingVertical: 10 },
+  segmented: { minHeight: 48 },
   content: { padding: 16, gap: 12 },
-  item: { flexDirection: 'row', alignItems: 'center', gap: 12, borderWidth: 1, borderRadius: 14, padding: 12 },
+  group: { marginHorizontal: 0 },
+  item: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingRight: 16, paddingLeft: 6, paddingVertical: 6 },
   ordemCol: { alignItems: 'center' },
-  seta: { padding: 4 },
+  seta: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   info: { flex: 1 },
-  nome: { fontSize: 14, fontWeight: '700' },
-  descricao: { fontSize: 12, marginTop: 2 },
+  nome: { ...TextStyles.body },
+  descricao: { ...TextStyles.footnote, marginTop: 2 },
 });

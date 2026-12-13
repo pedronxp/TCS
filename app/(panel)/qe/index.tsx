@@ -1,12 +1,13 @@
 import React, { useCallback, useState } from 'react';
-import { RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { Feather } from '@expo/vector-icons';
+import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../../context/ThemeContext';
 import { supabase } from '../../../utils/supabase';
 import { useBottomTabPadding } from '../../../utils/useBottomTabPadding';
-import { AppHeader, Badge, EmptyState, ErrorState, LoadingState } from '../../../components/ui';
+import { AppHeader, EmptyState, ErrorState, LoadingState } from '../../../components/ui';
+import { InsetGroup, InsetRow } from '../../../components/ui/InsetGroup';
+import { RiskBadge, RISK_LABELS, type RiskCode } from '../../../components/ui/RiskBadge';
 
 interface FilaItem {
   revisao_id: string;
@@ -19,10 +20,8 @@ interface FilaItem {
   criado_em: string;
 }
 
-const RISCO_LABEL: Record<string, string> = { r1: 'R1 · Baixo', r2: 'R2 · Médio', r3: 'R3 · Alto', r4: 'R4 · Muito alto' };
-const RISCO_VARIANT: Record<string, 'success' | 'warning' | 'error' | 'info'> = {
-  r1: 'success', r2: 'warning', r3: 'error', r4: 'error',
-};
+// Inclui os valores legados do banco (baixo = r1, medio = r2, alto = r3).
+const RISCO_CODE: Record<string, RiskCode> = { r1: 'R1', r2: 'R2', r3: 'R3', r4: 'R4', baixo: 'R1', medio: 'R2', alto: 'R3' };
 
 export default function QeFilaScreen() {
   const { theme } = useTheme();
@@ -77,39 +76,25 @@ export default function QeFilaScreen() {
             description="Nenhuma vistoria pendente disponível para seu perfil. Confira a sincronização no aparelho de origem e o escopo da sua conta."
           />
         ) : (
-          itens.map(item => (
-            <TouchableOpacity
-              key={item.revisao_id}
-              style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border }]}
-              activeOpacity={0.8}
-              onPress={() => router.push({ pathname: '/(panel)/qe/[id]', params: { id: item.revisao_id } })}
-              accessibilityRole="button"
-              accessibilityLabel={`Revisar vistoria de ${item.agente_nome ?? 'agente'}`}
-            >
-              <View style={styles.cardTopRow}>
-                <Badge
-                  label={RISCO_LABEL[item.nivel_risco ?? ''] ?? (item.nivel_risco ?? 'Risco n/d')}
-                  variant={RISCO_VARIANT[item.nivel_risco ?? ''] ?? 'info'}
-                  size="sm"
-                  showDot
+          <InsetGroup separatorInset={64}>
+            {itens.map(item => {
+              const code = RISCO_CODE[item.nivel_risco ?? ''];
+              const risco = code ? RISK_LABELS[code] : (item.nivel_risco ?? 'Risco n/d');
+              const data = item.data_vistoria ? new Date(item.data_vistoria).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—';
+              return (
+                <InsetRow
+                  key={item.revisao_id}
+                  leading={code ? <RiskBadge code={code} /> : undefined}
+                  title={item.agente_nome ?? 'Agente'}
+                  subtitle={`${risco} · ${data}\n${item.endereco ?? 'Endereço não informado'}`}
+                  value={item.ciclo > 1 ? `ciclo ${item.ciclo} ↻` : undefined}
+                  chevron
+                  accessibilityHint="Abre a revisão desta vistoria"
+                  onPress={() => router.push({ pathname: '/(panel)/qe/[id]', params: { id: item.revisao_id } })}
                 />
-                {item.ciclo > 1 ? (
-                  <Text style={[styles.ciclo, { color: theme.textSecondary }]}>ciclo {item.ciclo} ↻</Text>
-                ) : null}
-              </View>
-              <Text style={[styles.agente, { color: theme.text }]}>{item.agente_nome ?? 'Agente'}</Text>
-              <Text style={[styles.endereco, { color: theme.textSecondary }]} numberOfLines={1}>
-                {item.endereco ?? 'Endereço não informado'}
-              </Text>
-              <Text style={[styles.meta, { color: theme.textSecondary }]}>
-                {item.data_vistoria ? new Date(item.data_vistoria).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—'}
-              </Text>
-              <View style={[styles.revisarRow, { borderTopColor: theme.border }]}>
-                <Text style={[styles.revisarTexto, { color: theme.text }]}>Revisar</Text>
-                <Feather name="chevron-right" size={16} color={theme.textSecondary} />
-              </View>
-            </TouchableOpacity>
-          ))
+              );
+            })}
+          </InsetGroup>
         )}
       </ScrollView>
     </View>
@@ -118,16 +103,5 @@ export default function QeFilaScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  content: { padding: 16, gap: 14 },
-  card: { borderWidth: 1, borderRadius: 16, padding: 15, gap: 4 },
-  cardTopRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 },
-  ciclo: { fontSize: 11, fontWeight: '700' },
-  agente: { fontSize: 15, fontWeight: '700' },
-  endereco: { fontSize: 12.5, marginTop: 2 },
-  meta: { fontSize: 11.5, marginTop: 5 },
-  revisarRow: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 4,
-    borderTopWidth: 1, paddingTop: 11, marginTop: 10,
-  },
-  revisarTexto: { fontSize: 13, fontWeight: '800' },
+  content: { paddingVertical: 16 },
 });

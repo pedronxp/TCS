@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   View, Text, StyleSheet, TouchableOpacity, ActivityIndicator,
-  Modal, ScrollView, Platform,
+  ScrollView, Platform,
 } from 'react-native';
 import MapView, { Marker, Heatmap, PROVIDER_GOOGLE, PROVIDER_DEFAULT, MapType } from 'react-native-maps';
 import * as Location from 'expo-location';
@@ -21,7 +21,7 @@ import { navSystemBottom } from '../../utils/useBottomTabPadding';
 import { safeBack } from '../../utils/navigationUtils';
 import { resolverApresentacaoRisco } from '../../utils/riscoUtils';
 import { matchesInspectionForm } from '../../utils/inspectionFormFilter';
-import { EmptyState, LoadingState } from '../../components/ui';
+import { Button, EmptyState, IconTile, LoadingState, OptionSheet, RiskBadge } from '../../components/ui';
 import { TCSTheme } from '../../constants/Colors';
 
 interface VistoriaMarker {
@@ -78,10 +78,18 @@ const DARK_MAP_STYLE = [
 
 const FILTERS: { key: FilterKey; label: string }[] = [
   { key: 'todos', label: 'Todos' },
-  { key: 'alto',  label: 'Alto' },
-  { key: 'medio', label: 'Médio' },
-  { key: 'baixo', label: 'Baixo' },
+  { key: 'alto',  label: 'R3 e R4' },
+  { key: 'medio', label: 'Risco baixo' },
+  { key: 'baixo', label: 'Sem risco' },
 ];
+
+// Selos R1–R4 mostrados em cada chip (só apresentação; o filtro está em filteredMarkers).
+const FILTER_CODES: Record<FilterKey, ('R1' | 'R2' | 'R3' | 'R4')[]> = {
+  todos: [],
+  alto: ['R3', 'R4'],
+  medio: ['R2'],
+  baixo: ['R1'],
+};
 
 const FORMULARIO_LABELS: Record<string, string> = {
   inspecao_bueiro_drenagem_v1: 'Bueiro',
@@ -100,17 +108,10 @@ function normalizeNivel(nivel: string): string {
 
 function getRiscoColor(nivel: string, theme: TCSTheme): string {
   const n = normalizeNivel(nivel);
-  if (n === 'r4' || n === 'r3') return theme.error;
-  if (n === 'r2') return theme.warning;
-  return theme.success;
-}
-
-function getRiscoLabel(nivel: string): string {
-  const n = normalizeNivel(nivel);
-  if (n === 'r4') return 'CRÍTICO';
-  if (n === 'r3') return 'ALTO';
-  if (n === 'r2') return 'MÉDIO';
-  return 'BAIXO';
+  if (n === 'r4') return theme.riscoR4;
+  if (n === 'r3') return theme.riscoR3;
+  if (n === 'r2') return theme.riscoR2;
+  return theme.riscoR1;
 }
 
 function getRiscoShortLabel(nivel: string): string {
@@ -163,22 +164,24 @@ const USE_NATIVE_ANDROID_MARKERS = Platform.OS === 'android';
 
 // Marcador customizado sem pinColor para manter renderização consistente no mapa nativo.
 function MarkerPin({ color, label, icon }: { color: string; label: string; icon?: InspectionMarkerIcon | null }) {
-  const { theme } = useTheme();
+  const { theme, isDark } = useTheme();
+  // Amarelo precisa de contorno escuro sobre fundo claro.
+  const outline = !isDark && color === theme.riscoR2 ? theme.riscoR2Outline : color;
   return (
     <View style={markerStyles.markerWrap}>
       <View style={[markerStyles.pinShadow, { shadowColor: theme.foreground }]}>
-        <View style={[markerStyles.pinHead, { borderColor: color, backgroundColor: theme.surface }]}>
+        <View style={[markerStyles.pinHead, { borderColor: outline, backgroundColor: theme.surface }]}>
           {icon
             ? icon === 'fire'
               ? <Text style={{ fontSize: ICON_SIZE, lineHeight: ICON_SIZE + 2 }}>🔥</Text>
-              : <Feather name={icon} size={ICON_SIZE} color={color} />
+              : <Feather name={icon} size={ICON_SIZE} color={outline} />
             : <View style={[markerStyles.pinCenter, { backgroundColor: color, borderColor: theme.surface }]} />}
           <View style={[markerStyles.riskAccent, { backgroundColor: color, borderColor: theme.surface }]} />
         </View>
-        <View style={[markerStyles.pinTip, { borderColor: color, backgroundColor: theme.surface }]} />
+        <View style={[markerStyles.pinTip, { borderColor: outline, backgroundColor: theme.surface }]} />
       </View>
       <View style={[markerStyles.labelBadge, { backgroundColor: theme.surface, borderColor: theme.border, shadowColor: theme.foreground }]}>
-        <Text style={[markerStyles.labelBadgeText, { color }]}>{label}</Text>
+        <Text style={[markerStyles.labelBadgeText, { color: theme.text }]}>{label}</Text>
       </View>
     </View>
   );
@@ -739,7 +742,7 @@ export default function MapasScreen() {
               radius={40}
               opacity={0.7}
               gradient={{
-                colors: [theme.success, theme.warning, theme.error],
+                colors: [theme.riscoR1, theme.riscoR2, theme.riscoR4],
                 startPoints: [0.2, 0.5, 1.0],
                 colorMapSize: 256,
               }}
@@ -753,6 +756,8 @@ export default function MapasScreen() {
         <TouchableOpacity
           style={[styles.floatBtn, { backgroundColor: theme.surface }]}
           onPress={() => safeBack('/(panel)/dashboard')}
+          accessibilityRole="button"
+          accessibilityLabel="Voltar"
         >
           <Feather name="arrow-left" color={theme.text} size={20} />
         </TouchableOpacity>
@@ -769,6 +774,8 @@ export default function MapasScreen() {
         <TouchableOpacity
           style={[styles.floatBtn, { backgroundColor: theme.surface }]}
           onPress={goToUserLocation}
+          accessibilityRole="button"
+          accessibilityLabel="Ir para minha localização"
         >
           <Feather name="navigation" color={theme.primary} size={18} />
         </TouchableOpacity>
@@ -776,6 +783,8 @@ export default function MapasScreen() {
         <TouchableOpacity
           style={[styles.floatBtn, { backgroundColor: theme.surface }]}
           onPress={loadMarkers}
+          accessibilityRole="button"
+          accessibilityLabel="Atualizar mapa"
         >
           <Feather name="refresh-cw" color={theme.text} size={18} />
         </TouchableOpacity>
@@ -786,30 +795,23 @@ export default function MapasScreen() {
         <View style={[styles.filterRail, { backgroundColor: theme.surface, borderColor: theme.border }]}>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filtersContent}>
             {FILTERS.map(f => {
-              const filterColor = f.key === 'alto' ? theme.error : f.key === 'medio' ? theme.warning : f.key === 'baixo' ? theme.success : theme.primary;
+              const selected = filter === f.key;
               return (
-              <TouchableOpacity
-                key={f.key}
-                style={[
-                  styles.chip,
-                  filter === f.key
-                    ? { backgroundColor: filterColor }
-                    : { backgroundColor: 'transparent' },
-                ]}
-                onPress={() => setFilter(f.key)}
-              >
-                <View style={styles.chipInner}>
-                  {f.key !== 'todos' && (
-                    <View style={{
-                      width: 6, height: 6, borderRadius: 3,
-                      backgroundColor: filter === f.key ? theme.onPrimary : filterColor,
-                    }} />
-                  )}
-                  <Text style={[styles.chipText, { color: filter === f.key ? theme.onPrimary : theme.text }]}>
-                    {f.label}
-                  </Text>
-                </View>
-              </TouchableOpacity>
+                <TouchableOpacity
+                  key={f.key}
+                  style={[styles.chip, { backgroundColor: selected ? theme.primary : 'transparent' }]}
+                  onPress={() => setFilter(f.key)}
+                  accessibilityRole="button"
+                  accessibilityLabel={f.label}
+                  accessibilityState={{ selected }}
+                >
+                  <View style={styles.chipInner}>
+                    {FILTER_CODES[f.key].map(code => <RiskBadge key={code} code={code} size={20} />)}
+                    <Text style={[styles.chipText, { color: selected ? theme.onPrimary : theme.text }]}>
+                      {f.label}
+                    </Text>
+                  </View>
+                </TouchableOpacity>
               );
             })}
 
@@ -825,6 +827,8 @@ export default function MapasScreen() {
                     : { backgroundColor: 'transparent' },
                 ]}
                 onPress={() => setFiltroPeriodo(p.key)}
+                accessibilityRole="button"
+                accessibilityState={{ selected: filtroPeriodo === p.key }}
               >
                 <Text style={[styles.chipText, { color: filtroPeriodo === p.key ? theme.onPrimary : theme.text }]}>
                   {p.label}
@@ -836,6 +840,8 @@ export default function MapasScreen() {
             <TouchableOpacity
               style={[styles.chip, formularioFilter === 'todos' ? { backgroundColor: theme.primary } : { backgroundColor: 'transparent' }]}
               onPress={() => setFormularioFilter('todos')}
+              accessibilityRole="button"
+              accessibilityState={{ selected: formularioFilter === 'todos' }}
             >
               <Text style={[styles.chipText, { color: formularioFilter === 'todos' ? theme.onPrimary : theme.text }]}>Todos os formulários</Text>
             </TouchableOpacity>
@@ -844,6 +850,8 @@ export default function MapasScreen() {
                 key={id}
                 style={[styles.chip, formularioFilter === id ? { backgroundColor: theme.primary } : { backgroundColor: 'transparent' }]}
                 onPress={() => setFormularioFilter(id)}
+                accessibilityRole="button"
+                accessibilityState={{ selected: formularioFilter === id }}
               >
                 <Text style={[styles.chipText, { color: formularioFilter === id ? theme.onPrimary : theme.text }]}>
                   {FORMULARIO_LABELS[id] ?? 'Outros'}
@@ -860,6 +868,8 @@ export default function MapasScreen() {
           <TouchableOpacity
             style={[styles.fab, { backgroundColor: theme.surfaceHighlight }]}
             onPress={() => fitToMarkers()}
+            accessibilityRole="button"
+            accessibilityLabel="Enquadrar todos os pontos"
           >
             <Feather name="maximize-2" size={20} color={theme.textSecondary} />
           </TouchableOpacity>
@@ -868,6 +878,9 @@ export default function MapasScreen() {
           <TouchableOpacity
             style={[styles.fab, { backgroundColor: showHeatmap ? theme.primary : theme.surfaceHighlight }]}
             onPress={() => setShowHeatmap(h => !h)}
+            accessibilityRole="button"
+            accessibilityLabel="Mapa de calor"
+            accessibilityState={{ selected: showHeatmap }}
           >
             <Feather name="zap" size={20} color={showHeatmap ? theme.onPrimary : theme.textSecondary} />
           </TouchableOpacity>
@@ -875,6 +888,8 @@ export default function MapasScreen() {
         <TouchableOpacity
           style={[styles.fab, { backgroundColor: theme.surfaceHighlight }]}
           onPress={() => setShowStyleModal(true)}
+          accessibilityRole="button"
+          accessibilityLabel="Estilo do mapa"
         >
           <Feather name={currentStyleConfig.icon as any} size={20} color={theme.primary} />
         </TouchableOpacity>
@@ -883,12 +898,16 @@ export default function MapasScreen() {
       {/* Popup de agendamento selecionado */}
       {selectedAgendamento && (
         <View style={[styles.markerPopup, { backgroundColor: theme.surface, bottom: bottomNavH + 8 }]}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 6 }}>
-            <View style={[styles.riscoBadge, { backgroundColor: theme.primary }]}>
-              <Text style={[styles.riscoBadgeText, { color: theme.onPrimary }]}>AGENDADO</Text>
-            </View>
-            <TouchableOpacity onPress={() => setSelectedAgendamento(null)} style={{ marginLeft: 'auto' }}>
-              <Feather name="x" size={16} color={theme.textSecondary} />
+          <View style={styles.popupHead}>
+            <IconTile icon="calendar" />
+            <Text style={[styles.popupTag, { color: theme.text }]}>AGENDADO</Text>
+            <TouchableOpacity
+              onPress={() => setSelectedAgendamento(null)}
+              style={styles.popupClose}
+              accessibilityRole="button"
+              accessibilityLabel="Fechar"
+            >
+              <Feather name="x" size={18} color={theme.textSecondary} />
             </TouchableOpacity>
           </View>
           <Text style={[styles.popupEndereco, { color: theme.text }]} numberOfLines={2}>
@@ -898,19 +917,19 @@ export default function MapasScreen() {
             {selectedAgendamento.agenteNome} · {new Date(selectedAgendamento.dataAgendada).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })}
           </Text>
           <View style={styles.popupActions}>
-            <TouchableOpacity
-              style={[styles.popupBtn, { backgroundColor: theme.secondary, flex: 1 }]}
+            <Button
+              label="Ver agendamento →"
+              haptic={false}
               onPress={() => { setSelectedAgendamento(null); router.push(`/(panel)/agendamentos/${selectedAgendamento.id}`); }}
-            >
-              <Text style={{ color: theme.primary, fontSize: 13, fontWeight: '700' }}>Ver agendamento →</Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={[styles.popupBtn, styles.popupRotaBtn, { backgroundColor: `${theme.primary}15`, flex: 1 }]}
+              style={styles.popupBtn}
+            />
+            <Button
+              label="Traçar Rota"
+              variant="secondary"
+              iconLeft={<Feather name="navigation" size={14} color={theme.primaryInk} />}
               onPress={() => tracarRota(selectedAgendamento.lat, selectedAgendamento.lng)}
-            >
-              <Feather name="navigation" size={14} color={theme.primary} />
-              <Text style={{ color: theme.primary, fontSize: 13, fontWeight: '700', marginLeft: 5 }}>Traçar Rota</Text>
-            </TouchableOpacity>
+              style={styles.popupBtn}
+            />
           </View>
         </View>
       )}
@@ -918,15 +937,22 @@ export default function MapasScreen() {
       {/* Popup do marcador selecionado */}
       {selectedMarker && (
         <View style={[styles.markerPopup, { backgroundColor: theme.surfaceHighlight, bottom: bottomNavH + 8 }]}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 6 }}>
-            <View style={[styles.riscoBadge, { backgroundColor: getRiscoColor(selectedMarker.nivelRisco, theme) }]}>
-              <Text style={styles.riscoBadgeText}>{getMarkerRiscoLabel(selectedMarker)}</Text>
-            </View>
+          <View style={styles.popupHead}>
+            {/* A árvore (CBMMG) tem rótulo próprio, sem código R1–R4. */}
+            {selectedMarker.formularioId !== 'avaliacao_arvore_cbmmg_v1' && (
+              <RiskBadge code={getRiscoShortLabel(selectedMarker.nivelRisco) as 'R1' | 'R2' | 'R3' | 'R4'} size={28} />
+            )}
+            <Text style={[styles.popupTag, { color: theme.text }]}>{getMarkerRiscoLabel(selectedMarker)}</Text>
             {selectedMarker.pontuacaoTotal != null && (
               <Text style={{ fontSize: 12, color: theme.textSecondary }}>{selectedMarker.pontuacaoTotal}pts</Text>
             )}
-            <TouchableOpacity onPress={() => setSelectedMarker(null)} style={{ marginLeft: 'auto' }}>
-              <Feather name="x" size={16} color={theme.textSecondary} />
+            <TouchableOpacity
+              onPress={() => setSelectedMarker(null)}
+              style={styles.popupClose}
+              accessibilityRole="button"
+              accessibilityLabel="Fechar"
+            >
+              <Feather name="x" size={18} color={theme.textSecondary} />
             </TouchableOpacity>
           </View>
           <Text style={[styles.popupEndereco, { color: theme.text }]} numberOfLines={2}>
@@ -938,57 +964,37 @@ export default function MapasScreen() {
               : '—'}
           </Text>
           <View style={styles.popupActions}>
-            <TouchableOpacity
-              style={[styles.popupBtn, { backgroundColor: theme.secondary, flex: 1 }]}
+            <Button
+              label="Ver detalhes →"
+              haptic={false}
               onPress={() => { setSelectedMarker(null); router.push(`/(panel)/inspecoes/${selectedMarker.id}`); }}
-            >
-              <Text style={{ color: theme.primary, fontSize: 13, fontWeight: '700' }}>Ver detalhes →</Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={[styles.popupBtn, styles.popupRotaBtn, { backgroundColor: `${theme.primary}15`, flex: 1 }]}
+              style={styles.popupBtn}
+            />
+            <Button
+              label="Traçar Rota"
+              variant="secondary"
+              iconLeft={<Feather name="navigation" size={14} color={theme.primaryInk} />}
               onPress={() => tracarRota(selectedMarker.lat, selectedMarker.lng)}
-            >
-              <Feather name="navigation" size={14} color={theme.primary} />
-              <Text style={{ color: theme.primary, fontSize: 13, fontWeight: '700', marginLeft: 5 }}>Traçar Rota</Text>
-            </TouchableOpacity>
+              style={styles.popupBtn}
+            />
           </View>
         </View>
       )}
 
-      {/* Modal estilo do mapa */}
-      <Modal
+      {/* Estilo do mapa */}
+      <OptionSheet
         visible={showStyleModal}
-        transparent
-        animationType="slide"
-        onRequestClose={() => setShowStyleModal(false)}
-      >
-        <TouchableOpacity style={styles.backdrop} activeOpacity={1} onPress={() => setShowStyleModal(false)} />
-        <View style={[styles.sheet, { backgroundColor: theme.surfaceHighlight, paddingBottom: insets.bottom + 8 }]}>
-          <View style={[styles.handle, { backgroundColor: theme.border }]} />
-          <Text style={[styles.sheetTitle, { color: theme.text }]}>Estilo do Mapa</Text>
-          {MAP_STYLES.map(s => (
-            <TouchableOpacity
-              key={s.key}
-              style={[
-                styles.styleRow,
-                { backgroundColor: s.key === mapStyle ? `${theme.primary}12` : theme.iconBackground },
-                s.key === mapStyle && { borderColor: theme.primary, borderWidth: 2 },
-              ]}
-              onPress={() => { setMapStyle(s.key); setShowStyleModal(false); }}
-            >
-              <View style={[styles.styleIcon, { backgroundColor: s.key === mapStyle ? `${theme.primary}20` : `${theme.border}50` }]}>
-                <Feather name={s.icon as any} size={22} color={s.key === mapStyle ? theme.primary : theme.textSecondary} />
-              </View>
-              <View style={{ flex: 1, marginLeft: 14 }}>
-                <Text style={[styles.styleLabel, { color: theme.text }]}>{s.label}</Text>
-                <Text style={[styles.styleDesc,  { color: theme.textSecondary }]}>{s.desc}</Text>
-              </View>
-              {s.key === mapStyle && <Feather name="check-circle" size={20} color={theme.primary} />}
-            </TouchableOpacity>
-          ))}
-          <View style={{ height: 8 }} />
-        </View>
-      </Modal>
+        title="Estilo do Mapa"
+        options={MAP_STYLES.map(s => ({
+          key: s.key,
+          title: s.label,
+          subtitle: s.desc,
+          icon: s.icon as React.ComponentProps<typeof Feather>['name'],
+          selected: s.key === mapStyle,
+        }))}
+        onSelect={key => { setMapStyle(key as MapStyle); setShowStyleModal(false); }}
+        onDismiss={() => setShowStyleModal(false)}
+      />
     </View>
   );
 }
@@ -1004,7 +1010,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row', alignItems: 'center', gap: 8,
   },
   floatBtn: {
-    width: 40, height: 40, borderRadius: 10,
+    width: 44, height: 44, borderRadius: 10,
     justifyContent: 'center', alignItems: 'center',
     shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.14, shadowRadius: 5, elevation: 4,
   },
@@ -1033,7 +1039,7 @@ const styles = StyleSheet.create({
     paddingRight: 10,
   },
   chip: {
-    minHeight: 32,
+    minHeight: 44,
     paddingHorizontal: 11,
     paddingVertical: 7,
     borderRadius: 13,
@@ -1057,23 +1063,11 @@ const styles = StyleSheet.create({
     borderRadius: 16, padding: 16,
     shadowColor: '#000', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.2, shadowRadius: 12, elevation: 8,
   },
-  riscoBadge:     { borderRadius: 6, paddingHorizontal: 8, paddingVertical: 3 },
-  riscoBadgeText: { color: '#fff', fontSize: 11, fontWeight: '800' },
+  popupHead:      { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 6 },
+  popupTag:       { flexShrink: 1, fontSize: 13, fontWeight: '800' },
+  popupClose:     { marginLeft: 'auto', width: 44, height: 44, alignItems: 'center', justifyContent: 'center', marginRight: -10, marginTop: -8 },
   popupEndereco:  { fontSize: 14, fontWeight: '600', marginBottom: 4, lineHeight: 20 },
   popupAgente:    { fontSize: 12, marginBottom: 10 },
   popupActions:   { flexDirection: 'row', gap: 8 },
-  popupBtn:       { borderRadius: 10, padding: 10, alignItems: 'center' },
-  popupRotaBtn:   { flexDirection: 'row', alignItems: 'center', justifyContent: 'center' },
-
-  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.45)' },
-  sheet: { borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 20, paddingTop: 12, gap: 10 },
-  handle: { width: 40, height: 4, borderRadius: 2, alignSelf: 'center', marginBottom: 10 },
-  sheetTitle: { fontSize: 17, fontWeight: '800', marginBottom: 4 },
-  styleRow: {
-    flexDirection: 'row', alignItems: 'center',
-    padding: 14, borderRadius: 16, borderWidth: 2, borderColor: 'transparent',
-  },
-  styleIcon:  { width: 48, height: 48, borderRadius: 14, justifyContent: 'center', alignItems: 'center' },
-  styleLabel: { fontSize: 15, fontWeight: '700' },
-  styleDesc:  { fontSize: 12, marginTop: 2 },
+  popupBtn:       { flex: 1, paddingHorizontal: 8 },
 });

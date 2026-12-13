@@ -13,7 +13,8 @@ import { registrarAuditoria } from '../../../utils/auditLogger';
 import { LoadingState } from '../../../components/ui/LoadingState';
 import { ErrorState } from '../../../components/ui/ErrorState';
 import { EmptyState } from '../../../components/ui/EmptyState';
-import { AppHeader, Badge, Button, FormField, MetricCard, StateBanner } from '../../../components/ui';
+import { AppHeader, Badge, Button, FormField, IconTile, InsetGroup, MetricCard, StateBanner } from '../../../components/ui';
+import { TextStyles } from '../../../constants/Typography';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useBottomTabPadding } from '../../../utils/useBottomTabPadding';
 
@@ -218,7 +219,7 @@ export default function FormEditorScreen() {
           />
           <Button
             label="Criar Formulário"
-            iconLeft={<Feather name="check" size={18} color="#FFF" />}
+            iconLeft={<Feather name="check" size={18} color={theme.onPrimary} />}
             variant="primary"
             loading={salvando}
             onPress={criarFormulario}
@@ -231,15 +232,17 @@ export default function FormEditorScreen() {
         contentContainerStyle={[styles.scroll, { paddingBottom: bottomPad }]}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => carregar(true)} tintColor={theme.primary} />}
       >
-        <View style={styles.metricsRow}>
+        <View style={[styles.padded, styles.metricsRow]}>
           <MetricCard value={publicados} label="Publicados" tone="success" style={styles.metric} />
           <MetricCard value={rascunhos} label="Em preparação" tone="warning" style={styles.metric} />
         </View>
-        <StateBanner
-          title="Publicação controlada"
-          description="Formulários em rascunho não aparecem para os agentes. Revise perguntas e pesos antes de publicar."
-          variant="info"
-        />
+        <View style={styles.padded}>
+          <StateBanner
+            title="Publicação controlada"
+            description="Formulários em rascunho não aparecem para os agentes. Revise perguntas e pesos antes de publicar."
+            variant="info"
+          />
+        </View>
         {formularios.length === 0 ? (
           <EmptyState
             icon="edit"
@@ -252,42 +255,41 @@ export default function FormEditorScreen() {
           formularios.map(f => {
             const isPublicado = f.status === 'publicado';
             return (
-              <View key={f.id} style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.cardBorder }]}>
+              <InsetGroup key={f.id}>
                 <View style={styles.cardTop}>
-                  <View style={[styles.formIcon, { backgroundColor: isPublicado ? theme.successLight : theme.secondary }]}>
-                    <Feather name={isPublicado ? 'clipboard' : 'edit-3'} size={20} color={isPublicado ? theme.success : theme.primary} />
-                  </View>
-                  <View style={{ flex: 1 }}>
+                  <IconTile icon={isPublicado ? 'clipboard' : 'edit-3'} color={isPublicado ? 'green' : 'blue'} size={44} />
+                  <View style={styles.cardCopy}>
                     <Text style={[styles.cardTitle, { color: theme.text }]}>{f.titulo}</Text>
                     {f.descricao ? <Text style={[styles.cardDesc, { color: theme.textSecondary }]}>{f.descricao}</Text> : null}
                     <Text style={[styles.cardMeta, { color: theme.textSecondary }]}>Versão {f.versao}</Text>
                   </View>
                   <Badge label={isPublicado ? 'Publicado' : 'Rascunho'} variant={isPublicado ? 'success' : 'neutral'} size="sm" />
                 </View>
-                <View style={[styles.cardActions, { borderTopColor: theme.border }]}>
+                <View style={styles.cardActions}>
                   <TouchableOpacity
                     style={styles.action}
                     onPress={() => router.push(`/(panel)/admin/editor-perguntas?id=${f.id}&titulo=${encodeURIComponent(f.titulo)}`)}
+                    accessibilityRole="button"
                   >
                     <Feather name="edit-2" size={16} color={theme.primary} />
-                    <Text style={[styles.actionText, { color: theme.primary }]}>Editar</Text>
+                    <Text style={[styles.actionText, { color: theme.primaryText }]}>Editar</Text>
                   </TouchableOpacity>
-                  <TouchableOpacity style={styles.action} onPress={() => duplicar(f)}>
+                  <TouchableOpacity style={styles.action} onPress={() => duplicar(f)} accessibilityRole="button">
                     <Feather name="copy" size={16} color={theme.textSecondary} />
                     <Text style={[styles.actionText, { color: theme.textSecondary }]}>Duplicar</Text>
                   </TouchableOpacity>
-                  <TouchableOpacity style={styles.action} onPress={() => toggleStatus(f)}>
-                    <Feather name={isPublicado ? 'eye-off' : 'eye'} size={16} color={isPublicado ? theme.warning : theme.success} />
-                    <Text style={[styles.actionText, { color: isPublicado ? theme.warning : theme.success }]}>
+                  <TouchableOpacity style={styles.action} onPress={() => toggleStatus(f)} accessibilityRole="button">
+                    <Feather name={isPublicado ? 'eye-off' : 'eye'} size={16} color={isPublicado ? theme.warningText : theme.successText} />
+                    <Text style={[styles.actionText, { color: isPublicado ? theme.warningText : theme.successText }]}>
                       {isPublicado ? 'Despublicar' : 'Publicar'}
                     </Text>
                   </TouchableOpacity>
-                  <TouchableOpacity style={styles.action} onPress={() => excluir(f)}>
-                    <Feather name="trash-2" size={16} color={theme.error} />
-                    <Text style={[styles.actionText, { color: theme.error }]}>Excluir</Text>
+                  <TouchableOpacity style={styles.action} onPress={() => excluir(f)} accessibilityRole="button">
+                    <Feather name="trash-2" size={16} color={theme.errorText} />
+                    <Text style={[styles.actionText, { color: theme.errorText }]}>Excluir</Text>
                   </TouchableOpacity>
                 </View>
-              </View>
+              </InsetGroup>
             );
           })
         )}
@@ -298,25 +300,22 @@ export default function FormEditorScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  createPanel: { padding: 20, borderBottomWidth: 1, gap: 14 },
-  createTitle: { fontSize: 18, fontWeight: '800' },
-  createDescription: { fontSize: 13, lineHeight: 18, marginTop: -8 },
-  scroll: { padding: 16, paddingBottom: 60, gap: 16 },
+  createPanel: { padding: 16, borderBottomWidth: StyleSheet.hairlineWidth, gap: 14 },
+  createTitle: { ...TextStyles.title3 },
+  createDescription: { ...TextStyles.footnote, marginTop: -8 },
+  scroll: { paddingTop: 16, paddingBottom: 60, gap: 18 },
+  padded: { marginHorizontal: 16 },
   metricsRow: { flexDirection: 'row', gap: 12 },
   metric: { flex: 1 },
-  card: { borderRadius: 16, borderWidth: 1, marginBottom: 12, overflow: 'hidden' },
-  cardTop: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, padding: 16 },
-  formIcon: { width: 44, height: 44, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
-  cardTitle: { fontSize: 16, fontWeight: '700', marginBottom: 2 },
-  cardDesc: { fontSize: 13, marginBottom: 4 },
-  cardMeta: { fontSize: 12 },
-  cardActions: { flexDirection: 'row', flexWrap: 'wrap', borderTopWidth: 1 },
+  cardTop: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, paddingHorizontal: 16, paddingVertical: 12 },
+  cardCopy: { flex: 1, minWidth: 0 },
+  cardTitle: { ...TextStyles.headline, marginBottom: 2 },
+  cardDesc: { ...TextStyles.subhead, marginBottom: 4 },
+  cardMeta: { ...TextStyles.footnote },
+  cardActions: { flexDirection: 'row', flexWrap: 'wrap' },
   action: {
     width: '50%', minHeight: 46, flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
     gap: 8, padding: 12,
   },
-  actionText: { fontSize: 13, fontWeight: '700' },
-  empty: { borderRadius: 20, borderWidth: 1, padding: 40, alignItems: 'center', marginTop: 20 },
-  emptyTitle: { fontSize: 18, fontWeight: '700', marginBottom: 8 },
-  emptyText: { fontSize: 14, textAlign: 'center', lineHeight: 22 },
+  actionText: { ...TextStyles.subhead, fontWeight: '600' },
 });

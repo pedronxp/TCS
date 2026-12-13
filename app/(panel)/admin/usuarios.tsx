@@ -14,7 +14,8 @@ import { registrarAuditoria } from '../../../utils/auditLogger';
 import { LoadingState } from '../../../components/ui/LoadingState';
 import { EmptyState } from '../../../components/ui/EmptyState';
 import { ErrorState } from '../../../components/ui/ErrorState';
-import { AppHeader, Badge, Button, ConfirmSheet, FormField, MetricCard, StateBanner } from '../../../components/ui';
+import { AppHeader, Badge, Button, ConfirmSheet, FormField, IconTile, InsetGroup, InsetRow, MetricCard, Segmented, StateBanner } from '../../../components/ui';
+import { TextStyles } from '../../../constants/Typography';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 const ROLE_LABELS: Record<string, string> = {
@@ -204,23 +205,25 @@ export default function UsuariosScreen() {
       </View>
 
       <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
-        <View style={styles.metricsRow}>
+        <View style={[styles.padded, styles.metricsRow]}>
           <MetricCard value={ativosTotal} label="Acessos ativos" tone="success" style={styles.metric} />
           <MetricCard value={pendentesTotal} label="Aguardando análise" tone="warning" style={styles.metric} />
         </View>
 
         {pendentesTotal > 0 ? (
-          <StateBanner
-            title={`${pendentesTotal} ${pendentesTotal === 1 ? 'acesso pendente' : 'acessos pendentes'}`}
-            description="Confirme o perfil e o município antes de liberar cada conta."
-            variant="warning"
-            actionLabel="Ver"
-            onAction={() => setFiltro('pendentes')}
-          />
+          <View style={styles.padded}>
+            <StateBanner
+              title={`${pendentesTotal} ${pendentesTotal === 1 ? 'acesso pendente' : 'acessos pendentes'}`}
+              description="Confirme o perfil e o município antes de liberar cada conta."
+              variant="warning"
+              actionLabel="Ver"
+              onAction={() => setFiltro('pendentes')}
+            />
+          </View>
         ) : null}
 
-        <View style={styles.controls}>
-          <View style={[styles.searchInput, { backgroundColor: theme.surfaceHighlight, borderColor: theme.border }]}>
+        <View style={[styles.padded, styles.controls]}>
+          <View style={[styles.searchInput, { backgroundColor: theme.surface, borderColor: theme.border }]}>
             <Feather name="search" size={18} color={theme.textSecondary} />
             <TextInput
               style={[styles.searchText, { color: theme.text }]}
@@ -232,42 +235,28 @@ export default function UsuariosScreen() {
               autoCapitalize="none"
             />
             {busca.length > 0 && (
-              <TouchableOpacity onPress={() => setBusca('')} style={{ padding: 4 }}>
+              <TouchableOpacity
+                onPress={() => setBusca('')}
+                style={styles.clearBtn}
+                accessibilityRole="button"
+                accessibilityLabel="Limpar busca"
+              >
                 <Feather name="x-circle" size={18} color={theme.textSecondary} />
               </TouchableOpacity>
             )}
           </View>
 
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRow}>
-            {([
-              { key: 'todos', label: 'Todos', icon: 'users' },
-              { key: 'ativos', label: 'Ativos', icon: 'check-circle' },
-              { key: 'pendentes', label: 'Pendentes', icon: 'clock' },
-            ] as const).map(f => {
-              const isActive = filtro === f.key;
-              return (
-                <TouchableOpacity
-                  key={f.key}
-                  style={[
-                    styles.chip,
-                    isActive
-                      ? { backgroundColor: theme.primary, borderColor: theme.primary }
-                      : { backgroundColor: theme.surfaceHighlight, borderColor: theme.border },
-                  ]}
-                  onPress={() => setFiltro(f.key)}
-                >
-                  <Feather name={f.icon as any} size={14} color={isActive ? theme.onPrimary : theme.textSecondary} />
-                  <Text style={{ 
-                    color: isActive ? theme.onPrimary : theme.textSecondary,
-                    fontSize: 13,
-                    fontWeight: isActive ? '700' : '600'
-                  }}>
-                    {f.label}
-                  </Text>
-                </TouchableOpacity>
-              )
-            })}
-          </ScrollView>
+          <Segmented<Filtro>
+            accessibilityLabel="Situação do acesso"
+            options={[
+              { value: 'todos', label: 'Todos' },
+              { value: 'ativos', label: 'Ativos' },
+              { value: 'pendentes', label: 'Pendentes' },
+            ]}
+            value={filtro}
+            onChange={setFiltro}
+            style={styles.segmented}
+          />
         </View>
         {filtrados.length === 0 ? (
           <EmptyState
@@ -277,75 +266,53 @@ export default function UsuariosScreen() {
           />
         ) : (
           <>
-            {filtrados.map((u, index) => {
+            {filtrados.map(u => {
               const roleVariant = u.role === 'agent' ? 'agente' : u.role;
               return (
-                <View 
-                  key={u.uid} 
-                  style={[
-                    styles.userCard, 
-                    { 
-                      backgroundColor: theme.surface,
-                      borderColor: theme.border,
-                      marginTop: index === 0 ? 8 : 12
-                    }
-                  ]}
-                >
-                  <View style={styles.cardInfo}>
-                    <View style={[styles.avatar, { backgroundColor: u.isApproved ? theme.primaryLight : theme.warningLight }]}>
-                      <Feather name={u.isApproved ? 'user-check' : 'user-plus'} size={22} color={u.isApproved ? theme.primary : theme.warning} />
-                    </View>
-                    <View style={{ flex: 1, marginLeft: 14 }}>
-                      <View style={styles.nameRow}>
-                        <Text style={[styles.userName, { color: theme.text }]} numberOfLines={1}>{u.name}</Text>
-                        <Badge label={ROLE_LABELS[u.role] || u.role} variant={roleVariant} size="sm" />
-                        {u.municipio && (
-                          <Badge label={u.municipio} variant="neutral" size="sm" />
-                        )}
-                      </View>
-                      <Text style={[styles.userEmail, { color: theme.textSecondary }]} numberOfLines={1}>{u.email}</Text>
-                      
-                      <Badge
-                        label={u.isApproved ? 'Acesso liberado' : 'Aguardando aprovação'}
-                        variant={u.isApproved ? 'success' : 'warning'}
-                        size="sm"
-                      />
-                    </View>
-                  </View>
-
-                  <View style={[styles.cardActions, { borderTopColor: theme.border }]}>
-                    <Button
-                      label={u.isApproved ? 'Bloquear acesso' : 'Aprovar acesso'}
-                      variant={u.isApproved ? 'secondary' : 'primary'}
+                <InsetGroup key={u.uid}>
+                  <InsetRow
+                    title={u.name ?? ''}
+                    subtitle={u.email}
+                    leading={<IconTile icon={u.isApproved ? 'user-check' : 'user-plus'} color={u.isApproved ? 'blue' : 'orange'} size={44} />}
+                  />
+                  <View style={styles.badgeRow}>
+                    <Badge label={ROLE_LABELS[u.role] || u.role} variant={roleVariant} size="sm" />
+                    {u.municipio ? (
+                      <Badge label={u.municipio} variant="neutral" size="sm" />
+                    ) : null}
+                    <Badge
+                      label={u.isApproved ? 'Acesso liberado' : 'Aguardando aprovação'}
+                      variant={u.isApproved ? 'success' : 'warning'}
                       size="sm"
-                      loading={toggling === u.uid}
-                      disabled={toggling === u.uid}
-                      onPress={() => toggleAprovacao(u)}
                     />
-
-                    {profile?.role === 'master_admin' && (
-                      <TouchableOpacity 
-                        style={[styles.actionBtn, { borderColor: theme.border, backgroundColor: theme.background }]}
-                        onPress={() => handleOpenPasswordModal(u)}
-                      >
-                        <Feather name="key" size={16} color={theme.textSecondary} />
-                        <Text style={[styles.actionBtnText, { color: theme.textSecondary }]}>Redefinir Senha</Text>
-                      </TouchableOpacity>
-                    )}
                   </View>
-                </View>
+                  <InsetRow
+                    title={u.isApproved ? 'Bloquear acesso' : 'Aprovar acesso'}
+                    tone={u.isApproved ? 'danger' : 'action'}
+                    disabled={toggling === u.uid}
+                    onPress={() => toggleAprovacao(u)}
+                    trailing={toggling === u.uid ? <ActivityIndicator size="small" color={theme.primary} /> : null}
+                  />
+                  {profile?.role === 'master_admin' && (
+                    <InsetRow
+                      title="Redefinir Senha"
+                      tone="action"
+                      onPress={() => handleOpenPasswordModal(u)}
+                      trailing={<Feather name="key" size={18} color={theme.primary} />}
+                    />
+                  )}
+                </InsetGroup>
               );
             })}
             {hasMore && (
-              <TouchableOpacity
-                style={[styles.loadMoreBtn, { borderColor: theme.border, backgroundColor: theme.surfaceHighlight }]}
-                onPress={() => loadUsers(true)}
+              <Button
+                label="Carregar mais usuários"
+                variant="secondary"
+                loading={loadingMore}
                 disabled={loadingMore}
-              >
-                {loadingMore
-                  ? <ActivityIndicator size="small" color={theme.text} />
-                  : <Text style={[styles.loadMoreText, { color: theme.text }]}>Carregar mais usuários</Text>}
-              </TouchableOpacity>
+                onPress={() => loadUsers(true)}
+                style={styles.padded}
+              />
             )}
           </>
         )}
@@ -358,18 +325,16 @@ export default function UsuariosScreen() {
         animationType="fade"
         onRequestClose={() => setPassModalVisible(false)}
       >
-        <View style={styles.modalOverlay}>
+        <View style={[styles.modalOverlay, { backgroundColor: theme.overlay }]}>
           <View style={[styles.modalContent, { backgroundColor: theme.background, borderColor: theme.border }]}>
             <View style={styles.modalHeader}>
-              <View style={[styles.modalIcon, { backgroundColor: theme.surfaceHighlight }]}>
-                <Feather name="key" size={24} color={theme.text} />
-              </View>
-              <Text style={[styles.modalTitle, { color: theme.text }]}>Redefinir Senha</Text>
+              <IconTile icon="key" color="gray" size={64} style={styles.modalIcon} />
+              <Text accessibilityRole="header" style={[styles.modalTitle, { color: theme.text }]}>Redefinir Senha</Text>
               <Text style={[styles.modalDesc, { color: theme.textSecondary }]}>
                 Defina uma nova senha para o acesso de <Text style={{fontWeight: '700'}}>{passUser?.name}</Text>
               </Text>
             </View>
-            
+
             <FormField
               label="Nova senha"
               required
@@ -420,70 +385,27 @@ export default function UsuariosScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
+  padded: { marginHorizontal: 16 },
   metricsRow: { flexDirection: 'row', gap: 12 },
   metric: { flex: 1 },
   controls: { gap: 12 },
   searchInput: {
     flexDirection: 'row', alignItems: 'center', gap: 10,
-    borderRadius: 14, borderWidth: 1, paddingHorizontal: 16, height: 48,
+    borderRadius: 12, borderWidth: 1, paddingLeft: 14, minHeight: 48,
   },
-  searchText: { flex: 1, fontSize: 15 },
-  chip: { 
-    flexDirection: 'row', alignItems: 'center', gap: 6,
-    paddingHorizontal: 16, paddingVertical: 10, 
-    borderRadius: 24, borderWidth: 1,
-  },
-  chipRow: { gap: 8 },
-  scrollContent: { padding: 20, paddingBottom: 80, gap: 18 },
-  userCard: {
-    borderRadius: 16, borderWidth: 1, 
-    overflow: 'hidden', // Importante para o layout das ações não vazar as bordas
-  },
-  cardInfo: {
-    flexDirection: 'row', alignItems: 'center', 
-    padding: 18,
-  },
-  avatar: {
-    width: 52, height: 52, borderRadius: 16, 
-    justifyContent: 'center', alignItems: 'center',
-  },
-  nameRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 4 },
-  userName: { fontSize: 16, fontWeight: '700', flexShrink: 1 },
-  userEmail: { fontSize: 13, marginBottom: 6 },
-  cardActions: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 18,
-    paddingVertical: 14,
-    borderTopWidth: 1,
-  },
-  actionBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 10,
-    borderWidth: 1,
-  },
-  actionBtnText: {
-    fontSize: 12,
-    fontWeight: '600',
-  },
-  emptyCard: { borderRadius: 16, borderWidth: 1, padding: 40, alignItems: 'center' },
-  emptyText: { fontSize: 14, fontWeight: '600' },
-  loadMoreBtn: { borderRadius: 14, borderWidth: 1, padding: 16, alignItems: 'center', marginTop: 8 },
-  loadMoreText: { fontSize: 14, fontWeight: '700' },
+  searchText: { flex: 1, fontSize: 17 },
+  clearBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  segmented: { minHeight: 48 },
+  scrollContent: { paddingTop: 16, paddingBottom: 80, gap: 18 },
+  badgeRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingHorizontal: 16, paddingVertical: 10 },
 
   // Modal
-  modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'center', alignItems: 'center' },
+  modalOverlay: { flex: 1, justifyContent: 'center', alignItems: 'center' },
   modalContent: { width: '85%', maxWidth: 400, borderRadius: 24, borderWidth: 1, padding: 24, elevation: 4 },
   modalHeader: { alignItems: 'center', marginBottom: 20 },
-  modalIcon: { width: 64, height: 64, borderRadius: 20, justifyContent: 'center', alignItems: 'center', marginBottom: 16 },
-  modalTitle: { fontSize: 20, fontWeight: '800', marginBottom: 6 },
-  modalDesc: { fontSize: 14, textAlign: 'center', paddingHorizontal: 10, lineHeight: 20 },
+  modalIcon: { marginBottom: 16 },
+  modalTitle: { ...TextStyles.title3, marginBottom: 6 },
+  modalDesc: { ...TextStyles.subhead, textAlign: 'center', paddingHorizontal: 10 },
   modalActions: { flexDirection: 'row', gap: 12, marginTop: 24 },
   modalBtn: { flex: 1 },
 });
-

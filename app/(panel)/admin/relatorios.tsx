@@ -1,7 +1,7 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import {
-  View, Text, StyleSheet, TouchableOpacity, FlatList,
-  ActivityIndicator, RefreshControl, TextInput, ScrollView
+  View, StyleSheet, FlatList,
+  RefreshControl, TextInput, ScrollView
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { router, useFocusEffect } from 'expo-router';
@@ -9,17 +9,23 @@ import { useTheme } from '../../../context/ThemeContext';
 import { useAuth } from '../../../context/AuthContext';
 import { supabase } from '../../../utils/supabase';
 import { logger } from '../../../utils/logger';
-import { resolverApresentacaoRisco, riscoLabel, riscoColor } from '../../../utils/riscoUtils';
+import { normalizarNivelRisco, resolverApresentacaoRisco, riscoLabel } from '../../../utils/riscoUtils';
 import { formatarData } from '../../../utils/htmlUtils';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useBottomTabPadding } from '../../../utils/useBottomTabPadding';
-import { AppHeader, EmptyState, MetricCard } from '../../../components/ui';
+import {
+  AppHeader, Button, EmptyState, InsetGroup, InsetRow, LoadingState, MetricCard,
+  OptionSheet, RiskBadge, RiskCode, Segmented,
+} from '../../../components/ui';
 
 const PAGE_SIZE = 50;
 
 
 type FiltroPeriodo = '7d' | '30d' | '90d' | 'todos';
 type FiltroRisco = 'todos' | 'r1' | 'r2' | 'r3' | 'r4';
+
+const PERIODOS: { value: FiltroPeriodo; label: string }[] = (['7d', '30d', '90d', 'todos'] as FiltroPeriodo[])
+  .map(p => ({ value: p, label: p === 'todos' ? 'Todos' : p }));
 
 
 // ─── Card memoizado para evitar re-renders desnecessários ──────────────────
@@ -31,40 +37,18 @@ interface CardProps {
 
 const VistoriaCard = React.memo(({ item: v, theme }: CardProps) => {
   const apresentacao = resolverApresentacaoRisco({ formularioId: v.formularioId, pontuacao: v.pontuacaoTotal, nivelRisco: v.nivelRisco, calculoRisco: v.calculoRisco });
-  const cor = v.nivelRisco === 'r1' ? theme.riscoR1 : v.nivelRisco === 'r2' ? theme.riscoR2 : v.nivelRisco === 'r3' ? theme.riscoR3 : theme.riscoR4;
-  const fundoRisco = v.nivelRisco === 'r1' ? theme.riscoR1Light : v.nivelRisco === 'r2' ? theme.riscoR2Light : v.nivelRisco === 'r3' ? theme.riscoR3Light : theme.riscoR4Light;
+  const code = normalizarNivelRisco(v.nivelRisco || apresentacao.nivelCompatibilidade).toUpperCase() as RiskCode;
   const addr = v.endereco || `${v.enderecoRua || ''}, ${v.enderecoNumero || ''} — ${v.enderecoBairro || ''}`;
+  const meta = `${v.agenteNome || '—'} · ${formatarData(v.dataVistoria)}${v.pontuacaoTotal ? ` · ${v.pontuacaoTotal}pts` : ''}`;
   return (
-    <TouchableOpacity
-      style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.cardBorder }]}
-      onPress={() => router.push(`/(panel)/inspecoes/laudo?id=${v.id}`)}
-    >
-      <View style={[styles.riscoBadge, { backgroundColor: fundoRisco, borderColor: fundoRisco }]}>
-        <Feather
-          name={v.nivelRisco === 'r4' || v.nivelRisco === 'r3' ? 'alert-triangle' : v.nivelRisco === 'r2' ? 'alert-circle' : 'check-circle'}
-          size={18} color={cor}
-        />
-      </View>
-      <View style={{ flex: 1, marginLeft: 12 }}>
-        <Text style={[styles.cardAddr, { color: theme.text }]} numberOfLines={1}>{addr}</Text>
-        <Text style={[styles.cardMeta, { color: theme.textSecondary }]}>
-          {v.agenteNome || '—'} · {formatarData(v.dataVistoria)}
-          {v.pontuacaoTotal ? ` · ${v.pontuacaoTotal}pts` : ''}
-        </Text>
-        {v.municipio && (
-          <View style={[styles.munBadge, { backgroundColor: theme.border, alignSelf: 'flex-start', marginTop: 4 }]}>
-            <Feather name="map-pin" size={10} color={theme.textSecondary} />
-            <Text style={[styles.munText, { color: theme.textSecondary }]}>{v.municipio}</Text>
-          </View>
-        )}
-      </View>
-      <View style={{ alignItems: 'flex-end', gap: 4 }}>
-        <View style={[styles.nivelBadge, { backgroundColor: fundoRisco }]}>
-          <Text style={[styles.nivelText, { color: cor }]}>{apresentacao.label}</Text>
-        </View>
-        <Feather name="file-text" size={14} color={theme.primary} />
-      </View>
-    </TouchableOpacity>
+    <View style={[styles.card, { backgroundColor: theme.surface }]}>
+      <InsetRow
+        leading={<RiskBadge code={code} />}
+        title={addr}
+        subtitle={`${[apresentacao.label, v.municipio].filter(Boolean).join(' · ')}\n${meta}`}
+        onPress={() => router.push(`/(panel)/inspecoes/laudo?id=${v.id}`)}
+      />
+    </View>
   );
 });
 
@@ -82,6 +66,7 @@ export default function RelatoriosScreen() {
   const [filtroMun, setFiltroMun] = useState('');
   const [periodo, setPeriodo] = useState<FiltroPeriodo>('30d');
   const [risco, setRisco] = useState<FiltroRisco>('todos');
+  const [escolhendoRisco, setEscolhendoRisco] = useState(false);
 
   const carregar = async (refresh = false, append = false) => {
     if (append) setLoadingMore(true);
@@ -152,8 +137,8 @@ export default function RelatoriosScreen() {
 
   if (loading) {
     return (
-      <View style={[styles.container, { backgroundColor: theme.background, justifyContent: 'center', alignItems: 'center' }]}>
-        <ActivityIndicator size="large" color={theme.primary} />
+      <View style={[styles.container, { backgroundColor: theme.background }]}>
+        <LoadingState />
       </View>
     );
   }
@@ -167,19 +152,19 @@ export default function RelatoriosScreen() {
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.statsScroll} contentContainerStyle={styles.statsBar}>
         {[
           { label: 'Total', value: stats.total, tone: 'primary' as const },
-          { label: 'Crítico', value: stats.r4, tone: 'danger' as const },
-          { label: 'Alto', value: stats.r3, tone: 'danger' as const },
-          { label: 'Médio', value: stats.r2, tone: 'warning' as const },
-          { label: 'Baixo', value: stats.r1, tone: 'success' as const },
+          { label: riscoLabel('r4'), value: stats.r4, tone: 'danger' as const },
+          { label: riscoLabel('r3'), value: stats.r3, tone: 'danger' as const },
+          { label: riscoLabel('r2'), value: stats.r2, tone: 'warning' as const },
+          { label: riscoLabel('r1'), value: stats.r1, tone: 'success' as const },
         ].map(s => (
           <MetricCard key={s.label} value={s.value} label={s.label} tone={s.tone} style={styles.metricCard} />
         ))}
       </ScrollView>
 
       {/* Search */}
-      <View style={[styles.searchRow, { backgroundColor: theme.background, borderBottomColor: theme.border }]}>
-        <View style={[styles.searchBox, { backgroundColor: theme.background, borderColor: theme.border, marginBottom: 8 }]}>
-          <Feather name="search" size={15} color={theme.textSecondary} />
+      <View style={styles.searchRow}>
+        <View style={[styles.searchBox, { backgroundColor: theme.sunken }]}>
+          <Feather name="search" size={17} color={theme.textSecondary} />
           <TextInput
             style={[styles.searchInput, { color: theme.text }]}
             value={busca}
@@ -189,8 +174,8 @@ export default function RelatoriosScreen() {
           />
         </View>
         {profile && ['master_admin', 'owner'].includes(profile.role) && (
-          <View style={[styles.searchBox, { backgroundColor: theme.background, borderColor: theme.border }]}>
-            <Feather name="map" size={15} color={theme.textSecondary} />
+          <View style={[styles.searchBox, { backgroundColor: theme.sunken }]}>
+            <Feather name="map" size={17} color={theme.textSecondary} />
             <TextInput
               style={[styles.searchInput, { color: theme.text }]}
               value={filtroMun}
@@ -203,35 +188,13 @@ export default function RelatoriosScreen() {
       </View>
 
       {/* Filters */}
-      <View style={[styles.filters, { backgroundColor: theme.background, borderBottomColor: theme.border }]}>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-          {(['7d', '30d', '90d', 'todos'] as FiltroPeriodo[]).map(p => (
-            <TouchableOpacity
-              key={p}
-              style={[styles.chip, periodo === p ? { backgroundColor: theme.primary } : { backgroundColor: theme.iconBackground, borderColor: theme.border, borderWidth: 1 }]}
-              onPress={() => setPeriodo(p)}
-            >
-              <Text style={{ color: periodo === p ? theme.onPrimary : theme.textSecondary, fontSize: 12, fontWeight: '600' }}>
-                {p === 'todos' ? 'Todos' : p}
-              </Text>
-            </TouchableOpacity>
-          ))}
-          <View style={{ width: 1, height: 28, backgroundColor: theme.border, marginHorizontal: 8, alignSelf: 'center' }} />
-          {(['todos', 'r4', 'r3', 'r2', 'r1'] as FiltroRisco[]).map(r => {
-            const cor = r === 'todos' ? theme.primary : riscoColor(r);
-            return (
-              <TouchableOpacity
-                key={r}
-                style={[styles.chip, risco === r ? { backgroundColor: cor } : { backgroundColor: theme.iconBackground, borderColor: theme.border, borderWidth: 1 }]}
-                onPress={() => setRisco(r)}
-              >
-                <Text style={{ color: risco === r ? theme.onPrimary : theme.textSecondary, fontSize: 12, fontWeight: '600' }}>
-                  {r === 'todos' ? 'Todos riscos' : riscoLabel(r)}
-                </Text>
-              </TouchableOpacity>
-            );
-          })}
-        </ScrollView>
+      <View style={styles.filters}>
+        <View style={styles.padded}>
+          <Segmented options={PERIODOS} value={periodo} onChange={setPeriodo} accessibilityLabel="Período" style={styles.segmented} />
+        </View>
+        <InsetGroup>
+          <InsetRow title="Risco" value={risco === 'todos' ? 'Todos riscos' : riscoLabel(risco)} onPress={() => setEscolhendoRisco(true)} />
+        </InsetGroup>
       </View>
 
       <FlatList
@@ -244,20 +207,31 @@ export default function RelatoriosScreen() {
           <EmptyState icon="file-text" title="Nenhuma vistoria" description="Ajuste período, risco ou busca para consultar outros relatórios." />
         )}
         ListFooterComponent={hasMore ? (
-          <TouchableOpacity
-            style={[styles.loadMore, { borderColor: theme.border }]}
+          <Button
+            label="Carregar mais"
+            variant="secondary"
             onPress={() => carregar(false, true)}
-            disabled={loadingMore}
-          >
-            {loadingMore
-              ? <ActivityIndicator size="small" color={theme.primary} />
-              : <Text style={[styles.loadMoreText, { color: theme.primary }]}>Carregar mais</Text>}
-          </TouchableOpacity>
+            loading={loadingMore}
+            fullWidth
+            style={styles.loadMore}
+          />
         ) : undefined}
         removeClippedSubviews
         maxToRenderPerBatch={15}
         windowSize={10}
         initialNumToRender={15}
+      />
+
+      <OptionSheet
+        visible={escolhendoRisco}
+        title="Filtrar por risco"
+        options={(['todos', 'r4', 'r3', 'r2', 'r1'] as FiltroRisco[]).map(r => ({
+          key: r,
+          title: r === 'todos' ? 'Todos riscos' : riscoLabel(r),
+          selected: risco === r,
+        }))}
+        onSelect={key => { setRisco(key as FiltroRisco); setEscolhendoRisco(false); }}
+        onDismiss={() => setEscolhendoRisco(false)}
       />
     </View>
   );
@@ -268,29 +242,13 @@ const styles = StyleSheet.create({
   statsScroll: { flexGrow: 0, flexShrink: 0 },
   statsBar: { gap: 10, paddingVertical: 12, paddingHorizontal: 16 },
   metricCard: { width: 112 },
-  searchRow: { padding: 12, borderBottomWidth: 1 },
-  searchBox: { flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: 12, borderWidth: 1, paddingHorizontal: 12, height: 42 },
-  searchInput: { flex: 1, fontSize: 14 },
-  filters: { paddingHorizontal: 12, paddingVertical: 10, borderBottomWidth: 1 },
-  chip: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 20, marginRight: 6 },
+  searchRow: { paddingHorizontal: 16, gap: 8 },
+  searchBox: { flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: 10, paddingHorizontal: 12, height: 44 },
+  searchInput: { flex: 1, fontSize: 15 },
+  filters: { paddingVertical: 10, gap: 10 },
+  padded: { paddingHorizontal: 16 },
+  segmented: { minHeight: 48 },
   scroll: { padding: 16, paddingBottom: 60 },
-  card: {
-    flexDirection: 'row', alignItems: 'center', borderRadius: 16,
-    borderWidth: 1, padding: 14, marginBottom: 10,
-  },
-  riscoBadge: { width: 42, height: 42, borderRadius: 12, borderWidth: 1, justifyContent: 'center', alignItems: 'center' },
-  cardAddr: { fontSize: 15, fontWeight: '700', marginBottom: 3 },
-  cardMeta: { fontSize: 12 },
-  munBadge: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6, gap: 4 },
-  munText: { fontSize: 10, fontWeight: '700', textTransform: 'uppercase' },
-  nivelBadge: { paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8 },
-  nivelText: { fontSize: 10, fontWeight: '900' },
-  empty: { borderRadius: 20, borderWidth: 1, padding: 40, alignItems: 'center', marginTop: 20 },
-  emptyTitle: { fontSize: 18, fontWeight: '700', marginBottom: 8 },
-  emptyText: { fontSize: 14, textAlign: 'center', lineHeight: 22 },
-  loadMore: {
-    borderRadius: 14, borderWidth: 1, padding: 16,
-    alignItems: 'center', marginTop: 8,
-  },
-  loadMoreText: { fontSize: 14, fontWeight: '700' },
+  card: { borderRadius: 12, overflow: 'hidden', marginBottom: 10 },
+  loadMore: { marginTop: 8 },
 });

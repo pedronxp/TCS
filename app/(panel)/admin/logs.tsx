@@ -1,6 +1,6 @@
 import React, { useCallback, useState } from 'react';
 import {
-  View, Text, StyleSheet, TouchableOpacity, FlatList, ActivityIndicator,
+  View, Text, StyleSheet, TouchableOpacity, FlatList,
   RefreshControl, LayoutAnimation, Platform, UIManager,
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
@@ -11,8 +11,12 @@ import { useAuth } from '../../../context/AuthContext';
 import { tempoRelativo, formatarDataHora } from '../../../utils/htmlUtils';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useBottomTabPadding } from '../../../utils/useBottomTabPadding';
-import { TCSTheme } from '../../../constants/Colors';
-import { AppHeader, EmptyState, MetricCard } from '../../../components/ui';
+import { normalizarNivelRisco, riscoLabel } from '../../../utils/riscoUtils';
+import {
+  AppHeader, EmptyState, IconTile, InsetGroup, InsetRow, LoadingState, MetricCard, OptionSheet, Segmented,
+} from '../../../components/ui';
+import type { TcTileColor } from '../../../constants/tokens';
+import { TabularNums, TextStyles } from '../../../constants/Typography';
 
 if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) {
   UIManager.setLayoutAnimationEnabledExperimental(true);
@@ -36,10 +40,27 @@ const AUDIT_ACTION_LABELS: Record<string, { label: string; tone: AuditTone; icon
   login:                   { label: 'Login',      tone: 'primary', icon: 'log-in',        desc: 'Login realizado' },
 };
 
-const toneColor = (tone: AuditTone, theme: TCSTheme) => tone === 'success' ? theme.success : tone === 'warning' ? theme.warning : tone === 'danger' ? theme.error : tone === 'muted' ? theme.muted : theme.primary;
+const TONE_TILE: Record<AuditTone, TcTileColor> = {
+  primary: 'blue', success: 'green', warning: 'orange', danger: 'red', muted: 'gray',
+};
+
+/** Nível gravado no evento: mostra o rótulo oficial; valores de outra metodologia ficam como estão. */
+function textoNivelRisco(valor: unknown): string {
+  const bruto = String(valor);
+  const nivel = normalizarNivelRisco(bruto, 'r1');
+  const conhecido = nivel === normalizarNivelRisco(bruto, 'r4');
+  return conhecido && !/iminente/i.test(bruto) ? `${nivel.toUpperCase()} · ${riscoLabel(nivel)}` : bruto.toUpperCase();
+}
 
 type FiltroAcao = 'todas' | string;
 type FiltroPeriodo = 'todos' | 'hoje' | '7d' | '30d';
+
+const PERIODOS: { value: FiltroPeriodo; label: string }[] = [
+  { value: 'todos', label: 'Tudo' },
+  { value: 'hoje', label: 'Hoje' },
+  { value: '7d', label: '7 dias' },
+  { value: '30d', label: '30 dias' },
+];
 
 export default function AdminLogsScreen() {
   const { theme } = useTheme();
@@ -53,6 +74,7 @@ export default function AdminLogsScreen() {
   const [filtroAcao, setFiltroAcao] = useState<FiltroAcao>('todas');
   const [filtroPeriodo, setFiltroPeriodo] = useState<FiltroPeriodo>('todos');
   const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [escolhendoAcao, setEscolhendoAcao] = useState(false);
 
   const loadAuditLogs = useCallback(async (showRefresh = false) => {
     if (showRefresh) setRefreshing(true);
@@ -114,108 +136,76 @@ export default function AdminLogsScreen() {
   // Ações únicas para filtro
   const acoesUnicas = ['todas', ...new Set(auditLogs.map(l => l.acao).filter(Boolean))];
 
+  const rotuloAcao = (acao: string) => acao === 'todas' ? 'Todas' : AUDIT_ACTION_LABELS[acao]?.label ?? acao;
+
   const renderAudit = ({ item }: { item: any }) => {
-    const baseCfg = AUDIT_ACTION_LABELS[item.acao] ?? { label: item.acao, tone: 'primary' as const, icon: 'activity', desc: '' };
-    const cfg = { ...baseCfg, color: toneColor(baseCfg.tone, theme) };
+    const cfg = AUDIT_ACTION_LABELS[item.acao] ?? { label: item.acao, tone: 'primary' as const, icon: 'activity', desc: '' };
     const isExpanded = expandedId === String(item.id);
+
+    const detalhes: { icon: React.ComponentProps<typeof Feather>['name']; rotulo: string; valor: string }[] = [];
+    if (item.ator_uid) detalhes.push({ icon: 'hash', rotulo: 'UID do Ator:', valor: item.ator_uid });
+    if (item.detalhes?.municipio) detalhes.push({ icon: 'map-pin', rotulo: 'Município:', valor: item.detalhes.municipio });
+    if (item.detalhes?.protocolo) detalhes.push({ icon: 'file-text', rotulo: 'Protocolo:', valor: item.detalhes.protocolo });
+    if (item.detalhes?.nivel_risco) detalhes.push({ icon: 'alert-triangle', rotulo: 'Nível de Risco:', valor: textoNivelRisco(item.detalhes.nivel_risco) });
+    if (item.detalhes?.ip) detalhes.push({ icon: 'wifi', rotulo: 'IP:', valor: item.detalhes.ip });
 
     return (
       <TouchableOpacity
         activeOpacity={0.8}
         onPress={() => toggleExpand(String(item.id))}
-        style={[styles.auditCard, { backgroundColor: theme.surface, borderColor: theme.cardBorder }]}
+        accessibilityRole="button"
+        accessibilityState={{ expanded: isExpanded }}
+        style={[styles.auditCard, { backgroundColor: theme.surface }]}
       >
-        <View style={[styles.cardStripe, { backgroundColor: cfg.color }]} />
-
-        <View style={styles.cardContent}>
-          {/* Header */}
-          <View style={styles.auditHeader}>
-            <View style={[styles.auditIconWrap, { backgroundColor: `${cfg.color}15` }]}>
-              <Feather name={cfg.icon as any} size={18} color={cfg.color} />
-            </View>
-            <View style={{ flex: 1 }}>
-              <View style={styles.auditBadgeRow}>
-                <View style={[styles.auditBadge, { backgroundColor: `${cfg.color}15` }]}>
-                  <Text style={[styles.auditBadgeText, { color: cfg.color }]}>{cfg.label}</Text>
-                </View>
-                <Text style={[styles.dateText, { color: theme.textSecondary }]}>
-                  {tempoRelativo(item.criado_em)}
-                </Text>
-              </View>
-              {cfg.desc ? (
-                <Text style={[styles.auditDesc, { color: theme.textSecondary }]}>{cfg.desc}</Text>
-              ) : null}
-            </View>
-            <Feather
-              name={isExpanded ? 'chevron-up' : 'chevron-down'}
-              size={16}
-              color={theme.textSecondary}
-            />
-          </View>
-
-          {/* Actor Row */}
-          <View style={[styles.actorRow, { borderTopColor: theme.border }]}>
-            <View style={[styles.actorAvatar, { backgroundColor: `${cfg.color}15` }]}>
-              <Text style={[styles.actorInitial, { color: cfg.color }]}>
-                {(item.ator_nome || '?')[0]?.toUpperCase()}
+        {/* Header */}
+        <View style={styles.auditHeader}>
+          <IconTile icon={cfg.icon as any} color={TONE_TILE[cfg.tone]} />
+          <View style={{ flex: 1 }}>
+            <View style={styles.auditTitleRow}>
+              <Text style={[styles.auditTitle, { color: theme.text }]}>{cfg.label}</Text>
+              <Text style={[styles.dateText, { color: theme.textSecondary }]}>
+                {tempoRelativo(item.criado_em)}
               </Text>
             </View>
-            <View style={{ flex: 1 }}>
-              <Text style={[styles.actorName, { color: theme.text }]}>{item.ator_nome || '—'}</Text>
-              {item.alvo_tipo && (
-                <Text style={[styles.actorTarget, { color: theme.textSecondary }]} numberOfLines={1}>
-                  → {item.alvo_tipo}
-                </Text>
-              )}
-            </View>
-            <Text style={[styles.dateDetail, { color: theme.textSecondary }]}>
-              {formatarDataHora(item.criado_em)}
-            </Text>
+            {cfg.desc ? (
+              <Text style={[styles.auditDesc, { color: theme.textSecondary }]}>{cfg.desc}</Text>
+            ) : null}
           </View>
-
-          {/* Expanded Details */}
-          {isExpanded && (
-            <View style={[styles.expandedSection, { borderTopColor: theme.border }]}>
-              <Text style={[styles.expandedTitle, { color: theme.textSecondary }]}>DETALHES DO EVENTO</Text>
-
-              {item.ator_uid && (
-                <View style={styles.detailRow}>
-                  <Feather name="hash" size={12} color={theme.textSecondary} />
-                  <Text style={[styles.detailLabel, { color: theme.textSecondary }]}>UID do Ator:</Text>
-                  <Text style={[styles.detailValue, { color: theme.text }]} numberOfLines={1}>{item.ator_uid}</Text>
-                </View>
-              )}
-              {item.detalhes?.municipio && (
-                <View style={styles.detailRow}>
-                  <Feather name="map-pin" size={12} color={theme.textSecondary} />
-                  <Text style={[styles.detailLabel, { color: theme.textSecondary }]}>Município:</Text>
-                  <Text style={[styles.detailValue, { color: theme.text }]}>{item.detalhes.municipio}</Text>
-                </View>
-              )}
-              {item.detalhes?.protocolo && (
-                <View style={styles.detailRow}>
-                  <Feather name="file-text" size={12} color={theme.textSecondary} />
-                  <Text style={[styles.detailLabel, { color: theme.textSecondary }]}>Protocolo:</Text>
-                  <Text style={[styles.detailValue, { color: theme.text }]}>{item.detalhes.protocolo}</Text>
-                </View>
-              )}
-              {item.detalhes?.nivel_risco && (
-                <View style={styles.detailRow}>
-                  <Feather name="alert-triangle" size={12} color={theme.textSecondary} />
-                  <Text style={[styles.detailLabel, { color: theme.textSecondary }]}>Nível de Risco:</Text>
-                  <Text style={[styles.detailValue, { color: theme.text }]}>{String(item.detalhes.nivel_risco).toUpperCase()}</Text>
-                </View>
-              )}
-              {item.detalhes?.ip && (
-                <View style={styles.detailRow}>
-                  <Feather name="wifi" size={12} color={theme.textSecondary} />
-                  <Text style={[styles.detailLabel, { color: theme.textSecondary }]}>IP:</Text>
-                  <Text style={[styles.detailValue, { color: theme.text }]}>{item.detalhes.ip}</Text>
-                </View>
-              )}
-            </View>
-          )}
+          <Feather
+            name={isExpanded ? 'chevron-up' : 'chevron-down'}
+            size={18}
+            color={theme.textTertiary}
+          />
         </View>
+
+        {/* Actor Row */}
+        <View style={[styles.actorRow, { borderTopColor: theme.divider }]}>
+          <View style={{ flex: 1 }}>
+            <Text style={[styles.actorName, { color: theme.text }]}>{item.ator_nome || '—'}</Text>
+            {item.alvo_tipo && (
+              <Text style={[styles.actorTarget, { color: theme.textSecondary }]} numberOfLines={1}>
+                → {item.alvo_tipo}
+              </Text>
+            )}
+          </View>
+          <Text style={[styles.dateDetail, TabularNums, { color: theme.textSecondary }]}>
+            {formatarDataHora(item.criado_em)}
+          </Text>
+        </View>
+
+        {/* Expanded Details */}
+        {isExpanded && (
+          <View style={[styles.expandedSection, { borderTopColor: theme.divider }]}>
+            <Text style={[styles.expandedTitle, { color: theme.textSecondary }]}>DETALHES DO EVENTO</Text>
+            {detalhes.map(d => (
+              <View key={d.rotulo} style={styles.detailRow}>
+                <Feather name={d.icon} size={13} color={theme.textSecondary} />
+                <Text style={[styles.detailLabel, { color: theme.textSecondary }]}>{d.rotulo}</Text>
+                <Text style={[styles.detailValue, { color: theme.text }]} numberOfLines={d.icon === 'hash' ? 1 : undefined}>{d.valor}</Text>
+              </View>
+            ))}
+          </View>
+        )}
       </TouchableOpacity>
     );
   };
@@ -241,72 +231,17 @@ export default function AdminLogsScreen() {
       </View>
 
       {/* Filtros: Período + Ação */}
-      <View style={[styles.filterSection, { backgroundColor: theme.background, borderBottomColor: theme.border }]}>
-        {/* Período */}
-        <FlatList
-          horizontal
-          data={[
-            { key: 'todos' as FiltroPeriodo, label: 'Tudo' },
-            { key: 'hoje' as FiltroPeriodo, label: 'Hoje' },
-            { key: '7d' as FiltroPeriodo, label: '7 dias' },
-            { key: '30d' as FiltroPeriodo, label: '30 dias' },
-          ]}
-          keyExtractor={item => item.key}
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.filterBar}
-          renderItem={({ item: f }) => (
-            <TouchableOpacity
-              style={[
-                styles.chip,
-                filtroPeriodo === f.key
-                  ? { backgroundColor: theme.primary }
-                  : { backgroundColor: theme.iconBackground, borderColor: theme.border, borderWidth: 1 },
-              ]}
-              onPress={() => setFiltroPeriodo(f.key)}
-            >
-              <Text style={{ color: filtroPeriodo === f.key ? theme.onPrimary : theme.textSecondary, fontSize: 12, fontWeight: '600' }}>
-                {f.label}
-              </Text>
-            </TouchableOpacity>
-          )}
-        />
-        {/* Ações */}
-        <FlatList
-          horizontal
-          data={acoesUnicas}
-          keyExtractor={item => item}
-          contentContainerStyle={styles.filterBar}
-          showsHorizontalScrollIndicator={false}
-          renderItem={({ item: acao }) => {
-            const cfg = AUDIT_ACTION_LABELS[acao];
-            const cfgColor = cfg ? toneColor(cfg.tone, theme) : theme.primary;
-            const label = acao === 'todas' ? 'Todas' : cfg?.label ?? acao;
-            const active = filtroAcao === acao;
-            return (
-              <TouchableOpacity
-                style={[
-                  styles.chip,
-                  active
-                    ? { backgroundColor: cfgColor }
-                    : { backgroundColor: theme.iconBackground, borderColor: theme.border, borderWidth: 1 },
-                ]}
-                onPress={() => setFiltroAcao(acao)}
-              >
-                {cfg && <Feather name={cfg.icon as any} size={12} color={active ? theme.onPrimary : theme.textSecondary} style={{ marginRight: 4 }} />}
-                <Text style={{ color: active ? theme.onPrimary : theme.textSecondary, fontSize: 12, fontWeight: '600' }}>
-                  {label}
-                </Text>
-              </TouchableOpacity>
-            );
-          }}
-        />
+      <View style={styles.filterSection}>
+        <View style={styles.padded}>
+          <Segmented options={PERIODOS} value={filtroPeriodo} onChange={setFiltroPeriodo} accessibilityLabel="Período" style={styles.segmented} />
+        </View>
+        <InsetGroup>
+          <InsetRow title="Ação" value={rotuloAcao(filtroAcao)} onPress={() => setEscolhendoAcao(true)} />
+        </InsetGroup>
       </View>
 
       {loading ? (
-        <View style={styles.loadingContainer}>
-          <ActivityIndicator size="large" color={theme.primary} />
-          <Text style={[{ color: theme.textSecondary, marginTop: 12, fontSize: 13 }]}>Carregando auditoria...</Text>
-        </View>
+        <LoadingState message="Carregando auditoria..." />
       ) : (
         <FlatList
           data={filtrados}
@@ -329,6 +264,19 @@ export default function AdminLogsScreen() {
           }
         />
       )}
+
+      <OptionSheet
+        visible={escolhendoAcao}
+        title="Tipo de ação"
+        options={acoesUnicas.map(acao => ({
+          key: acao,
+          title: rotuloAcao(acao),
+          icon: AUDIT_ACTION_LABELS[acao]?.icon as any,
+          selected: filtroAcao === acao,
+        }))}
+        onSelect={key => { setFiltroAcao(key); setEscolhendoAcao(false); }}
+        onDismiss={() => setEscolhendoAcao(false)}
+      />
     </View>
   );
 }
@@ -340,61 +288,33 @@ const styles = StyleSheet.create({
   kpiCard: { flexGrow: 1, flexBasis: '46%' },
 
   // Filtros
-  filterSection: { borderBottomWidth: 1 },
-  filterBar: { gap: 8, paddingHorizontal: 16, paddingVertical: 8 },
-  chip: {
-    paddingHorizontal: 14, paddingVertical: 7, borderRadius: 20,
-    flexDirection: 'row', alignItems: 'center',
-  },
+  filterSection: { gap: 10, paddingBottom: 4 },
+  padded: { paddingHorizontal: 16 },
+  segmented: { minHeight: 48 },
 
-  loadingContainer: { flex: 1, justifyContent: 'center', alignItems: 'center' },
   listContent: { padding: 16, paddingBottom: 100, gap: 10 },
 
   // Cards
-  auditCard: {
-    borderRadius: 16, borderWidth: 1, overflow: 'hidden',
-    flexDirection: 'row',
-  },
-  cardStripe: { width: 4 },
-  cardContent: { flex: 1, padding: 16 },
-  auditHeader: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, marginBottom: 12 },
-  auditIconWrap: {
-    width: 40, height: 40, borderRadius: 12, justifyContent: 'center', alignItems: 'center',
-  },
-  auditBadgeRow: { flexDirection: 'row', alignItems: 'center', marginBottom: 2 },
-  auditBadge: {
-    paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6, marginRight: 8,
-  },
-  auditBadgeText: { fontSize: 11, fontWeight: '800' },
-  auditDesc: { fontSize: 12, fontWeight: '500', marginTop: 2 },
-  dateText: { fontSize: 10, marginLeft: 'auto', fontWeight: '500' },
+  auditCard: { borderRadius: 12, padding: 16 },
+  auditHeader: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 10 },
+  auditTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  auditTitle: { ...TextStyles.headline, flex: 1 },
+  auditDesc: { ...TextStyles.subhead, marginTop: 1 },
+  dateText: { ...TextStyles.footnote },
 
   // Actor
   actorRow: {
     flexDirection: 'row', alignItems: 'center', gap: 10,
-    borderTopWidth: 1, paddingTop: 12,
+    borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 10,
   },
-  actorAvatar: {
-    width: 32, height: 32, borderRadius: 10, justifyContent: 'center', alignItems: 'center',
-  },
-  actorInitial: { fontSize: 14, fontWeight: '800' },
-  actorName: { fontSize: 14, fontWeight: '700' },
-  actorTarget: { fontSize: 12, marginTop: 1 },
-  dateDetail: { fontSize: 10, fontWeight: '500' },
+  actorName: { ...TextStyles.subhead, fontWeight: '600' },
+  actorTarget: { ...TextStyles.footnote, marginTop: 1 },
+  dateDetail: { ...TextStyles.footnote },
 
   // Expanded
-  expandedSection: { borderTopWidth: 1, marginTop: 12, paddingTop: 12 },
-  expandedTitle: {
-    fontSize: 10, fontWeight: '800', letterSpacing: 1,
-    textTransform: 'uppercase', marginBottom: 10,
-  },
+  expandedSection: { borderTopWidth: StyleSheet.hairlineWidth, marginTop: 10, paddingTop: 10 },
+  expandedTitle: { ...TextStyles.footnote, marginBottom: 8 },
   detailRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 6 },
-  detailLabel: { fontSize: 11, fontWeight: '600' },
-  detailValue: { fontSize: 12, fontWeight: '500', flex: 1 },
-
-  // Empty
-  empty: { alignItems: 'center', marginTop: 60, gap: 12, paddingHorizontal: 32 },
-  emptyIcon: { width: 80, height: 80, borderRadius: 24, justifyContent: 'center', alignItems: 'center' },
-  emptyText: { fontSize: 16, fontWeight: '700' },
-  emptySubText: { fontSize: 13, textAlign: 'center', lineHeight: 20 },
+  detailLabel: { ...TextStyles.footnote },
+  detailValue: { ...TextStyles.footnote, flex: 1 },
 });

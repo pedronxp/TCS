@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Alert, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import * as Clipboard from 'expo-clipboard';
 import { router } from 'expo-router';
@@ -8,9 +8,8 @@ import { useTheme } from '../../context/ThemeContext';
 import { useSubscription } from '../../context/SubscriptionContext';
 import { canCoordinateOrganization } from '../../utils/subscription';
 import { supabase } from '../../utils/supabase';
-import { AppHeader, Button, EmptyState, FormField, LoadingState, SectionHeader, StateBanner } from '../../components/ui';
-import { FontSize, FontWeight } from '../../constants/Typography';
-import { Spacing, SpacingAlias } from '../../constants/Spacing';
+import { AppHeader, Button, EmptyState, FormField, IconTile, InsetGroup, InsetRow, LoadingState, SectionHeader, StateBanner } from '../../components/ui';
+import { Spacing } from '../../constants/Spacing';
 
 interface OrganizationMember {
   id: string;
@@ -28,6 +27,8 @@ interface ActiveSession {
   status: string;
   last_heartbeat_at: string;
 }
+
+const capitalizar = (texto: string) => texto.replace(/(^|\s)\S/g, letra => letra.toUpperCase());
 
 export default function CoordenacaoScreen() {
   const { theme } = useTheme();
@@ -123,67 +124,83 @@ export default function CoordenacaoScreen() {
         contentContainerStyle={styles.content}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => load(true)} tintColor={theme.primary} />}
       >
-        <StateBanner
-          variant="info"
-          title="Gestão de acesso"
-          description="Convites respeitam as vagas do plano. Sessões encerradas perdem acesso na próxima validação."
-        />
+        <View style={styles.block}>
+          <StateBanner
+            variant="info"
+            title="Gestão de acesso"
+            description="Convites respeitam as vagas do plano. Sessões encerradas perdem acesso na próxima validação."
+          />
 
-        <SectionHeader title="Convidar agente" subtitle="O código ficará válido por 72 horas" />
-        <FormField
-          label="E-mail do agente"
-          placeholder="Opcional"
-          value={email}
-          onChangeText={setEmail}
-          autoCapitalize="none"
-          keyboardType="email-address"
-          helperText="Sem e-mail, o código poderá ser compartilhado manualmente"
-        />
-        <Button
-          label="Criar e copiar convite"
-          onPress={createInvite}
-          loading={busy}
-          iconLeft={<Feather name="user-plus" size={18} color={theme.onPrimary} />}
-          fullWidth
-        />
+          <SectionHeader title="Convidar agente" subtitle="O código ficará válido por 72 horas" />
+          <FormField
+            label="E-mail do agente"
+            placeholder="Opcional"
+            value={email}
+            onChangeText={setEmail}
+            autoCapitalize="none"
+            keyboardType="email-address"
+            helperText="Sem e-mail, o código poderá ser compartilhado manualmente"
+          />
+          <Button
+            label="Criar e copiar convite"
+            onPress={createInvite}
+            loading={busy}
+            iconLeft={<Feather name="user-plus" size={18} color={theme.onPrimary} />}
+            fullWidth
+          />
+        </View>
 
-        <SectionHeader title={`Equipe (${members.length})`} subtitle="Pessoas vinculadas à operação municipal" />
         {members.length === 0 ? (
-          <EmptyState icon="users" title="Equipe vazia" description="Crie um convite para adicionar o primeiro agente." />
-        ) : members.map((member) => (
-          <View key={member.id} style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border }]}>
-            <View style={[styles.icon, { backgroundColor: theme.secondary }]}>
-              <Feather name="user" size={19} color={theme.primary} />
-            </View>
-            <View style={styles.copy}>
-              <Text style={[styles.cardTitle, { color: theme.text }]}>{member.role}</Text>
-              <Text style={[styles.cardMeta, { color: theme.textSecondary }]}>{member.status} · {member.user_id.slice(0, 8)}</Text>
-            </View>
-          </View>
-        ))}
+          <InsetGroup header={`Equipe (${members.length})`}>
+            <EmptyState icon="users" title="Equipe vazia" description="Crie um convite para adicionar o primeiro agente." />
+          </InsetGroup>
+        ) : (
+          <InsetGroup
+            header={`Equipe (${members.length})`}
+            footer="Pessoas vinculadas à operação municipal"
+            separatorInset={58}
+          >
+            {members.map((member) => (
+              <InsetRow
+                key={member.id}
+                title={capitalizar(member.role)}
+                subtitle={`${member.status} · ${member.user_id.slice(0, 8)}`}
+                leading={<IconTile icon="user" />}
+              />
+            ))}
+          </InsetGroup>
+        )}
 
-        <SectionHeader title={`Sessões ativas (${sessions.length})`} subtitle="Aparelhos atualmente autorizados" />
         {sessions.length === 0 ? (
-          <EmptyState icon="smartphone" title="Nenhuma sessão ativa" description="Os aparelhos autorizados aparecerão aqui." />
-        ) : sessions.map((session) => (
-          <View key={session.id} style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border }]}>
-            <View style={[styles.icon, { backgroundColor: theme.secondary }]}>
-              <Feather name="smartphone" size={19} color={theme.primary} />
-            </View>
-            <View style={styles.copy}>
-              <Text style={[styles.cardTitle, { color: theme.text }]}>{session.device_name || session.platform || 'Dispositivo'}</Text>
-              <Text style={[styles.cardMeta, { color: theme.textSecondary }]}>{new Date(session.last_heartbeat_at).toLocaleString('pt-BR')}</Text>
-            </View>
-            <Pressable
-              onPress={() => endSession(session.id)}
-              style={({ pressed }) => [styles.endButton, { backgroundColor: theme.errorLight }, pressed && styles.pressed]}
-              accessibilityRole="button"
-              accessibilityLabel="Encerrar sessão"
-            >
-              <Feather name="log-out" color={theme.error} size={18} />
-            </Pressable>
-          </View>
-        ))}
+          <InsetGroup header={`Sessões ativas (${sessions.length})`}>
+            <EmptyState icon="smartphone" title="Nenhuma sessão ativa" description="Os aparelhos autorizados aparecerão aqui." />
+          </InsetGroup>
+        ) : (
+          <InsetGroup
+            header={`Sessões ativas (${sessions.length})`}
+            footer="Aparelhos atualmente autorizados"
+            separatorInset={58}
+          >
+            {sessions.map((session) => (
+              <InsetRow
+                key={session.id}
+                title={capitalizar(session.device_name || session.platform || 'Dispositivo')}
+                subtitle={new Date(session.last_heartbeat_at).toLocaleString('pt-BR')}
+                leading={<IconTile icon="smartphone" color="gray" />}
+                trailing={(
+                  <Pressable
+                    onPress={() => endSession(session.id)}
+                    style={({ pressed }) => [styles.endButton, pressed && styles.pressed]}
+                    accessibilityRole="button"
+                    accessibilityLabel="Encerrar sessão"
+                  >
+                    <Feather name="log-out" color={theme.error} size={18} />
+                  </Pressable>
+                )}
+              />
+            ))}
+          </InsetGroup>
+        )}
       </ScrollView>
     </View>
   );
@@ -191,12 +208,8 @@ export default function CoordenacaoScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  content: { padding: Spacing[4], paddingBottom: Spacing[8], gap: Spacing[4] },
-  card: { flexDirection: 'row', alignItems: 'center', gap: Spacing[3], padding: Spacing[3], borderRadius: SpacingAlias.radiusMd, borderWidth: 1 },
-  icon: { width: 44, height: 44, borderRadius: SpacingAlias.radiusMd, alignItems: 'center', justifyContent: 'center' },
-  copy: { flex: 1, minWidth: 0 },
-  cardTitle: { fontSize: FontSize.base, fontWeight: FontWeight.semibold, textTransform: 'capitalize' },
-  cardMeta: { marginTop: 3, fontSize: FontSize.xs },
-  endButton: { width: 40, height: 40, borderRadius: SpacingAlias.radiusFull, alignItems: 'center', justifyContent: 'center' },
+  content: { paddingTop: Spacing[4], paddingBottom: Spacing[8], gap: Spacing[4] },
+  block: { marginHorizontal: 16, gap: Spacing[4] },
+  endButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   pressed: { opacity: 0.72 },
 });

@@ -15,8 +15,9 @@ import {
   deleteGrupo, getGrupoMemberCount,
 } from '../../../utils/database';
 import { generateUUID } from '../../../utils/uuid';
-import { AppHeader, Button, ConfirmSheet, EmptyState, FormField, ListRow, LoadingState } from '../../../components/ui';
-import { Spacing } from '../../../constants/Spacing';
+import { AppHeader, Button, ConfirmSheet, EmptyState, FormField, IconTile, InsetGroup, InsetRow, LoadingState } from '../../../components/ui';
+import { Spacing, SpacingAlias } from '../../../constants/Spacing';
+import { TextStyles } from '../../../constants/Typography';
 
 export default function GruposScreen() {
   const { theme } = useTheme();
@@ -113,38 +114,47 @@ export default function GruposScreen() {
             onAction={() => { setNomeGrupo(''); setModalVisible(true); }}
           />
         ) : (
-          grupos.map(g => (
-            <View
-              key={g.id}
-              style={styles.groupRow}
-            >
-              <View style={styles.groupMain}>
-                <ListRow
-                  title={g.nome}
-                  subtitle={`${g.membros} membro${g.membros !== 1 ? 's' : ''}`}
-                  icon="users"
-                  onPress={() => router.push(`/(panel)/grupos/${g.id}` as any)}
-                />
+          <InsetGroup
+            header="Grupos"
+            footer="Organize agentes por área, turno ou zona. Grupos ficam salvos neste aparelho."
+            separatorInset={58}
+          >
+            {grupos.map(g => (
+              <View key={g.id} style={styles.groupRow}>
+                <View style={styles.groupMain}>
+                  <InsetRow
+                    title={g.nome}
+                    subtitle={`${g.membros} membro${g.membros !== 1 ? 's' : ''}`}
+                    leading={<IconTile icon="users" />}
+                    onPress={() => router.push(`/(panel)/grupos/${g.id}` as any)}
+                  />
+                </View>
+                <TouchableOpacity
+                  onPress={() => confirmarExcluir(g)}
+                  style={styles.deleteBtn}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Excluir ${g.nome}`}
+                >
+                  <Feather name="trash-2" size={18} color={theme.error} />
+                </TouchableOpacity>
               </View>
-              <TouchableOpacity
-                onPress={() => confirmarExcluir(g)}
-                style={[styles.deleteBtn, { backgroundColor: theme.errorLight }]}
-                accessibilityLabel={`Excluir ${g.nome}`}
-              >
-                <Feather name="trash-2" size={16} color={theme.error} />
-              </TouchableOpacity>
-            </View>
-          ))
+            ))}
+          </InsetGroup>
         )}
       </ScrollView>
 
       {/* Modal criar grupo */}
       <Modal visible={modalVisible} animationType="slide" transparent onRequestClose={() => setModalVisible(false)}>
-        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={styles.modalOverlay}>
-          <View style={[styles.modalContainer, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={[styles.modalOverlay, { backgroundColor: theme.overlay }]}>
+          <View style={[styles.modalContainer, { backgroundColor: theme.background }]}>
             <View style={[styles.modalHeader, { borderBottomColor: theme.border }]}>
               <Text style={[styles.modalTitle, { color: theme.text }]}>Novo Grupo</Text>
-              <TouchableOpacity onPress={() => setModalVisible(false)}>
+              <TouchableOpacity
+                style={styles.closeBtn}
+                onPress={() => setModalVisible(false)}
+                accessibilityRole="button"
+                accessibilityLabel="Fechar"
+              >
                 <Feather name="x" size={22} color={theme.textSecondary} />
               </TouchableOpacity>
             </View>
@@ -184,56 +194,17 @@ export default function GruposScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  header: {
-    flexDirection: 'row', alignItems: 'center', gap: 12,
-    paddingBottom: 16, paddingHorizontal: 20, borderBottomWidth: 1,
-  },
-  backBtn: {
-    width: 40, height: 40, borderRadius: 12, borderWidth: 1,
-    justifyContent: 'center', alignItems: 'center',
-  },
-  title: { fontSize: 20, fontWeight: '700' },
-  subtitle: { fontSize: 12, fontWeight: '500', marginTop: 2 },
-  addBtn: {
-    width: 40, height: 40, borderRadius: 12,
-    justifyContent: 'center', alignItems: 'center',
-  },
-  scrollContent: { padding: Spacing[4], paddingBottom: 100 },
-  groupRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing[2], marginBottom: Spacing[2] },
+  scrollContent: { paddingTop: Spacing[4] },
+  groupRow: { flexDirection: 'row', alignItems: 'center', paddingRight: Spacing[2] },
   groupMain: { flex: 1 },
-  emptyCard: {
-    borderRadius: 20, borderWidth: 1, padding: 40,
-    alignItems: 'center', marginTop: 40,
-  },
-  emptyTitle: { fontSize: 16, fontWeight: '700', marginBottom: 8 },
-  emptyDesc: { fontSize: 14, textAlign: 'center', lineHeight: 20, marginBottom: 24 },
-  emptyBtn: {
-    flexDirection: 'row', alignItems: 'center', gap: 8,
-    paddingHorizontal: 20, paddingVertical: 12, borderRadius: 12,
-  },
-  emptyBtnText: { color: '#FFF', fontSize: 14, fontWeight: '700' },
-  card: {
-    flexDirection: 'row', alignItems: 'center', gap: 14,
-    borderRadius: 16, borderWidth: 1, padding: 16, marginBottom: 10,
-  },
-  cardIcon: { width: 48, height: 48, borderRadius: 14, justifyContent: 'center', alignItems: 'center' },
-  cardNome: { fontSize: 15, fontWeight: '700' },
-  cardMeta: { fontSize: 12, fontWeight: '500', marginTop: 2 },
-  cardActions: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  deleteBtn: { width: 34, height: 34, borderRadius: 10, justifyContent: 'center', alignItems: 'center' },
-  modalOverlay: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.5)' },
-  modalContainer: { borderTopLeftRadius: 28, borderTopRightRadius: 28, borderWidth: 1 },
+  deleteBtn: { width: 44, height: 44, justifyContent: 'center', alignItems: 'center' },
+  modalOverlay: { flex: 1, justifyContent: 'flex-end' },
+  modalContainer: { borderTopLeftRadius: SpacingAlias.radiusXl, borderTopRightRadius: SpacingAlias.radiusXl },
   modalHeader: {
     flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
-    padding: 20, borderBottomWidth: 1,
+    paddingVertical: 12, paddingLeft: 20, paddingRight: 8, borderBottomWidth: 1,
   },
-  modalTitle: { fontSize: 18, fontWeight: '800' },
+  modalTitle: { ...TextStyles.headline },
+  closeBtn: { width: 44, height: 44, justifyContent: 'center', alignItems: 'center' },
   modalContent: { padding: 20, paddingBottom: 40, gap: Spacing[4] },
-  fieldLabel: { fontSize: 12, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 8 },
-  input: { borderWidth: 1, borderRadius: 12, padding: 14, fontSize: 15, fontWeight: '500' },
-  saveBtn: {
-    marginTop: 20, borderRadius: 16, padding: 18,
-    alignItems: 'center', justifyContent: 'center',
-  },
-  saveBtnText: { color: '#FFF', fontSize: 16, fontWeight: '800' },
 });

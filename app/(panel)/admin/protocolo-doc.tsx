@@ -5,7 +5,8 @@ import { router } from 'expo-router';
 import { useTheme } from '../../../context/ThemeContext';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useBottomTabPadding } from '../../../utils/useBottomTabPadding';
-import { AppHeader, StateBanner } from '../../../components/ui';
+import { AppHeader, IconTile, InsetGroup, InsetRow, StateBanner } from '../../../components/ui';
+import { TextStyles } from '../../../constants/Typography';
 
 interface FaqItem {
   q: string;
@@ -39,17 +40,19 @@ const FAQS: FaqItem[] = [
   },
 ];
 
-function FaqCard({ item }: { item: FaqItem }) {
+function FaqRow({ item }: { item: FaqItem }) {
   const { theme } = useTheme();
   const [open, setOpen] = useState(false);
   return (
     <TouchableOpacity
-      style={[styles.faqCard, { backgroundColor: theme.surface, borderColor: theme.cardBorder }]}
+      style={styles.faqRow}
       onPress={() => setOpen(o => !o)}
       activeOpacity={0.8}
+      accessibilityRole="button"
+      accessibilityState={{ expanded: open }}
     >
       <View style={styles.faqHeader}>
-        <Text style={[styles.faqQ, { color: theme.text, flex: 1 }]}>{item.q}</Text>
+        <Text style={[styles.faqQ, { color: theme.text }]}>{item.q}</Text>
         <Feather name={open ? 'chevron-up' : 'chevron-down'} size={18} color={theme.textSecondary} />
       </View>
       {open && (
@@ -64,6 +67,9 @@ export default function ProtocoloDocScreen() {
   const insets = useSafeAreaInsets();
   const bottomPad = useBottomTabPadding();
 
+  const parte = { backgroundColor: theme.primarySubtle };
+  const parteTexto = { color: theme.primaryText };
+
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>
       <View style={{ paddingTop: insets.top }}>
@@ -76,101 +82,95 @@ export default function ProtocoloDocScreen() {
 
       <ScrollView contentContainerStyle={[styles.scroll, { paddingBottom: bottomPad }]} showsVerticalScrollIndicator={false}>
 
-        <StateBanner
-          title="Identificador permanente"
-          description="O protocolo é criado ao concluir a vistoria e não muda quando o conteúdo do documento é editado."
-          variant="info"
-        />
-
-        <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.cardBorder }]}>
-          <View style={styles.cardTitleRow}>
-            <Feather name="file-text" size={16} color={theme.primary} />
-            <Text style={[styles.cardTitle, { color: theme.text }]}>O que é o Protocolo?</Text>
-          </View>
-          <Text style={[styles.body, { color: theme.textSecondary }]}>
-            O protocolo é o número oficial de identificação de cada vistoria registrada no sistema TCS. Ele aparece no Laudo Técnico, no Relatório de Vistoria e no Termo de Interdição.{'\n\n'}
-            Cada vistoria tem um protocolo único, gerado automaticamente no momento em que a inspeção é concluída.
-          </Text>
+        <View style={styles.padded}>
+          <StateBanner
+            title="Identificador permanente"
+            description="O protocolo é criado ao concluir a vistoria e não muda quando o conteúdo do documento é editado."
+            variant="info"
+          />
         </View>
 
-        {/* Anatomia do protocolo */}
-        <Text style={[styles.sectionTitle, { color: theme.textSecondary }]}>Anatomia do protocolo</Text>
+        <InsetGroup header="O que é o Protocolo?">
+          <View style={styles.cell}>
+            <Text style={[styles.body, { color: theme.text }]}>
+              O protocolo é o número oficial de identificação de cada vistoria registrada no sistema TCS. Ele aparece no Laudo Técnico, no Relatório de Vistoria e no Termo de Interdição.{'\n\n'}
+              Cada vistoria tem um protocolo único, gerado automaticamente no momento em que a inspeção é concluída.
+            </Text>
+          </View>
+        </InsetGroup>
 
-        <View style={[styles.protoBox, { backgroundColor: theme.surface, borderColor: theme.cardBorder }]}>
-          <View style={styles.protoPartes}>
-            <View style={[styles.protoParte, { backgroundColor: theme.primary }]}>
-              <Text style={styles.protoParteText}>TCS</Text>
+        {/* Anatomia do protocolo */}
+        <InsetGroup header="Anatomia do protocolo">
+          <View style={[styles.cell, styles.protoPartes]}>
+            <View style={[styles.protoParte, parte]}>
+              <Text style={[styles.protoParteText, parteTexto]}>TCS</Text>
             </View>
             <Text style={[styles.protoDivider, { color: theme.textSecondary }]}>—</Text>
-            <View style={[styles.protoParte, { backgroundColor: theme.secondary, borderWidth: 1, borderColor: theme.border }]}>
-              <Text style={[styles.protoParteText, { color: theme.primary }]}>CAMPINAS</Text>
+            <View style={[styles.protoParte, parte]}>
+              <Text style={[styles.protoParteText, parteTexto]}>CAMPINAS</Text>
             </View>
             <Text style={[styles.protoDivider, { color: theme.textSecondary }]}>—</Text>
-            <View style={[styles.protoParte, { backgroundColor: theme.secondary, borderWidth: 1, borderColor: theme.border }]}>
-              <Text style={[styles.protoParteText, { color: theme.primary }]}>20260402</Text>
+            <View style={[styles.protoParte, parte]}>
+              <Text style={[styles.protoParteText, parteTexto]}>20260402</Text>
             </View>
             <Text style={[styles.protoDivider, { color: theme.textSecondary }]}>—</Text>
-            <View style={[styles.protoParte, { backgroundColor: theme.secondary, borderWidth: 1, borderColor: theme.border }]}>
-              <Text style={[styles.protoParteText, { color: theme.primary }]}>K7MP</Text>
+            <View style={[styles.protoParte, parte]}>
+              <Text style={[styles.protoParteText, parteTexto]}>K7MP</Text>
             </View>
           </View>
 
           {/* Legenda */}
           {[
-            { cor: theme.primary, label: 'TCS', desc: 'Prefixo fixo do sistema (Technical Civil Survey)' },
-            { cor: theme.primary, label: 'CIDADE', desc: 'Município da vistoria — sem acentos, espaços ou caracteres especiais' },
-            { cor: theme.primary, label: 'DATA', desc: 'Data da vistoria no formato AAAAMMDD (ordenável cronologicamente)' },
-            { cor: theme.primary, label: 'HASH', desc: '4 caracteres derivados do ID interno. Sem letras I, O nem dígitos 0 e 1' },
-          ].map(({ cor, label, desc }) => (
-            <View key={label} style={[styles.legendRow, { borderTopColor: theme.border }]}>
-              <View style={[styles.legendDot, { backgroundColor: cor }]} />
-              <View style={{ flex: 1 }}>
-                <Text style={[styles.legendLabel, { color: theme.text }]}>{label}</Text>
-                <Text style={[styles.legendDesc, { color: theme.textSecondary }]}>{desc}</Text>
-              </View>
-            </View>
+            { label: 'TCS', desc: 'Prefixo fixo do sistema (Technical Civil Survey)' },
+            { label: 'CIDADE', desc: 'Município da vistoria — sem acentos, espaços ou caracteres especiais' },
+            { label: 'DATA', desc: 'Data da vistoria no formato AAAAMMDD (ordenável cronologicamente)' },
+            { label: 'HASH', desc: '4 caracteres derivados do ID interno. Sem letras I, O nem dígitos 0 e 1' },
+          ].map(({ label, desc }) => (
+            <InsetRow key={label} title={label} subtitle={desc} />
           ))}
-        </View>
+        </InsetGroup>
 
         {/* Exemplos reais */}
-        <Text style={[styles.sectionTitle, { color: theme.textSecondary }]}>Exemplos</Text>
-        {[
-          { proto: 'TCS-CAMPINAS-20260402-K7MP', desc: 'Vistoria em Campinas, dia 02/04/2026' },
-          { proto: 'TCS-SAOPAULO-20260315-X3NR', desc: 'Vistoria em São Paulo, dia 15/03/2026' },
-          { proto: 'TCS-RIOJANEIRO-20260101-B9QA', desc: 'Vistoria no Rio de Janeiro, dia 01/01/2026' },
-          { proto: 'TCS-SEMCIDADE-20260210-M4LF', desc: '⚠ Município não informado — verifique os dados da vistoria' },
-        ].map(({ proto, desc }) => {
-          const warning = proto.includes('SEMCIDADE');
-          return (
-          <View key={proto} style={[styles.exampleCard, { backgroundColor: warning ? theme.warningLight : theme.surface, borderColor: warning ? theme.warning : theme.cardBorder }]}>
-            <Text style={[styles.exampleProto, { color: warning ? theme.warning : theme.primary }]}>{proto}</Text>
-            <Text style={[styles.exampleDesc, { color: theme.textSecondary }]}>{desc}</Text>
-          </View>
-        );})}
+        <InsetGroup header="Exemplos">
+          {[
+            { proto: 'TCS-CAMPINAS-20260402-K7MP', desc: 'Vistoria em Campinas, dia 02/04/2026' },
+            { proto: 'TCS-SAOPAULO-20260315-X3NR', desc: 'Vistoria em São Paulo, dia 15/03/2026' },
+            { proto: 'TCS-RIOJANEIRO-20260101-B9QA', desc: 'Vistoria no Rio de Janeiro, dia 01/01/2026' },
+            { proto: 'TCS-SEMCIDADE-20260210-M4LF', desc: 'Município não informado — verifique os dados da vistoria' },
+          ].map(({ proto, desc }) => (
+            <InsetRow
+              key={proto}
+              title={proto}
+              subtitle={desc}
+              leading={proto.includes('SEMCIDADE') ? <IconTile icon="alert-triangle" color="orange" /> : undefined}
+            />
+          ))}
+        </InsetGroup>
 
         {/* Caracteres permitidos no hash */}
-        <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.cardBorder }]}>
-          <View style={styles.cardTitleRow}>
-            <Feather name="key" size={16} color={theme.primary} />
-            <Text style={[styles.cardTitle, { color: theme.text }]}>Caracteres do Hash (HASH)</Text>
+        <InsetGroup header="Caracteres do Hash (HASH)">
+          <View style={styles.cell}>
+            <Text style={[styles.body, { color: theme.textSecondary }]}>
+              O hash usa apenas os 32 caracteres abaixo — todos visualmente distintos:
+            </Text>
+            <View style={[styles.charBox, { backgroundColor: theme.background }]}>
+              <Text style={[styles.charText, { color: theme.text }]}>
+                A B C D E F G H J K L M N P Q R S T U V W X Y Z{'\n'}2 3 4 5 6 7 8 9
+              </Text>
+            </View>
           </View>
-          <Text style={[styles.body, { color: theme.textSecondary }]}>
-            O hash usa apenas os 32 caracteres abaixo — todos visualmente distintos:
-          </Text>
-          <View style={[styles.charBox, { backgroundColor: theme.background, borderColor: theme.border }]}>
-            <Text style={[styles.charText, { color: theme.primary }]}>
-              A B C D E F G H J K L M N P Q R S T U V W X Y Z{'\n'}2 3 4 5 6 7 8 9
+          <View style={styles.cell}>
+            <Text style={[styles.body, { color: theme.textSecondary }]}>
+              Letras removidas: <Text style={styles.bold}>I</Text> (confunde com l) e <Text style={styles.bold}>O</Text> (confunde com 0){'\n'}
+              Dígitos removidos: <Text style={styles.bold}>0</Text> (confunde com O) e <Text style={styles.bold}>1</Text> (confunde com I)
             </Text>
           </View>
-          <Text style={[styles.body, { color: theme.textSecondary, marginTop: 8 }]}>
-            Letras removidas: <Text style={{ fontWeight: '700' }}>I</Text> (confunde com l) e <Text style={{ fontWeight: '700' }}>O</Text> (confunde com 0){'\n'}
-            Dígitos removidos: <Text style={{ fontWeight: '700' }}>0</Text> (confunde com O) e <Text style={{ fontWeight: '700' }}>1</Text> (confunde com I)
-          </Text>
-        </View>
+        </InsetGroup>
 
         {/* FAQ */}
-        <Text style={[styles.sectionTitle, { color: theme.textSecondary }]}>Perguntas Frequentes</Text>
-        {FAQS.map((f, i) => <FaqCard key={i} item={f} />)}
+        <InsetGroup header="Perguntas Frequentes">
+          {FAQS.map((f, i) => <FaqRow key={i} item={f} />)}
+        </InsetGroup>
 
         <View style={{ height: 40 }} />
       </ScrollView>
@@ -180,35 +180,22 @@ export default function ProtocoloDocScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  scroll: { padding: 20, paddingBottom: 60, gap: 4 },
-  sectionTitle: {
-    fontSize: 11, fontWeight: '700', textTransform: 'uppercase',
-    letterSpacing: 1.2, marginBottom: 12, marginTop: 24,
-  },
-  card: { borderRadius: 16, borderWidth: 1, padding: 18, marginBottom: 12 },
-  cardTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 12 },
-  cardTitle: { fontSize: 15, fontWeight: '800' },
-  body: { fontSize: 14, lineHeight: 22 },
+  scroll: { paddingTop: 16, paddingBottom: 60, gap: 22 },
+  padded: { marginHorizontal: 16 },
+  cell: { paddingHorizontal: 16, paddingVertical: 12 },
+  body: { ...TextStyles.subhead },
+  bold: { fontWeight: '700' },
   // Protocolo visual
-  protoBox: { borderRadius: 16, borderWidth: 1, padding: 18, marginBottom: 12 },
-  protoPartes: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 18, alignItems: 'center' },
+  protoPartes: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, alignItems: 'center' },
   protoParte: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8 },
-  protoParteText: { color: '#FFF', fontWeight: '800', fontSize: 13, letterSpacing: 1 },
+  protoParteText: { fontWeight: '700', fontSize: 13, letterSpacing: 1 },
   protoDivider: { fontSize: 16, fontWeight: '800' },
-  legendRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, paddingTop: 12, borderTopWidth: 1, marginTop: 4 },
-  legendDot: { width: 10, height: 10, borderRadius: 5, marginTop: 4 },
-  legendLabel: { fontSize: 13, fontWeight: '800', marginBottom: 2 },
-  legendDesc: { fontSize: 13, lineHeight: 19 },
-  // Exemplos
-  exampleCard: { borderRadius: 14, borderWidth: 1, padding: 14, marginBottom: 8 },
-  exampleProto: { fontSize: 13, fontWeight: '900', letterSpacing: 0.5, fontFamily: 'monospace', marginBottom: 4 },
-  exampleDesc: { fontSize: 12 },
   // Chars
-  charBox: { borderRadius: 10, borderWidth: 1, padding: 12, marginTop: 10 },
+  charBox: { borderRadius: 8, padding: 12, marginTop: 10 },
   charText: { fontSize: 13, fontWeight: '700', lineHeight: 22, letterSpacing: 2 },
   // FAQ
-  faqCard: { borderRadius: 14, borderWidth: 1, padding: 16, marginBottom: 8 },
-  faqHeader: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
-  faqQ: { fontSize: 14, fontWeight: '700', lineHeight: 20 },
-  faqA: { fontSize: 13, lineHeight: 21, marginTop: 10 },
+  faqRow: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 16, paddingVertical: 12 },
+  faqHeader: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  faqQ: { ...TextStyles.body, flex: 1 },
+  faqA: { ...TextStyles.subhead, marginTop: 8 },
 });

@@ -5,7 +5,6 @@ import {
   StyleSheet,
   TouchableOpacity,
   ScrollView,
-  ActivityIndicator,
   Alert,
   TextInput,
   Modal,
@@ -21,9 +20,9 @@ import { generateUUID } from '../../../utils/uuid';
 import { LoadingState } from '../../../components/ui/LoadingState';
 import { ErrorState } from '../../../components/ui/ErrorState';
 import { EmptyState } from '../../../components/ui/EmptyState';
-import { AppHeader, Badge, Button, StateBanner } from '../../../components/ui';
+import { AppHeader, Badge, Button, FormField, InsetGroup, Segmented, StateBanner } from '../../../components/ui';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { TCSPalette } from '../../../constants/Colors';
+import { TabularNums, TextStyles } from '../../../constants/Typography';
 
 // ─── Types ──────────────────────────────────────────────────────────────────
 
@@ -285,27 +284,14 @@ export default function EditorPerguntasScreen() {
 
   // ─── Render helpers ───────────────────────────────────────────────────────
 
-  const renderTipoBadge = (tipo: TipoPergunta, small?: boolean) => {
-    const cor = theme.primary;
-    return (
-      <View
-        style={[
-          styles.tipoBadge,
-          { backgroundColor: cor + '22', borderColor: cor + '44' },
-          small && { paddingHorizontal: 6, paddingVertical: 2 },
-        ]}
-      >
-        <Feather
-          name={TIPO_ICONS[tipo] as any}
-          size={small ? 10 : 12}
-          color={cor}
-        />
-        <Text style={[styles.tipoBadgeText, { color: cor }, small && { fontSize: 10 }]}>
-          {TIPO_LABELS[tipo]}
-        </Text>
-      </View>
-    );
-  };
+  const renderTipoBadge = (tipo: TipoPergunta) => (
+    <View style={[styles.tipoBadge, { backgroundColor: theme.primarySubtle }]}>
+      <Feather name={TIPO_ICONS[tipo] as any} size={11} color={theme.primary} />
+      <Text style={[styles.tipoBadgeText, { color: theme.primaryText }]}>
+        {TIPO_LABELS[tipo]}
+      </Text>
+    </View>
+  );
 
   const renderOpcaoRow = (
     pergIdx: number,
@@ -314,11 +300,11 @@ export default function EditorPerguntasScreen() {
   ) => (
     <View
       key={opc.id}
-      style={[styles.opcaoRow, { borderColor: theme.border }]}
+      style={[styles.opcaoRow, { borderBottomColor: theme.divider }]}
     >
       <TextInput
         style={[
-          styles.opcaoInput,
+          styles.input,
           { backgroundColor: theme.background, borderColor: theme.border, color: theme.text },
         ]}
         value={opc.texto}
@@ -328,27 +314,34 @@ export default function EditorPerguntasScreen() {
       />
       <View style={styles.pesoRow}>
         <TouchableOpacity
-          style={[styles.pesoBtn, { backgroundColor: theme.iconBackground, borderColor: theme.border }]}
+          style={[styles.pesoBtn, { backgroundColor: theme.sunken }]}
           onPress={() => ajustarPeso(pergIdx, opcIdx, -5)}
+          accessibilityRole="button"
+          accessibilityLabel={`Diminuir peso da opção ${opcIdx + 1}`}
         >
           <Text style={[styles.pesoBtnText, { color: theme.text }]}>-5</Text>
         </TouchableOpacity>
-        <View style={[styles.pesoDisplay, { backgroundColor: theme.surfaceHighlight, borderColor: theme.border }]}>
-          <Text style={[styles.pesoValue, { color: theme.text }]}>{opc.pesoRisco}</Text>
+        <View style={styles.pesoDisplay}>
+          <Text style={[styles.pesoValue, TabularNums, { color: theme.text }]}>{opc.pesoRisco}</Text>
         </View>
         <TouchableOpacity
-          style={[styles.pesoBtn, { backgroundColor: theme.iconBackground, borderColor: theme.border }]}
+          style={[styles.pesoBtn, { backgroundColor: theme.sunken }]}
           onPress={() => ajustarPeso(pergIdx, opcIdx, +5)}
+          accessibilityRole="button"
+          accessibilityLabel={`Aumentar peso da opção ${opcIdx + 1}`}
         >
           <Text style={[styles.pesoBtnText, { color: theme.text }]}>+5</Text>
         </TouchableOpacity>
+        <View style={styles.spacer} />
+        <TouchableOpacity
+          style={[styles.iconBtn, { backgroundColor: theme.errorLight }]}
+          onPress={() => deletarOpcao(pergIdx, opcIdx)}
+          accessibilityRole="button"
+          accessibilityLabel={`Remover opção ${opcIdx + 1}`}
+        >
+          <Feather name="trash-2" size={16} color={theme.errorText} />
+        </TouchableOpacity>
       </View>
-      <TouchableOpacity
-        style={[styles.opcaoDeleteBtn, { backgroundColor: theme.errorLight }]}
-        onPress={() => deletarOpcao(pergIdx, opcIdx)}
-      >
-        <Feather name="trash-2" size={14} color={theme.error} />
-      </TouchableOpacity>
     </View>
   );
 
@@ -357,33 +350,22 @@ export default function EditorPerguntasScreen() {
     const temOpcoes = p.tipo === 'cards' || p.tipo === 'multipla_escolha';
 
     return (
-      <View
-        key={p.id}
-        style={[
-          styles.card,
-          {
-            backgroundColor: theme.surface,
-            borderColor: isEditing ? theme.primary : theme.cardBorder,
-            borderWidth: isEditing ? 2 : 1,
-            borderRadius: 14,
-          },
-        ]}
-      >
+      <InsetGroup key={p.id} style={styles.group}>
         {/* ── Collapsed header ── */}
         <View style={styles.cardHeader}>
-          <View style={[styles.numBadge, { backgroundColor: theme.iconBackground }]}>
-            <Text style={[styles.numText, { color: theme.primary }]}>{idx + 1}</Text>
+          <View style={[styles.numBadge, { backgroundColor: isEditing ? theme.primary : theme.sunken }]}>
+            <Text style={[styles.numText, { color: isEditing ? theme.onPrimary : theme.primaryText }]}>{idx + 1}</Text>
           </View>
 
           <View style={styles.cardHeaderInfo}>
             <Text
               style={[styles.cardTextoPreview, { color: theme.text }]}
-              numberOfLines={1}
+              numberOfLines={2}
             >
               {p.texto || '(sem texto)'}
             </Text>
             <View style={styles.cardHeaderMeta}>
-              {renderTipoBadge(p.tipo, true)}
+              {renderTipoBadge(p.tipo)}
               {p.obrigatoria && (
                 <Badge label="Obrigatória" variant="warning" size="sm" />
               )}
@@ -394,103 +376,79 @@ export default function EditorPerguntasScreen() {
               ) : null}
             </View>
           </View>
+        </View>
 
-          <View style={styles.cardActions}>
-            <TouchableOpacity
-              style={[styles.iconBtn, { opacity: idx === 0 ? 0.3 : 1 }]}
-              onPress={() => moverCima(idx)}
-              disabled={idx === 0}
-            >
-              <Feather name="chevron-up" size={18} color={theme.textSecondary} />
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={[styles.iconBtn, { opacity: idx === perguntas.length - 1 ? 0.3 : 1 }]}
-              onPress={() => moverBaixo(idx)}
-              disabled={idx === perguntas.length - 1}
-            >
-              <Feather name="chevron-down" size={18} color={theme.textSecondary} />
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={[
-                styles.iconBtn,
-                {
-                  backgroundColor: isEditing ? theme.primary + '22' : theme.iconBackground,
-                },
-              ]}
-              onPress={() => setEditingIdx(isEditing ? null : idx)}
-            >
-              <Feather
-                name={isEditing ? 'chevron-up' : 'edit-2'}
-                size={16}
-                color={isEditing ? theme.primary : theme.textSecondary}
-              />
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={[styles.iconBtn, { backgroundColor: theme.errorLight }]}
-              onPress={() => deletarPergunta(idx)}
-            >
-              <Feather name="trash-2" size={16} color={theme.error} />
-            </TouchableOpacity>
-          </View>
+        <View style={styles.cardActions}>
+          <TouchableOpacity
+            style={[styles.iconBtn, { opacity: idx === 0 ? 0.3 : 1 }]}
+            onPress={() => moverCima(idx)}
+            disabled={idx === 0}
+            accessibilityRole="button"
+            accessibilityLabel={`Mover pergunta ${idx + 1} para cima`}
+          >
+            <Feather name="chevron-up" size={20} color={theme.textSecondary} />
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={[styles.iconBtn, { opacity: idx === perguntas.length - 1 ? 0.3 : 1 }]}
+            onPress={() => moverBaixo(idx)}
+            disabled={idx === perguntas.length - 1}
+            accessibilityRole="button"
+            accessibilityLabel={`Mover pergunta ${idx + 1} para baixo`}
+          >
+            <Feather name="chevron-down" size={20} color={theme.textSecondary} />
+          </TouchableOpacity>
+          <View style={styles.spacer} />
+          <TouchableOpacity
+            style={[styles.iconBtn, { backgroundColor: isEditing ? theme.primarySubtle : theme.sunken }]}
+            onPress={() => setEditingIdx(isEditing ? null : idx)}
+            accessibilityRole="button"
+            accessibilityLabel={`${isEditing ? 'Recolher' : 'Editar'} pergunta ${idx + 1}`}
+          >
+            <Feather
+              name={isEditing ? 'chevron-up' : 'edit-2'}
+              size={18}
+              color={isEditing ? theme.primary : theme.textSecondary}
+            />
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={[styles.iconBtn, { backgroundColor: theme.errorLight }]}
+            onPress={() => deletarPergunta(idx)}
+            accessibilityRole="button"
+            accessibilityLabel={`Remover pergunta ${idx + 1}`}
+          >
+            <Feather name="trash-2" size={18} color={theme.errorText} />
+          </TouchableOpacity>
         </View>
 
         {/* ── Expanded editor ── */}
         {isEditing && (
-          <View style={[styles.editorBody, { borderTopColor: theme.border }]}>
+          <View style={styles.editorBody}>
             {/* Texto */}
-            <Text style={[styles.label, { color: theme.textSecondary }]}>Texto da Pergunta *</Text>
-            <TextInput
-              style={[
-                styles.input,
-                styles.inputMultiline,
-                { backgroundColor: theme.background, borderColor: theme.border, color: theme.text },
-              ]}
+            <FormField
+              label="Texto da Pergunta"
+              required
               value={p.texto}
               onChangeText={t => atualizarPergunta(idx, { texto: t })}
               placeholder="Digite o texto da pergunta"
-              placeholderTextColor={theme.textSecondary}
               multiline
               numberOfLines={3}
             />
 
             {/* Tipo */}
             <Text style={[styles.label, { color: theme.textSecondary }]}>Tipo de Resposta</Text>
-            <View style={styles.tipoRow}>
-              {(['cards', 'multipla_escolha', 'texto', 'foto'] as TipoPergunta[]).map(t => {
-                const selected = p.tipo === t;
-                const cor = theme.primary;
-                return (
-                  <TouchableOpacity
-                    key={t}
-                    style={[
-                      styles.tipoChip,
-                      {
-                        backgroundColor: selected ? cor + '22' : theme.iconBackground,
-                        borderColor: selected ? cor : theme.border,
-                        borderWidth: selected ? 1.5 : 1,
-                      },
-                    ]}
-                    onPress={() => {
-                      atualizarPergunta(idx, {
-                        tipo: t,
-                        opcoes:
-                          t !== 'cards' && t !== 'multipla_escolha' ? [] : p.opcoes,
-                      });
-                    }}
-                  >
-                    <Feather name={TIPO_ICONS[t] as any} size={13} color={selected ? cor : theme.textSecondary} />
-                    <Text
-                      style={[
-                        styles.tipoChipText,
-                        { color: selected ? cor : theme.textSecondary },
-                      ]}
-                    >
-                      {TIPO_LABELS[t]}
-                    </Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
+            <Segmented<TipoPergunta>
+              accessibilityLabel="Tipo de Resposta"
+              options={(['cards', 'multipla_escolha', 'texto', 'foto'] as TipoPergunta[]).map(t => ({ value: t, label: TIPO_LABELS[t] }))}
+              value={p.tipo}
+              onChange={t => {
+                atualizarPergunta(idx, {
+                  tipo: t,
+                  opcoes:
+                    t !== 'cards' && t !== 'multipla_escolha' ? [] : p.opcoes,
+                });
+              }}
+              style={styles.segmented}
+            />
 
             <Text style={[styles.label, { color: theme.textSecondary }]}>Regra de preenchimento</Text>
             <View style={styles.requiredGrid}>
@@ -505,7 +463,7 @@ export default function EditorPerguntasScreen() {
                     style={[
                       styles.requiredCard,
                       {
-                        backgroundColor: selected ? theme.secondary : theme.background,
+                        backgroundColor: selected ? theme.primarySubtle : theme.background,
                         borderColor: selected ? theme.primary : theme.border,
                       },
                     ]}
@@ -523,16 +481,12 @@ export default function EditorPerguntasScreen() {
             </View>
 
             {/* Grupo */}
-            <Text style={[styles.label, { color: theme.textSecondary }]}>Grupo / Fase (opcional)</Text>
-            <TextInput
-              style={[
-                styles.input,
-                { backgroundColor: theme.background, borderColor: theme.border, color: theme.text },
-              ]}
+            <FormField
+              label="Grupo / Fase (opcional)"
+              containerStyle={styles.grupoField}
               value={p.grupo}
               onChangeText={g => atualizarPergunta(idx, { grupo: g })}
               placeholder="Ex: Cobertura, Estrutura, Fundação..."
-              placeholderTextColor={theme.textSecondary}
             />
 
             {/* Opções */}
@@ -554,29 +508,26 @@ export default function EditorPerguntasScreen() {
 
                 {p.opcoes.map((opc, oi) => renderOpcaoRow(idx, opc, oi))}
 
-                <TouchableOpacity
-                  style={[styles.addOpcaoBtn, { borderColor: theme.primary, backgroundColor: theme.primary + '11' }]}
+                <Button
+                  label="Adicionar Opção"
+                  variant="secondary"
                   onPress={() => adicionarOpcao(idx)}
-                >
-                  <Feather name="plus" size={15} color={theme.primary} />
-                  <Text style={[styles.addOpcaoBtnText, { color: theme.primary }]}>
-                    Adicionar Opção
-                  </Text>
-                </TouchableOpacity>
+                  iconLeft={<Feather name="plus" size={16} color={theme.primary} />}
+                />
               </View>
             )}
 
             {/* Close button */}
-            <TouchableOpacity
-              style={[styles.collapseBtn, { backgroundColor: theme.iconBackground }]}
+            <Button
+              label="Recolher"
+              variant="ghost"
               onPress={() => setEditingIdx(null)}
-            >
-              <Feather name="chevron-up" size={16} color={theme.textSecondary} />
-              <Text style={[styles.collapseBtnText, { color: theme.textSecondary }]}>Recolher</Text>
-            </TouchableOpacity>
+              iconLeft={<Feather name="chevron-up" size={16} color={theme.textSecondary} />}
+              style={styles.collapseBtn}
+            />
           </View>
         )}
-      </View>
+      </InsetGroup>
     );
   };
 
@@ -588,16 +539,18 @@ export default function EditorPerguntasScreen() {
       onRequestClose={() => setPreviewVisible(false)}
     >
       <View style={[styles.modalContainer, { backgroundColor: theme.background }]}>
-        <View style={[styles.modalHeader, { backgroundColor: theme.surfaceHighlight, borderBottomColor: theme.border }]}>
-          <View>
-            <Text style={[styles.modalTitle, { color: theme.text }]}>Pré-visualização</Text>
+        <View style={[styles.modalHeader, { borderBottomColor: theme.border }]}>
+          <View style={styles.modalCopy}>
+            <Text accessibilityRole="header" style={[styles.modalTitle, { color: theme.text }]}>Pré-visualização</Text>
             <Text style={[styles.modalSubtitle, { color: theme.textSecondary }]}>
               {formTitulo} · {perguntas.length} pergunta{perguntas.length !== 1 ? 's' : ''}
             </Text>
           </View>
           <TouchableOpacity
-            style={[styles.modalCloseBtn, { backgroundColor: theme.iconBackground, borderColor: theme.border }]}
+            style={[styles.iconBtn, { backgroundColor: theme.sunken }]}
             onPress={() => setPreviewVisible(false)}
+            accessibilityRole="button"
+            accessibilityLabel="Fechar pré-visualização"
           >
             <Feather name="x" size={20} color={theme.textSecondary} />
           </TouchableOpacity>
@@ -610,18 +563,15 @@ export default function EditorPerguntasScreen() {
             </Text>
           )}
           {perguntas.map((p, idx) => (
-            <View
-              key={p.id}
-              style={[styles.previewCard, { backgroundColor: theme.surfaceHighlight, borderColor: theme.border }]}
-            >
-              <View style={styles.previewCardTop}>
-                <View style={[styles.numBadge, { backgroundColor: theme.primary + '22' }]}>
-                  <Text style={[styles.numText, { color: theme.primary }]}>{idx + 1}</Text>
+            <InsetGroup key={p.id} style={styles.group}>
+              <View style={styles.cardHeader}>
+                <View style={[styles.numBadge, { backgroundColor: theme.primarySubtle }]}>
+                  <Text style={[styles.numText, { color: theme.primaryText }]}>{idx + 1}</Text>
                 </View>
-                <View style={{ flex: 1 }}>
+                <View style={styles.cardHeaderInfo}>
                   <Text style={[styles.previewTexto, { color: theme.text }]}>{p.texto || '(sem texto)'}</Text>
-                  <View style={styles.previewMeta}>
-                    {renderTipoBadge(p.tipo, true)}
+                  <View style={styles.cardHeaderMeta}>
+                    {renderTipoBadge(p.tipo)}
                     {p.obrigatoria ? <Badge label="Obrigatória" variant="warning" size="sm" /> : null}
                     {p.grupo ? (
                       <Text style={[styles.grupoPreview, { color: theme.textSecondary }]}>{p.grupo}</Text>
@@ -631,22 +581,25 @@ export default function EditorPerguntasScreen() {
               </View>
 
               {p.opcoes.length > 0 && (
-                <View style={[styles.previewOpcoes, { borderTopColor: theme.border }]}>
-                  {p.opcoes.map((o, oi) => (
-                    <View key={o.id} style={styles.previewOpcaoRow}>
-                      <Text style={[styles.previewOpcaoTexto, { color: theme.text }]}>
-                        {oi + 1}. {o.texto || '(sem texto)'}
-                      </Text>
-                      <View style={[styles.pesoTag, { backgroundColor: getPesoColor(o.pesoRisco) + '22', borderColor: getPesoColor(o.pesoRisco) + '44' }]}>
-                        <Text style={[styles.pesoTagText, { color: getPesoColor(o.pesoRisco) }]}>
-                          {o.pesoRisco}
+                <View style={styles.previewOpcoes}>
+                  {p.opcoes.map((o, oi) => {
+                    const cor = getPesoColor(o.pesoRisco, theme);
+                    return (
+                      <View key={o.id} style={styles.previewOpcaoRow}>
+                        <Text style={[styles.previewOpcaoTexto, { color: theme.text }]}>
+                          {oi + 1}. {o.texto || '(sem texto)'}
                         </Text>
+                        <View style={[styles.pesoTag, { backgroundColor: cor.bg }]}>
+                          <Text style={[styles.pesoTagText, TabularNums, { color: cor.fg }]}>
+                            {o.pesoRisco}
+                          </Text>
+                        </View>
                       </View>
-                    </View>
-                  ))}
+                    );
+                  })}
                 </View>
               )}
-            </View>
+            </InsetGroup>
           ))}
         </ScrollView>
       </View>
@@ -710,13 +663,14 @@ export default function EditorPerguntasScreen() {
         {perguntas.map((p, idx) => renderPerguntaCard(p, idx))}
 
         {/* Add button */}
-        <TouchableOpacity
-          style={[styles.addPerguntaBtn, { backgroundColor: theme.primary }]}
+        <Button
+          label="Adicionar Pergunta"
+          variant="primary"
+          size="lg"
           onPress={adicionarPergunta}
-        >
-          <Feather name="plus-circle" size={20} color="#FFF" />
-          <Text style={styles.addPerguntaBtnText}>Adicionar Pergunta</Text>
-        </TouchableOpacity>
+          iconLeft={<Feather name="plus-circle" size={20} color={theme.onPrimary} />}
+          style={styles.addPerguntaBtn}
+        />
       </ScrollView>
 
       {/* ── Preview modal ── */}
@@ -727,11 +681,11 @@ export default function EditorPerguntasScreen() {
 
 // ─── Helper: peso color ───────────────────────────────────────────────────────
 
-function getPesoColor(peso: number): string {
-  if (peso <= 25) return TCSPalette.success;
-  if (peso <= 50) return TCSPalette.warning;
-  if (peso <= 75) return '#C45F2A';
-  return TCSPalette.danger;
+function getPesoColor(peso: number, theme: ReturnType<typeof useTheme>['theme']): { bg: string; fg: string } {
+  if (peso <= 25) return { bg: theme.successLight, fg: theme.successText };
+  if (peso <= 50) return { bg: theme.warningLight, fg: theme.warningText };
+  if (peso <= 75) return { bg: theme.riscoR3Light, fg: theme.riscoR3Text };
+  return { bg: theme.errorLight, fg: theme.errorText };
 }
 
 // ─── Styles ───────────────────────────────────────────────────────────────────
@@ -739,55 +693,39 @@ function getPesoColor(peso: number): string {
 const styles = StyleSheet.create({
   container: { flex: 1 },
 
-  toolbar: { minHeight: 58, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, borderBottomWidth: 1 },
+  toolbar: { minHeight: 58, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, borderBottomWidth: StyleSheet.hairlineWidth },
   toolbarActions: { flexDirection: 'row', gap: 8 },
   bannerWrap: { paddingHorizontal: 16, paddingTop: 12 },
 
   // Scroll
-  scroll: { padding: 16, paddingBottom: 80 },
-
-  // Loading
-  loadingText: { marginTop: 12, fontSize: 14 },
-
-  // Empty
-  emptyState: {
-    borderRadius: 20,
-    borderWidth: 1,
-    padding: 40,
-    alignItems: 'center',
-    marginBottom: 20,
-  },
-  emptyTitle: { fontSize: 18, fontWeight: '700', marginBottom: 8 },
-  emptySubtitle: { fontSize: 14, textAlign: 'center', lineHeight: 22 },
+  scroll: { paddingTop: 16, paddingBottom: 80 },
 
   // Question card
-  card: {
-    borderRadius: 16,
-    marginBottom: 12,
-    overflow: 'hidden',
-  },
+  group: { marginBottom: 12 },
   cardHeader: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
-    padding: 14,
+    gap: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
   },
   numBadge: {
-    width: 32,
-    height: 32,
-    borderRadius: 10,
+    width: 30,
+    height: 30,
+    borderRadius: 8,
     justifyContent: 'center',
     alignItems: 'center',
   },
-  numText: { fontSize: 14, fontWeight: '800' },
+  numText: { fontSize: 14, fontWeight: '700' },
   cardHeaderInfo: { flex: 1, minWidth: 0 },
-  cardTextoPreview: { fontSize: 14, fontWeight: '600', marginBottom: 4 },
+  cardTextoPreview: { ...TextStyles.body, marginBottom: 4 },
   cardHeaderMeta: { flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' },
-  cardActions: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  cardActions: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, paddingVertical: 6 },
+  spacer: { flex: 1 },
   iconBtn: {
-    width: 34,
-    height: 34,
-    borderRadius: 9,
+    width: 44,
+    height: 44,
+    borderRadius: 10,
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -800,45 +738,29 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 6,
-    borderWidth: 1,
   },
   tipoBadgeText: { fontSize: 11, fontWeight: '700' },
 
   // Grupo preview
-  grupoPreview: { fontSize: 11, fontStyle: 'italic' },
+  grupoPreview: { ...TextStyles.footnote },
 
   // Editor body
-  editorBody: { padding: 16, borderTopWidth: 1 },
-  label: { fontSize: 12, fontWeight: '600', letterSpacing: 0.3, marginBottom: 6, marginTop: 12 },
+  editorBody: { padding: 16 },
+  label: { ...TextStyles.footnote, textTransform: 'uppercase', marginBottom: 6, marginTop: 16 },
   input: {
     borderWidth: 1,
     borderRadius: 10,
-    paddingHorizontal: 14,
-    height: 46,
-    fontSize: 14,
-  },
-  inputMultiline: {
-    height: 80,
-    paddingTop: 12,
-    textAlignVertical: 'top',
-  },
-
-  // Tipo chips
-  tipoRow: { flexDirection: 'row', gap: 8, flexWrap: 'wrap' },
-  tipoChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
     paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 10,
+    minHeight: 44,
+    fontSize: 15,
   },
-  tipoChipText: { fontSize: 12, fontWeight: '700' },
+  segmented: { minHeight: 48 },
+  grupoField: { marginTop: 16 },
 
   requiredGrid: { flexDirection: 'row', gap: 10 },
-  requiredCard: { flex: 1, minHeight: 126, borderWidth: 1, borderRadius: 14, padding: 12, gap: 6 },
-  requiredTitle: { fontSize: 14, fontWeight: '700' },
-  requiredDescription: { flex: 1, fontSize: 11, lineHeight: 15 },
+  requiredCard: { flex: 1, minHeight: 126, borderWidth: 1, borderRadius: 12, padding: 12, gap: 6 },
+  requiredTitle: { ...TextStyles.subhead, fontWeight: '600' },
+  requiredDescription: { flex: 1, fontSize: 12, lineHeight: 16 },
 
   // Opções section
   opcoesSection: { marginTop: 16 },
@@ -849,90 +771,31 @@ const styles = StyleSheet.create({
     marginBottom: 10,
   },
   opcoesTitle: { fontSize: 13, fontWeight: '700', flex: 1 },
-  pesoHeader: { fontSize: 11, fontWeight: '600' },
-  semOpcoes: { fontSize: 13, fontStyle: 'italic', marginBottom: 10 },
+  pesoHeader: { fontSize: 12, fontWeight: '600' },
+  semOpcoes: { ...TextStyles.footnote, marginBottom: 10 },
 
   // Opção row
   opcaoRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
     gap: 8,
-    marginBottom: 8,
-    paddingBottom: 8,
-    borderBottomWidth: 1,
+    marginBottom: 12,
+    paddingBottom: 12,
+    borderBottomWidth: StyleSheet.hairlineWidth,
   },
-  opcaoInput: {
-    flex: 1,
-    borderWidth: 1,
-    borderRadius: 8,
-    paddingHorizontal: 10,
-    height: 40,
-    fontSize: 13,
-  },
-  pesoRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  pesoRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   pesoBtn: {
-    paddingHorizontal: 8,
-    paddingVertical: 6,
-    borderRadius: 7,
-    borderWidth: 1,
-    minWidth: 36,
-    alignItems: 'center',
-  },
-  pesoBtnText: { fontSize: 12, fontWeight: '700' },
-  pesoDisplay: {
-    paddingHorizontal: 8,
-    paddingVertical: 6,
-    borderRadius: 7,
-    borderWidth: 1,
-    minWidth: 36,
-    alignItems: 'center',
-  },
-  pesoValue: { fontSize: 13, fontWeight: '800' },
-  opcaoDeleteBtn: {
-    width: 32,
-    height: 32,
-    borderRadius: 8,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-
-  // Add opção
-  addOpcaoBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    height: 40,
+    width: 44,
+    height: 44,
     borderRadius: 10,
-    borderWidth: 1.5,
-    borderStyle: 'dashed',
-    marginTop: 4,
-  },
-  addOpcaoBtnText: { fontSize: 13, fontWeight: '700' },
-
-  // Collapse button
-  collapseBtn: {
-    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 6,
-    height: 36,
-    borderRadius: 10,
-    marginTop: 16,
   },
-  collapseBtnText: { fontSize: 13, fontWeight: '600' },
+  pesoBtnText: { fontSize: 14, fontWeight: '700' },
+  pesoDisplay: { minWidth: 40, alignItems: 'center' },
+  pesoValue: { fontSize: 17, fontWeight: '700' },
 
-  // Add pergunta
-  addPerguntaBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 10,
-    height: 54,
-    borderRadius: 14,
-    marginTop: 8,
-  },
-  addPerguntaBtnText: { color: '#FFF', fontSize: 15, fontWeight: '700' },
+  collapseBtn: { marginTop: 16 },
+
+  addPerguntaBtn: { marginHorizontal: 16, marginTop: 8 },
 
   // Preview modal
   modalContainer: { flex: 1 },
@@ -943,48 +806,28 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    borderBottomWidth: 1,
+    gap: 12,
+    borderBottomWidth: StyleSheet.hairlineWidth,
   },
-  modalTitle: { fontSize: 20, fontWeight: '700' },
-  modalSubtitle: { fontSize: 12, marginTop: 2 },
-  modalCloseBtn: {
-    width: 44,
-    height: 44,
-    borderRadius: 12,
-    borderWidth: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  modalScroll: { padding: 16, paddingBottom: 60 },
+  modalCopy: { flex: 1 },
+  modalTitle: { ...TextStyles.title3 },
+  modalSubtitle: { ...TextStyles.footnote, marginTop: 2 },
+  modalScroll: { paddingTop: 16, paddingBottom: 60 },
 
   // Preview card
-  previewCard: {
-    borderRadius: 14,
-    borderWidth: 1,
-    marginBottom: 12,
-    overflow: 'hidden',
-  },
-  previewCardTop: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 12,
-    padding: 14,
-  },
-  previewTexto: { fontSize: 15, fontWeight: '600', marginBottom: 6 },
-  previewMeta: { flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' },
-  previewOpcoes: { paddingHorizontal: 14, paddingBottom: 12, borderTopWidth: 1 },
+  previewTexto: { ...TextStyles.body, marginBottom: 6 },
+  previewOpcoes: { paddingHorizontal: 16, paddingVertical: 6 },
   previewOpcaoRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingVertical: 6,
   },
-  previewOpcaoTexto: { fontSize: 13, flex: 1, marginRight: 8 },
+  previewOpcaoTexto: { ...TextStyles.subhead, flex: 1, marginRight: 8 },
   pesoTag: {
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 6,
-    borderWidth: 1,
     minWidth: 36,
     alignItems: 'center',
   },

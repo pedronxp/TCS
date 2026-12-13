@@ -13,7 +13,10 @@ import { logger } from '../../../utils/logger';
 import { LoadingState } from '../../../components/ui/LoadingState';
 import { ErrorState } from '../../../components/ui/ErrorState';
 import { EmptyState } from '../../../components/ui/EmptyState';
-import { AppHeader, Badge, ConfirmSheet, MetricCard, StateBanner } from '../../../components/ui';
+import {
+  AppHeader, Badge, ConfirmSheet, IconTile, InsetGroup, InsetRow, MetricCard, StateBanner,
+} from '../../../components/ui';
+import { TabularNums, TextStyles } from '../../../constants/Typography';
 import { formatarDataHora } from '../../../utils/htmlUtils';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useBottomTabPadding } from '../../../utils/useBottomTabPadding';
@@ -227,38 +230,27 @@ export default function TokensScreen() {
     const dimmed = isExpirado || isUsado;
 
     return (
-      <View
-        key={t.codigo}
-        style={[
-          styles.tokenCard,
-          { backgroundColor: theme.surface, borderColor: isUsado ? theme.successLight : isExpirado ? theme.errorLight : theme.cardBorder },
-          dimmed && { opacity: 0.65 },
-        ]}
-      >
+      <InsetGroup key={t.codigo}>
         {/* Código */}
         <View style={styles.tokenHeader}>
-          <View style={[styles.keyIcon, {
-            backgroundColor: isUsado
-              ? theme.successLight
-              : isExpirado ? theme.errorLight : theme.iconBackground
-          }]}>
-            <Feather
-              name={isUsado ? 'check-circle' : 'key'}
-              size={20}
-              color={isUsado ? theme.success : isExpirado ? theme.error : theme.primary}
-            />
-          </View>
-          <Text style={[styles.tokenCode, { color: dimmed ? theme.textSecondary : theme.text }]}>
+          <IconTile
+            icon={isUsado ? 'check-circle' : 'key'}
+            color={isUsado ? 'green' : isExpirado ? 'red' : 'blue'}
+          />
+          <Text style={[styles.tokenCode, TabularNums, { color: dimmed ? theme.textSecondary : theme.text }]}>
             {t.codigo}
           </Text>
           {variante === 'ativo' && (
-            <TouchableOpacity onPress={() => copiarToken(t.codigo)}>
-              <Feather name="copy" size={18} color={theme.primary} />
+            <TouchableOpacity
+              style={styles.copyBtn}
+              onPress={() => copiarToken(t.codigo)}
+              accessibilityRole="button"
+              accessibilityLabel={`Copiar código ${t.codigo}`}
+            >
+              <Feather name="copy" size={20} color={theme.primary} />
             </TouchableOpacity>
           )}
         </View>
-
-        <View style={[styles.divider, { backgroundColor: theme.border }]} />
 
         {/* Info */}
         <View style={styles.tokenInfo}>
@@ -279,57 +271,26 @@ export default function TokensScreen() {
         </View>
 
         {/* Info de quem usou o token */}
-        {isUsado && (t.usadoPorNome || t.usadoPorIp || t.usadoEm) && (
-          <>
-            <View style={[styles.divider, { backgroundColor: theme.border }]} />
-            <View style={styles.usedBySection}>
-              <View style={[styles.usedByIcon, { backgroundColor: theme.successLight }]}>
-                <Feather name="user-check" size={16} color={theme.success} />
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text style={[styles.usedByTitle, { color: theme.text }]}>
-                  {t.usadoPorNome || 'Usuário desconhecido'}
-                </Text>
-                <View style={styles.usedByDetails}>
-                  {t.usadoEm && (
-                    <Text style={[styles.usedByDetail, { color: theme.textSecondary }]}>
-                      <Feather name="calendar" size={11} color={theme.textSecondary} />{' '}
-                      {formatarDataHora(t.usadoEm)}
-                    </Text>
-                  )}
-                  {t.usadoPorIp && (
-                    <Text style={[styles.usedByDetail, { color: theme.textSecondary }]}>
-                      <Feather name="wifi" size={11} color={theme.textSecondary} />{' '}
-                      {t.usadoPorIp}
-                    </Text>
-                  )}
-                </View>
-              </View>
-            </View>
-          </>
-        )}
+        {isUsado && (t.usadoPorNome || t.usadoPorIp || t.usadoEm) ? (
+          <InsetRow
+            leading={<IconTile icon="user-check" color="green" />}
+            title={t.usadoPorNome || 'Usuário desconhecido'}
+            subtitle={[t.usadoEm ? formatarDataHora(t.usadoEm) : null, t.usadoPorIp ? `IP ${t.usadoPorIp}` : null].filter(Boolean).join('\n')}
+          />
+        ) : null}
 
         {/* Ações */}
-        {variante === 'ativo' && (
-          <>
-            <View style={[styles.divider, { backgroundColor: theme.border }]} />
-            <View style={styles.tokenActions}>
-              <TouchableOpacity style={styles.actionBtn} onPress={() => compartilharToken(t)}>
-                <Feather name="share-2" size={16} color={theme.primary} />
-                <Text style={[styles.actionText, { color: theme.primary }]}>Compartilhar</Text>
-              </TouchableOpacity>
-              {cancelando === t.codigo ? (
-                <ActivityIndicator size="small" color={theme.error} />
-              ) : (
-                <TouchableOpacity style={styles.actionBtn} onPress={() => cancelarToken(t)}>
-                  <Feather name="trash-2" size={16} color={theme.error} />
-                  <Text style={[styles.actionText, { color: theme.error }]}>Cancelar</Text>
-                </TouchableOpacity>
-              )}
-            </View>
-          </>
-        )}
-      </View>
+        {variante === 'ativo' ? (
+          <InsetRow title="Compartilhar" tone="action" onPress={() => compartilharToken(t)} />
+        ) : null}
+        {variante === 'ativo' ? (
+          cancelando === t.codigo ? (
+            <InsetRow title="Cancelar" tone="danger" trailing={<ActivityIndicator size="small" color={theme.error} />} />
+          ) : (
+            <InsetRow title="Cancelar" tone="danger" onPress={() => cancelarToken(t)} />
+          )
+        ) : null}
+      </InsetGroup>
     );
   };
 
@@ -347,38 +308,29 @@ export default function TokensScreen() {
       </View>
 
       <ScrollView contentContainerStyle={[styles.scrollContent, { paddingBottom: bottomPad }]}>
-        <View style={styles.metricsRow}>
+        <View style={[styles.metricsRow, styles.padded]}>
           <MetricCard value={ativos.length} label="Ativos" tone="primary" style={styles.metric} />
           <MetricCard value={usados.length} label="Utilizados" tone="success" style={styles.metric} />
           <MetricCard value={expirados.length} label="Expirados" tone="danger" style={styles.metric} />
         </View>
-        <StateBanner
-          title="Convites são pessoais e de uso único"
-          description="Confirme perfil, município e validade antes de compartilhar o código."
-          variant="info"
-        />
+        <View style={styles.padded}>
+          <StateBanner
+            title="Convites são pessoais e de uso único"
+            description="Confirme perfil, município e validade antes de compartilhar o código."
+            variant="info"
+          />
+        </View>
         {/* Resumo por admin — apenas para master_admin */}
         {isMasterAdmin && Object.keys(tokensPorAdmin).length > 0 && (
-          <>
-            <Text style={[styles.sectionLabel, { color: theme.textSecondary, marginBottom: 10 }]}>
-              POR ADMINISTRADOR
-            </Text>
+          <InsetGroup header="Por administrador">
             {Object.entries(tokensPorAdmin).map(([uid, stats]) => {
               const totalGerado = stats.ativos + stats.usados + stats.expirados;
               const pct = stats.limite > 0 ? Math.min(totalGerado / stats.limite, 1) : 0;
               const corBarra = pct >= 1 ? theme.error : pct >= 0.8 ? theme.warning : theme.success;
               return (
-                <View
-                  key={uid}
-                  style={[styles.adminSummaryCard, {
-                    backgroundColor: theme.surfaceHighlight,
-                    borderColor: pct >= 1 ? theme.errorLight : theme.cardBorder,
-                  }]}
-                >
+                <View key={uid} style={styles.adminSummaryCard}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 10 }}>
-                    <View style={[styles.adminSummaryIcon, { backgroundColor: `${theme.primary}15` }]}>
-                      <Feather name="shield" size={16} color={theme.primary} />
-                    </View>
+                    <IconTile icon="shield" />
                     <View style={{ flex: 1 }}>
                       <Text style={[styles.adminSummaryNome, { color: theme.text }]} numberOfLines={1}>
                         {stats.nome}
@@ -389,7 +341,7 @@ export default function TokensScreen() {
                     </View>
                     {/* Quota numérica */}
                     <View style={{ alignItems: 'flex-end' }}>
-                      <Text style={[styles.adminQuotaNum, { color: pct >= 1 ? theme.error : theme.text }]}>
+                      <Text style={[styles.adminQuotaNum, TabularNums, { color: pct >= 1 ? theme.errorText : theme.text }]}>
                         {totalGerado}/{stats.limite}
                       </Text>
                       <Text style={[styles.adminQuotaLabel, { color: theme.textSecondary }]}>este mês</Text>
@@ -397,7 +349,7 @@ export default function TokensScreen() {
                   </View>
 
                   {/* Barra de progresso */}
-                  <View style={[styles.adminProgressBg, { backgroundColor: theme.iconBackground }]}>
+                  <View style={[styles.adminProgressBg, { backgroundColor: theme.sunken }]}>
                     <View style={[styles.adminProgressFill, {
                       width: `${pct * 100}%`,
                       backgroundColor: corBarra,
@@ -406,36 +358,15 @@ export default function TokensScreen() {
 
                   {/* Badges contagem */}
                   <View style={[styles.adminSummaryStats, { marginTop: 10 }]}>
-                    {stats.ativos > 0 && (
-                      <View style={[styles.adminStat, { backgroundColor: `${theme.primary}15` }]}>
-                        <Text style={[styles.adminStatNum, { color: theme.primary }]}>{stats.ativos}</Text>
-                        <Text style={[styles.adminStatLabel, { color: theme.primary }]}>ativos</Text>
-                      </View>
-                    )}
-                    {stats.usados > 0 && (
-                      <View style={[styles.adminStat, { backgroundColor: theme.successLight }]}>
-                        <Text style={[styles.adminStatNum, { color: theme.success }]}>{stats.usados}</Text>
-                        <Text style={[styles.adminStatLabel, { color: theme.success }]}>usados</Text>
-                      </View>
-                    )}
-                    {stats.expirados > 0 && (
-                      <View style={[styles.adminStat, { backgroundColor: theme.errorLight }]}>
-                        <Text style={[styles.adminStatNum, { color: theme.error }]}>{stats.expirados}</Text>
-                        <Text style={[styles.adminStatLabel, { color: theme.error }]}>expirados</Text>
-                      </View>
-                    )}
-                    {pct >= 1 && (
-                      <View style={[styles.adminStat, { backgroundColor: theme.errorLight, marginLeft: 'auto' }]}>
-                        <Feather name="alert-circle" size={11} color={theme.error} />
-                        <Text style={[styles.adminStatLabel, { color: theme.error }]}>limite atingido</Text>
-                      </View>
-                    )}
+                    {stats.ativos > 0 && <Badge label={`${stats.ativos} ativos`} variant="info" size="sm" />}
+                    {stats.usados > 0 && <Badge label={`${stats.usados} usados`} variant="success" size="sm" />}
+                    {stats.expirados > 0 && <Badge label={`${stats.expirados} expirados`} variant="error" size="sm" />}
+                    {pct >= 1 && <Badge label="limite atingido" variant="error" size="sm" style={{ marginLeft: 'auto' }} />}
                   </View>
                 </View>
               );
             })}
-            <View style={[styles.divider, { backgroundColor: theme.border, marginVertical: 16 }]} />
-          </>
+          </InsetGroup>
         )}
 
         {tokens.length === 0 ? (
@@ -450,66 +381,70 @@ export default function TokensScreen() {
           <>
             {/* Tokens ativos */}
             {ativos.length > 0 && (
-              <>
-                <Text style={[styles.sectionLabel, { color: theme.textSecondary }]}>
-                  ATIVOS — {ativos.length}
-                </Text>
+              <View style={styles.tokenSection}>
+                <View style={styles.sectionHeaderRow}>
+                  <Text accessibilityRole="header" style={[styles.sectionLabel, { color: theme.textSecondary }]}>
+                    ATIVOS — {ativos.length}
+                  </Text>
+                </View>
                 {ativos.map(t => renderToken(t, 'ativo'))}
-              </>
+              </View>
             )}
 
             {/* Tokens expirados */}
             {expirados.length > 0 && (
-              <>
+              <View style={styles.tokenSection}>
                 <View style={styles.sectionHeaderRow}>
-                  <Text style={[styles.sectionLabel, { color: theme.error }]}>
+                  <Text accessibilityRole="header" style={[styles.sectionLabel, { color: theme.errorText }]}>
                     EXPIRADOS — {expirados.length}
                   </Text>
                   <TouchableOpacity
                     style={styles.limparBtn}
                     onPress={() => limparSecao(expirados, 'Expirados')}
                     disabled={limpando}
+                    accessibilityRole="button"
                   >
                     {limpando
                       ? <ActivityIndicator size="small" color={theme.error} />
                       : (
                         <>
-                          <Feather name="trash-2" size={13} color={theme.error} />
-                          <Text style={[styles.limparBtnText, { color: theme.error }]}>Limpar todos</Text>
+                          <Feather name="trash-2" size={15} color={theme.errorText} />
+                          <Text style={[styles.limparBtnText, { color: theme.errorText }]}>Limpar todos</Text>
                         </>
                       )
                     }
                   </TouchableOpacity>
                 </View>
                 {expirados.map(t => renderToken(t, 'expirado'))}
-              </>
+              </View>
             )}
 
             {/* Tokens utilizados */}
             {usados.length > 0 && (
-              <>
+              <View style={styles.tokenSection}>
                 <View style={styles.sectionHeaderRow}>
-                  <Text style={[styles.sectionLabel, { color: theme.success }]}>
+                  <Text accessibilityRole="header" style={[styles.sectionLabel, { color: theme.successText }]}>
                     UTILIZADOS — {usados.length}
                   </Text>
                   <TouchableOpacity
                     style={styles.limparBtn}
                     onPress={() => limparSecao(usados, 'Utilizados')}
                     disabled={limpando}
+                    accessibilityRole="button"
                   >
                     {limpando
                       ? <ActivityIndicator size="small" color={theme.success} />
                       : (
                         <>
-                          <Feather name="trash-2" size={13} color={theme.success} />
-                          <Text style={[styles.limparBtnText, { color: theme.success }]}>Limpar todos</Text>
+                          <Feather name="trash-2" size={15} color={theme.successText} />
+                          <Text style={[styles.limparBtnText, { color: theme.successText }]}>Limpar todos</Text>
                         </>
                       )
                     }
                   </TouchableOpacity>
                 </View>
                 {usados.map(t => renderToken(t, 'usado'))}
-              </>
+              </View>
             )}
           </>
         )}
@@ -532,56 +467,30 @@ export default function TokensScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  scrollContent: { padding: 20, paddingBottom: 60, gap: 18 },
+  scrollContent: { paddingTop: 16, paddingBottom: 60, gap: 18 },
+  padded: { paddingHorizontal: 16 },
   metricsRow: { flexDirection: 'row', gap: 8 },
   metric: { flex: 1, minWidth: 0 },
-  adminSummaryCard: {
-    borderRadius: 16, borderWidth: 1, padding: 14, marginBottom: 10,
-  },
-  adminSummaryIcon: { width: 36, height: 36, borderRadius: 10, justifyContent: 'center', alignItems: 'center' },
-  adminSummaryNome: { fontSize: 14, fontWeight: '700' },
-  adminSummaryMun: { fontSize: 11, marginTop: 1 },
+  adminSummaryCard: { paddingHorizontal: 16, paddingVertical: 12 },
+  adminSummaryNome: { ...TextStyles.headline },
+  adminSummaryMun: { ...TextStyles.footnote, marginTop: 1 },
   adminSummaryStats: { flexDirection: 'row', gap: 6, flexWrap: 'wrap' },
-  adminStat: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8 },
-  adminStatNum: { fontSize: 13, fontWeight: '800' },
-  adminStatLabel: { fontSize: 10, fontWeight: '600' },
-  adminQuotaNum: { fontSize: 15, fontWeight: '900', letterSpacing: -0.3 },
-  adminQuotaLabel: { fontSize: 10, fontWeight: '500', marginTop: 1 },
+  adminQuotaNum: { ...TextStyles.headline },
+  adminQuotaLabel: { ...TextStyles.footnote },
   adminProgressBg: { height: 5, borderRadius: 3, overflow: 'hidden' },
   adminProgressFill: { height: 5, borderRadius: 3 },
-  sectionLabel: {
-    fontSize: 11, fontWeight: '700', letterSpacing: 1,
-    textTransform: 'uppercase', marginBottom: 12, marginTop: 4,
-  },
+  tokenSection: { gap: 10 },
   sectionHeaderRow: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-    marginBottom: 12, marginTop: 20,
+    minHeight: 44, paddingHorizontal: 32,
   },
-  limparBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, padding: 6 },
-  limparBtnText: { fontSize: 13, fontWeight: '700' },
-  tokenCard: { borderRadius: 16, borderWidth: 1, padding: 18, marginBottom: 14 },
-  tokenHeader: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  keyIcon: {
-    width: 40, height: 40, borderRadius: 12, justifyContent: 'center', alignItems: 'center',
-  },
-  tokenCode: { flex: 1, fontSize: 20, fontWeight: '900', letterSpacing: 2, fontVariant: ['tabular-nums'] },
-  divider: { height: 1, marginVertical: 14 },
-  tokenInfo: { flexDirection: 'row', gap: 16, flexWrap: 'wrap' },
+  sectionLabel: { ...TextStyles.footnote },
+  limparBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44, paddingHorizontal: 4 },
+  limparBtnText: { ...TextStyles.subhead, fontWeight: '600' },
+  tokenHeader: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 8, minHeight: 60 },
+  tokenCode: { flex: 1, fontSize: 20, fontWeight: '700', letterSpacing: 2 },
+  copyBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', marginRight: -10 },
+  tokenInfo: { flexDirection: 'row', alignItems: 'center', gap: 12, flexWrap: 'wrap', paddingHorizontal: 16, paddingVertical: 12 },
   infoItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  infoText: { fontSize: 13, fontWeight: '500' },
-  tokenActions: { flexDirection: 'row', justifyContent: 'space-between' },
-  actionBtn: { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 8 },
-  actionText: { fontSize: 14, fontWeight: '700' },
-
-  // ── Seção "Cadastrado por" ──
-  usedBySection: {
-    flexDirection: 'row', alignItems: 'flex-start', gap: 12,
-  },
-  usedByIcon: {
-    width: 32, height: 32, borderRadius: 10,
-    justifyContent: 'center', alignItems: 'center', marginTop: 2,
-  },
-  usedByTitle: { fontSize: 14, fontWeight: '700', marginBottom: 4 },
-  usedByDetails: { flexDirection: 'column', gap: 2 },
-  usedByDetail: { fontSize: 12, fontWeight: '500' },
+  infoText: { ...TextStyles.subhead },
 });

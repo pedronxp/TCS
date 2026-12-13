@@ -7,7 +7,10 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../../context/ThemeContext';
 import { supabase } from '../../../utils/supabase';
 import { useBottomTabPadding } from '../../../utils/useBottomTabPadding';
-import { AppHeader, Badge, ErrorState, FormField, LoadingState, OptionSheet, StateBanner } from '../../../components/ui';
+import { AppHeader, ErrorState, FormField, LoadingState, OptionSheet, StateBanner } from '../../../components/ui';
+import { Button } from '../../../components/ui/Button';
+import { InsetGroup, InsetRow } from '../../../components/ui/InsetGroup';
+import { RiskBadge, RISK_LABELS, type RiskCode } from '../../../components/ui/RiskBadge';
 
 const CHECKLIST_PADRAO = [
   'Fotos legíveis e suficientes',
@@ -30,6 +33,9 @@ const NOTAS_LABELS = [
   '9 — Muito boa',
   '10 — Excelente',
 ];
+
+// Inclui os valores legados do banco (baixo = r1, medio = r2, alto = r3).
+const RISCO_CODE: Record<string, RiskCode> = { r1: 'R1', r2: 'R2', r3: 'R3', r4: 'R4', baixo: 'R1', medio: 'R2', alto: 'R3' };
 
 interface VistoriaDetalhe {
   id: string;
@@ -146,7 +152,9 @@ export default function QeRevisarScreen() {
 
   const marcados = checklist.filter(Boolean).length;
   const tudoOk = checklist.every(Boolean);
-  const nivel = (vistoria.nivelRisco ?? 'r1').toUpperCase() as 'R1' | 'R2' | 'R3' | 'R4';
+  const codigoRisco = RISCO_CODE[(vistoria.nivelRisco ?? '').toLowerCase()];
+  // Sem nível gravado o selo continua mostrando R1, como antes, mas sem afirmar o rótulo.
+  const rotuloRisco = codigoRisco ? RISK_LABELS[codigoRisco] : 'Risco n/d';
 
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>
@@ -159,54 +167,37 @@ export default function QeRevisarScreen() {
       </View>
 
       <ScrollView contentContainerStyle={[styles.content, { paddingBottom: bottomPad }]}>
-        {revisao.status !== 'pendente' && <StateBanner variant="info" title="Revisão encerrada" description={revisao.status === 'aprovada' ? 'Esta vistoria já foi aprovada. Volte à fila para revisar outra vistoria.' : 'Esta vistoria já foi devolvida para correção.'} />}
-        {/* Resumo */}
-        <Text style={[styles.sectionLabel, { color: theme.textSecondary }]}>Resumo</Text>
-        <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border }]}>
-          <View style={styles.resumoRow}>
-            <View style={styles.resumoLeft}>
-              <Text style={[styles.resumoNome, { color: theme.text }]}>{vistoria.agenteNome ?? 'Agente'}</Text>
-              <Text style={[styles.resumoEndereco, { color: theme.textSecondary }]} numberOfLines={2}>
-                {vistoria.endereco ?? 'Endereço não informado'}
-              </Text>
-            </View>
-            <View style={styles.resumoRight}>
-              <Badge label={nivel} variant={nivel} showDot size="sm" />
-              <Text style={[styles.resumoPts, { color: theme.textSecondary }]}>
-                {vistoria.pontuacaoTotal != null ? `${vistoria.pontuacaoTotal} pts` : '—'}
-              </Text>
-            </View>
-          </View>
-        </View>
+        {revisao.status !== 'pendente' && <View style={styles.bloco}><StateBanner variant="info" title="Revisão encerrada" description={revisao.status === 'aprovada' ? 'Esta vistoria já foi aprovada. Volte à fila para revisar outra vistoria.' : 'Esta vistoria já foi devolvida para correção.'} /></View>}
+        <InsetGroup header="Resumo">
+          <InsetRow
+            leading={<RiskBadge code={codigoRisco ?? 'R1'} />}
+            title={vistoria.agenteNome ?? 'Agente'}
+            subtitle={`${rotuloRisco}\n${vistoria.endereco ?? 'Endereço não informado'}`}
+            value={vistoria.pontuacaoTotal != null ? `${vistoria.pontuacaoTotal} pts` : '—'}
+          />
+        </InsetGroup>
 
-        {/* Evidências */}
-        <Text style={[styles.sectionLabel, { color: theme.textSecondary }]}>
-          Evidências{vistoria.fotosUrls?.length ? ` (${vistoria.fotosUrls.length})` : ''}
-        </Text>
-        {vistoria.fotosUrls && vistoria.fotosUrls.length > 0 ? (
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.fotosStrip}>
-            {vistoria.fotosUrls.map((url, i) => (
-              <Image key={i} source={{ uri: url }} style={styles.foto} accessibilityLabel={`Foto ${i + 1} da vistoria`} />
-            ))}
-          </ScrollView>
-        ) : (
-          <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border }]}>
-            <Text style={{ color: theme.textSecondary, fontSize: 13 }}>{vistoria.fotosIndisponiveis ? 'Há fotos registradas. Não foi possível carregá-las.' : 'Nenhuma foto registrada nesta vistoria.'}</Text>
-            {vistoria.fotosIndisponiveis ? <Text accessibilityRole="button" onPress={() => void carregar()}>Tentar novamente</Text> : null}
-          </View>
-        )}
+        <InsetGroup header={`Evidências${vistoria.fotosUrls?.length ? ` (${vistoria.fotosUrls.length})` : ''}`}>
+          {vistoria.fotosUrls && vistoria.fotosUrls.length > 0 ? (
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.fotosStrip}>
+              {vistoria.fotosUrls.map((url, i) => (
+                <Image key={i} source={{ uri: url }} style={styles.foto} accessibilityLabel={`Foto ${i + 1} da vistoria`} />
+              ))}
+            </ScrollView>
+          ) : (
+            <Text style={[styles.semFotos, { color: theme.textSecondary }]}>{vistoria.fotosIndisponiveis ? 'Há fotos registradas. Não foi possível carregá-las.' : 'Nenhuma foto registrada nesta vistoria.'}</Text>
+          )}
+          {!vistoria.fotosUrls?.length && vistoria.fotosIndisponiveis
+            ? <InsetRow title="Tentar novamente" tone="action" onPress={() => void carregar()} />
+            : null}
+        </InsetGroup>
 
-        {/* Checklist */}
-        <Text style={[styles.sectionLabel, { color: theme.textSecondary }]}>Checklist</Text>
-        <View style={[styles.checklistCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
-          <View style={[styles.checklistHead, { borderBottomColor: theme.border }]}>
-            <Text style={[styles.checklistHeadTitle, { color: theme.text }]}>Critérios de conferência</Text>
-            <Text style={[styles.checklistHeadCount, { color: theme.textSecondary }]}>{marcados}/{CHECKLIST_PADRAO.length}</Text>
-          </View>
+        <InsetGroup header="Checklist" separatorInset={48}>
+          <InsetRow title="Critérios de conferência" value={`${marcados}/${CHECKLIST_PADRAO.length}`} />
           {CHECKLIST_PADRAO.map((item, i) => (
             <TouchableOpacity
               key={i}
-              style={[styles.checkItem, i < CHECKLIST_PADRAO.length - 1 && { borderBottomWidth: 1, borderBottomColor: theme.border }]}
+              style={styles.checkItem}
               onPress={() => setChecklist(prev => prev.map((v, j) => (j === i ? !v : v)))}
               accessibilityRole="checkbox"
               accessibilityState={{ checked: checklist[i] }}
@@ -218,22 +209,18 @@ export default function QeRevisarScreen() {
               <Text style={[styles.checkTexto, { color: checklist[i] ? theme.text : theme.textSecondary }]}>{item}</Text>
             </TouchableOpacity>
           ))}
-        </View>
+        </InsetGroup>
 
-        {/* Avaliação */}
-        <Text style={[styles.sectionLabel, { color: theme.textSecondary }]}>Avaliação</Text>
-        <View style={styles.avaliacaoGroup}>
-          <Text style={[styles.fieldLabel, { color: theme.text }]}>Nota de qualidade</Text>
-          <TouchableOpacity
-            style={[styles.notaDropdown, { backgroundColor: theme.surface, borderColor: theme.border }]}
+        <InsetGroup header="Avaliação">
+          <InsetRow
+            title="Nota de qualidade"
+            subtitle={NOTAS_LABELS[nota]}
+            chevron
             onPress={() => setNotaSheetVisible(true)}
-            accessibilityRole="button"
-            accessibilityLabel={`Nota atual ${nota} de 10`}
-          >
-            <Text style={[styles.notaDropdownText, { color: theme.text }]}>{NOTAS_LABELS[nota]}</Text>
-            <Feather name="chevron-down" size={18} color={theme.textSecondary} />
-          </TouchableOpacity>
+          />
+        </InsetGroup>
 
+        <View style={styles.bloco}>
           <FormField
             label="Parecer técnico (obrigatório ao devolver)"
             value={parecer}
@@ -242,40 +229,41 @@ export default function QeRevisarScreen() {
             multiline
             inputStyle={{ minHeight: 90, textAlignVertical: 'top' }}
           />
-        </View>
 
-        {tudoOk ? null : (
-          <StateBanner
-            variant="warning"
-            title="Checklist incompleto"
-            description="Itens não marcados sugerem devolução com parecer em vez de aprovação."
-          />
-        )}
+          {tudoOk ? null : (
+            <StateBanner
+              variant="warning"
+              title="Checklist incompleto"
+              description="Itens não marcados sugerem devolução com parecer em vez de aprovação."
+            />
+          )}
 
-        {/* Ações */}
-        <View style={styles.acoesRow}>
-          <TouchableOpacity
-            style={[styles.acaoBtn, styles.acaoDevolver, { borderColor: theme.error }]}
-            onPress={() => void finalizar(false)}
-            disabled={salvando !== null || revisao.status !== 'pendente'}
-            accessibilityRole="button"
-          >
-            {salvando === 'devolver'
-              ? <ActivityIndicator size="small" color={theme.error} />
-              : <Feather name="rotate-ccw" size={16} color={theme.error} />}
-            <Text style={[styles.acaoDevolverText, { color: theme.error }]}>Devolver</Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={[styles.acaoBtn, { backgroundColor: theme.primary }]}
-            onPress={() => void finalizar(true)}
-            disabled={salvando !== null || revisao.status !== 'pendente'}
-            accessibilityRole="button"
-          >
-            {salvando === 'aprovar'
-              ? <ActivityIndicator size="small" color={theme.onPrimary} />
-              : <Feather name="check" size={16} color={theme.onPrimary} />}
-            <Text style={[styles.acaoAprovarText, { color: theme.onPrimary }]}>Aprovar</Text>
-          </TouchableOpacity>
+          {/* Ações */}
+          <View style={styles.acoesRow}>
+            <Button
+              label="Devolver"
+              variant="ghost"
+              size="lg"
+              onPress={() => void finalizar(false)}
+              disabled={salvando !== null || revisao.status !== 'pendente'}
+              iconLeft={salvando === 'devolver'
+                ? <ActivityIndicator size="small" color={theme.error} />
+                : <Feather name="rotate-ccw" size={16} color={theme.error} />}
+              style={{ ...styles.acaoBtn, borderColor: theme.error }}
+              labelStyle={{ color: theme.errorText }}
+            />
+            <Button
+              label="Aprovar"
+              size="lg"
+              haptic={false}
+              onPress={() => void finalizar(true)}
+              disabled={salvando !== null || revisao.status !== 'pendente'}
+              iconLeft={salvando === 'aprovar'
+                ? <ActivityIndicator size="small" color={theme.onPrimary} />
+                : <Feather name="check" size={16} color={theme.onPrimary} />}
+              style={styles.acaoBtn}
+            />
+          </View>
         </View>
       </ScrollView>
 
@@ -301,43 +289,14 @@ export default function QeRevisarScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  content: { padding: 16, paddingTop: 12, gap: 4 },
-  sectionLabel: {
-    fontSize: 11, fontWeight: '800', letterSpacing: 1, textTransform: 'uppercase',
-    marginTop: 14, marginBottom: 8, marginLeft: 2,
-  },
-  card: { borderWidth: 1, borderRadius: 16, padding: 16 },
-  resumoRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  resumoLeft: { flex: 1, minWidth: 0 },
-  resumoNome: { fontSize: 15, fontWeight: '800' },
-  resumoEndereco: { fontSize: 12.5, lineHeight: 18, marginTop: 3 },
-  resumoRight: { alignItems: 'flex-end', gap: 5 },
-  resumoPts: { fontSize: 11.5, fontWeight: '700' },
-  fotosStrip: { gap: 10, paddingRight: 4 },
+  content: { paddingTop: 16, gap: 20 },
+  bloco: { marginHorizontal: 16, gap: 12 },
+  fotosStrip: { gap: 10, padding: 12 },
   foto: { width: 110, height: 84, borderRadius: 12 },
-  checklistCard: { borderWidth: 1, borderRadius: 16, overflow: 'hidden' },
-  checklistHead: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-    paddingHorizontal: 15, paddingVertical: 12, borderBottomWidth: 1,
-  },
-  checklistHeadTitle: { fontSize: 13, fontWeight: '800' },
-  checklistHeadCount: { fontSize: 12, fontWeight: '800' },
-  checkItem: { flexDirection: 'row', alignItems: 'center', gap: 11, paddingHorizontal: 15, paddingVertical: 12 },
+  semFotos: { fontSize: 13, padding: 16 },
+  checkItem: { flexDirection: 'row', alignItems: 'center', gap: 11, paddingHorizontal: 16, paddingVertical: 12, minHeight: 44 },
   checkbox: { width: 21, height: 21, borderRadius: 6, borderWidth: 1.6, alignItems: 'center', justifyContent: 'center' },
-  checkTexto: { flex: 1, fontSize: 13, lineHeight: 18 },
-  avaliacaoGroup: { gap: 4 },
-  fieldLabel: { fontSize: 12.5, fontWeight: '700', marginBottom: 6, marginTop: 4 },
-  notaDropdown: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-    borderWidth: 1, borderRadius: 13, paddingHorizontal: 14, minHeight: 50, marginBottom: 10,
-  },
-  notaDropdownText: { fontSize: 14, fontWeight: '700' },
-  acoesRow: { flexDirection: 'row', gap: 10, marginTop: 16 },
-  acaoBtn: {
-    flex: 1, minHeight: 50, borderRadius: 14,
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
-  },
-  acaoDevolver: { borderWidth: 1.5, backgroundColor: 'transparent' },
-  acaoDevolverText: { fontSize: 14, fontWeight: '800' },
-  acaoAprovarText: { fontSize: 14, fontWeight: '800' },
+  checkTexto: { flex: 1, fontSize: 15, lineHeight: 20 },
+  acoesRow: { flexDirection: 'row', gap: 10, marginTop: 4 },
+  acaoBtn: { flex: 1 },
 });
