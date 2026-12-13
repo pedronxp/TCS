@@ -148,6 +148,16 @@ Escala de fonte do sistema é respeitada. Teto: `FontScale.control` (1,3) em chi
 - Exceções exigidas por Expo e pelas lojas ficam em PNG: ícone do app, ícones adaptativos do Android, splash, ícone de notificação e favicon.
 - Fotos de vistoria (`utils/imageCompression.ts`, hoje JPEG) só passam para WebP depois de confirmar que o PDF do laudo aceita WebP.
 
+## 6d. Sem 2FA, cobrança desativada e sem preços (Pedro, 13/12/2026)
+
+- **Não existe segundo fator.** Ações sensíveis pedem a **senha** da própria conta: owner e programador nas ações deles; qualquer pessoa ao criar ou revogar token ou convite. Nenhuma tela mostra "MFA", "autenticador", "código de 6 dígitos" ou "duas etapas".
+- **Cobrança desativada** (`docs/roteiro/COBRANCA-DESATIVADA.md`). Telas de assinatura, faturas e retorno de checkout mostram só o estado "Cobrança desativada", com o mesmo texto de `BillingDisabled.tsx`. Elas não mostram valor nem botão de pagamento. Faturas sai do menu do console, e Assinatura sai do menu do portal.
+- **Nenhum preço em lugar nenhum.** Não aparece R$, mensalidade, plano anual, período de teste, carência, MRR, ticket médio nem "valor-base". Isso vale também para o site público e para dados de exemplo.
+  - Os planos são apresentados pelo que **incluem**: agentes, vistorias por mês, armazenamento e suporte.
+  - A chamada é "Solicitar acesso" (profissional) ou "Falar com a equipe" (prefeitura). O acesso é liberado pela equipe TCS.
+  - Indicadores comerciais usam contagens, como clientes ativos, contas sem organização e saídas, e não dinheiro.
+- Religar a cobrança é decisão do proprietário. Quando acontecer, esta seção será revista.
+
 ## 6b. Navegação aprovada (13/12/2026) e versão web
 
 **App (aprovado por Pedro em 13/12, proposta P1/P3; Mapa incluído na barra a pedido dele):** até 5 abas; a última é sempre **Mais** (antes "Módulos"), uma lista agrupada estilo Ajustes.
