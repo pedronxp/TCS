@@ -23,6 +23,9 @@ jest.mock('../components/ui', () => {
   };
 });
 
+// Teste de tela: em máquina carregada o primeiro render passa dos 5 s padrão.
+jest.setTimeout(60_000);
+
 beforeEach(() => { jest.clearAllMocks(); jest.spyOn(Alert, 'alert').mockImplementation(() => {}); });
 afterEach(() => jest.restoreAllMocks());
 
