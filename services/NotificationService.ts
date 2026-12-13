@@ -96,39 +96,39 @@ export function watchInspectionReviewNotifications(userId: string): () => void {
 
 export async function notificarVistoriaSalva(endereco: string, nivel: string): Promise<void> {
   const highRisk = ['r3', 'r4', 'alto'].includes(nivel);
-  await localNotification(highRisk ? '⚠️ Vistoria de Alto Risco Salva' : '✅ Vistoria Salva', `${endereco || 'Local não informado'} — Risco: ${nivel.toUpperCase()}`, { tipo: 'vistoria_salva', nivel }, highRisk ? 'alertas' : 'default', highRisk ? Notifications.AndroidNotificationPriority.MAX : Notifications.AndroidNotificationPriority.DEFAULT, highRisk ? '#EF4444' : '#10B981');
+  await localNotification(highRisk ? 'Vistoria de Alto Risco Salva' : 'Vistoria Salva', `${endereco || 'Local não informado'} — Risco: ${nivel.toUpperCase()}`, { tipo: 'vistoria_salva', nivel }, highRisk ? 'alertas' : 'default', highRisk ? Notifications.AndroidNotificationPriority.MAX : Notifications.AndroidNotificationPriority.DEFAULT, highRisk ? '#EF4444' : '#10B981');
 }
 
 export async function notificarDocumentoGerado(tipo: 'laudo' | 'relatorio' | 'termo', endereco: string): Promise<void> {
   const labels = { laudo: 'Laudo Técnico', relatorio: 'Relatório de Vistoria', termo: 'Termo de Interdição' };
-  await localNotification(`📄 ${labels[tipo]} Gerado`, `Documento salvo — ${endereco || 'Local não informado'}`, { tipo: 'documento_gerado', tipoDoc: tipo });
+  await localNotification(`${labels[tipo]} Gerado`, `Documento salvo — ${endereco || 'Local não informado'}`, { tipo: 'documento_gerado', tipoDoc: tipo });
 }
 
 export async function notificarSincronizacao(count: number): Promise<void> {
-  if (count > 0) await localNotification('☁️ Sincronização Concluída', `${count} vistoria${count === 1 ? '' : 's'} sincronizada${count === 1 ? '' : 's'} com sucesso.`, { tipo: 'sync' });
+  if (count > 0) await localNotification('Sincronização Concluída', `${count} vistoria${count === 1 ? '' : 's'} sincronizada${count === 1 ? '' : 's'} com sucesso.`, { tipo: 'sync' });
 }
 
 export async function notificarSyncFalha(falhas: number, proxRetrySegundos: number): Promise<void> {
   if (falhas === 0) return;
   const retry = proxRetrySegundos >= 60 ? `${Math.round(proxRetrySegundos / 60)} min` : `${proxRetrySegundos}s`;
-  await localNotification('⚠️ Sincronização Falhou', `${falhas} vistoria${falhas === 1 ? '' : 's'} não sincronizada${falhas === 1 ? '' : 's'}. Nova tentativa em ${retry}.`, { tipo: 'sync_falha', falhas }, 'alertas', Notifications.AndroidNotificationPriority.HIGH, '#F59E0B');
+  await localNotification('Sincronização Falhou', `${falhas} vistoria${falhas === 1 ? '' : 's'} não sincronizada${falhas === 1 ? '' : 's'}. Nova tentativa em ${retry}.`, { tipo: 'sync_falha', falhas }, 'alertas', Notifications.AndroidNotificationPriority.HIGH, '#F59E0B');
 }
 
 export async function notificarSyncRetrying(tentativa: number): Promise<void> {
-  await localNotification('🔄 Tentando Sincronizar', `Tentativa ${tentativa} de re-sincronização em andamento...`, { tipo: 'sync_retry', tentativa });
+  await localNotification('Tentando Sincronizar', `Tentativa ${tentativa} de re-sincronização em andamento...`, { tipo: 'sync_retry', tentativa });
 }
 
 export async function notificarSyncDesistiu(falhas: number): Promise<void> {
-  await localNotification('❌ Sincronização Falhou', `${falhas} vistoria${falhas === 1 ? '' : 's'} não puderam ser enviadas. Tente novamente quando houver conexão estável.`, { tipo: 'sync_desistiu', falhas }, 'alertas', Notifications.AndroidNotificationPriority.MAX, '#EF4444');
+  await localNotification('Sincronização Falhou', `${falhas} vistoria${falhas === 1 ? '' : 's'} não puderam ser enviadas. Tente novamente quando houver conexão estável.`, { tipo: 'sync_desistiu', falhas }, 'alertas', Notifications.AndroidNotificationPriority.MAX, '#EF4444');
 }
 
 export async function notificarNovaAtribuicao(endereco: string, prioridade: string): Promise<void> {
   const urgent = ['alta', 'urgente'].includes(prioridade);
-  await localNotification(urgent ? '🚨 Nova Missão URGENTE' : '📋 Nova Atribuição', `Vistoria solicitada em: ${endereco}`, { tipo: 'atribuicao', prioridade }, urgent ? 'alertas' : 'default', urgent ? Notifications.AndroidNotificationPriority.MAX : Notifications.AndroidNotificationPriority.HIGH, urgent ? '#EF4444' : '#3B82F6');
+  await localNotification(urgent ? 'Nova Missão URGENTE' : 'Nova Atribuição', `Vistoria solicitada em: ${endereco}`, { tipo: 'atribuicao', prioridade }, urgent ? 'alertas' : 'default', urgent ? Notifications.AndroidNotificationPriority.MAX : Notifications.AndroidNotificationPriority.HIGH, urgent ? '#EF4444' : '#3B82F6');
 }
 
 export async function notificarLembrete(mensagem: string, segundos: number): Promise<void> {
-  await Notifications.scheduleNotificationAsync({ content: { title: '🔔 Lembrete — TCS - Relatório de Risco', body: mensagem, data: { tipo: 'lembrete' }, sound: 'default', ...(Platform.OS === 'android' && { channelId: 'default' }) }, trigger: { type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL, seconds: segundos, repeats: false } });
+  await Notifications.scheduleNotificationAsync({ content: { title: 'Lembrete — TCS - Relatório de Risco', body: mensagem, data: { tipo: 'lembrete' }, sound: 'default', ...(Platform.OS === 'android' && { channelId: 'default' }) }, trigger: { type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL, seconds: segundos, repeats: false } });
 }
 
 // Eventos que exigem tokens ou dados de outros usuários são processados exclusivamente no servidor.
