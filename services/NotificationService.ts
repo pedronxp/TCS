@@ -4,6 +4,7 @@ import Constants from 'expo-constants';
 import { Platform } from 'react-native';
 import { supabase } from '../utils/supabase';
 import { logger } from '../utils/logger';
+import { riscoLabel } from '../utils/riscoUtils';
 
 Notifications.setNotificationHandler({
   handleNotification: async () => ({ shouldShowAlert: true, shouldPlaySound: true, shouldSetBadge: true, shouldShowBanner: true, shouldShowList: true }),
@@ -96,7 +97,7 @@ export function watchInspectionReviewNotifications(userId: string): () => void {
 
 export async function notificarVistoriaSalva(endereco: string, nivel: string): Promise<void> {
   const highRisk = ['r3', 'r4', 'alto'].includes(nivel);
-  await localNotification(highRisk ? 'Vistoria de Alto Risco Salva' : 'Vistoria Salva', `${endereco || 'Local não informado'} — Risco: ${nivel.toUpperCase()}`, { tipo: 'vistoria_salva', nivel }, highRisk ? 'alertas' : 'default', highRisk ? Notifications.AndroidNotificationPriority.MAX : Notifications.AndroidNotificationPriority.DEFAULT, highRisk ? '#EF4444' : '#10B981');
+  await localNotification(highRisk ? `Vistoria salva: ${riscoLabel(nivel)}` : 'Vistoria Salva', `${endereco || 'Local não informado'} — ${riscoLabel(nivel)}`, { tipo: 'vistoria_salva', nivel }, highRisk ? 'alertas' : 'default', highRisk ? Notifications.AndroidNotificationPriority.MAX : Notifications.AndroidNotificationPriority.DEFAULT, highRisk ? '#EF4444' : '#10B981');
 }
 
 export async function notificarDocumentoGerado(tipo: 'laudo' | 'relatorio' | 'termo', endereco: string): Promise<void> {
