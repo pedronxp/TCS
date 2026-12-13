@@ -26,6 +26,19 @@ A `20261212110000` faz `has_aal2()` ignorar o segundo fator e exigir a senha con
 `confirm_sensitive_action`: depois de aplicar, as ações sensíveis param para eles (inclusive gerar/revogar token no console web).
 Aplique `110000` e **publique o site e a atualização do app na mesma janela**.
 
+### Crons de cobrança
+
+Em 13/12 os dois crons de cobrança foram pausados em produção (informado pela sessão orquestradora; não conferido daqui). Depois da
+`100000` eles podem voltar: com o interruptor desligado, os motores não fazem nada.
+
+```sql
+SELECT jobname, active FROM cron.job WHERE jobname ~* 'billing|trial|reconcile';
+```
+
+### Quem roda os itens [conferir]
+
+Quem for aplicar roda cada consulta **[conferir]** antes da migration correspondente e para se o resultado for diferente do esperado.
+
 ### Numeração
 
 `apply_migration` (MCP) grava uma versão nova, com o horário da aplicação. Depois de aplicar, renomeie o arquivo do repositório para a
