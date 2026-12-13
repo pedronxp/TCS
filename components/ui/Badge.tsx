@@ -1,7 +1,7 @@
 import React from 'react';
 import { StyleSheet, Text, View, ViewStyle } from 'react-native';
 import { useTheme } from '../../context/ThemeContext';
-import { FontSize, FontWeight } from '../../constants/Typography';
+import { FontScale, FontSize, FontWeight } from '../../constants/Typography';
 import { Spacing, SpacingAlias } from '../../constants/Spacing';
 
 export type RiscoLevel = 'R1' | 'R2' | 'R3' | 'R4';
@@ -23,13 +23,15 @@ export interface BadgeProps {
   size?: 'sm' | 'md';
   style?: ViewStyle;
   showDot?: boolean;
+  /** `subtle` (padrão): fundo suave + tinta AA. `solid`: preenchimento único de risco/estado + texto onFill. */
+  tone?: 'subtle' | 'solid';
 }
 
 export const RISCO_LABELS: Record<RiscoLevel, string> = {
-  R1: 'Sem Risco',
-  R2: 'Risco Baixo',
-  R3: 'Risco Médio',
-  R4: 'Risco Alto',
+  R1: 'Sem risco',
+  R2: 'Risco baixo',
+  R3: 'Risco médio',
+  R4: 'Risco alto',
 };
 
 export const Badge = React.memo(function Badge({
@@ -38,9 +40,10 @@ export const Badge = React.memo(function Badge({
   size = 'md',
   style,
   showDot = false,
+  tone = 'subtle',
 }: BadgeProps) {
   const { theme } = useTheme();
-  const colors = getBadgeColors(variant, theme);
+  const colors = tone === 'solid' ? getSolidColors(variant, theme) : getBadgeColors(variant, theme);
 
   return (
     <View
@@ -48,6 +51,7 @@ export const Badge = React.memo(function Badge({
         styles.base,
         size === 'sm' ? styles.sm : styles.md,
         { backgroundColor: colors.bg },
+        colors.border ? { borderWidth: 1, borderColor: colors.border } : null,
         style,
       ]}
       accessibilityLabel={`${label}, ${variant}`}
@@ -59,6 +63,7 @@ export const Badge = React.memo(function Badge({
           size === 'sm' ? styles.labelSm : styles.labelMd,
           { color: colors.text },
         ]}
+        maxFontSizeMultiplier={FontScale.control}
       >
         {label}
       </Text>
@@ -66,10 +71,28 @@ export const Badge = React.memo(function Badge({
   );
 });
 
+type BadgeColors = { bg: string; text: string; border?: string };
+
+function getSolidColors(
+  variant: BadgeVariant,
+  theme: ReturnType<typeof useTheme>['theme'],
+): BadgeColors {
+  switch (variant) {
+    case 'R1': return { bg: theme.riscoR1, text: theme.riscoR1On };
+    // R2 (amarelo) precisa de contorno para passar 3:1 sobre fundo claro.
+    case 'R2': return { bg: theme.riscoR2, text: theme.riscoR2On, border: theme.isDark ? undefined : theme.riscoR2Outline };
+    case 'R3': return { bg: theme.riscoR3, text: theme.riscoR3On };
+    case 'R4': return { bg: theme.riscoR4, text: theme.riscoR4On };
+    case 'error': return { bg: theme.error, text: theme.onError };
+    case 'info': return { bg: theme.primary, text: theme.onPrimary };
+    default: return getBadgeColors(variant, theme);
+  }
+}
+
 function getBadgeColors(
   variant: BadgeVariant,
   theme: ReturnType<typeof useTheme>['theme'],
-): { bg: string; text: string } {
+): BadgeColors {
   switch (variant) {
     case 'R1': return { bg: theme.riscoR1Light, text: theme.riscoR1Text };
     case 'R2': return { bg: theme.riscoR2Light, text: theme.riscoR2Text };
@@ -94,7 +117,7 @@ function getBadgeColors(
 
 const styles = StyleSheet.create({
   base: {
-    borderRadius: SpacingAlias.radiusFull,
+    borderRadius: SpacingAlias.radiusSm,
     alignSelf: 'flex-start',
     alignItems: 'center',
     justifyContent: 'center',
@@ -123,6 +146,6 @@ const styles = StyleSheet.create({
     fontSize: FontSize.xs,
   },
   labelSm: {
-    fontSize: 10,
+    fontSize: FontSize.xs,
   },
 });

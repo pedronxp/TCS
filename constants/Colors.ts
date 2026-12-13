@@ -1,141 +1,54 @@
 /**
- * TCS Mobile V5 design tokens.
+ * TCS Design System 5 — "TCS Campo" (ficha técnica).
  *
- * Light keeps the approved Penpot palette. Dark is a dedicated neutral-green
- * system designed for native surfaces; risk colors remain semantic only.
+ * Fonte única: design-tokens/tokens.json → constants/tokens.ts (gerado).
+ * Este arquivo só monta os temas a partir dos tokens; não declare hex aqui
+ * (exceção: os temas legados de terceiros no fim do arquivo).
+ *
+ * Regra de cor: azul = ação; R1–R4 = risco; âmbar = pendência; vermelho = erro/destrutivo.
+ * Documentação: docs/design-system/00-fonte-de-verdade.md
  */
+import { tcDark, tcLight, tcRisk, TcRiskLevel } from './tokens';
 
-export const TCSLightPalette = {
-  background: '#FAFAFA',
-  surface: '#FFFFFF',
-  foreground: '#171717',
-  muted: '#666666',
-  primary: '#171717',
-  primaryDark: '#3D3D3D',
-  secondary: '#F5F5F5',
-  accent: '#EDEDED',
-  border: '#E0E0E0',
-  success: '#22C55E',
-  successLight: '#E7F6EE',
-  warning: '#C77A00',
-  warningLight: '#FEF3E2',
-  danger: '#C0291D',
-  dangerLight: '#FEF2F2',
-  riscoR3: '#D9531F',
-  riscoR3Light: '#FFF1E9',
-  riscoR3Text: '#93441F',
-} as const;
+type SemanticPalette = { [K in keyof typeof tcLight]: string };
 
-export const TCSDarkPalette = {
-  background: '#171717',
-  surface: '#1F1F1F',
-  foreground: '#FAFAFA',
-  muted: '#A6A6A6',
-  primary: '#FAFAFA',
-  primaryDark: '#E0E0E0',
-  secondary: '#262626',
-  accent: '#303030',
-  border: '#333333',
-  success: '#22C55E',
-  successLight: '#1A3B2A',
-  warning: '#F59E0B',
-  warningLight: '#3A2D1D',
-  danger: '#DC2626',
-  dangerLight: '#3B2222',
-  riscoR3: '#D9531F',
-  riscoR3Light: '#3D291F',
-  riscoR3Text: '#F2B28D',
-} as const;
+export const TCSLightPalette: SemanticPalette = tcLight;
+export const TCSDarkPalette: SemanticPalette = tcDark;
 
-export const TCSOrcaPalette = {
-  background: '#0F1411',
-  surface: '#171D19',
-  foreground: '#FAFAFA',
-  muted: '#9CA69F',
-  primary: '#22C55E',
-  primaryDark: '#16A34A',
-  secondary: '#273229',
-  accent: '#2E3A32',
-  border: '#2E3A32',
-  success: '#22C55E',
-  successLight: '#1A2E21',
-  warning: '#F59E0B',
-  warningLight: '#3A2D1D',
-  danger: '#EF4444',
-  dangerLight: '#3B2222',
-  riscoR3: '#FB923C',
-  riscoR3Light: '#3D291F',
-  riscoR3Text: '#FDBA74',
-} as const;
-
-export const TCSDrawculaPalette = {
-  background: '#282A36',
-  surface: '#343746',
-  foreground: '#F8F8F2',
-  muted: '#9BA0C7',
-  primary: '#BD93F9',
-  primaryDark: '#9E7DCE',
-  secondary: '#44475A',
-  accent: '#4C4F66',
-  border: '#4C4F66',
-  success: '#50FA7B',
-  successLight: '#1F3428',
-  warning: '#F1FA8C',
-  warningLight: '#3A3A1D',
-  danger: '#FF5555',
-  dangerLight: '#3B2222',
-  riscoR3: '#FFB86C',
-  riscoR3Light: '#3D291F',
-  riscoR3Text: '#FFCC95',
-} as const;
-
-export const TCSNordPalette = {
-  background: '#2E3440',
-  surface: '#3B4252',
-  foreground: '#ECEFF4',
-  muted: '#9BA3B3',
-  primary: '#88C0D0',
-  primaryDark: '#6FA8B7',
-  secondary: '#434C5E',
-  accent: '#4C566A',
-  border: '#4C566A',
-  success: '#A3BE8C',
-  successLight: '#243428',
-  warning: '#EBCB8B',
-  warningLight: '#3A351D',
-  danger: '#BF616A',
-  dangerLight: '#3B2828',
-  riscoR3: '#D08770',
-  riscoR3Light: '#3D2D1F',
-  riscoR3Text: '#E5A48A',
-} as const;
-
-export const TCSGruvboxPalette = {
-  background: '#282828',
-  surface: '#3C3836',
-  foreground: '#FBF1C7',
-  muted: '#BDAE93',
-  primary: '#FABD2F',
-  primaryDark: '#D79921',
-  secondary: '#504945',
-  accent: '#665C54',
-  border: '#665C54',
-  success: '#B8BB26',
-  successLight: '#2A3320',
-  warning: '#FE8019',
-  warningLight: '#3D2A1D',
-  danger: '#FB4934',
-  dangerLight: '#3B2222',
-  riscoR3: '#D65D0E',
-  riscoR3Light: '#3D291F',
-  riscoR3Text: '#FE8019',
-} as const;
-
-// Compatibility alias for static light-brand assets and legacy imports.
+/** Alias legado (assets de marca estáticos e imports antigos). */
 export const TCSPalette = TCSLightPalette;
 
-type ThemePalette = {
-  [Key in keyof typeof TCSLightPalette]: string;
+export type RiskLevel = 'R1' | 'R2' | 'R3' | 'R4';
+export const RISK_LEVELS: RiskLevel[] = ['R1', 'R2', 'R3', 'R4'];
+
+export interface RiskSwatch {
+  /** Preenchimento único do nível — igual no app (claro/escuro), web, mapa e PDF. */
+  fill: string;
+  /** Texto/ícone sobre o preenchimento (AA). */
+  onFill: string;
+  /** Contorno obrigatório quando o bloco fica sobre fundo claro (R2). */
+  outline: string;
+  /** Fundo suave do tema (chips, linhas destacadas). */
+  subtle: string;
+  /** Texto colorido do nível sobre `subtle` ou superfície (AA). */
+  ink: string;
+  label: string;
+}
+
+/** Cores de um nível de risco. Aceita 'R1'…'R4' ou 'r1'…'r4'. */
+export function riskSwatch(level: string, isDark = false): RiskSwatch {
+  const key = String(level).toLowerCase() as TcRiskLevel;
+  const r = tcRisk[key] ?? tcRisk.r1;
+  const t = isDark ? r.dark : r.light;
+  return { fill: r.fill, onFill: r.onFill, outline: r.outline, subtle: t.subtle, ink: t.ink, label: r.label };
+}
+
+/** Preenchimento único por nível, para quem não depende de tema (mapa, PDF, web). */
+export const RiskFill: Record<RiskLevel, string> = {
+  R1: tcRisk.r1.fill,
+  R2: tcRisk.r2.fill,
+  R3: tcRisk.r3.fill,
+  R4: tcRisk.r4.fill,
 };
 
 function hexToRgba(hex: string, alpha: number): string {
@@ -146,66 +59,142 @@ function hexToRgba(hex: string, alpha: number): string {
   return `rgba(${r},${g},${b},${alpha})`;
 }
 
-function createTheme(palette: ThemePalette, isDark: boolean) {
+function createTheme(p: SemanticPalette, isDark: boolean) {
+  const risk = (level: TcRiskLevel) => {
+    const r = tcRisk[level];
+    return { fill: r.fill, onFill: r.onFill, outline: r.outline, ...(isDark ? r.dark : r.light) };
+  };
+  const r1 = risk('r1');
+  const r2 = risk('r2');
+  const r3 = risk('r3');
+  const r4 = risk('r4');
+
   return {
-    background: palette.background,
-    surface: palette.surface,
-    text: palette.foreground,
-    foreground: palette.foreground,
-    textSecondary: palette.muted,
-    primary: palette.primary,
-    primaryDark: palette.primaryDark,
-    primaryLight: palette.secondary,
-    primaryText: palette.primaryDark,
-    secondary: palette.secondary,
-    accent: palette.accent,
-    border: palette.border,
-    divider: palette.border,
-    iconBackground: palette.secondary,
-    cardBorder: palette.border,
-    surfaceHighlight: palette.secondary,
-    surfaceVariant: palette.secondary,
-    onSurface: palette.foreground,
-    onPrimary: palette.background,
-    muted: palette.muted,
-    mutedBackground: palette.background,
-    focusRing: palette.accent,
-    pressedOverlay: hexToRgba(palette.primary, isDark ? 0.16 : 0.10),
-    overlay: isDark ? 'rgba(0,0,0,0.66)' : 'rgba(23,23,23,0.44)',
+    isDark,
+    // Superfícies
+    background: p.canvas,
+    canvas: p.canvas,
+    surface: p.surface,
+    surfaceVariant: p.sunken,
+    surfaceHighlight: p.sunken,
+    sunken: p.sunken,
+    field: p.field,
+    mutedBackground: p.canvas,
+    iconBackground: p.sunken,
+
+    // Texto
+    text: p.text,
+    foreground: p.text,
+    onSurface: p.text,
+    textSecondary: p.textSecondary,
+    muted: p.textSecondary,
+    textTertiary: p.textTertiary,
+
+    // Linhas
+    border: p.border,
+    cardBorder: p.border,
+    borderStrong: p.borderStrong,
+    divider: p.divider,
+
+    // Ação (azul)
+    primary: p.primary,
+    primaryDark: p.primaryPressed,
+    primaryPressed: p.primaryPressed,
+    primaryLight: p.primarySubtle,
+    primarySubtle: p.primarySubtle,
+    primaryText: p.primaryInk,
+    primaryInk: p.primaryInk,
+    onPrimary: p.onPrimary,
+    secondary: p.sunken,
+    accent: p.border,
+    focusRing: p.focus,
+    pressedOverlay: hexToRgba(p.primary, isDark ? 0.16 : 0.1),
+    overlay: p.overlay,
     disabledOpacity: isDark ? 0.5 : 0.48,
 
-    success: palette.success,
-    successLight: palette.successLight,
-    successText: palette.success,
-    warning: palette.warning,
-    warningLight: palette.warningLight,
-    warningText: palette.warning,
-    error: palette.danger,
-    errorLight: palette.dangerLight,
-    errorText: palette.danger,
+    // Estados (fill = ícone/fundo forte · Light = fundo suave · Text = texto AA)
+    success: p.success,
+    successLight: p.successSubtle,
+    successText: p.successInk,
+    // `warning` é usado como cor de texto em várias telas: aponta para a tinta AA.
+    warning: p.warningInk,
+    warningFill: p.warning,
+    warningLight: p.warningSubtle,
+    warningText: p.warningInk,
+    error: p.danger,
+    errorPressed: p.dangerPressed,
+    errorLight: p.dangerSubtle,
+    errorText: p.dangerInk,
+    onError: p.onDanger,
 
-    riscoR1: palette.success,
-    riscoR1Light: palette.successLight,
-    riscoR1Text: palette.success,
-    riscoR2: palette.warning,
-    riscoR2Light: palette.warningLight,
-    riscoR2Text: palette.warning,
-    riscoR3: palette.riscoR3,
-    riscoR3Light: palette.riscoR3Light,
-    riscoR3Text: palette.riscoR3Text,
-    riscoR4: palette.danger,
-    riscoR4Light: palette.dangerLight,
-    riscoR4Text: palette.danger,
+    // Risco: riscoRx = preenchimento único · riscoRxOn = texto sobre ele ·
+    // riscoRxLight = fundo suave · riscoRxText = texto AA · riscoRxOutline = contorno
+    riscoR1: r1.fill,
+    riscoR1On: r1.onFill,
+    riscoR1Outline: r1.outline,
+    riscoR1Light: r1.subtle,
+    riscoR1Text: r1.ink,
+    riscoR2: r2.fill,
+    riscoR2On: r2.onFill,
+    riscoR2Outline: r2.outline,
+    riscoR2Light: r2.subtle,
+    riscoR2Text: r2.ink,
+    riscoR3: r3.fill,
+    riscoR3On: r3.onFill,
+    riscoR3Outline: r3.outline,
+    riscoR3Light: r3.subtle,
+    riscoR3Text: r3.ink,
+    riscoR4: r4.fill,
+    riscoR4On: r4.onFill,
+    riscoR4Outline: r4.outline,
+    riscoR4Light: r4.subtle,
+    riscoR4Text: r4.ink,
   };
 }
+
+export type TCSTheme = ReturnType<typeof createTheme>;
+
+/**
+ * Temas legados de terceiros (Orca, Dracula, Nord, Gruvbox).
+ * Ficam por compatibilidade com o ThemeContext (Frente C). Só trocam superfícies,
+ * texto e cor de ação; estados e risco são os do tema escuro oficial.
+ * Proposta pendente de decisão: reduzir as opções a Sistema / Claro / Escuro.
+ */
+function legacyDark(overrides: Partial<SemanticPalette>): TCSTheme {
+  return createTheme({ ...TCSDarkPalette, ...overrides }, true);
+}
+
+const legacy = {
+  orca: legacyDark({
+    canvas: '#0F1411', surface: '#171D19', sunken: '#273229', field: '#0F1411', border: '#2E3A32', divider: '#232C26',
+    text: '#FAFAFA', textSecondary: '#A8B2AB', textTertiary: '#94A099',
+    primary: '#3FBF73', primaryPressed: '#2FA862', primarySubtle: '#1A2E21', primaryInk: '#6FD39A', onPrimary: '#06140B',
+  }),
+  dracula: legacyDark({
+    canvas: '#282A36', surface: '#343746', sunken: '#44475A', field: '#282A36', border: '#4C4F66', borderStrong: '#8589A8', divider: '#3E4154',
+    text: '#F8F8F2', textSecondary: '#C3C7E6', textTertiary: '#B4B8DA',
+    primary: '#BD93F9', primaryPressed: '#A77BEF', primarySubtle: '#3B3456', primaryInk: '#D2B5FF', onPrimary: '#1E1530',
+  }),
+  nord: legacyDark({
+    canvas: '#2E3440', surface: '#3B4252', sunken: '#434C5E', field: '#2E3440', border: '#4C566A', borderStrong: '#8E97AC', divider: '#434C5E',
+    text: '#ECEFF4', textSecondary: '#C9D0DC', textTertiary: '#BAC2D0',
+    primary: '#88C0D0', primaryPressed: '#6FA8B7', primarySubtle: '#384A58', primaryInk: '#A3D2DF', onPrimary: '#1D2530',
+  }),
+  gruvbox: legacyDark({
+    canvas: '#282828', surface: '#3C3836', sunken: '#504945', field: '#282828', border: '#665C54', borderStrong: '#968A7C', divider: '#504945',
+    text: '#FBF1C7', textSecondary: '#D5C4A1', textTertiary: '#C9B897',
+    primary: '#FABD2F', primaryPressed: '#D79921', primarySubtle: '#4A4028', primaryInk: '#FBCB5C', onPrimary: '#282828',
+  }),
+};
 
 export const Colors = {
   light: createTheme(TCSLightPalette, false),
   dark: createTheme(TCSDarkPalette, true),
-  orca: createTheme(TCSOrcaPalette, true),
-  dracula: createTheme(TCSDrawculaPalette, true),
-  nord: createTheme(TCSNordPalette, true),
-  gruvbox: createTheme(TCSGruvboxPalette, true),
+  ...legacy,
 } as const;
 
-export type TCSTheme = ReturnType<typeof createTheme>;
+/**
+ * Tema de campo: wizard, foto e mapa usam sempre o claro, mesmo com o app no escuro
+ * (legibilidade sob sol). Ver components/ui/useFieldTheme.ts.
+ */
+export const FieldTheme = Colors.light;

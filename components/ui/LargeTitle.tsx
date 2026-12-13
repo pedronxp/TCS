@@ -1,0 +1,33 @@
+// components/ui/LargeTitle.tsx
+// Título grande do iOS (34/41) com subtítulo e botões à direita (sino, filtro, avatar).
+import React from 'react';
+import { StyleSheet, Text, View, ViewStyle } from 'react-native';
+import { useTheme } from '../../context/ThemeContext';
+import { TextStyles } from '../../constants/Typography';
+
+export interface LargeTitleProps {
+  title: string;
+  subtitle?: string;
+  /** Botões de 44 pt alinhados à direita, acima do título (padrão iOS). */
+  trailing?: React.ReactNode;
+  style?: ViewStyle;
+  testID?: string;
+}
+
+export function LargeTitle({ title, subtitle, trailing, style, testID }: LargeTitleProps) {
+  const { theme } = useTheme();
+  return (
+    <View style={[styles.wrap, style]} testID={testID}>
+      {trailing ? <View style={styles.bar}>{trailing}</View> : null}
+      <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]} numberOfLines={2}>{title}</Text>
+      {subtitle ? <Text style={[styles.subtitle, { color: theme.textSecondary }]}>{subtitle}</Text> : null}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  wrap: { paddingHorizontal: 20, paddingBottom: 8 },
+  bar: { flexDirection: 'row', justifyContent: 'flex-end', alignItems: 'center', minHeight: 44, marginRight: -12 },
+  title: { ...TextStyles.largeTitle },
+  subtitle: { ...TextStyles.subhead, marginTop: 2 },
+});

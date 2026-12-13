@@ -1,3 +1,5 @@
+> **⚠ SUPERADO em 2026-12-12.** Este documento é histórico. A direção visual em vigor é o TCS Design System 5 "TCS Campo" — ver [00-fonte-de-verdade.md](00-fonte-de-verdade.md). Cores, risco R1–R4 e medidas daqui **não** valem mais.
+
 # 02 · Pesquisa UI/UX — Design System TCS "Graphite Esmeralda"
 
 > Escopo: console web (staff/owner) + portal do cliente. Identidade decidida: dark-first Graphite #09090B/#111114 + esmeralda #10B981; Space Grotesk + Inter + IBM Plex Mono.

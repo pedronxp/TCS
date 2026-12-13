@@ -1,7 +1,8 @@
 import React from 'react';
 import { Pressable, StyleSheet, View, ViewStyle } from 'react-native';
 import { useTheme } from '../../context/ThemeContext';
-import { Elevation, SpacingAlias } from '../../constants/Spacing';
+import { Motion, SpacingAlias } from '../../constants/Spacing';
+import { useReducedMotion } from './useReducedMotion';
 
 export type CardVariant = 'default' | 'variant' | 'flat' | 'outlined';
 
@@ -25,6 +26,7 @@ export const Card = React.memo(function Card({
   accessibilityLabel,
 }: CardProps) {
   const { theme } = useTheme();
+  const reduceMotion = useReducedMotion();
 
   const backgroundColor =
     variant === 'variant' ? theme.surfaceVariant :
@@ -38,7 +40,6 @@ export const Card = React.memo(function Card({
       borderColor: theme.border,
       borderWidth: variant === 'flat' ? 0 : 1,
     },
-    variant === 'default' ? styles.elevated : {},
     !noPadding ? styles.padding : {},
     style ?? {},
   ];
@@ -46,7 +47,7 @@ export const Card = React.memo(function Card({
   if (onPress) {
     return (
       <Pressable
-        style={({ pressed }) => [containerStyle, pressed && styles.pressed]}
+        style={({ pressed }) => [containerStyle, pressed && (reduceMotion ? styles.pressedStatic : styles.pressed)]}
         onPress={onPress}
         testID={testID}
         accessibilityRole="button"
@@ -69,15 +70,12 @@ const styles = StyleSheet.create({
   padding: {
     padding: SpacingAlias.cardPaddingHorizontal,
   },
-  elevated: {
-    shadowColor: '#171A18',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.05,
-    shadowRadius: 10,
-    elevation: Elevation.card,
-  },
+  // Linguagem "ficha técnica": sem sombra; a separação vem do contorno 1px.
   pressed: {
-    opacity: 0.9,
-    transform: [{ scale: 0.995 }],
+    opacity: 0.92,
+    transform: [{ scale: Motion.pressScale }],
+  },
+  pressedStatic: {
+    opacity: 0.85,
   },
 });

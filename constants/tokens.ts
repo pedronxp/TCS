@@ -1,222 +1,310 @@
 /**
- * TCS · Design System 4.0.0 — constantes geradas
+ * TCS · Design System 5.1.0 ("TCS Campo") — constantes geradas.
  *
  * NÃO EDITE ESTE ARQUIVO. Fonte: design-tokens/tokens.json
- * Gerado por: scripts/build-design-tokens.mjs
+ * Gerado por: node design-tokens/build.mjs
+ * Importado por constants/Colors.ts, constants/Spacing.ts e constants/Typography.ts.
  */
 
-export const tcColor = {
-  "surface-base": "#FBF8F2",
-  "surface-cream": "#F3EEE3",
-  "surface-sunken": "#E9E2D3",
-  "surface-bar": "#F7F3EA",
-  "surface-inverse": "#111111",
-  "ink-primary": "#111111",
-  "ink-secondary": "#3A342B",
-  "ink-tertiary": "#635B4E",
-  "ink-faint": "#78705F",
-  "ink-on-accent": "#F3EEE3",
-  "accent-base": "#D9541E",
-  "accent-pressed": "#A63A0D",
-  "accent-subtle": "#F7E3D8",
-  "accent-ink": "#A33A0C",
-  "accent-deep": "#8A320C",
-  "line-hairline": "#E0D8C6",
-  "line-strong": "#C4B79B",
-  "line-focus": "#D9541E",
-  "risk-r1-base": "#2A7340",
-  "risk-r1-subtle": "#E2EFE2",
-  "risk-r1-ink": "#1F5C31",
-  "risk-r2-base": "#8A6412",
-  "risk-r2-subtle": "#F5EBD2",
-  "risk-r2-ink": "#6B4C0C",
-  "risk-r3-base": "#B03E0E",
-  "risk-r3-subtle": "#F5E0D8",
-  "risk-r3-ink": "#8A320C",
-  "risk-r4-base": "#A3261A",
-  "risk-r4-subtle": "#F8E0DC",
-  "risk-r4-ink": "#7E1C12",
-  "data-positive": "#1F5C31",
-  "data-negative": "#7E1C12",
-  "data-neutral": "#635B4E"
+export const TOKENS_VERSION = "5.1.0";
+export const TOKENS_SOURCE_SHA256 = "27f91e96e453b575ec1496622cc94df39874e7217f6a5ccbec2fc86b51f1e8c9";
+
+export const tcLight = {
+  "canvas": "#F2F2F7",
+  "surface": "#FFFFFF",
+  "sunken": "#E5E5EA",
+  "field": "#F5F5F7",
+  "border": "#D1D1D6",
+  "borderStrong": "#8A8A8E",
+  "divider": "#E5E5EA",
+  "text": "#111114",
+  "textSecondary": "#5E5E66",
+  "textTertiary": "#6C6C72",
+  "primary": "#0B5CD5",
+  "primaryPressed": "#0848A8",
+  "primarySubtle": "#E7EFFC",
+  "primaryInk": "#0A53C0",
+  "onPrimary": "#FFFFFF",
+  "focus": "#0B5CD5",
+  "success": "#1E7A4A",
+  "successSubtle": "#E3F2E9",
+  "successInk": "#1E6B42",
+  "warning": "#E0A800",
+  "warningSubtle": "#FFF3D6",
+  "warningInk": "#875500",
+  "danger": "#C62A21",
+  "dangerPressed": "#A3221B",
+  "dangerSubtle": "#FBE2E0",
+  "dangerInk": "#B42318",
+  "onDanger": "#FFFFFF",
+  "overlay": "rgba(0,0,0,0.4)"
 } as const;
 
-export const tcRadius = {
-  "xs": 3,
-  "sm": 5,
-  "md": 7,
-  "lg": 10,
-  "xl": 14,
-  "2xl": 20,
+export const tcDark = {
+  "canvas": "#000000",
+  "surface": "#1C1C1E",
+  "sunken": "#2C2C2E",
+  "field": "#2C2C2E",
+  "border": "#38383A",
+  "borderStrong": "#7C7C80",
+  "divider": "#2C2C2E",
+  "text": "#FFFFFF",
+  "textSecondary": "#AEAEB2",
+  "textTertiary": "#98989F",
+  "primary": "#5AAEFF",
+  "primaryPressed": "#3D97F0",
+  "primarySubtle": "#0E2747",
+  "primaryInk": "#7DBDFF",
+  "onPrimary": "#06182F",
+  "focus": "#5AAEFF",
+  "success": "#3FA672",
+  "successSubtle": "#12291D",
+  "successInk": "#6FD39A",
+  "warning": "#F2C230",
+  "warningSubtle": "#2E2610",
+  "warningInk": "#F5CF5A",
+  "danger": "#D93A2F",
+  "dangerPressed": "#B92E25",
+  "dangerSubtle": "#3A1A18",
+  "dangerInk": "#FF8A80",
+  "onDanger": "#FFFFFF",
+  "overlay": "rgba(0,0,0,0.6)"
+} as const;
+
+export const tcRisk = {
+  "r1": {
+    "label": "Sem risco",
+    "fill": "#1E7A4A",
+    "onFill": "#FFFFFF",
+    "outline": "#1E7A4A",
+    "light": {
+      "subtle": "#E3F2E9",
+      "ink": "#145C37"
+    },
+    "dark": {
+      "subtle": "#12291D",
+      "ink": "#6FD39A"
+    }
+  },
+  "r2": {
+    "label": "Risco baixo",
+    "fill": "#F2C230",
+    "onFill": "#2B2000",
+    "outline": "#A67C00",
+    "light": {
+      "subtle": "#FCF1CC",
+      "ink": "#6B4E00"
+    },
+    "dark": {
+      "subtle": "#2E2610",
+      "ink": "#F5CF5A"
+    }
+  },
+  "r3": {
+    "label": "Risco médio",
+    "fill": "#DF6510",
+    "onFill": "#1F0E00",
+    "outline": "#DF6510",
+    "light": {
+      "subtle": "#FDE8D6",
+      "ink": "#9A3F00"
+    },
+    "dark": {
+      "subtle": "#33200F",
+      "ink": "#FFA766"
+    }
+  },
+  "r4": {
+    "label": "Risco alto",
+    "fill": "#C62A21",
+    "onFill": "#FFFFFF",
+    "outline": "#C62A21",
+    "light": {
+      "subtle": "#FBE2E0",
+      "ink": "#9B1C14"
+    },
+    "dark": {
+      "subtle": "#3A1A18",
+      "ink": "#FF8A80"
+    }
+  }
+} as const;
+
+export const tcTile = {
+  "blue": "#0B5CD5",
+  "indigo": "#4B48C8",
+  "purple": "#7A3FC2",
+  "teal": "#0F766E",
+  "green": "#1E7A4A",
+  "orange": "#C2410C",
+  "red": "#C62A21",
+  "pink": "#B8326A",
+  "gray": "#5E5E66",
+  "graphite": "#3A3A40",
+  "brown": "#7A5A3A"
+} as const;
+
+export type TcTileColor = keyof typeof tcTile;
+
+export const tcFont = {
+  "sans": "system",
+  "mono": {
+    "ios": "Menlo",
+    "android": "monospace",
+    "default": "monospace"
+  }
+} as const;
+
+export const tcFontSize = {
+  "xs": 11,
+  "sm": 12,
+  "base": 15,
+  "md": 17,
+  "lg": 18,
+  "xl": 20,
+  "2xl": 24,
   "3xl": 28,
-  "pill": 999
+  "4xl": 32
+} as const;
+
+export const tcType = {
+  "largeTitle": {
+    "size": 34,
+    "weight": "700",
+    "lineHeight": 41,
+    "tracking": 0.37
+  },
+  "title1": {
+    "size": 28,
+    "weight": "700",
+    "lineHeight": 34,
+    "tracking": 0.36
+  },
+  "title2": {
+    "size": 22,
+    "weight": "700",
+    "lineHeight": 28,
+    "tracking": 0.35
+  },
+  "title3": {
+    "size": 20,
+    "weight": "600",
+    "lineHeight": 25,
+    "tracking": 0.38
+  },
+  "headline": {
+    "size": 17,
+    "weight": "600",
+    "lineHeight": 22,
+    "tracking": -0.41
+  },
+  "body": {
+    "size": 17,
+    "weight": "400",
+    "lineHeight": 22,
+    "tracking": -0.41
+  },
+  "callout": {
+    "size": 16,
+    "weight": "400",
+    "lineHeight": 21,
+    "tracking": -0.32
+  },
+  "subhead": {
+    "size": 15,
+    "weight": "400",
+    "lineHeight": 20,
+    "tracking": -0.24
+  },
+  "footnote": {
+    "size": 13,
+    "weight": "400",
+    "lineHeight": 18,
+    "tracking": -0.08
+  },
+  "label": {
+    "size": 13,
+    "weight": "400",
+    "lineHeight": 18,
+    "tracking": -0.08
+  },
+  "caption": {
+    "size": 12,
+    "weight": "400",
+    "lineHeight": 16,
+    "tracking": 0
+  },
+  "caption2": {
+    "size": 11,
+    "weight": "400",
+    "lineHeight": 13,
+    "tracking": 0.07
+  },
+  "data": {
+    "size": 28,
+    "weight": "700",
+    "lineHeight": 34,
+    "tracking": 0.36
+  }
 } as const;
 
 export const tcSpace = {
   "0": 0,
-  "1": 2,
-  "2": 4,
-  "3": 8,
-  "4": 12,
-  "5": 16,
-  "6": 20,
-  "7": 24,
+  "1": 4,
+  "2": 8,
+  "3": 12,
+  "4": 16,
+  "5": 20,
+  "6": 24,
   "8": 32,
-  "9": 40,
-  "10": 48,
-  "11": 64
+  "10": 40,
+  "12": 48,
+  "16": 64
+} as const;
+
+export const tcRadius = {
+  "xs": 4,
+  "sm": 6,
+  "md": 10,
+  "lg": 12,
+  "xl": 16,
+  "full": 999
 } as const;
 
 export const tcSize = {
-  "touch-target": 44,
-  "control-height": 48,
-  "control-height-sm": 36,
-  "chip-height": 30,
-  "tab-bar": 56,
-  "nav-bar": 52,
-  "large-nav-bar": 104,
-  "status-bar": 59,
-  "home-indicator": 34,
-  "icon-sm": 16,
-  "icon-md": 20,
-  "icon-lg": 24,
-  "icon-xl": 32,
-  "avatar": 40,
-  "gauge": 168,
-  "progress": 4
+  "touchMin": 44,
+  "touch": 48,
+  "touchField": 56,
+  "wizardOption": 64,
+  "input": 52,
+  "iconSm": 16,
+  "iconMd": 20,
+  "iconLg": 24,
+  "hitSlop": 12,
+  "riskBlock": 36,
+  "sectionGap": 8
+} as const;
+
+export const tcElevation = {
+  "none": 0,
+  "sheet": 16
 } as const;
 
 export const tcMotion = {
-  "instant": 0,
-  "fast": 140,
-  "normal": 240,
-  "slow": 340,
-  "ease-out": "cubic-bezier(0.32, 0.72, 0, 1)",
-  "ease-in-out": "cubic-bezier(0.65, 0, 0.35, 1)",
-  "ease-standard": "cubic-bezier(0.25, 0.1, 0.25, 1)"
+  "press": 120,
+  "select": 180,
+  "step": 320,
+  "sheet": 380,
+  "banner": 350,
+  "progress": 450,
+  "pressScale": 0.98,
+  "push": 420,
+  "menu": 220
 } as const;
 
-export const tcFont = {
-  "ui": "Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
-  "mono": "'IBM Plex Mono', ui-monospace, 'SF Mono', Menlo, monospace",
-  "brand": "'Space Grotesk', 'Inter', sans-serif"
+export const tcFontScale = {
+  "control": 1.3,
+  "fixedCta": 1.2
 } as const;
 
-export const tcType = {
-  "display": {
-    "size": 40,
-    "weight": 700,
-    "lineHeight": 44,
-    "tracking": -1.6,
-    "family": "brand"
-  },
-  "title1": {
-    "size": 30,
-    "weight": 700,
-    "lineHeight": 34,
-    "tracking": -1.2,
-    "family": "brand"
-  },
-  "title2": {
-    "size": 22,
-    "weight": 700,
-    "lineHeight": 28,
-    "tracking": -0.6,
-    "family": "brand"
-  },
-  "title3": {
-    "size": 19,
-    "weight": 600,
-    "lineHeight": 24,
-    "tracking": -0.4,
-    "family": "brand"
-  },
-  "headline": {
-    "size": 17,
-    "weight": 600,
-    "lineHeight": 22,
-    "tracking": -0.3,
-    "family": "ui"
-  },
-  "body": {
-    "size": 16,
-    "weight": 400,
-    "lineHeight": 24,
-    "tracking": -0.2,
-    "family": "ui"
-  },
-  "callout": {
-    "size": 15,
-    "weight": 400,
-    "lineHeight": 21,
-    "tracking": -0.1,
-    "family": "ui"
-  },
-  "subhead": {
-    "size": 14,
-    "weight": 400,
-    "lineHeight": 19,
-    "tracking": 0,
-    "family": "ui"
-  },
-  "footnote": {
-    "size": 13,
-    "weight": 400,
-    "lineHeight": 18,
-    "tracking": 0,
-    "family": "ui"
-  },
-  "caption1": {
-    "size": 12,
-    "weight": 400,
-    "lineHeight": 16,
-    "tracking": 0.1,
-    "family": "ui"
-  },
-  "caption2": {
-    "size": 11,
-    "weight": 500,
-    "lineHeight": 15,
-    "tracking": 0.3,
-    "family": "ui"
-  },
-  "label": {
-    "size": 12,
-    "weight": 600,
-    "lineHeight": 16,
-    "tracking": 0.4,
-    "family": "ui"
-  },
-  "dataLg": {
-    "size": 28,
-    "weight": 600,
-    "lineHeight": 32,
-    "tracking": -0.8,
-    "family": "mono"
-  },
-  "dataMd": {
-    "size": 20,
-    "weight": 500,
-    "lineHeight": 26,
-    "tracking": -0.4,
-    "family": "mono"
-  },
-  "dataSm": {
-    "size": 15,
-    "weight": 500,
-    "lineHeight": 20,
-    "tracking": -0.2,
-    "family": "mono"
-  },
-  "dataXs": {
-    "size": 11,
-    "weight": 500,
-    "lineHeight": 15,
-    "tracking": 0.2,
-    "family": "mono"
-  }
-} as const;
-
-export type TcRisk = 'r1' | 'r2' | 'r3' | 'r4';
-
-export const tcRiskScale: TcRisk[] = ['r1', 'r2', 'r3', 'r4'];
+export type TcRiskLevel = keyof typeof tcRisk;

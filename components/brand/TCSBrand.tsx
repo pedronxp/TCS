@@ -3,8 +3,11 @@ import { ActivityIndicator, Image, StyleSheet, Text, View } from 'react-native';
 import { useTheme } from '../../context/ThemeContext';
 import { FontSize, FontWeight } from '../../constants/Typography';
 import { Spacing, SpacingAlias } from '../../constants/Spacing';
+import { tcRisk } from '../../constants/tokens';
 
-export const RISK_COLORS = ['#2E7D5A', '#A66B22', '#C45F2A', '#B24A4A'] as const;
+/** Preenchimentos R1–R4 — mesma cor em app, painel web e PDF (fonte: design-tokens/tokens.json). */
+export const RISK_COLORS = [tcRisk.r1.fill, tcRisk.r2.fill, tcRisk.r3.fill, tcRisk.r4.fill] as const;
+const RISK_ON = [tcRisk.r1.onFill, tcRisk.r2.onFill, tcRisk.r3.onFill, tcRisk.r4.onFill] as const;
 
 export type BrandVariant = 'mark' | 'compact' | 'hero' | 'boot';
 
@@ -16,7 +19,9 @@ export function RiskBar({ labelled = false, width = 112 }: { labelled?: boolean;
     >
       {RISK_COLORS.map((color, index) => (
         <View key={color} style={[styles.riskSegment, { backgroundColor: color }]}>
-          {labelled ? <Text style={styles.riskLabel}>R{index + 1}</Text> : null}
+          {labelled ? (
+            <Text style={[styles.riskLabel, { color: RISK_ON[index] }]} maxFontSizeMultiplier={1.2}>R{index + 1}</Text>
+          ) : null}
         </View>
       ))}
     </View>
@@ -64,7 +69,7 @@ export function ProductIdentity({ variant = 'hero' }: { variant?: BrandVariant }
         >
           TCS
         </Text>
-        <Text style={[styles.productName, { color: theme.primary }]}>RELATÓRIO DE RISCO</Text>
+        <Text style={[styles.productName, { color: theme.primaryInk }]}>RELATÓRIO DE RISCO</Text>
         {!compact && !boot ? (
           <Text style={[styles.descriptor, { color: theme.textSecondary }]}>Plataforma de vistoria técnica para Defesa Civil</Text>
         ) : null}
@@ -73,12 +78,11 @@ export function ProductIdentity({ variant = 'hero' }: { variant?: BrandVariant }
   );
 }
 
+/** Fundo de abertura: só linhas finas de grade (sem orbes, gradiente ou vidro). */
 export function OpeningBackground() {
   const { theme } = useTheme();
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="none" accessibilityElementsHidden>
-      <View style={[styles.orbLarge, { backgroundColor: theme.secondary }]} />
-      <View style={[styles.orbSmall, { borderColor: theme.accent }]} />
       <View style={[styles.gridLine, styles.gridLineOne, { backgroundColor: theme.border }]} />
       <View style={[styles.gridLine, styles.gridLineTwo, { backgroundColor: theme.border }]} />
     </View>
@@ -106,9 +110,9 @@ const styles = StyleSheet.create({
     backgroundColor: 'transparent',
     overflow: 'visible',
   },
-  riskBar: { flexDirection: 'row', gap: 3, overflow: 'hidden', borderRadius: SpacingAlias.radiusFull },
-  riskSegment: { flex: 1, alignItems: 'center', justifyContent: 'center', borderRadius: 3 },
-  riskLabel: { color: '#FFFFFF', fontSize: 9, fontWeight: FontWeight.extrabold },
+  riskBar: { flexDirection: 'row', gap: 2, overflow: 'hidden', borderRadius: SpacingAlias.radiusXs },
+  riskSegment: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  riskLabel: { fontSize: FontSize.xs, fontWeight: FontWeight.bold },
   identity: { alignItems: 'center', gap: Spacing[4] },
   identityCompact: { flexDirection: 'row', alignItems: 'center', gap: Spacing[3] },
   copy: { alignItems: 'center', gap: Spacing[1], maxWidth: 320 },
@@ -117,8 +121,6 @@ const styles = StyleSheet.create({
   wordmarkCompact: { fontSize: FontSize.xl, lineHeight: 24, fontWeight: FontWeight.extrabold, letterSpacing: -0.5 },
   productName: { fontSize: FontSize.xs, fontWeight: FontWeight.extrabold, letterSpacing: 1.5, textAlign: 'center' },
   descriptor: { fontSize: FontSize.sm, lineHeight: 18, textAlign: 'center', maxWidth: 300, marginTop: Spacing[1] },
-  orbLarge: { position: 'absolute', width: 360, height: 360, borderRadius: 180, top: -170, right: -170, opacity: 0.75 },
-  orbSmall: { position: 'absolute', width: 180, height: 180, borderRadius: 90, borderWidth: 1, bottom: 48, left: -110, opacity: 0.8 },
   gridLine: { position: 'absolute', opacity: 0.55 },
   gridLineOne: { width: 1, top: 0, bottom: 0, left: '18%' },
   gridLineTwo: { height: 1, left: 0, right: 0, top: '34%' },

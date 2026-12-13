@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useTheme } from '../../context/ThemeContext';
 import { FontSize, FontWeight } from '../../constants/Typography';
-import { Spacing, SpacingAlias } from '../../constants/Spacing';
+import { HitSlop, Spacing, SpacingAlias } from '../../constants/Spacing';
 
 export type StateBannerVariant = 'info' | 'success' | 'warning' | 'danger';
 
@@ -18,10 +18,11 @@ export interface StateBannerProps {
 export function StateBanner({ title, description, variant = 'info', actionLabel, onAction }: StateBannerProps) {
   const { theme } = useTheme();
   const config = {
-    info: { icon: 'info' as const, color: theme.primary, background: theme.secondary },
-    success: { icon: 'check-circle' as const, color: theme.success, background: theme.successLight },
-    warning: { icon: 'alert-triangle' as const, color: theme.warning, background: theme.warningLight },
-    danger: { icon: 'alert-circle' as const, color: theme.error, background: theme.errorLight },
+    // icon = preenchimento forte (não-texto, 3:1) · ink = texto/ação AA sobre o fundo suave
+    info: { icon: 'info' as const, color: theme.primary, ink: theme.primaryInk, background: theme.primarySubtle },
+    success: { icon: 'check-circle' as const, color: theme.success, ink: theme.successText, background: theme.successLight },
+    warning: { icon: 'alert-triangle' as const, color: theme.warningText, ink: theme.warningText, background: theme.warningLight },
+    danger: { icon: 'alert-circle' as const, color: theme.error, ink: theme.errorText, background: theme.errorLight },
   }[variant];
 
   return (
@@ -32,8 +33,8 @@ export function StateBanner({ title, description, variant = 'info', actionLabel,
         {description ? <Text style={[styles.description, { color: theme.textSecondary }]}>{description}</Text> : null}
       </View>
       {actionLabel && onAction ? (
-        <Pressable onPress={onAction} accessibilityRole="button" hitSlop={8}>
-          <Text style={[styles.action, { color: config.color }]}>{actionLabel}</Text>
+        <Pressable onPress={onAction} accessibilityRole="button" hitSlop={HitSlop} style={styles.actionHit}>
+          <Text style={[styles.action, { color: config.ink }]}>{actionLabel}</Text>
         </Pressable>
       ) : null}
     </View>
@@ -45,5 +46,6 @@ const styles = StyleSheet.create({
   copy: { flex: 1 },
   title: { fontSize: FontSize.sm, fontWeight: FontWeight.semibold },
   description: { marginTop: 3, fontSize: FontSize.xs, lineHeight: 16 },
-  action: { fontSize: FontSize.xs, fontWeight: FontWeight.bold },
+  actionHit: { minHeight: 32, justifyContent: 'center' },
+  action: { fontSize: FontSize.sm, fontWeight: FontWeight.bold },
 });

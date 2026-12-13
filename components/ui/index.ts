@@ -33,3 +33,19 @@ export { ConfirmSheet } from './ConfirmSheet';
 export type { ConfirmSheetAction, ConfirmSheetProps } from './ConfirmSheet';
 export { OptionSheet } from './OptionSheet';
 export type { OptionSheetOption, OptionSheetProps } from './OptionSheet';
+export { useReducedMotion } from './useReducedMotion';
+export { useFieldTheme } from './useFieldTheme';
+
+// Fase 2 do plano (docs/design-system/06-plano-implementacao.md) — padrão iOS aprovado em 13/12/2026
+export { RiskBadge, RiskPill, RISK_LABELS } from './RiskBadge';
+export type { RiskCode, RiskBadgeProps, RiskPillProps } from './RiskBadge';
+export { IconTile } from './IconTile';
+export type { IconTileProps } from './IconTile';
+export { Segmented } from './Segmented';
+export type { SegmentedOption, SegmentedProps } from './Segmented';
+export { InsetGroup, InsetRow } from './InsetGroup';
+export type { InsetGroupProps, InsetRowProps } from './InsetGroup';
+export { LargeTitle } from './LargeTitle';
+export type { LargeTitleProps } from './LargeTitle';
+export { TabBar, TAB_BAR_MAX, TAB_BAR_HEIGHT, badgeText } from './TabBar';
+export type { TabBarItem, TabBarProps } from './TabBar';

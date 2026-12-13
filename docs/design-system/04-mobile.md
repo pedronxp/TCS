@@ -1,3 +1,5 @@
+> **⚠ SUPERADO em 2026-12-12.** Este documento é histórico. A direção visual em vigor é o TCS Design System 5 "TCS Campo" — ver [00-fonte-de-verdade.md](00-fonte-de-verdade.md). Cores, risco R1–R4 e medidas daqui **não** valem mais.
+
 # 04 · Mobile — React Native / Expo (TCS Design System)
 
 > Validadado contra o repo em 2026-10-24: `constants/Colors.ts` (211 linhas, 6 paletas), `package.json` (Expo SDK ~57.0.23 · React 19.2.3 · RN 0.86.3 · expo-router ~57.0.21), `components/ui/` (17 componentes).

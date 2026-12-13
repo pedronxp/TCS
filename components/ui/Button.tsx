@@ -10,8 +10,9 @@ import {
 } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { useTheme } from '../../context/ThemeContext';
-import { FontSize, FontWeight } from '../../constants/Typography';
-import { ComponentSize, Spacing, SpacingAlias } from '../../constants/Spacing';
+import { FontScale, FontSize, FontWeight } from '../../constants/Typography';
+import { ComponentSize, Motion, Spacing, SpacingAlias } from '../../constants/Spacing';
+import { useReducedMotion } from './useReducedMotion';
 
 export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger';
 export type ButtonSize = 'sm' | 'md' | 'lg';
@@ -52,6 +53,7 @@ export const Button = React.memo(function Button({
   accessibilityLabel,
 }: ButtonProps) {
   const { theme } = useTheme();
+  const reduceMotion = useReducedMotion();
   const isDisabled = disabled || loading;
   const shouldHaptic = haptic ?? variant === 'primary';
   const variantStyles = getVariantStyles(variant, theme);
@@ -83,7 +85,7 @@ export const Button = React.memo(function Button({
     <Pressable
       style={({ pressed }) => [
         containerStyle,
-        pressed && !isDisabled && styles.pressed,
+        pressed && !isDisabled && (reduceMotion ? styles.pressedStatic : styles.pressed),
         style,
       ]}
       onPress={handlePress}
@@ -99,7 +101,7 @@ export const Button = React.memo(function Button({
       ) : (
         <View style={styles.content}>
           {iconLeft ? <View style={styles.iconLeft}>{iconLeft}</View> : null}
-          <Text style={[textStyle, labelStyle]}>{label ?? children}</Text>
+          <Text style={[textStyle, labelStyle]} maxFontSizeMultiplier={FontScale.control}>{label ?? children}</Text>
           {iconRight ? <View style={styles.iconRight}>{iconRight}</View> : null}
         </View>
       )}
@@ -122,9 +124,9 @@ function getVariantStyles(
         container: {
           backgroundColor: theme.secondary,
           borderWidth: 1,
-          borderColor: theme.accent,
+          borderColor: theme.border,
         },
-        label: { color: theme.primaryDark },
+        label: { color: theme.primaryInk },
       };
     case 'ghost':
       return {
@@ -138,7 +140,7 @@ function getVariantStyles(
     case 'danger':
       return {
         container: { backgroundColor: theme.error },
-        label: { color: theme.onPrimary },
+        label: { color: theme.onError },
       };
   }
 }
@@ -189,8 +191,11 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   pressed: {
-    opacity: 0.88,
-    transform: [{ scale: 0.99 }],
+    opacity: 0.92,
+    transform: [{ scale: Motion.pressScale }],
+  },
+  pressedStatic: {
+    opacity: 0.85,
   },
   content: {
     flexDirection: 'row',

@@ -1,3 +1,5 @@
+> **⚠ SUPERADO em 2026-12-12.** Este documento é histórico. A direção visual em vigor é o TCS Design System 5 "TCS Campo" — ver [00-fonte-de-verdade.md](00-fonte-de-verdade.md). Cores, risco R1–R4 e medidas daqui **não** valem mais.
+
 # 03 · Marca — TCS · Defesa Civil Digital
 
 **Série:** Design System TCS (documento 03 — Marca) · **Data:** 2026-10-18 · **Status:** Diretrizes oficiais da identidade aprovada
