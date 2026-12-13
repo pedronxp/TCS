@@ -5898,7 +5898,11 @@ export type Database = {
         Returns: boolean
       }
       internal_reset_password: {
-        Args: { p_new_password: string; p_target_user_id: string }
+        Args: {
+          p_new_password: string
+          p_reason: string
+          p_target_user_id: string
+        }
         Returns: Json
       }
       internal_set_comunicado_status: {

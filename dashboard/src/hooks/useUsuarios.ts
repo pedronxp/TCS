@@ -86,10 +86,11 @@ export function useToggleAprovacao() {
 
 export function useResetSenha() {
   return useMutation({
-    mutationFn: async ({ uid, password }: { uid: string; password: string }) => {
+    mutationFn: async ({ uid, password, reason }: { uid: string; password: string; reason: string }) => {
       const { data, error } = await (supabase.rpc as (fn: string, args: Record<string, unknown>) => PromiseLike<{ data: unknown; error: { message: string } | null }>)('internal_reset_password', {
         p_target_user_id: uid,
         p_new_password: password,
+        p_reason: reason,
       });
       if (error) throw error;
       return data;

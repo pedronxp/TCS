@@ -207,10 +207,11 @@ INSERT INTO tap_output SELECT extensions.is(
   'recovery invite audited as staff action'
 );
 
--- 8) A antiga internal_reset_password não é chamável pelo navegador.
+-- 8) internal_reset_password: a assinatura sem justificativa e sem confirmação de senha não existe mais.
 INSERT INTO tap_output SELECT extensions.ok(
-  NOT has_function_privilege('authenticated','public.internal_reset_password(uuid,text)','EXECUTE'),
-  'browser can no longer execute password reset that takes a manager-typed password'
+  to_regprocedure('public.internal_reset_password(uuid,text)') IS NULL
+    AND NOT has_function_privilege('anon','public.internal_reset_password(uuid,text,text)','EXECUTE'),
+  'password reset requires a reason and is not callable anonymously'
 );
 
 -- CORREÇÃO P0: Sobrecarga legada de set_user_approval(uuid, boolean) foi removida.

@@ -19,6 +19,8 @@ import {
   Send,
 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
+import { Label } from '@/components/ui/Label';
+import { HighRiskDialog } from '@/components/ui/HighRiskDialog';
 import {
   useUsuarios,
   useToggleAprovacao,
@@ -178,98 +180,39 @@ function AccessConfirmDialog({
   );
 }
 
-// ─── Modal Reset Senha ────────────────────────────────────────────────────────
+// ─── Modal Reset Senha ───────────────────────────────────────────────────────
 
-function ModalResetSenha({
-  user,
-  onClose,
-}: {
-  user: UserRecord;
-  onClose: () => void;
-}) {
+const RESET_ERRORS: Record<string, string> = {
+  target_not_allowed: 'Esta conta não pode ter a senha redefinida por aqui.',
+  insufficient_permissions: 'Só owner e developer redefinem senhas.',
+  aal2_required: 'Confirme sua senha novamente.',
+};
+
+function ModalResetSenha({ user, onClose }: { user: UserRecord; onClose: () => void }) {
   const [senha, setSenha] = useState('');
-  const [justificativa, setJustificativa] = useState('');
-  const [ok, setOk] = useState(false);
   const reset = useResetSenha();
 
-  async function handleSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    if (senha.length < 8 || justificativa.trim().length < 8) return;
-    await reset.mutateAsync({ uid: user.uid, password: senha });
-    setOk(true);
-    setTimeout(onClose, 1200);
-  }
-
   return (
-    <div className="fixed inset-0 z-50 bg-foreground/50 flex items-center justify-center p-4">
-      <div className="bg-card rounded-lg w-full max-w-sm p-6 border border-border">
-        <div className="flex items-center gap-3 mb-5">
-          <div className="w-10 h-10 rounded-lg bg-secondary grid place-items-center">
-            <Key className="w-5 h-5 text-muted-foreground" />
-          </div>
-          <div>
-            <h2 className="font-bold text-foreground">Enviar recuperação de senha</h2>
-            <p className="text-xs text-muted-foreground">{user.name}</p>
-          </div>
-          <button onClick={onClose} className="ml-auto text-muted-foreground hover:text-foreground">
-            <X className="w-5 h-5" />
-          </button>
-        </div>
-
-        {ok ? (
-          <div className="space-y-2">
-            <div className="flex items-center gap-2 text-success font-medium">
-              <Check className="w-5 h-5" /> Senha redefinida com sucesso!
-            </div>
-            <p className="text-xs text-muted-foreground leading-5">
-              Compartilhe a nova senha com {user.name.split(' ')[0]} em canal seguro. As sessões
-              ativas foram encerradas e a operação foi registrada.
-            </p>
-          </div>
-        ) : (
-          <form onSubmit={handleSubmit} className="space-y-4">
-            <div>
-              <label className="text-sm font-medium text-foreground block mb-1.5">Nova senha provisória</label>
-              <Input
-                type="password"
-                value={senha}
-                onChange={(e) => setSenha(e.target.value)}
-                placeholder="Mínimo 8 caracteres"
-                minLength={8}
-                required
-              />
-            </div>
-            <div>
-              <label className="text-sm font-medium text-foreground block mb-1.5">Justificativa</label>
-              <textarea
-                value={justificativa}
-                onChange={(e) => setJustificativa(e.target.value)}
-                placeholder="Explique por que a recuperação é necessária (mínimo 8 caracteres)"
-                minLength={8}
-                rows={2}
-                className="w-full rounded-md border border-input bg-background p-3 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
-                required
-              />
-            </div>
-            <div className="flex gap-3 pt-1">
-              <Button type="button" variant="outline" className="flex-1" onClick={onClose}>
-                Cancelar
-              </Button>
-              <Button
-                type="submit"
-                className="flex-1"
-                disabled={reset.isPending || senha.length < 8 || justificativa.trim().length < 8}
-              >
-                {reset.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Enviar recuperação'}
-              </Button>
-            </div>
-            {reset.isError && (
-              <p className="text-xs text-destructive">Erro ao redefinir senha. Tente novamente.</p>
-            )}
-          </form>
-        )}
+    <HighRiskDialog
+      open
+      title="Redefinir senha"
+      description={`Defina uma senha provisória para ${user.name} e envie por um canal seguro. A operação fica registrada.`}
+      confirmLabel="Redefinir senha"
+      onClose={onClose}
+      onConfirm={async (reason) => {
+        if (senha.length < 8) throw new Error('A nova senha deve ter pelo menos 8 caracteres.');
+        await reset.mutateAsync({ uid: user.uid, password: senha, reason }).catch((failure: { message?: string } | null) => {
+          const known = Object.keys(RESET_ERRORS).find((code) => failure?.message?.includes(code));
+          throw new Error(known ? RESET_ERRORS[known] : 'Não foi possível redefinir a senha.');
+        });
+      }}
+    >
+      <div>
+        <Label htmlFor="reset-new-password">Nova senha provisória</Label>
+        <Input id="reset-new-password" type="password" autoComplete="new-password" className="mt-2"
+          value={senha} onChange={(event) => setSenha(event.target.value)} />
       </div>
-    </div>
+    </HighRiskDialog>
   );
 }
 
@@ -448,6 +391,7 @@ function AbaUsuarios() {
 
   const [filtro, setFiltro] = useState<FiltroUsuario>('todos');
   const [busca, setBusca] = useState('');
+  const canResetPassword = ['owner', 'developer'].includes(profile?.role ?? '');
   const [resetUser, setResetUser] = useState<UserRecord | null>(null);
   const [expandido, setExpandido] = useState<string | null>(null);
   const [accessAction, setAccessAction] = useState<{ action: AccessAction; user: UserRecord } | null>(null);
@@ -639,15 +583,15 @@ function AbaUsuarios() {
                         </Button>
                       )}
 
-                      {/* Redefinir senha (master_admin) — enviar recuperação */}
-                      {isMaster && (
+                      {/* Redefinir senha (owner/developer) */}
+                      {canResetPassword && (
                         <Button
                           variant="outline"
                           size="sm"
                           onClick={() => setResetUser(u)}
                         >
                           <Send className="w-3.5 h-3.5" />
-                          Enviar recuperação
+                          Redefinir senha
                         </Button>
                       )}
 
