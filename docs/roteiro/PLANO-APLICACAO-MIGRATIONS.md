@@ -58,6 +58,7 @@ divergente) e todas as demais até `20261115153400`.
 | 13 | `20261212121100_bot_delivery_queue_order` | Aplicar |
 | 14 | `20261112131720_operational_rate_limit_active_owner` | Aplicar (conferir o corpo) |
 | 15 | `20261213100000_console_account_links` | Aplicar (depende da 6) |
+| 16 | `20261213130000_document_term_settings` | Aplicar (depende da 6) |
 | — | `20261212120100_private_inspection_buckets` | **NÃO aplicar como está** (quebra as fotos) |
 | — | `20261111100000_deslizamento_justificativa_condicional` | **NÃO aplicar como está** (não tem efeito: bug) |
 | — | `20261212120000_secure_password_recovery_requests` | Não aplicar (redundante) |
@@ -196,6 +197,13 @@ FROM public.vistorias;
 - **Idempotente:** sim. **Risco:** médio. **Desfazer:** remover o gatilho e as funções novas, restaurar `portal_agent_allowed`.
 - **Depois:** `SELECT public.internal_account_links_overview() IS NOT NULL;` (logado como owner, pelo console) e
   `SELECT position('internal_staff' IN pg_get_functiondef('private.portal_agent_allowed(uuid,text,uuid)'::regprocedure)) > 0;`
+
+### 16. `20261213130000` — modelos de termos
+- **Cria:** tabela `public.document_term_settings` (4 modelos, todos ligados, CPF desligado), tabela `document_term_versions`,
+  `get_document_term_settings()`, `update_document_term_setting(...)` e `get_document_term_history(text)`. Não substitui nada.
+- **Idempotente:** sim (não sobrescreve configuração já feita). **Risco:** baixo.
+- **Desfazer:** `DROP FUNCTION` das três e `DROP TABLE public.document_term_versions, public.document_term_settings;`
+- **Depois:** `SELECT term_key, enabled, require_cpf FROM public.document_term_settings;`
 
 ## 3. O que não aplicar
 

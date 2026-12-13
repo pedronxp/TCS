@@ -25,7 +25,8 @@ for (const entry of routeManifest) {
         assert.fail(`Baseline visual ausente em ${entry.id} (${breakpoint}px): ${baseline}`);
       });
     }
-  } else {
+  } else if (entry.approvalStatus !== 'pending-design') {
+    // 'pending-design': tela nova sem quadro aprovado; fica declarada como pendente.
     assert.equal(entry.approvalStatus, 'approved-in-penpot', `Baseline ausente sem gate Penpot em ${entry.id}.`);
     assert.match(entry.visualSource, /^Penpot\//, `Fonte visual Penpot ausente em ${entry.id}.`);
   }

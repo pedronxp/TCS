@@ -16,6 +16,7 @@ import {
   Mail,
   MessageCircleMore,
   Receipt,
+  Signature,
   Shield,
   Smartphone,
   KeyRound,
@@ -82,6 +83,7 @@ export const OWNER_NAVIGATION: NavigationGroup[] = [
     label: 'Formulários',
     items: [
       { to: '/app/desenvolvimento/formularios', label: 'Formulários', icon: FileCode2, permission: 'technical.read' },
+      { to: '/app/modelos-de-termos', label: 'Modelos de termos', icon: Signature, permission: 'technical.write' },
     ],
   },
   {
@@ -113,6 +115,7 @@ export const DEVELOPER_NAVIGATION: NavigationGroup[] = [
       { to: '/app/desenvolvimento/versoes', label: 'Versões', icon: GitBranch, permission: 'technical.read' },
       { to: '/app/desenvolvimento/builds', label: 'Builds', icon: Boxes, permission: 'build.request' },
       { to: '/app/desenvolvimento/formularios', label: 'Formulários', icon: FileCode2, permission: 'technical.read' },
+      { to: '/app/modelos-de-termos', label: 'Modelos de termos', icon: Signature, permission: 'technical.write' },
       { to: '/app/desenvolvimento/regras-risco', label: 'Regras de risco', icon: Shield, permission: 'technical.read' },
       { to: '/app/desenvolvimento/sincronizacao', label: 'Sincronização', icon: Activity, permission: 'technical.read' },
       { to: '/app/desenvolvimento/armazenamento', label: 'Armazenamento', icon: Boxes, permission: 'technical.read' },

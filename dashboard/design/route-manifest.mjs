@@ -312,6 +312,16 @@ export const routeManifest = [
     automatedVisualBaselines: null,
   }),
   route({
+    id: 'document-term-settings',
+    path: '/app/modelos-de-termos',
+    audience: ['owner', 'developer'],
+    permission: 'technical.write',
+    template: 'listing',
+    penpot: 'sem quadro (especificação 09 pendente)',
+    approvalStatus: 'pending-design',
+    automatedVisualBaselines: null,
+  }),
+  route({
     id: 'customer-organization-detail',
     path: '/app/clientes/organizacoes/:recordId/:section?',
     audience: ['owner', 'developer'],

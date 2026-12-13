@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Loader2, ShieldCheck } from 'lucide-react';
 import { confirmSensitiveAction } from '@/lib/sensitiveAction';
 import { Button } from '@/components/ui/Button';
@@ -15,11 +15,13 @@ interface Props {
   confirmLabel: string;
   /** Consultas auditadas pelo servidor (ex.: revelar token) não pedem justificativa. */
   requireReason?: boolean;
+  /** Resumo do que muda, mostrado antes da justificativa. */
+  children?: ReactNode;
   onClose: () => void;
   onConfirm: (reason: string) => Promise<void>;
 }
 
-export function HighRiskDialog({ open, title, description, confirmLabel, requireReason = true, onClose, onConfirm }: Props) {
+export function HighRiskDialog({ open, title, description, confirmLabel, requireReason = true, children, onClose, onConfirm }: Props) {
   const [reason, setReason] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -66,6 +68,7 @@ export function HighRiskDialog({ open, title, description, confirmLabel, require
         </DialogHeader>
 
         <form className="mt-6 space-y-4" onSubmit={(event) => void confirm(event)} noValidate>
+          {children}
           {requireReason && (
             <div>
               <Label htmlFor="high-risk-reason">Justificativa</Label>
