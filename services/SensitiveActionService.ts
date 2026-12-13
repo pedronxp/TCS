@@ -2,7 +2,6 @@ import { supabase } from '../utils/supabase';
 
 const messages: Record<string, string> = {
   invalid_password: 'Senha incorreta.',
-  not_allowed: 'Somente o owner ou o programador podem executar esta ação.',
   password_not_set: 'Sua conta ainda não tem senha (entrou com Google). Defina uma senha e tente de novo.',
   too_many_attempts: 'Muitas tentativas. Aguarde 15 minutos.',
 };

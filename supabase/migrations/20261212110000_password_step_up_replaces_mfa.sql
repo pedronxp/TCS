@@ -1,6 +1,9 @@
 -- ============================================================
 -- Fim do segundo fator nas ações sensíveis (decisão do Pedro, 12/12/2026):
--- no lugar do AAL2, confirmação da SENHA da própria conta, só owner/developer.
+-- no lugar do AAL2, confirmação da SENHA da própria conta, para qualquer usuário
+-- autenticado (admin municipal, master_admin, suporte e internos incluídos).
+-- Ela substitui o segundo fator e NÃO amplia permissão: cada RPC continua
+-- conferindo o papel, e o que era só de owner/developer continua sendo.
 --
 -- Como funciona: confirm_sensitive_action(senha) confere o hash em auth.users no
 -- servidor e libera ESTA sessão (claim session_id do JWT) por 5 minutos.
@@ -15,7 +18,7 @@
 --        SELECT schemaname, tablename, policyname FROM pg_policies
 --        WHERE coalesce(qual,'') || coalesce(with_check,'') ILIKE '%aal%';
 --   2. Extensão pgcrypto no schema extensions.
---   3. Owner e developer têm SENHA (conta só-Google não consegue confirmar):
+--   3. Quem usa ação sensível tem SENHA (conta só-Google não consegue confirmar):
 --        SELECT u.email, u.encrypted_password <> '' AS tem_senha, s.role
 --        FROM public.internal_staff s JOIN auth.users u ON u.id = s.user_id
 --        WHERE s.status = 'active' AND s.role IN ('owner','developer');
@@ -75,10 +78,6 @@ BEGIN
   IF v_user IS NULL OR v_session IS NULL THEN
     RAISE EXCEPTION 'authentication_required' USING ERRCODE = '42501';
   END IF;
-  IF NOT private.is_owner_or_developer(v_user) THEN
-    RETURN jsonb_build_object('ok', false, 'error', 'not_allowed');
-  END IF;
-
   PERFORM pg_advisory_xact_lock(hashtextextended('confirm_sensitive_action:' || v_user::text, 0));
 
   SELECT count(*) INTO v_failures FROM private.password_confirmation_attempts
@@ -116,7 +115,7 @@ RETURNS boolean
 LANGUAGE sql STABLE SECURITY DEFINER
 SET search_path = ''
 AS $$
-  SELECT private.is_owner_or_developer(auth.uid()) AND EXISTS (
+  SELECT EXISTS (
     SELECT 1 FROM private.password_confirmations c
     WHERE c.user_id = auth.uid()
       AND c.session_id = nullif(auth.jwt()->>'session_id', '')::uuid
@@ -126,7 +125,7 @@ $$;
 REVOKE ALL ON FUNCTION private.has_aal2() FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION private.has_aal2() TO authenticated;
 COMMENT ON FUNCTION private.has_aal2() IS
-  'Não é mais MFA: verdadeiro quando owner/developer confirmou a senha nesta sessão há menos de 5 minutos.';
+  'Não é mais MFA: verdadeiro quando o usuário confirmou a própria senha nesta sessão há menos de 5 minutos. Não concede permissão.';
 
 -- As Edge Functions (trigger-build, provision-*) leem assurance_level daqui,
 -- então continuam funcionando sem nova publicação.
