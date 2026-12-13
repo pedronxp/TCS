@@ -2,7 +2,7 @@
  * Gerador de Ícones TCS - Logo Correto
  *
  * Usa o logo oficial: TCS com barras coloridas em fundo escuro
- * Baseado em: assets/logo.png
+ * Baseado em: assets/logo.webp
  */
 
 const { createCanvas, loadImage } = require('canvas');

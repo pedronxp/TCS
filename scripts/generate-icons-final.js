@@ -1,7 +1,7 @@
 /**
  * Gerador de Ícones TCS - Versão Definitiva
  *
- * Usa tcs-mark-v5.png (logo oficial) para TODOS osícones:
+ * Usa tcs-mark-v5.webp (logo oficial) para TODOS osícones:
  * - Icon principal (1024x1024)
  * - Adaptive icons Android (432x432)
  * - Favicon (48x48)
@@ -14,7 +14,9 @@
 const { createCanvas, loadImage } = require('canvas');
 const fs = require('fs');
 
-const SOURCE = 'assets/brand/tcs-mark-v5.png';
+const SOURCE = 'assets/brand/tcs-mark-v5.webp';
+// node-canvas não lê WebP: converte em memória.
+const carregarLogo = async () => loadImage(await require('sharp')(SOURCE).png().toBuffer());
 
 /**
  * Redimensiona e centraliza o logo em um canvas
@@ -32,7 +34,7 @@ async function createIconFromSource(size, padding = 0, backgroundColor = null) {
   }
 
   // Carregar logo
-  const logo = await loadImage(SOURCE);
+  const logo = await carregarLogo();
 
   // Calcular tamanho com padding
   const logoSize = size - (padding * 2);
@@ -103,7 +105,7 @@ async function generateMonochrome() {
   ctx.clearRect(0, 0, 432, 432);
 
   // Carregar logo e converter para branco puro
-  const logo = await loadImage(SOURCE);
+  const logo = await carregarLogo();
   const logoSize = 432 - 112; // Safe zone
   const offset = 56;
 
@@ -181,9 +183,9 @@ async function generatePreview() {
 
   ctx.fillStyle = '#64748B';
   ctx.font = '18px Inter, Arial, sans-serif';
-  ctx.fillText('Baseado em: tcs-mark-v5.png', 700, 90);
+  ctx.fillText('Baseado em: tcs-mark-v5.webp', 700, 90);
 
-  const logo = await loadImage(SOURCE);
+  const logo = await carregarLogo();
 
   // Grid deícones
   const icons = [

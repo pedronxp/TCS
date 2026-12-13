@@ -1,7 +1,7 @@
 /**
  * Gerador de imagens de referência para os formulários.
- * Pure Node.js — usa apenas zlib (built-in).
- * Saída: assets/formularios/imagens/*.png
+ * Desenha os pixels em Node puro e grava WebP sem perdas com sharp.
+ * Saída: assets/formularios/imagens/*.webp
  */
 const zlib = require('zlib');
 const fs   = require('fs');
@@ -862,9 +862,13 @@ function cobImg(nivel) {
 const OUT = path.join(__dirname, '..', 'assets', 'formularios', 'imagens');
 fs.mkdirSync(OUT, { recursive: true });
 
+const sharp = require('sharp');
+const pendentes = [];
+
 function save(name, pixels) {
-  fs.writeFileSync(path.join(OUT, name + '.png'), makePNG(pixels));
-  process.stdout.write(`  ✓ ${name}.png\n`);
+  pendentes.push(sharp(makePNG(pixels)).webp({ lossless: true, effort: 6 })
+    .toFile(path.join(OUT, name + '.webp'))
+    .then(() => process.stdout.write(`  ✓ ${name}.webp\n`)));
 }
 
 console.log('\n=== Gerando imagens de severidade ===');
@@ -941,4 +945,4 @@ save('cob_regular',  cobImg('regular'));
 save('cob_ruim',     cobImg('ruim'));
 save('cob_pessimo',  cobImg('pessimo'));
 
-console.log('\n✅ Todas as imagens geradas em:', OUT, '\n');
+Promise.all(pendentes).then(() => console.log('\n✅ Todas as imagens geradas em:', OUT, '\n'));

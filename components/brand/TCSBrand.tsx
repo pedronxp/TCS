@@ -42,7 +42,7 @@ export function TCSMark({ size = 96 }: { size?: number }) {
       ]}
     >
       <Image
-        source={require('../../assets/brand/tcs-mark-v5.png')}
+        source={require('../../assets/brand/tcs-mark-v5.webp')}
         resizeMode="contain"
         style={{ width: size * 1.45, height: size * 1.45 }}
       />
