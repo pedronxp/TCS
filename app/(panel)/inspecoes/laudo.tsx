@@ -341,6 +341,7 @@ export default function LaudoScreen() {
     try {
       const laudoData = {
         id: vistoria.id || '',
+        protocolo: vistoria.protocolo,
         dataVistoria: vistoria.dataVistoria || new Date().toISOString(),
         municipio: vistoria.municipio || '—',
         agenteNome: vistoria.agenteNome || profile?.name || '—',

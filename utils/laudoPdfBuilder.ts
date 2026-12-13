@@ -6,6 +6,7 @@
 
 import { photoUrlToEvidence, PhotoEvidence } from './photoToBase64';
 import { escapeHtml, formatarDataHora } from './htmlUtils';
+import { protocolDisplay } from './protocoloDisplay';
 import { formatGeoForDocument } from '../supabase/functions/_shared/exifGps';
 import {
   CalculoRiscoSnapshot,
@@ -170,9 +171,14 @@ export function buildTermoInterdicaoHtml(
   laudo: LaudoData,
   notificado: TermoInterdicaoData,
 ): string {
-  const protocolo = (laudo.id || '000000').slice(0, 8).toUpperCase();
+  const oficial = protocolDisplay(laudo.protocolo);
+  const protocolo = escapeHtml(oficial.value);
+  const numeroDoTermo = oficial.isOfficial ? `Nº ${protocolo}` : protocolo;
+  const relatorioCitado = oficial.isOfficial
+    ? `nº <strong>${protocolo}</strong>`
+    : `(<strong>${protocolo}</strong>)`;
+  const rodapeProtocolo = oficial.isOfficial ? `Protocolo ${protocolo}` : protocolo;
   const dataExt = dataExtenso(laudo.dataVistoria);
-  const ano = laudo.dataVistoria ? new Date(laudo.dataVistoria).getFullYear() : new Date().getFullYear();
   const cidade = notificado.cidade || laudo.municipio || '-';
   const calculo = parseCalculoRiscoSnapshot(laudo.calculoRisco);
   const nivel = normalizarNivelRisco(laudo.nivelRisco || calculo?.nivelRisco, 'r1');
@@ -318,14 +324,14 @@ export function buildTermoInterdicaoHtml(
     </div>
     <div class="doc-header-text">
       <div class="doc-title">Termo de Interdição</div>
-      <div class="doc-number">Nº ${escapeHtml(protocolo)}/${ano}</div>
+      <div class="doc-number">${numeroDoTermo}</div>
     </div>
   </div>
 
   <div class="preambulo">
     Vistoria realizada em dia <strong>${escapeHtml(dataExt)}</strong>,
     equipe de Proteção e Defesa Civil de <strong>${escapeHtml(cidade)}</strong>,
-    relacionado com o Relatório de Vistoria nº <strong>${escapeHtml(protocolo)}/${ano}</strong>.
+    relacionado com o Relatório de Vistoria ${relatorioCitado}.
   </div>
 
   <div class="section-title">Identificação do Notificado</div>
@@ -363,7 +369,7 @@ export function buildTermoInterdicaoHtml(
   <div class="motivo">
     Em decorrência das anomalias constatadas na edificação/solo pelo vistoriador de
     Proteção e Defesa Civil e relatadas no relatório de vistoria
-    nº <strong>${escapeHtml(protocolo)}/${ano}</strong>, fica <strong>INTERDITADO</strong>,
+    ${relatorioCitado}, fica <strong>INTERDITADO</strong>,
     ${nivel === 'r4'
       ? 'as manifestações patológicas comprometem gravemente o desempenho da construção e representam risco iminente à vida de seus moradores/usuários.'
       : 'manifestações patológicas comprometem o desempenho da construção e colocam em risco à vida de seus moradores/usuários.'}
@@ -391,7 +397,7 @@ export function buildTermoInterdicaoHtml(
   <div class="pdf-page-footer">
     <div class="pdf-page-footer-row">
       <span>Defesa Civil - Termo de Interdição - ${PDF_DESIGN_LABEL}</span>
-      <span>Protocolo ${escapeHtml(protocolo)}/${ano}</span>
+      <span>${rodapeProtocolo}</span>
     </div>
   </div>
 
@@ -429,7 +435,10 @@ export async function buildLaudoHtml(dados: LaudoData): Promise<string> {
   const cor = PDF_RISK_COLORS[riskColorKey];
   const label = apresentacao.label;
   const data = formatarDataHora(dados.dataVistoria);
-  const protocolo = dados.protocolo?.trim() || (dados.id || '000000').slice(0, 8).toUpperCase();
+  const oficial = protocolDisplay(dados.protocolo);
+  // "protocolo" vai em células já rotuladas; "protocoloRotulo" em texto corrido.
+  const protocolo = oficial.isOfficial ? oficial.value : 'Pendente de sincronização';
+  const protocoloRotulo = oficial.isOfficial ? `Protocolo ${oficial.value}` : oficial.value;
   const agravantes = calculo?.agravantes || [];
   const regrasCondicionais = calculo?.regrasCondicionais || [];
   const agravantesHtml = agravantes.length
@@ -671,7 +680,7 @@ export async function buildLaudoHtml(dados: LaudoData): Promise<string> {
     <img class="lx-head-logo" src="${logoImg}" alt="Defesa Civil" />
     <div class="lx-head-org">Defesa Civil${dados.municipio ? ` · ${escapeHtml(dados.municipio)}` : ''}</div>
     <div class="lx-head-title">Relatório Técnico de Vistoria</div>
-    <div class="lx-head-proto">Protocolo ${escapeHtml(protocolo)} · ${escapeHtml(data)}</div>
+    <div class="lx-head-proto">${escapeHtml(protocoloRotulo)} · ${escapeHtml(data)}</div>
   </div>
   ${riskDetailsHtml}`;
     dadosSectionHtml = `
@@ -704,7 +713,7 @@ export async function buildLaudoHtml(dados: LaudoData): Promise<string> {
     <div class="lf-hero-text">
       <div class="lf-hero-org">Defesa Civil${dados.municipio ? ` · ${escapeHtml(dados.municipio)}` : ''}</div>
       <div class="lf-hero-title">Relatório Técnico de Vistoria</div>
-      <div class="lf-hero-proto">Protocolo ${escapeHtml(protocolo)}</div>
+      <div class="lf-hero-proto">${escapeHtml(protocoloRotulo)}</div>
     </div>
     <div class="lf-class">
       <div class="lf-class-lbl">${escapeHtml(classificacaoLegenda)}</div>
@@ -789,7 +798,7 @@ export async function buildLaudoHtml(dados: LaudoData): Promise<string> {
     </div>
     <div class="doc-info">
       <div class="doc-type">RELATÓRIO TÉCNICO DE VISTORIA</div>
-      <div class="doc-num">Protocolo ${escapeHtml(protocolo)}</div>
+      <div class="doc-num">${escapeHtml(protocoloRotulo)}</div>
     </div>
   </div>
 
@@ -1252,7 +1261,7 @@ export async function buildLaudoHtml(dados: LaudoData): Promise<string> {
   <div class="pdf-page-footer">
     <div class="pdf-page-footer-row">
       <span>Defesa Civil - Relatório Técnico de Vistoria - ${PDF_DESIGN_LABEL}</span>
-      <span>Protocolo ${escapeHtml(protocolo)}</span>
+      <span>${escapeHtml(protocoloRotulo)}</span>
     </div>
   </div>
 

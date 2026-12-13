@@ -136,7 +136,7 @@ export default function VistoriaDetalhesScreen() {
       // Construir query com filtros de segurança por role
       let query = supabase
         .from('vistorias')
-        .select('id, nivelRisco, pontuacaoTotal, calculoRisco, endereco, enderecoRua, enderecoNumero, enderecoBairro, municipio, dataVistoria, agenteNome, agenteUid, responsavelNome, respostasJson, formularioId, status, latitude, longitude, fotoUrl, fotosUrls')
+        .select('id, nivelRisco, pontuacaoTotal, calculoRisco, endereco, enderecoRua, enderecoNumero, enderecoBairro, municipio, dataVistoria, agenteNome, agenteUid, responsavelNome, respostasJson, formularioId, status, latitude, longitude, fotoUrl, fotosUrls, protocolo')
         .eq('id', id as string);
 
       // Agentes só veem suas próprias vistorias
@@ -204,6 +204,7 @@ export default function VistoriaDetalhesScreen() {
           : null;
         setVistoria({
           id: local.id,
+          protocolo: local.protocolo,
           nivelRisco: local.nivel_risco,
           pontuacaoTotal: local.pontuacao_total,
           calculoRisco: local.calculo_json,
@@ -274,7 +275,7 @@ export default function VistoriaDetalhesScreen() {
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>
       <AppHeader
-        title={`Vistoria #${id?.toString().slice(0, 6)}`}
+        title={vistoria.protocolo || 'Vistoria'}
         subtitle={vistoria.status === 'concluida' ? 'Concluída'
           : vistoria.status === 'pendente' ? 'Registrada'
             : vistoria.status === 'em_andamento' ? 'Em andamento'

@@ -40,6 +40,7 @@ import { safeBack } from '../../../utils/navigationUtils';
 import { AppHeader, Button, EmptyState, FormField, InsetGroup, RiskBadge, StateBanner, type RiskCode } from '../../../components/ui';
 import { SpacingAlias } from '../../../constants/Spacing';
 import { TabularNums, TextStyles } from '../../../constants/Typography';
+import { protocolDisplay } from '../../../utils/protocoloDisplay';
 
 // ─── Form JSONs (require() deve ser estático no RN) ───────────────────────────
 const FORM_JSONS: Record<string, any> = {
@@ -515,7 +516,8 @@ export default function RelatorioScreen() {
     setShowTermoModal(false);
     try {
       const laudoData: LaudoData = {
-        id: draft.protocolo || draft.vistoriaId || '',
+        id: draft.vistoriaId || '',
+        protocolo: draft.protocolo,
         dataVistoria: draft.dataVistoria || new Date().toISOString(),
         municipio: draft.municipio || '—',
         agenteNome: draft.agenteNome || '—',
@@ -643,7 +645,7 @@ export default function RelatorioScreen() {
       <View style={{ paddingTop: insets.top }}>
         <AppHeader
           title="Relatório técnico"
-          subtitle={`${draft.protocolo || 'Sem protocolo'} · ${label}`}
+          subtitle={`${protocolDisplay(draft.protocolo).value} · ${label}`}
           onBack={() => safeBack(isTrainingReport ? '/(panel)/treinamento' : '/(panel)/inspecoes')}
         />
       </View>
@@ -679,7 +681,7 @@ export default function RelatorioScreen() {
           {proto ? (
             <InfoItem label="Órgão" value={`${proto.prefix} · ${proto.cidade}`} theme={theme} />
           ) : (
-            <InfoItem label="Protocolo" value={draft.protocolo} theme={theme} />
+            <InfoItem label="Protocolo" value={protocolDisplay(draft.protocolo).value} theme={theme} />
           )}
           {proto ? <InfoItem label="Código" value={`${proto.date} · ${proto.hash}`} theme={theme} /> : null}
         </InsetGroup>

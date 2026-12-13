@@ -481,7 +481,7 @@ function FotoConteudo() {
     <View style={[styles.container, { backgroundColor: theme.background }]}>
       <AppHeader
         title="Evidências fotográficas"
-        subtitle={`Vistoria #${id?.toString().slice(0, 6)} · ${fotos.length} disponíveis · ${missingRemoteItems().length} pendentes`}
+        subtitle={[getVistoriaById(id || '')?.protocolo, `${fotos.length} disponíveis`, `${missingRemoteItems().length} pendentes`].filter(Boolean).join(' · ')}
         onBack={() => safeBack(trainingMode ? '/(panel)/treinamento' : '/(panel)/inspecoes')}
         {...(!draftConflict && totalPhotos() < MAX_FOTOS && !loadingPhotos && !capturando && !salvando && !fotos.some(f => f.uploading) ? {
           actionIcon: 'camera' as const,

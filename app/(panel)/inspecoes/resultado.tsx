@@ -746,7 +746,7 @@ export default function ResultadoScreen() {
           return;
         }
         const mensagem = buildShareMessage({
-          protocolo,
+          protocolo: vistoria?.protocolo,
           endereco: vistoria?.endereco || 'Endereço não informado',
           municipio: vistoria?.municipio || municipioParam || '',
           municipio_agente: vistoria?.municipio_agente ?? null,

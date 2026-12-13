@@ -9,6 +9,7 @@ it('shows the agent, collection time and server protocol', () => {
 });
 it('labels the local identifier without inventing an official protocol', () => {
   render(<InspectionMetadata agent="Pedro" date="" protocol={null} id="local-1" color="#000" />);
-  expect(screen.getByText('Registro local: local-1')).toBeTruthy();
+  expect(screen.getByText('Protocolo pendente de sincronização')).toBeTruthy();
+  expect(screen.queryByText(/local-1/)).toBeNull();
   expect(screen.queryByText(/Protocolo:/)).toBeNull();
 });

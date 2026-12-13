@@ -1,4 +1,5 @@
 import { formatarPontuacaoRisco, resolverApresentacaoRisco } from './riscoUtils';
+import { protocolDisplay } from './protocoloDisplay';
 
 export interface ShareMessageParams {
   protocolo?: string | null;
@@ -41,7 +42,7 @@ export function buildShareMessage(p: ShareMessageParams): string {
 
   const linhas: (string | null)[] = [
     `*TCS — Relatório de Risco*`,
-    p.protocolo ? `Protocolo: ${p.protocolo}` : null,
+    protocolDisplay(p.protocolo).isOfficial ? `Protocolo: ${p.protocolo}` : protocolDisplay(p.protocolo).value,
     ``,
     `*${p.endereco}*`,
     `Município: ${p.municipio}`,

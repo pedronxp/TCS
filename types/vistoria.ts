@@ -34,6 +34,8 @@ export interface VistoriaSupabase {
 /** Vistoria normalizada para uso nas telas (aceita tanto camelCase quanto snake_case) */
 export interface VistoriaNormalizada {
   id: string;
+  /** Protocolo oficial; ausente até a primeira sincronização. */
+  protocolo?: string | null;
   nivelRisco: string;
   pontuacaoTotal: number;
   endereco: string;

@@ -1,5 +1,6 @@
 import React from 'react';
 import { Text, View } from 'react-native';
+import { protocolDisplay } from '../utils/protocoloDisplay';
 
 export function InspectionMetadata({ agent, date, protocol, id, color }: {
   agent?: string | null; date?: string | null; protocol?: string | null; id: string; color: string;
@@ -13,6 +14,6 @@ export function InspectionMetadata({ agent, date, protocol, id, color }: {
     : 'Data não informada';
   return <View style={{ flex: 1, gap: 4 }}>
     <Text style={{ color, fontSize: 12 }}>{agent || 'Agente não informado'} · {dateLabel}</Text>
-    <Text selectable style={{ color, fontSize: 12 }}>{protocol?.trim() ? `Protocolo: ${protocol}` : `Registro local: ${id}`}</Text>
+    <Text selectable style={{ color, fontSize: 12 }}>{protocolDisplay(protocol).isOfficial ? `Protocolo: ${protocol}` : protocolDisplay(protocol).value}</Text>
   </View>;
 }

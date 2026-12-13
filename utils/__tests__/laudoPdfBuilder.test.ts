@@ -22,7 +22,7 @@ jest.mock('expo-file-system', () => {
   };
 });
 
-import { buildLaudoHtml, buildTermoInterdicaoHtml } from '../laudoPdfBuilder';
+import { buildLaudoHtml, buildTermoInterdicaoHtml, LAUDO_LAYOUTS } from '../laudoPdfBuilder';
 
 describe('laudoPdfBuilder', () => {
   it('identifica versão preliminar e fotos pendentes no próprio documento', async () => {
@@ -369,5 +369,37 @@ describe('laudoPdfBuilder', () => {
     });
     expect(html).toContain('Classificação Técnica');
     expect(html).toContain('Paulo Pedro');
+  });
+});
+
+describe('protocolo nos documentos', () => {
+  const vistoria = {
+    id: 'a1b2c3d4-0000-4000-8000-000000000000', nivelRisco: 'r4', pontuacaoTotal: 8, endereco: 'Rua',
+    municipio: 'Cidade', dataVistoria: '2026-04-02T12:00:00Z', agenteNome: 'Agente',
+  };
+  const notificado = {
+    nomeNotificado: 'Morador', cpfNotificado: '', enderecoRua: 'Rua', enderecoNumero: '1',
+    complemento: '', bairro: 'Centro', cidade: 'Cidade', telefone: '',
+  };
+  const documentos = async (protocolo?: string) => [
+    buildTermoInterdicaoHtml({ ...vistoria, protocolo }, notificado),
+    ...await Promise.all(LAUDO_LAYOUTS.map(layout => buildLaudoHtml({ ...vistoria, protocolo, layout: layout.id }))),
+  ];
+
+  it('usa o protocolo oficial, sem id técnico', async () => {
+    for (const html of await documentos('TCS-ABC-2026-000123')) {
+      expect(html).toContain('TCS-ABC-2026-000123');
+      expect(html).not.toMatch(/a1b2c3d4/i);
+      expect(html).not.toContain('TCS-ABC-2026-000123/2026');
+    }
+  });
+
+  it('sem protocolo avisa a pendência em vez de inventar um número', async () => {
+    for (const protocolo of [undefined, 'Protocolo pendente de sincronização']) {
+      for (const html of await documentos(protocolo)) {
+        expect(html).toMatch(/pendente de sincronização/i);
+        expect(html).not.toMatch(/a1b2c3d4|Nº Protocolo|Protocolo Protocolo/i);
+      }
+    }
   });
 });
