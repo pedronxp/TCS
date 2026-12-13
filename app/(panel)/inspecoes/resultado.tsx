@@ -45,12 +45,16 @@ import {
   Badge,
   Button,
   ErrorState,
-  ListRow,
+  FormField,
+  IconTile,
+  InsetGroup,
+  InsetRow,
   LoadingState,
   OptionSheet,
-  SectionHeader,
+  RiskBadge,
+  type RiskCode,
 } from '../../../components/ui';
-import { FontSize, FontWeight } from '../../../constants/Typography';
+import { FontSize, TabularNums, TextStyles } from '../../../constants/Typography';
 import { Spacing, SpacingAlias } from '../../../constants/Spacing';
 
 /** Normaliza dados de qualquer fonte (Supabase camelCase ou SQLite snake_case) */
@@ -1016,8 +1020,12 @@ export default function ResultadoScreen() {
   });
   const cor = apresentacao.cor;
   const label = apresentacao.label;
-  const riskVariant = nivel.toUpperCase() as 'R1' | 'R2' | 'R3' | 'R4';
+  const riskVariant = nivel.toUpperCase() as RiskCode;
   const isAvaliacaoArvore = (vistoria?.formularioId || formularioIdParam) === 'avaliacao_arvore_cbmmg_v1';
+  // Risco oficial usa o selo do kit; metodologias próprias (árvore) mantêm o próprio rótulo.
+  const codigoRisco = !isAvaliacaoArvore && /^r[1-4]$/.test(apresentacao.codigo)
+    ? apresentacao.codigo.toUpperCase() as RiskCode
+    : null;
   const isAltoRisco = nivel === 'r3' || nivel === 'r4';
   const currentAcknowledgements = acknowledgementHistory.filter(item => item.document.status !== 'superseded');
   // O laudo técnico pode ser preparado como 'report' (tela de resultado) ou
@@ -1158,13 +1166,25 @@ export default function ResultadoScreen() {
 
       <ScrollView contentContainerStyle={[styles.scrollContent, { paddingBottom: bottomPad }]}>
         {/* RESUMO — só o selo de risco mantém cor semântica; resto neutro */}
-        <View style={[styles.summaryCard, { backgroundColor: theme.surface, borderColor: theme.cardBorder }]}>
-          <View style={styles.summaryTopRow}>
-            <Badge label={label} variant={riskVariant} showDot />
-            <Text style={[styles.summaryPoints, { color: theme.textSecondary }]}>
-              {formatarPontuacaoRisco(vistoria?.pontuacaoTotal ?? 0)} pontos
-            </Text>
-          </View>
+        <View style={[styles.summaryCard, { backgroundColor: theme.surface }]}>
+          {codigoRisco ? (
+            <View style={styles.summaryTopRow}>
+              <RiskBadge code={codigoRisco} size={56} />
+              <View style={styles.rowCopy}>
+                <Text style={[styles.summaryTitle, { color: theme.text }]}>{label}</Text>
+                <Text style={[styles.summaryPoints, { color: theme.textSecondary }]}>
+                  {formatarPontuacaoRisco(vistoria?.pontuacaoTotal ?? 0)} pontos
+                </Text>
+              </View>
+            </View>
+          ) : (
+            <View style={styles.summaryTopRow}>
+              <Badge label={label} variant={riskVariant} showDot />
+              <Text style={[styles.summaryPoints, { color: theme.textSecondary }]}>
+                {formatarPontuacaoRisco(vistoria?.pontuacaoTotal ?? 0)} pontos
+              </Text>
+            </View>
+          )}
           <Text style={[styles.summaryTitle, { color: theme.text }]}>Coleta concluída</Text>
           <Text style={[styles.summaryAddress, { color: theme.text }]}>
             {vistoria?.endereco || 'Endereço não informado'}
@@ -1177,166 +1197,137 @@ export default function ResultadoScreen() {
         </View>
 
         {/* ANDAMENTO — timeline do processo (QE é retroativa, nunca bloqueia) */}
-        <SectionHeader title="Situação da vistoria" subtitle="Sincronização, revisão e ciência têm estados independentes" />
-        <View style={[styles.timelineCard, { backgroundColor: theme.surface, borderColor: theme.cardBorder }]}>
-          <View style={styles.timelineRow}>
-            <View style={[styles.timelineIcon, { backgroundColor: theme.successLight }]}>
-              <Feather name="check" size={15} color={theme.success} />
-            </View>
-            <View style={styles.timelineCopy}>
-              <Text style={[styles.timelineTitle, { color: theme.text }]}>Coleta salva</Text>
-              <Text style={[styles.timelineDetail, { color: theme.textSecondary }]}>O protocolo identifica a vistoria; os anexos podem ter pendências.</Text>
-            </View>
-          </View>
-
-          <ListRow
-            title="Sincronização e fotos"
-            icon="upload-cloud"
-            subtitle={isolatedMode ? 'Registro de treinamento neste aparelho' : mediaError
-              ? 'Não foi possível conferir os anexos no servidor. Toque para tentar novamente.'
-              : mediaStatus?.expected_count != null
-                ? `${mediaStatus.available_count} de ${mediaStatus.expected_count} fotos disponíveis${mediaStatus.pending_count ? ' — há anexos pendentes' : ''}`
-                : vistoria?.sincronizado === 0
-                  ? 'Há dados ou anexos pendentes neste aparelho. Toque para sincronizar.'
-                  : `Dados recebidos. ${mediaStatus?.available_count ?? displayedEvidence.length} fotos disponíveis; total esperado não informado.`}
-            onPress={isolatedMode ? undefined : async () => {
-              if (!isConnected) { Alert.alert('Sem conexão', 'As imagens locais serão enviadas quando houver conexão.'); return; }
-              const syncResult = await forceSyncAll();
-              await loadDados();
-              setQeRefresh(value => value + 1);
-              if (syncResult.falha > 0) Alert.alert('Sincronização pendente', 'Ainda há dados ou anexos neste aparelho aguardando envio. Confira o erro exibido nesta tela; os registros foram preservados.');
-            }}
+        <InsetGroup header="Situação da vistoria" footer="Sincronização, revisão e ciência têm estados independentes" separatorInset={58}>
+          <InsetRow
+            leading={<IconTile icon="check" color="green" />}
+            title="Coleta salva"
+            subtitle="O protocolo identifica a vistoria; os anexos podem ter pendências."
           />
-          {vistoria?.erro_sync ? <Text style={[styles.timelineNote, { color: theme.warning }]}>{vistoria.erro_sync}</Text> : null}
-          {mediaStatus?.waiver_reason ? <Text style={[styles.timelineNote, { color: theme.warning }]}>Dispensa registrada nesta versão das evidências: {mediaStatus.waiver_reason}</Text> : null}
-          {!isolatedMode && canReviewInspectionQuality(profile?.role) && Boolean(mediaStatus?.pending_count) && !mediaStatus?.waiver_reason && mediaStatus?.revision != null ? <Button variant="ghost" label="Registrar dispensa motivada de evidências" disabled={!isConnected} onPress={() => setWaiverVisible(true)} /> : null}
-          <View style={styles.timelineRow}>
-            <View style={[styles.timelineIcon, { backgroundColor: qeLinha.tone === 'done' ? theme.successLight : theme.iconBackground }]}>
-              <Feather
-                name={qeLinha.icon}
-                size={15}
-                color={qeLinha.tone === 'done' ? theme.success : theme.textSecondary}
-              />
-            </View>
-            <View style={styles.timelineCopy}>
-              <Text style={[styles.timelineTitle, { color: theme.text }]}>Revisão de qualidade</Text>
-              <Text style={[styles.timelineDetail, { color: qeLinha.tone === 'warning' ? theme.warning : theme.textSecondary }]}>
-                {qeLinha.detail}
-              </Text>
-              {qe?.status === 'devolvida' && qe.parecer ? (
-                <Text style={[styles.timelineNote, { color: theme.warning }]}>
-                  Parecer: {qe.parecer}
-                  {'\n'}O reenvio para nova revisão ainda não está disponível. Registre a correção nas fotos ou no relatório técnico e avise o supervisor.
-                </Text>
-              ) : null}
-              {qeError ? <Button label="Tentar consultar novamente" variant="ghost" onPress={() => setQeRefresh(value => value + 1)} /> : null}
-              {!isolatedMode && canReviewInspectionQuality(profile?.role) ? (
-                <Button label="Abrir revisão de qualidade" variant="ghost" onPress={() => router.push('/(panel)/qe')} />
-              ) : null}
-            </View>
+
+          <View>
+            <InsetRow
+              leading={<IconTile icon="upload-cloud" />}
+              title="Sincronização e fotos"
+              subtitle={isolatedMode ? 'Registro de treinamento neste aparelho' : mediaError
+                ? 'Não foi possível conferir os anexos no servidor. Toque para tentar novamente.'
+                : mediaStatus?.expected_count != null
+                  ? `${mediaStatus.available_count} de ${mediaStatus.expected_count} fotos disponíveis${mediaStatus.pending_count ? ' — há anexos pendentes' : ''}`
+                  : vistoria?.sincronizado === 0
+                    ? 'Há dados ou anexos pendentes neste aparelho. Toque para sincronizar.'
+                    : `Dados recebidos. ${mediaStatus?.available_count ?? displayedEvidence.length} fotos disponíveis; total esperado não informado.`}
+              onPress={isolatedMode ? undefined : async () => {
+                if (!isConnected) { Alert.alert('Sem conexão', 'As imagens locais serão enviadas quando houver conexão.'); return; }
+                const syncResult = await forceSyncAll();
+                await loadDados();
+                setQeRefresh(value => value + 1);
+                if (syncResult.falha > 0) Alert.alert('Sincronização pendente', 'Ainda há dados ou anexos neste aparelho aguardando envio. Confira o erro exibido nesta tela; os registros foram preservados.');
+              }}
+            />
+            {vistoria?.erro_sync ? <Text style={[styles.rowNote, { color: theme.warningText }]}>{vistoria.erro_sync}</Text> : null}
+            {mediaStatus?.waiver_reason ? <Text style={[styles.rowNote, { color: theme.warningText }]}>Dispensa registrada nesta versão das evidências: {mediaStatus.waiver_reason}</Text> : null}
+            {!isolatedMode && canReviewInspectionQuality(profile?.role) && Boolean(mediaStatus?.pending_count) && !mediaStatus?.waiver_reason && mediaStatus?.revision != null ? <Button variant="ghost" label="Registrar dispensa motivada de evidências" disabled={!isConnected} onPress={() => setWaiverVisible(true)} style={styles.rowButton} /> : null}
           </View>
 
-          <View style={styles.timelineRow}>
-            <View style={[styles.timelineIcon, { backgroundColor: cienciaLinha.tone === 'done' ? theme.successLight : theme.iconBackground }]}>
-              <Feather
-                name={cienciaLinha.icon}
-                size={15}
-                color={cienciaLinha.tone === 'done' ? theme.success : theme.textSecondary}
-              />
-            </View>
-            <View style={styles.timelineCopy}>
-              <Text style={[styles.timelineTitle, { color: theme.text }]}>Ciência do morador</Text>
-              <Text style={[styles.timelineDetail, { color: theme.textSecondary }]}>{cienciaLinha.detail}</Text>
-            </View>
+          <View>
+            <InsetRow
+              leading={<IconTile icon={qeLinha.icon} color={qeLinha.tone === 'done' ? 'green' : qeLinha.tone === 'warning' ? 'orange' : 'gray'} />}
+              title="Revisão de qualidade"
+              subtitle={qeLinha.detail}
+            />
+            {qe?.status === 'devolvida' && qe.parecer ? (
+              <Text style={[styles.rowNote, { color: theme.warningText }]}>
+                Parecer: {qe.parecer}
+                {'\n'}O reenvio para nova revisão ainda não está disponível. Registre a correção nas fotos ou no relatório técnico e avise o supervisor.
+              </Text>
+            ) : null}
+            {qeError ? <Button label="Tentar consultar novamente" variant="ghost" onPress={() => setQeRefresh(value => value + 1)} style={styles.rowButton} /> : null}
+            {!isolatedMode && canReviewInspectionQuality(profile?.role) ? (
+              <Button label="Abrir revisão de qualidade" variant="ghost" onPress={() => router.push('/(panel)/qe')} style={styles.rowButton} />
+            ) : null}
           </View>
-        </View>
+
+          <InsetRow
+            leading={<IconTile icon={cienciaLinha.icon} color={cienciaLinha.tone === 'done' ? 'green' : cienciaLinha.tone === 'warning' ? 'orange' : 'gray'} />}
+            title="Ciência do morador"
+            subtitle={cienciaLinha.detail}
+          />
+        </InsetGroup>
 
         {isAvaliacaoArvore && (
           <View style={[styles.condutaCard, { backgroundColor: `${cor}12`, borderColor: cor }]}>
             <Feather name={apresentacao.codigo === 'risco_iminente' ? 'alert-triangle' : 'clipboard'} size={20} color={cor} />
             <View style={{ flex: 1 }}>
-              <Text style={[styles.condutaTitle, { color: cor }]}>Conduta metodológica</Text>
+              <Text style={[styles.condutaTitle, { color: theme.text }]}>Conduta metodológica</Text>
               <Text style={[styles.condutaText, { color: theme.text }]}>{apresentacao.conduta}</Text>
             </View>
           </View>
         )}
 
         {/* DOCUMENTOS — ações reunidas em dropdown (OptionSheet) */}
-        <SectionHeader title="Documentos" subtitle="Gerar, abrir, imprimir ou compartilhar" />
-        <TouchableOpacity
-          style={[styles.docCard, { backgroundColor: theme.surface, borderColor: theme.cardBorder }]}
-          onPress={() => setLaudoSheetVisible(true)}
-          activeOpacity={0.8}
-          accessibilityRole="button"
-          accessibilityLabel="Abrir opções do laudo técnico"
-          disabled={gerando}
-        >
-          <View style={[styles.docIcon, { backgroundColor: theme.iconBackground }]}>
-            {gerando
-              ? <ActivityIndicator size="small" color={theme.textSecondary} />
-              : <Feather name="file-text" size={19} color={theme.text} />}
-          </View>
-          <View style={styles.docCopy}>
-            <Text style={[styles.docTitle, { color: theme.text }]}>Laudo técnico (PDF)</Text>
-            <Text style={[styles.docSub, { color: theme.textSecondary }]}>{laudoSubtitulo}</Text>
-          </View>
-          <Feather name="chevron-down" size={20} color={theme.textSecondary} />
-        </TouchableOpacity>
-
-        <ListRow
-          title={documentsLoading ? 'Consultando documentos preservados…' : activeReportAcknowledgement ? 'Coletar ou consultar ciência do morador' : 'Ciência do morador — gerar documento primeiro'}
-          subtitle={documentsError ? 'Falha ao consultar documentos no servidor. Toque para tentar novamente.' : cienciaLinha.detail}
-          badge={cienciaBadge}
-          badgeVariant={cienciaBadgeVariant}
-          icon="check-square"
-          onPress={abrirCiencia}
-        />
-
-        {isAltoRisco && !isAvaliacaoArvore && (
+        <InsetGroup header="Documentos" footer="Gerar, abrir, imprimir ou compartilhar" separatorInset={58}>
           <TouchableOpacity
-            style={[styles.docCard, { backgroundColor: theme.surface, borderColor: theme.cardBorder }]}
-            onPress={() => setShowTermoModal(true)}
-            disabled={gerando}
+            style={styles.row}
+            onPress={() => setLaudoSheetVisible(true)}
             activeOpacity={0.8}
             accessibilityRole="button"
+            accessibilityLabel="Abrir opções do laudo técnico"
+            disabled={gerando}
           >
-            <View style={[styles.docIcon, { backgroundColor: theme.errorLight }]}>
-              <Feather name="alert-triangle" size={17} color={theme.error} />
+            {gerando
+              ? <View style={styles.rowSpinner}><ActivityIndicator size="small" color={theme.textSecondary} /></View>
+              : <IconTile icon="file-text" />}
+            <View style={styles.rowCopy}>
+              <Text style={[styles.rowTitle, { color: theme.text }]}>Laudo técnico (PDF)</Text>
+              <Text style={[styles.rowSubtitle, { color: theme.textSecondary }]}>{laudoSubtitulo}</Text>
             </View>
-            <View style={styles.docCopy}>
-              <Text style={[styles.docTitle, { color: theme.text }]}>Termo de interdição</Text>
-              <Text style={[styles.docSub, { color: theme.textSecondary }]}>Documento oficial — risco {label}</Text>
-            </View>
-            <Feather name="chevron-right" size={20} color={theme.textSecondary} />
+            <Feather name="chevron-down" size={20} color={theme.textTertiary} />
           </TouchableOpacity>
-        )}
+
+          <InsetRow
+            leading={<IconTile icon="check-square" />}
+            title={documentsLoading ? 'Consultando documentos preservados…' : activeReportAcknowledgement ? 'Coletar ou consultar ciência do morador' : 'Ciência do morador — gerar documento primeiro'}
+            subtitle={documentsError ? 'Falha ao consultar documentos no servidor. Toque para tentar novamente.' : cienciaLinha.detail}
+            trailing={cienciaBadge ? <Badge label={cienciaBadge} variant={cienciaBadgeVariant} size="sm" /> : undefined}
+            accessibilityHint={cienciaBadge ? `Situação: ${cienciaBadge}` : undefined}
+            chevron
+            onPress={abrirCiencia}
+          />
+
+          {isAltoRisco && !isAvaliacaoArvore && (
+            <InsetRow
+              leading={<IconTile icon="alert-triangle" color="red" />}
+              title="Termo de interdição"
+              subtitle={`Documento oficial — risco ${label}`}
+              onPress={() => setShowTermoModal(true)}
+              disabled={gerando}
+            />
+          )}
+        </InsetGroup>
 
         {/* REGISTRO */}
-        <SectionHeader title="Registro" subtitle="Revisão, ciência e evidências" />
-        <View style={styles.registroGroup}>
-          <ListRow
+        <InsetGroup header="Registro" footer="Revisão, ciência e evidências" separatorInset={58}>
+          <InsetRow
+            leading={<IconTile icon="edit-3" />}
             title="Revisar relatório técnico"
             subtitle="Editar textos e personalizar o documento"
-            icon="edit-3"
             onPress={() => router.push('/(panel)/inspecoes/relatorio')}
           />
           {activeTermoAcknowledgement && (
-            <ListRow
+            <InsetRow
+              leading={<IconTile icon="check-square" />}
               title={`Ciência do termo · versão ${activeTermoAcknowledgement.document.documentVersion}`}
               subtitle={statusCienciaLabel(activeTermoAcknowledgement.historyStatus)}
-              icon="check-square"
               onPress={() => router.push(`/(panel)/inspecoes/ciencia?documentId=${activeTermoAcknowledgement.document.id}`)}
             />
           )}
           {!formalTrainingMode && (
-            <View style={styles.evidenceBlock}>
-              <ListRow
+            <View>
+              <InsetRow
+                leading={<IconTile icon="camera" />}
                 title="Evidências fotográficas"
                 subtitle={displayedEvidence.length > 0
                   ? `${displayedEvidence.length} de 3 fotos registradas`
                   : 'Adicionar fotos que sustentem a avaliação'}
-                icon="camera"
-                badge={displayedEvidence.length ? String(displayedEvidence.length) : undefined}
                 onPress={() => router.push({ pathname: '/(panel)/inspecoes/foto', params: { id } })}
               />
               {displayedEvidence.length > 0 && (
@@ -1355,13 +1346,13 @@ export default function ResultadoScreen() {
               )}
             </View>
           )}
-        </View>
+        </InsetGroup>
       </ScrollView>
 
       <InspectionPhotoViewer key={fotoAmpliada ?? 'closed'} uri={fotoAmpliada} onClose={() => setFotoAmpliada(null)} />
 
       <Modal visible={waiverVisible} transparent animationType="slide" onRequestClose={() => { if (!waiverSaving) setWaiverVisible(false); }}>
-        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.modalOverlay}>
+        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={[styles.modalOverlay, { backgroundColor: theme.overlay }]}>
           <View style={[styles.modalCard, { backgroundColor: theme.surface, padding: Spacing[5], gap: Spacing[3] }]}>
             <Text style={{ color: theme.text, fontSize: FontSize.lg, fontWeight: '700' }}>Dispensar evidências pendentes</Text>
             <Text style={{ color: theme.textSecondary }}>O motivo e o responsável ficam registrados. As fotos não serão declaradas como recebidas. A dispensa vale somente para a versão atual das evidências.</Text>
@@ -1419,7 +1410,7 @@ export default function ResultadoScreen() {
 
       {/* ═══════════════ MODAL TERMO DE INTERDIÇÃO ═══════════════ */}
       <Modal visible={showTermoModal} animationType="slide" transparent>
-        <View style={styles.modalOverlay}>
+        <View style={[styles.modalOverlay, { backgroundColor: theme.overlay }]}>
           <KeyboardAvoidingView
             behavior={Platform.OS === 'ios' ? 'padding' : undefined}
             style={styles.modalKav}
@@ -1427,7 +1418,7 @@ export default function ResultadoScreen() {
             <View style={[styles.modalCard, { backgroundColor: theme.surfaceHighlight }]}>
               {/* Header do Modal */}
               <View style={[styles.modalHeader, { borderBottomColor: theme.border }]}>
-                <View style={styles.modalHeaderIcon}>
+                <View style={[styles.modalHeaderIcon, { backgroundColor: theme.errorLight }]}>
                   <Feather name="alert-triangle" size={20} color={theme.error} />
                 </View>
                 <View style={{ flex: 1 }}>
@@ -1436,31 +1427,26 @@ export default function ResultadoScreen() {
                     Preencha os dados do notificado
                   </Text>
                 </View>
-                <TouchableOpacity onPress={() => setShowTermoModal(false)}>
+                <TouchableOpacity onPress={() => setShowTermoModal(false)} style={styles.modalClose} accessibilityRole="button" accessibilityLabel="Fechar">
                   <Feather name="x" size={22} color={theme.textSecondary} />
                 </TouchableOpacity>
               </View>
 
               <ScrollView contentContainerStyle={styles.modalScroll} keyboardShouldPersistTaps="handled">
-                <Text style={[styles.modalLabel, { color: theme.textSecondary }]}>Nome do Notificado *</Text>
-                <TextInput
-                  style={[styles.modalInput, { backgroundColor: theme.background, borderColor: termoNomeErro ? theme.error : theme.border, color: theme.text }]}
+                <FormField
+                  label="Nome do Notificado"
+                  containerStyle={styles.modalField}
                   placeholder="Nome completo"
-                  placeholderTextColor={theme.textSecondary}
+                  required
+                  error={termoNomeErro ? 'Campo obrigatório' : undefined}
                   value={termoForm.nomeNotificado}
                   onChangeText={t => { setTermoForm(f => ({ ...f, nomeNotificado: t })); setTermoNomeErro(false); }}
                 />
-                {termoNomeErro && (
-                  <Text style={{ color: theme.error, fontSize: 12, fontWeight: '600', marginTop: 4 }}>
-                    Campo obrigatório
-                  </Text>
-                )}
 
-                <Text style={[styles.modalLabel, { color: theme.textSecondary }]}>CPF</Text>
-                <TextInput
-                  style={[styles.modalInput, { backgroundColor: theme.background, borderColor: theme.border, color: theme.text }]}
+                <FormField
+                  label="CPF"
+                  containerStyle={styles.modalField}
                   placeholder="000.000.000-00"
-                  placeholderTextColor={theme.textSecondary}
                   keyboardType="numeric"
                   maxLength={14}
                   value={termoForm.cpfNotificado}
@@ -1469,21 +1455,19 @@ export default function ResultadoScreen() {
 
                 <View style={styles.modalRow}>
                   <View style={{ flex: 3 }}>
-                    <Text style={[styles.modalLabel, { color: theme.textSecondary }]}>Rua</Text>
-                    <TextInput
-                      style={[styles.modalInput, { backgroundColor: theme.background, borderColor: theme.border, color: theme.text }]}
+                    <FormField
+                      label="Rua"
+                      containerStyle={styles.modalField}
                       placeholder="Logradouro"
-                      placeholderTextColor={theme.textSecondary}
                       value={termoForm.enderecoRua}
                       onChangeText={t => setTermoForm(f => ({ ...f, enderecoRua: t }))}
                     />
                   </View>
-                  <View style={{ flex: 1, marginLeft: 10 }}>
-                    <Text style={[styles.modalLabel, { color: theme.textSecondary }]}>Nº</Text>
-                    <TextInput
-                      style={[styles.modalInput, { backgroundColor: theme.background, borderColor: theme.border, color: theme.text }]}
+                  <View style={{ flex: 1 }}>
+                    <FormField
+                      label="Nº"
+                      containerStyle={styles.modalField}
                       placeholder="Nº"
-                      placeholderTextColor={theme.textSecondary}
                       keyboardType="numeric"
                       value={termoForm.enderecoNumero}
                       onChangeText={t => setTermoForm(f => ({ ...f, enderecoNumero: t }))}
@@ -1493,21 +1477,19 @@ export default function ResultadoScreen() {
 
                 <View style={styles.modalRow}>
                   <View style={{ flex: 1 }}>
-                    <Text style={[styles.modalLabel, { color: theme.textSecondary }]}>Complemento</Text>
-                    <TextInput
-                      style={[styles.modalInput, { backgroundColor: theme.background, borderColor: theme.border, color: theme.text }]}
+                    <FormField
+                      label="Complemento"
+                      containerStyle={styles.modalField}
                       placeholder="Apto, Bloco..."
-                      placeholderTextColor={theme.textSecondary}
                       value={termoForm.complemento}
                       onChangeText={t => setTermoForm(f => ({ ...f, complemento: t }))}
                     />
                   </View>
-                  <View style={{ flex: 1, marginLeft: 10 }}>
-                    <Text style={[styles.modalLabel, { color: theme.textSecondary }]}>Bairro</Text>
-                    <TextInput
-                      style={[styles.modalInput, { backgroundColor: theme.background, borderColor: theme.border, color: theme.text }]}
+                  <View style={{ flex: 1 }}>
+                    <FormField
+                      label="Bairro"
+                      containerStyle={styles.modalField}
                       placeholder="Bairro"
-                      placeholderTextColor={theme.textSecondary}
                       value={termoForm.bairro}
                       onChangeText={t => setTermoForm(f => ({ ...f, bairro: t }))}
                     />
@@ -1516,21 +1498,19 @@ export default function ResultadoScreen() {
 
                 <View style={styles.modalRow}>
                   <View style={{ flex: 1 }}>
-                    <Text style={[styles.modalLabel, { color: theme.textSecondary }]}>Cidade</Text>
-                    <TextInput
-                      style={[styles.modalInput, { backgroundColor: theme.background, borderColor: theme.border, color: theme.text }]}
+                    <FormField
+                      label="Cidade"
+                      containerStyle={styles.modalField}
                       placeholder="Município"
-                      placeholderTextColor={theme.textSecondary}
                       value={termoForm.cidade}
                       onChangeText={t => setTermoForm(f => ({ ...f, cidade: t }))}
                     />
                   </View>
-                  <View style={{ flex: 1, marginLeft: 10 }}>
-                    <Text style={[styles.modalLabel, { color: theme.textSecondary }]}>Telefone</Text>
-                    <TextInput
-                      style={[styles.modalInput, { backgroundColor: theme.background, borderColor: theme.border, color: theme.text }]}
+                  <View style={{ flex: 1 }}>
+                    <FormField
+                      label="Telefone"
+                      containerStyle={styles.modalField}
                       placeholder="(00) 00000-0000"
-                      placeholderTextColor={theme.textSecondary}
                       keyboardType="phone-pad"
                       maxLength={15}
                       value={termoForm.telefone}
@@ -1542,19 +1522,14 @@ export default function ResultadoScreen() {
 
               {/* Ações do Modal */}
               <View style={[styles.modalActions, { borderTopColor: theme.border }]}>
-                <TouchableOpacity
-                  style={[styles.modalCancelBtn, { borderColor: theme.border }]}
-                  onPress={() => setShowTermoModal(false)}
-                >
-                  <Text style={[styles.modalCancelText, { color: theme.textSecondary }]}>Cancelar</Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                  style={[styles.modalGerarBtn, { backgroundColor: theme.error }]}
+                <Button label="Cancelar" variant="ghost" onPress={() => setShowTermoModal(false)} style={styles.modalCancel} />
+                <Button
+                  label="Gerar Termo"
+                  variant="danger"
+                  iconLeft={<Feather name="file-text" size={18} color={theme.onError} />}
                   onPress={() => solicitarAssinaturaAgente('term')}
-                >
-                  <Feather name="file-text" size={18} color="#FFF" />
-                  <Text style={styles.modalGerarText}>Gerar Termo</Text>
-                </TouchableOpacity>
+                  style={styles.modalConfirm}
+                />
               </View>
             </View>
           </KeyboardAvoidingView>
@@ -1567,7 +1542,7 @@ export default function ResultadoScreen() {
         transparent
         onRequestClose={cancelarAssinaturaAgente}
       >
-        <View style={styles.modalOverlay}>
+        <View style={[styles.modalOverlay, { backgroundColor: theme.overlay }]}>
           <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.modalKav}>
             <View style={[styles.signatureModalCard, { backgroundColor: theme.surfaceHighlight }]}>
               <View style={[styles.modalHeader, { borderBottomColor: theme.border }]}>
@@ -1578,7 +1553,7 @@ export default function ResultadoScreen() {
                   <Text style={[styles.modalTitle, { color: theme.text }]}>Assinatura do agente</Text>
                   <Text style={[styles.modalSubtitle, { color: theme.textSecondary }]}>Será incorporada à versão imutável do documento.</Text>
                 </View>
-                <TouchableOpacity onPress={cancelarAssinaturaAgente} accessibilityLabel="Fechar">
+                <TouchableOpacity onPress={cancelarAssinaturaAgente} style={styles.modalClose} accessibilityLabel="Fechar">
                   <Feather name="x" size={22} color={theme.textSecondary} />
                 </TouchableOpacity>
               </View>
@@ -1634,66 +1609,32 @@ export default function ResultadoScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  header: {
-    paddingBottom: 20, paddingHorizontal: 24,
-    flexDirection: 'row', alignItems: 'center', borderBottomWidth: 1,
-  },
-  backButton: {
-    width: 44, height: 44, justifyContent: 'center', alignItems: 'center',
-    borderRadius: 12, borderWidth: 1, marginRight: 16,
-  },
-  titleSection: { flex: 1 },
-  title: { fontSize: 24, fontWeight: '700', letterSpacing: -0.5 },
-  subtitle: { fontSize: 13, fontWeight: '500', marginTop: 2 },
-  scrollContent: { padding: 20, paddingBottom: 100, gap: 0 },
-  summaryCard: {
-    padding: 20, borderRadius: 20, borderWidth: 1, marginBottom: 4, gap: 6,
-  },
-  summaryTopRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 6 },
-  summaryPoints: { fontSize: 13, fontWeight: '700' },
-  summaryTitle: { fontSize: 22, fontWeight: '800', letterSpacing: -0.4 },
-  summaryAddress: { fontSize: 15, fontWeight: '600', lineHeight: 21 },
-  summaryMeta: { fontSize: 12.5, lineHeight: 18 },
+  scrollContent: { paddingVertical: 16, paddingBottom: 100, gap: 20 },
+  summaryCard: { marginHorizontal: 16, padding: 16, borderRadius: SpacingAlias.radiusLg, gap: 6 },
+  summaryTopRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 6 },
+  summaryPoints: { ...TextStyles.subhead, ...TabularNums },
+  summaryTitle: { ...TextStyles.title2 },
+  summaryAddress: { ...TextStyles.body },
+  summaryMeta: { ...TextStyles.footnote },
 
-  timelineCard: { borderRadius: 18, borderWidth: 1, padding: 16, marginBottom: 4 },
-  timelineRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
-  timelineIcon: {
-    width: 30, height: 30, borderRadius: 15,
-    alignItems: 'center', justifyContent: 'center',
-  },
-  timelineConnector: { width: 2, height: 16, marginLeft: 14, marginVertical: 2 },
-  timelineCopy: { flex: 1, minWidth: 0 },
-  timelineTitle: { fontSize: 14, fontWeight: '700', lineHeight: 19 },
-  timelineDetail: { fontSize: 12, lineHeight: 17, marginTop: 1 },
-  timelineNote: { fontSize: 12, lineHeight: 17, marginTop: 5, fontWeight: '600' },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 10, minHeight: 60 },
+  rowSpinner: { width: 30, height: 30, alignItems: 'center', justifyContent: 'center' },
+  rowCopy: { flex: 1, minWidth: 0 },
+  rowTitle: { ...TextStyles.body },
+  rowSubtitle: { ...TextStyles.subhead, marginTop: 1 },
+  rowNote: { ...TextStyles.footnote, marginLeft: 58, marginRight: 16, marginBottom: 10 },
+  rowButton: { marginHorizontal: 16, marginBottom: 10 },
 
-  condutaCard: { flexDirection: 'row', gap: 12, padding: 16, borderRadius: 16, borderWidth: 1, marginTop: 14, marginBottom: 4, alignItems: 'flex-start' },
+  condutaCard: { flexDirection: 'row', gap: 12, padding: 16, marginHorizontal: 16, borderRadius: SpacingAlias.radiusLg, borderWidth: 1, alignItems: 'flex-start' },
   condutaTitle: { fontSize: 12, fontWeight: '800', textTransform: 'uppercase', letterSpacing: 0.6, marginBottom: 5 },
   condutaText: { fontSize: 13, lineHeight: 20 },
 
-  docCard: {
-    flexDirection: 'row', alignItems: 'center', gap: 14,
-    borderRadius: 16, borderWidth: 1, padding: 16, marginBottom: 12,
-  },
-  docIcon: {
-    width: 44, height: 44, borderRadius: 12,
-    alignItems: 'center', justifyContent: 'center',
-  },
-  docCopy: { flex: 1, minWidth: 0 },
-  docTitle: { fontSize: 15, fontWeight: '700' },
-  docSub: { fontSize: 12, lineHeight: 17, marginTop: 2 },
-
-  registroGroup: { gap: 12 },
-  evidenceBlock: { gap: 10 },
-  evidenceStrip: { gap: 10, paddingHorizontal: 4, paddingTop: 2, paddingBottom: 4 },
+  evidenceStrip: { gap: 10, paddingHorizontal: 16, paddingBottom: 12 },
   evidenceThumb: { width: 92, height: 72, borderRadius: 12 },
   footer: { padding: 24, paddingBottom: 40, borderTopWidth: 1 },
 
   // Modal
-  modalOverlay: {
-    flex: 1, backgroundColor: 'rgba(0,0,0,0.55)',
-    justifyContent: 'flex-end',
-  },
+  modalOverlay: { flex: 1, justifyContent: 'flex-end' },
   modalKav: { flex: 1, justifyContent: 'flex-end' },
   modalCard: {
     borderTopLeftRadius: 24, borderTopRightRadius: 24,
@@ -1710,7 +1651,6 @@ const styles = StyleSheet.create({
   },
   modalHeaderIcon: {
     width: 40, height: 40, borderRadius: 12,
-    backgroundColor: 'rgba(220,38,38,0.1)',
     justifyContent: 'center', alignItems: 'center',
   },
   modalTitle: { fontSize: 18, fontWeight: '700' },
@@ -1721,26 +1661,15 @@ const styles = StyleSheet.create({
   signatureImagePreview: { height: 180, borderRadius: 14, borderWidth: 1, overflow: 'hidden', justifyContent: 'center' },
   signatureImage: { width: '100%', height: '100%' },
   signatureSourceActions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 },
-  signatureSourceButton: { flexDirection: 'row', alignItems: 'center', gap: 7, minHeight: 40, borderRadius: 10, borderWidth: 1, paddingHorizontal: 12 },
+  signatureSourceButton: { flexDirection: 'row', alignItems: 'center', gap: 7, minHeight: 44, borderRadius: 10, borderWidth: 1, paddingHorizontal: 12 },
   signatureSourceText: { fontSize: 12, fontWeight: '700' },
-  modalLabel: { fontSize: 12, fontWeight: '700', marginBottom: 6, marginTop: 12 },
-  modalInput: {
-    height: 52, borderRadius: 14, borderWidth: 1,
-    paddingHorizontal: 14, fontSize: 15, fontWeight: '500',
-  },
-  modalRow: { flexDirection: 'row' },
+  modalField: { marginTop: 12 },
+  modalRow: { flexDirection: 'row', gap: 10 },
   modalActions: {
     flexDirection: 'row', gap: 12, padding: 20, paddingBottom: 36,
     borderTopWidth: 1,
   },
-  modalCancelBtn: {
-    flex: 1, height: 52, borderRadius: 14, borderWidth: 1.5,
-    justifyContent: 'center', alignItems: 'center',
-  },
-  modalCancelText: { fontSize: 14, fontWeight: '700' },
-  modalGerarBtn: {
-    flex: 2, height: 52, borderRadius: 14,
-    flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 8,
-  },
-  modalGerarText: { color: '#FFF', fontSize: 14, fontWeight: '700' },
+  modalClose: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
+  modalCancel: { flex: 1 },
+  modalConfirm: { flex: 2 },
 });

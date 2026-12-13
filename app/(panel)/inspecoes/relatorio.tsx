@@ -12,6 +12,7 @@ import { useTheme } from '../../../context/ThemeContext';
 import { useReport } from '../../../context/ReportContext';
 import {
   formatarPontuacaoRisco,
+  normalizarNivelRisco,
   parseCalculoRiscoSnapshot,
   resolverApresentacaoRisco,
 } from '../../../utils/riscoUtils';
@@ -34,8 +35,9 @@ import {
   getPerguntaIdFromObservacaoCondicionalRiscoKey,
 } from '../../../utils/formulariosAssets';
 import { safeBack } from '../../../utils/navigationUtils';
-import { AppHeader, Button, EmptyState } from '../../../components/ui';
-import { TCSPalette } from '../../../constants/Colors';
+import { AppHeader, Button, EmptyState, FormField, InsetGroup, RiskBadge, StateBanner, type RiskCode } from '../../../components/ui';
+import { SpacingAlias } from '../../../constants/Spacing';
+import { TabularNums, TextStyles } from '../../../constants/Typography';
 
 // ─── Form JSONs (require() deve ser estático no RN) ───────────────────────────
 const FORM_JSONS: Record<string, any> = {
@@ -130,11 +132,11 @@ function resolverRespostas(formularioId: string, respostas: Record<string, strin
   return grupos;
 }
 
-/** Cor do indicador por pesoRisco */
-function pesoColor(p: number) {
-  if (p === 0) return TCSPalette.success;
-  if (p <= 0.6) return TCSPalette.warning;
-  return TCSPalette.danger;
+/** Cor do indicador por pesoRisco: preenchimento para o ponto, tinta legível para o texto. */
+function pesoColor(p: number, theme: ReturnType<typeof useTheme>['theme']) {
+  if (p === 0) return { fill: theme.success, ink: theme.successText, soft: theme.successLight };
+  if (p <= 0.6) return { fill: theme.warning, ink: theme.warningText, soft: theme.warningLight };
+  return { fill: theme.error, ink: theme.errorText, soft: theme.errorLight };
 }
 
 /** Formata data ISO em pt-BR */
@@ -154,10 +156,9 @@ interface EditableFieldProps {
   multiline?: boolean;
   onSave: (v: string) => void;
   theme: any;
-  accent?: string;
 }
 
-function EditableField({ label, value, placeholder, multiline = true, onSave, theme, accent }: EditableFieldProps) {
+function EditableField({ label, value, placeholder, multiline = true, onSave, theme }: EditableFieldProps) {
   const [editing, setEditing] = useState(false);
   const [text, setText] = useState(value);
 
@@ -168,28 +169,23 @@ function EditableField({ label, value, placeholder, multiline = true, onSave, th
       <View style={ef.labelRow}>
         <Text style={[ef.label, { color: theme.textSecondary }]}>{label.toUpperCase()}</Text>
         {!editing && (
-          <TouchableOpacity onPress={() => { setText(value); setEditing(true); }} style={ef.editBtn}>
-            <Feather name="edit-2" size={13} color={accent || theme.primary} />
-            <Text style={[ef.editText, { color: accent || theme.primary }]}>Editar</Text>
+          <TouchableOpacity accessibilityRole="button" onPress={() => { setText(value); setEditing(true); }} style={ef.editBtn}>
+            <Feather name="edit-2" size={14} color={theme.primaryText} />
+            <Text style={[ef.editText, { color: theme.primaryText }]}>Editar</Text>
           </TouchableOpacity>
         )}
       </View>
       {editing ? (
         <View>
           <TextInput
-            style={[ef.input, { backgroundColor: theme.background, borderColor: accent || theme.primary, color: theme.text, minHeight: multiline ? 90 : 44 }]}
+            style={[ef.input, { backgroundColor: theme.background, borderColor: theme.primary, color: theme.text, minHeight: multiline ? 90 : 44 }]}
             value={text} onChangeText={setText} multiline={multiline}
             placeholder={placeholder} placeholderTextColor={theme.textSecondary}
             textAlignVertical="top" autoFocus
           />
           <View style={ef.actionRow}>
-            <TouchableOpacity style={[ef.cancelBtn, { borderColor: theme.border }]} onPress={() => setEditing(false)}>
-              <Text style={[ef.cancelText, { color: theme.textSecondary }]}>Cancelar</Text>
-            </TouchableOpacity>
-            <TouchableOpacity style={[ef.saveBtn, { backgroundColor: accent || theme.primary }]} onPress={handleSave}>
-              <Feather name="check" size={14} color="#FFF" />
-              <Text style={ef.saveText}>Salvar</Text>
-            </TouchableOpacity>
+            <Button label="Cancelar" variant="ghost" size="sm" onPress={() => setEditing(false)} />
+            <Button label="Salvar" size="sm" onPress={handleSave} iconLeft={<Feather name="check" size={14} color={theme.onPrimary} />} />
           </View>
         </View>
       ) : (
@@ -202,18 +198,14 @@ function EditableField({ label, value, placeholder, multiline = true, onSave, th
 }
 
 const ef = StyleSheet.create({
-  wrapper: { marginBottom: 4 },
-  labelRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 },
-  label: { fontSize: 10, fontWeight: '800', letterSpacing: 1.2 },
-  editBtn: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  editText: { fontSize: 12, fontWeight: '700' },
-  input: { borderRadius: 10, borderWidth: 1.5, padding: 12, fontSize: 14, lineHeight: 22 },
+  wrapper: { gap: 4 },
+  labelRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12 },
+  label: { ...TextStyles.footnote, flex: 1 },
+  editBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 4, minHeight: 44, minWidth: 64 },
+  editText: { ...TextStyles.subhead },
+  input: { borderRadius: SpacingAlias.radiusMd, borderWidth: 1.5, padding: 12, fontSize: 15, lineHeight: 22 },
   actionRow: { flexDirection: 'row', gap: 10, marginTop: 8, justifyContent: 'flex-end' },
-  cancelBtn: { paddingHorizontal: 16, paddingVertical: 8, borderRadius: 8, borderWidth: 1 },
-  cancelText: { fontSize: 13, fontWeight: '700' },
-  saveBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 16, paddingVertical: 8, borderRadius: 8 },
-  saveText: { color: '#FFF', fontSize: 13, fontWeight: '700' },
-  content: { fontSize: 14, lineHeight: 22 },
+  content: { fontSize: 15, lineHeight: 22 },
 });
 
 // ─── Tela principal ───────────────────────────────────────────────────────────
@@ -386,16 +378,16 @@ export default function RelatorioScreen() {
     nivelRisco: draft.nivelRisco,
     calculoRisco: draft.calculoRisco,
   });
-  const nivelNormalizado = String(draft.nivelRisco || '').toLowerCase();
-  const cor = ['r3', 'r4', 'alto', 'critico', 'crítico', 'iminente'].includes(nivelNormalizado)
-    ? theme.error
-    : ['r2', 'medio', 'médio'].includes(nivelNormalizado) ? theme.warning : theme.success;
   const label = apresentacao.label;
   const isAvaliacaoArvore = draft.formularioId === 'avaliacao_arvore_cbmmg_v1';
   const formularioLabel = isAvaliacaoArvore
     ? 'Avaliação de Árvore de Risco - CBMMG'
     : draft.formularioId;
   const proto = parseProtocolo(draft.protocolo);
+  // Risco oficial usa o selo do kit; a árvore (CBMMG) mantém o próprio rótulo, sem R1–R4.
+  const codigoRisco = isAvaliacaoArvore
+    ? null
+    : normalizarNivelRisco(draft.nivelRisco, 'r1').toUpperCase() as RiskCode;
 
   const exportarPDF = async () => {
     if (!(await ensureTrainingActionsAllowed())) return;
@@ -640,153 +632,97 @@ export default function RelatorioScreen() {
 
       <ScrollView contentContainerStyle={[s.scroll, telaCompacta && s.scrollCompacto]} keyboardShouldPersistTaps="handled">
 
-        {/* ── Card do Relatório ───────────────────────────────────────────── */}
-        <View style={[s.card, telaCompacta && s.cardCompacto, { backgroundColor: theme.surface, borderColor: theme.cardBorder }]}>
-
-          {/* ── Brand + Protocolo ─────────────────────────────────────── */}
-          <View style={[s.brandHeader, telaCompacta && s.brandHeaderCompacto, { borderBottomColor: theme.border }]}>
-            {/* Logo + nome */}
-            <View style={[s.brandLeft, telaCompacta && s.brandLeftCompacto]}>
-              <Image source={require('../../../assets/brand/tcs-mark-v5.webp')} style={[s.logo, telaCompacta && s.logoCompacto]} resizeMode="contain" />
-              <View>
-                <Text style={[s.brandName, { color: theme.text }]}>Defesa Civil</Text>
-                <Text style={[s.brandSub, { color: theme.textSecondary }]}>RELATÓRIO DE RISCO</Text>
-              </View>
-            </View>
-
-            {/* Protocolo em partes */}
-            {proto ? (
-              <View style={[s.protoBox, telaCompacta && s.protoBoxCompacto, { borderColor: theme.border, backgroundColor: theme.iconBackground }]}>
-                <Text style={[s.protoBoxLabel, { color: theme.textSecondary }]}>PROTOCOLO OFICIAL</Text>
-                {/* Linha 1: TCS · CIDADE */}
-                <View style={[s.protoPartes, { marginBottom: 4 }]}>
-                  <View style={[s.protoParte, { backgroundColor: cor }]}>
-                    <Text style={s.protoParteText}>{proto.prefix}</Text>
-                  </View>
-                  <Text style={[s.protoDot, { color: theme.textSecondary }]}>·</Text>
-                  <View style={[s.protoParte, { backgroundColor: cor + '22' }]}>
-                    <Text style={[s.protoParteText, { color: cor }]}>{proto.cidade}</Text>
-                  </View>
-                </View>
-                {/* Linha 2: DATA · HASH */}
-                <View style={s.protoPartes}>
-                  <View style={[s.protoParte, { backgroundColor: theme.cardBorder }]}>
-                    <Text style={[s.protoParteText, { color: theme.textSecondary }]}>{proto.date}</Text>
-                  </View>
-                  <Text style={[s.protoDot, { color: theme.textSecondary }]}>·</Text>
-                  <View style={[s.protoParte, { backgroundColor: theme.cardBorder }]}>
-                    <Text style={[s.protoParteText, { color: theme.text, fontWeight: '900', letterSpacing: 2 }]}>{proto.hash}</Text>
-                  </View>
-                </View>
-              </View>
-            ) : (
-              <View style={{ alignItems: 'flex-end' }}>
-                <Text style={[s.protoLabel, { color: theme.textSecondary }]}>PROTOCOLO</Text>
-                <Text style={[s.protoNum, { color: theme.text }]}>{draft.protocolo}</Text>
-              </View>
-            )}
-          </View>
-
-          {/* Badge de risco */}
-          <View style={[s.riscoBanner, telaCompacta && s.riscoBannerCompacto, { backgroundColor: cor }]}>
-            <Text style={s.bannerLabel}>{isAvaliacaoArvore ? 'RESULTADO CBMMG' : 'NÍVEL DE RISCO'}</Text>
-            <Text style={[s.bannerNivel, telaCompacta && s.bannerNivelCompacto]}>{isAvaliacaoArvore ? label : label.toUpperCase()}</Text>
-            <Text style={s.bannerPts}>{formatarPontuacaoRisco(draft.pontuacaoTotal)} pontos acumulados</Text>
-          </View>
-
-          {/* Dados da vistoria */}
-          <View style={[s.section, telaCompacta && s.sectionCompacta, { borderBottomColor: theme.border }]}>
-            <Text style={[s.secTitle, { color: theme.textSecondary }]}>DADOS DA VISTORIA</Text>
-            <View style={s.infoGrid}>
-              <InfoItem label="Endereço"   value={draft.endereco}    theme={theme} />
-              <InfoItem label="Município"  value={draft.municipio}   theme={theme} />
-              <InfoItem label="Solicitante" value={draft.responsavelNome || (draft.respostas || {})['Responsável'] || (draft.respostas || {})['Nome do Responsável'] || ''} theme={theme} />
-              <InfoItem label="Data / Hora" value={fmtData(draft.dataVistoria)} theme={theme} />
-              <InfoItem label="Agente"     value={draft.agenteNome}  theme={theme} />
-              <InfoItem label="Formulário" value={formularioLabel} theme={theme} />
+        {/* ── Identificação e risco ─────────────────────────────────────── */}
+        <View style={[s.hero, { backgroundColor: theme.surface }]}>
+          <View style={s.brandRow}>
+            <Image source={require('../../../assets/brand/tcs-mark-v5.webp')} style={s.logo} resizeMode="contain" />
+            <View style={s.flex}>
+              <Text style={[s.brandName, { color: theme.text }]}>Defesa Civil</Text>
+              <Text style={[s.brandSub, { color: theme.textSecondary }]}>RELATÓRIO DE RISCO</Text>
             </View>
           </View>
-
-          {/* Resumo de cobertura */}
-          <View style={[s.section, telaCompacta && s.sectionCompacta, { borderBottomColor: theme.border }]}>
-            <View style={s.coverageRow}>
-              <Feather name="check-square" size={14} color={cor} />
-              <Text style={[s.coverageText, { color: theme.textSecondary }]}>
-                <Text style={{ fontWeight: '800', color: theme.text }}>{totalRespondidas}</Text>
-                {telaCompacta ? ' perguntas · ' : ' perguntas respondidas · '}
-                <Text style={{ fontWeight: '800', color: theme.text }}>{grupos.length}</Text>
-                {telaCompacta ? ' etapas' : ' elementos avaliados'}
-              </Text>
+          <View style={s.riskRow}>
+            {codigoRisco && <RiskBadge code={codigoRisco} size={56} />}
+            <View style={s.flex}>
+              <Text style={[s.riskCaption, { color: theme.textSecondary }]}>{isAvaliacaoArvore ? 'RESULTADO CBMMG' : 'NÍVEL DE RISCO'}</Text>
+              <Text style={[s.riskLabel, { color: theme.text }]}>{label}</Text>
+              <Text style={[s.riskPoints, { color: theme.textSecondary }]}>{formatarPontuacaoRisco(draft.pontuacaoTotal)} pontos acumulados</Text>
             </View>
           </View>
+          <Text style={[s.coverageText, { color: theme.textSecondary }]}>
+            <Text style={[s.strong, { color: theme.text }]}>{totalRespondidas}</Text>
+            {telaCompacta ? ' perguntas · ' : ' perguntas respondidas · '}
+            <Text style={[s.strong, { color: theme.text }]}>{grupos.length}</Text>
+            {telaCompacta ? ' etapas' : ' elementos avaliados'}
+          </Text>
+        </View>
 
-          {/* ── Respostas agrupadas por fase ─────────────────────────────── */}
-          {grupos.map((g, gi) => (
-            <View key={g.faseId} style={[s.grupo, { borderBottomColor: theme.border, borderBottomWidth: gi < grupos.length - 1 ? 1 : 0 }]}>
-              {/* Cabeçalho do grupo */}
-              <View style={[s.grupoHeader, telaCompacta && s.grupoHeaderCompacto, { backgroundColor: theme.iconBackground }]}>
-                <Text style={[s.grupoTitulo, { color: theme.text }]}>{g.grupo}</Text>
-                {g.peso !== undefined && (
-                  <View style={[s.pesoTag, { backgroundColor: cor + '22' }]}>
-                    <Text style={[s.pesoText, { color: cor }]}>Peso {g.peso}</Text>
-                  </View>
-                )}
-              </View>
+        <InsetGroup header={proto ? 'Protocolo oficial' : 'Protocolo'}>
+          {proto ? (
+            <InfoItem label="Órgão" value={`${proto.prefix} · ${proto.cidade}`} theme={theme} />
+          ) : (
+            <InfoItem label="Protocolo" value={draft.protocolo} theme={theme} />
+          )}
+          {proto ? <InfoItem label="Código" value={`${proto.date} · ${proto.hash}`} theme={theme} /> : null}
+        </InsetGroup>
 
-              {/* Perguntas do grupo */}
-              {g.itens.map((item, ii) => (
-                <View
-                  key={item.perguntaId}
-                  style={[
-                    s.itemRow,
-                    telaCompacta && s.itemRowCompacto,
-                    { borderBottomColor: theme.border, borderBottomWidth: ii < g.itens.length - 1 ? 1 : 0 },
-                  ]}
-                >
+        <InsetGroup header="Dados da vistoria">
+          <InfoItem label="Endereço"   value={draft.endereco}    theme={theme} />
+          <InfoItem label="Município"  value={draft.municipio}   theme={theme} />
+          <InfoItem label="Solicitante" value={draft.responsavelNome || (draft.respostas || {})['Responsável'] || (draft.respostas || {})['Nome do Responsável'] || ''} theme={theme} />
+          <InfoItem label="Data / Hora" value={fmtData(draft.dataVistoria)} theme={theme} />
+          <InfoItem label="Agente"     value={draft.agenteNome}  theme={theme} />
+          <InfoItem label="Formulário" value={formularioLabel} theme={theme} />
+        </InsetGroup>
+
+        {/* ── Respostas agrupadas por fase ─────────────────────────────── */}
+        {grupos.map(g => (
+          <InsetGroup key={g.faseId} header={g.peso !== undefined ? `${g.grupo} · Peso ${g.peso}` : g.grupo}>
+            {g.itens.map(item => {
+              const tom = pesoColor(item.pesoRisco, theme);
+              return (
+                <View key={item.perguntaId} style={s.itemRow}>
                   {/* Indicador de severidade */}
-                  <View style={[s.dot, { backgroundColor: pesoColor(item.pesoRisco) }]} />
-                  <View style={{ flex: 1 }}>
+                  <View style={[s.dot, { backgroundColor: tom.fill }]} />
+                  <View style={s.flex}>
                     <Text style={[s.itemPergunta, { color: theme.textSecondary }]}>{item.pergunta}</Text>
                     <Text style={[s.itemResposta, { color: theme.text }]}>{item.resposta}</Text>
                     {item.observacao && (
-                      <View style={[s.itemObsBox, { backgroundColor: theme.iconBackground, borderColor: theme.border }]}>
+                      <View style={[s.itemObsBox, { backgroundColor: theme.iconBackground }]}>
                         <Text style={[s.itemObsLabel, { color: theme.textSecondary }]}>Observação do agente</Text>
                         <Text style={[s.itemObsText, { color: theme.text }]}>{item.observacao}</Text>
                       </View>
                     )}
                   </View>
                   {item.pesoRisco > 0 && (
-                    <View style={[s.pesoBadge, { backgroundColor: pesoColor(item.pesoRisco) + '22' }]}>
-                      <Text style={[s.pesoBadgeText, { color: pesoColor(item.pesoRisco) }]}>+{formatarPontuacaoRisco(item.pesoRisco)}</Text>
+                    <View style={[s.pesoBadge, { backgroundColor: tom.soft }]}>
+                      <Text style={[s.pesoBadgeText, { color: tom.ink }]}>+{formatarPontuacaoRisco(item.pesoRisco)}</Text>
                     </View>
                   )}
                 </View>
-              ))}
-            </View>
-          ))}
+              );
+            })}
+          </InsetGroup>
+        ))}
 
-          {grupos.length === 0 && (
-            <View style={[s.section, telaCompacta && s.sectionCompacta, { borderBottomColor: theme.border }]}>
-              <Text style={[s.emptyText, { color: theme.textSecondary, textAlign: 'center', fontSize: 13 }]}>
-                Nenhuma resposta registrada.
-              </Text>
-            </View>
-          )}
+        {grupos.length === 0 && (
+          <Text style={[s.emptyText, { color: theme.textSecondary }]}>
+            Nenhuma resposta registrada.
+          </Text>
+        )}
 
-          {/* Conduta recomendada — editável */}
-          <View style={[s.section, telaCompacta && s.sectionCompacta, { borderBottomColor: theme.border }]}>
+        {/* Textos editáveis pelo agente */}
+        <InsetGroup header="Conteúdo editável">
+          <View style={s.cell}>
             <EditableField
               label="Conduta Recomendada"
               value={draft.condutaRecomendada}
               placeholder="Descreva a conduta recomendada..."
               onSave={v => updateField('condutaRecomendada', v)}
               theme={theme}
-              accent={cor}
             />
           </View>
-
-          {/* Observações técnicas — editável */}
-          <View style={[s.section, telaCompacta && s.sectionCompacta, { borderBottomColor: theme.border }]}>
+          <View style={s.cell}>
             <EditableField
               label="Observações Técnicas (opcional)"
               value={draft.observacoesTecnicas}
@@ -795,87 +731,100 @@ export default function RelatorioScreen() {
               theme={theme}
             />
           </View>
+        </InsetGroup>
 
-          {/* Assinatura — editável */}
-          <View style={[s.section, telaCompacta && s.sectionCompacta, { borderBottomWidth: 0 }]}>
-            <Text style={[s.secTitle, { color: theme.textSecondary }]}>ASSINATURA</Text>
-            <View style={[s.assinaturaCard, { borderColor: theme.border }]}>
-              <View style={[s.assinaturaLinha, { borderColor: theme.textSecondary }]} />
-              <EditableField
-                label="Nome do Técnico"
-                value={draft.agenteNome}
-                multiline={false}
-                onSave={v => updateField('agenteNome', v)}
-                theme={theme}
-              />
-              <EditableField
-                label="Cargo / Função"
-                value={draft.cargo}
-                multiline={false}
-                placeholder="Ex: Agente de Defesa Civil"
-                onSave={v => updateField('cargo', v)}
-                theme={theme}
-              />
-            </View>
+        {/* Assinatura — editável */}
+        <InsetGroup header="Assinatura">
+          <View style={s.cell}>
+            <View style={[s.assinaturaLinha, { borderColor: theme.textSecondary }]} />
+            <EditableField
+              label="Nome do Técnico"
+              value={draft.agenteNome}
+              multiline={false}
+              onSave={v => updateField('agenteNome', v)}
+              theme={theme}
+            />
           </View>
-        </View>
+          <View style={s.cell}>
+            <EditableField
+              label="Cargo / Função"
+              value={draft.cargo}
+              multiline={false}
+              placeholder="Ex: Agente de Defesa Civil"
+              onSave={v => updateField('cargo', v)}
+              theme={theme}
+            />
+          </View>
+        </InsetGroup>
 
         {/* Banners de rastreamento de documentos */}
         {!isTrainingReport && docTracking.relatorio_gerado_em && (
-          <View style={[s.docBanner, { backgroundColor: theme.successLight, borderColor: theme.success }]}>
-            <Feather name="check-circle" size={15} color={theme.success} />
-            <View style={{ flex: 1 }}>
-              <Text style={[s.docBannerTitle, { color: theme.success }]}>Relatório já gerado</Text>
-              <Text style={[s.docBannerSub, { color: theme.textSecondary }]}>
-                {fmtData(docTracking.relatorio_gerado_em)} · arquivo no seu dispositivo
-              </Text>
-            </View>
+          <View style={s.inset}>
+            <StateBanner
+              variant="success"
+              title="Relatório já gerado"
+              description={`${fmtData(docTracking.relatorio_gerado_em)} · arquivo no seu dispositivo`}
+            />
           </View>
         )}
         {!isTrainingReport && docTracking.termo_gerado_em && (
-          <View style={[s.docBanner, { backgroundColor: theme.warningLight, borderColor: theme.warning }]}>
-            <Feather name="check-circle" size={15} color={theme.warning} />
-            <View style={{ flex: 1 }}>
-              <Text style={[s.docBannerTitle, { color: theme.warning }]}>Termo de Interdição já gerado</Text>
-              <Text style={[s.docBannerSub, { color: theme.textSecondary }]}>
-                {fmtData(docTracking.termo_gerado_em)} · arquivo no seu dispositivo
-              </Text>
-            </View>
+          <View style={s.inset}>
+            <StateBanner
+              variant="warning"
+              title="Termo de Interdição já gerado"
+              description={`${fmtData(docTracking.termo_gerado_em)} · arquivo no seu dispositivo`}
+            />
           </View>
         )}
 
         {/* ── Exportação ────────────────────────────────────────────────── */}
-        <Text style={[s.exportLabel, { color: theme.textSecondary }]}>EXPORTAR RELATÓRIO</Text>
+        <View style={[s.inset, s.exportActions]}>
+          <Text style={[s.exportLabel, { color: theme.textSecondary }]}>EXPORTAR RELATÓRIO</Text>
 
-        {!isAvaliacaoArvore && (draft.nivelRisco === 'r3' || draft.nivelRisco === 'r4') && (
+          {!isAvaliacaoArvore && (draft.nivelRisco === 'r3' || draft.nivelRisco === 'r4') && (
+            <Button
+              variant="danger"
+              label={gerando ? 'Gerando...' : 'Gerar documento de intervenção'}
+              onPress={abrirModalTermo}
+              loading={gerando}
+              disabled={gerando}
+              fullWidth
+              iconLeft={<Feather name="alert-octagon" size={20} color={theme.onError} />}
+            />
+          )}
+
           <Button
-            variant="danger"
-            label={gerando ? 'Gerando...' : 'Gerar documento de intervenção'}
-            onPress={abrirModalTermo}
-            loading={gerando}
+            label={gerando ? 'Gerando PDF...' : 'Baixar PDF Vistoria'}
+            accessibilityLabel="Baixar PDF da vistoria"
+            onPress={exportarPDF}
+            disabled={gerando}
+            size="lg"
+            fullWidth
+            iconLeft={gerando
+              ? <ActivityIndicator size="small" color={theme.onPrimary} />
+              : <Feather name="download" size={20} color={theme.onPrimary} />}
+          />
+
+          <Button
+            label="Imprimir"
+            accessibilityLabel="Imprimir relatório"
+            variant="secondary"
+            onPress={imprimir}
             disabled={gerando}
             fullWidth
-            iconLeft={<Feather name="alert-octagon" size={20} color="#FFF" />}
-            style={{ marginBottom: 10 }}
+            iconLeft={<Feather name="printer" size={20} color={theme.primaryInk} />}
           />
-        )}
 
-        <TouchableOpacity accessibilityRole="button" accessibilityLabel="Baixar PDF da vistoria" accessibilityState={{ disabled: gerando }} style={[s.exportBtn, { backgroundColor: cor }]} onPress={exportarPDF} disabled={gerando}>
-          {gerando
-            ? <ActivityIndicator size="small" color="#FFF" />
-            : <Feather name="download" size={20} color="#FFF" />}
-          <Text style={s.exportBtnText}>{gerando ? 'Gerando PDF...' : 'Baixar PDF Vistoria'}</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity accessibilityRole="button" accessibilityLabel="Imprimir relatório" accessibilityState={{ disabled: gerando }} style={[s.exportBtnOutline, { borderColor: theme.border }]} onPress={imprimir} disabled={gerando}>
-          <Feather name="printer" size={20} color={theme.textSecondary} />
-          <Text style={[s.exportBtnOutlineText, { color: theme.textSecondary }]}>Imprimir</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity accessibilityRole="button" accessibilityLabel="Compartilhar relatório" accessibilityState={{ disabled: gerando }} style={[s.exportBtnOutline, { borderColor: theme.border }]} onPress={exportarPDF} disabled={gerando}>
-          <Feather name="share-2" size={20} color={theme.textSecondary} />
-          <Text style={[s.exportBtnOutlineText, { color: theme.textSecondary }]}>Compartilhar</Text>
-        </TouchableOpacity>
+          <Button
+            label="Compartilhar"
+            accessibilityLabel="Compartilhar relatório"
+            variant="ghost"
+            onPress={exportarPDF}
+            disabled={gerando}
+            fullWidth
+            iconLeft={<Feather name="share-2" size={20} color={theme.text} />}
+          />
+        </View>
 
       </ScrollView>
 
@@ -897,26 +846,25 @@ export default function RelatorioScreen() {
                     Revise os dados do notificado
                   </Text>
                 </View>
-                <TouchableOpacity onPress={() => setShowTermoModal(false)}>
+                <TouchableOpacity onPress={() => setShowTermoModal(false)} style={s.modalClose} accessibilityRole="button" accessibilityLabel="Fechar">
                   <Feather name="x" size={22} color={theme.textSecondary} />
                 </TouchableOpacity>
               </View>
 
               <ScrollView contentContainerStyle={s.modalScroll} keyboardShouldPersistTaps="handled">
-                <Text style={[s.modalLabel, { color: theme.textSecondary }]}>Nome do Notificado *</Text>
-                <TextInput
-                  style={[s.modalInput, { backgroundColor: theme.background, borderColor: theme.border, color: theme.text }]}
+                <FormField
+                  label="Nome do Notificado"
+                  containerStyle={s.modalField}
                   placeholder="Nome completo"
-                  placeholderTextColor={theme.textSecondary}
+                  required
                   value={termoForm.nomeNotificado}
                   onChangeText={t => setTermoForm(f => ({ ...f, nomeNotificado: t }))}
                 />
 
-                <Text style={[s.modalLabel, { color: theme.textSecondary }]}>CPF</Text>
-                <TextInput
-                  style={[s.modalInput, { backgroundColor: theme.background, borderColor: theme.border, color: theme.text }]}
+                <FormField
+                  label="CPF"
+                  containerStyle={s.modalField}
                   placeholder="000.000.000-00"
-                  placeholderTextColor={theme.textSecondary}
                   keyboardType="numeric"
                   maxLength={14}
                   value={termoForm.cpfNotificado}
@@ -925,21 +873,19 @@ export default function RelatorioScreen() {
 
                 <View style={s.modalRow}>
                   <View style={{ flex: 3 }}>
-                    <Text style={[s.modalLabel, { color: theme.textSecondary }]}>Rua</Text>
-                    <TextInput
-                      style={[s.modalInput, { backgroundColor: theme.background, borderColor: theme.border, color: theme.text }]}
+                    <FormField
+                      label="Rua"
+                      containerStyle={s.modalField}
                       placeholder="Logradouro"
-                      placeholderTextColor={theme.textSecondary}
                       value={termoForm.enderecoRua}
                       onChangeText={t => setTermoForm(f => ({ ...f, enderecoRua: t }))}
                     />
                   </View>
-                  <View style={{ flex: 1, marginLeft: 10 }}>
-                    <Text style={[s.modalLabel, { color: theme.textSecondary }]}>Nº</Text>
-                    <TextInput
-                      style={[s.modalInput, { backgroundColor: theme.background, borderColor: theme.border, color: theme.text }]}
+                  <View style={{ flex: 1 }}>
+                    <FormField
+                      label="Nº"
+                      containerStyle={s.modalField}
                       placeholder="Nº"
-                      placeholderTextColor={theme.textSecondary}
                       keyboardType="numeric"
                       value={termoForm.enderecoNumero}
                       onChangeText={t => setTermoForm(f => ({ ...f, enderecoNumero: t }))}
@@ -949,21 +895,19 @@ export default function RelatorioScreen() {
 
                 <View style={s.modalRow}>
                   <View style={{ flex: 1 }}>
-                    <Text style={[s.modalLabel, { color: theme.textSecondary }]}>Complemento</Text>
-                    <TextInput
-                      style={[s.modalInput, { backgroundColor: theme.background, borderColor: theme.border, color: theme.text }]}
+                    <FormField
+                      label="Complemento"
+                      containerStyle={s.modalField}
                       placeholder="Apto, Bloco..."
-                      placeholderTextColor={theme.textSecondary}
                       value={termoForm.complemento}
                       onChangeText={t => setTermoForm(f => ({ ...f, complemento: t }))}
                     />
                   </View>
-                  <View style={{ flex: 1, marginLeft: 10 }}>
-                    <Text style={[s.modalLabel, { color: theme.textSecondary }]}>Bairro</Text>
-                    <TextInput
-                      style={[s.modalInput, { backgroundColor: theme.background, borderColor: theme.border, color: theme.text }]}
+                  <View style={{ flex: 1 }}>
+                    <FormField
+                      label="Bairro"
+                      containerStyle={s.modalField}
                       placeholder="Bairro"
-                      placeholderTextColor={theme.textSecondary}
                       value={termoForm.bairro}
                       onChangeText={t => setTermoForm(f => ({ ...f, bairro: t }))}
                     />
@@ -972,21 +916,19 @@ export default function RelatorioScreen() {
 
                 <View style={s.modalRow}>
                   <View style={{ flex: 1 }}>
-                    <Text style={[s.modalLabel, { color: theme.textSecondary }]}>Cidade</Text>
-                    <TextInput
-                      style={[s.modalInput, { backgroundColor: theme.background, borderColor: theme.border, color: theme.text }]}
+                    <FormField
+                      label="Cidade"
+                      containerStyle={s.modalField}
                       placeholder="Município"
-                      placeholderTextColor={theme.textSecondary}
                       value={termoForm.cidade}
                       onChangeText={t => setTermoForm(f => ({ ...f, cidade: t }))}
                     />
                   </View>
-                  <View style={{ flex: 1, marginLeft: 10 }}>
-                    <Text style={[s.modalLabel, { color: theme.textSecondary }]}>Telefone</Text>
-                    <TextInput
-                      style={[s.modalInput, { backgroundColor: theme.background, borderColor: theme.border, color: theme.text }]}
+                  <View style={{ flex: 1 }}>
+                    <FormField
+                      label="Telefone"
+                      containerStyle={s.modalField}
                       placeholder="(00) 00000-0000"
-                      placeholderTextColor={theme.textSecondary}
                       keyboardType="phone-pad"
                       maxLength={15}
                       value={termoForm.telefone}
@@ -997,19 +939,14 @@ export default function RelatorioScreen() {
               </ScrollView>
 
               <View style={[s.modalActions, { borderTopColor: theme.border }]}>
-                <TouchableOpacity
-                  style={[s.modalCancelBtn, { borderColor: theme.border }]}
-                  onPress={() => setShowTermoModal(false)}
-                >
-                  <Text style={[s.modalCancelText, { color: theme.textSecondary }]}>Cancelar</Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                  style={[s.modalGerarBtn, { backgroundColor: theme.error }]}
+                <Button label="Cancelar" variant="ghost" onPress={() => setShowTermoModal(false)} style={s.modalCancel} />
+                <Button
+                  label="Gerar Termo"
+                  variant="danger"
+                  iconLeft={<Feather name="file-text" size={18} color={theme.onError} />}
                   onPress={gerarTermoInterdicao}
-                >
-                  <Feather name="file-text" size={18} color="#FFF" />
-                  <Text style={s.modalGerarText}>Gerar Termo</Text>
-                </TouchableOpacity>
+                  style={s.modalConfirm}
+                />
               </View>
             </View>
           </KeyboardAvoidingView>
@@ -1023,8 +960,8 @@ export default function RelatorioScreen() {
 // ─── InfoItem ──────────────────────────────────────────────────────────────────
 function InfoItem({ label, value, theme }: { label: string; value: string; theme: any }) {
   return (
-    <View style={s.infoItem}>
-      <Text style={[s.infoLabel, { color: theme.textSecondary }]}>{label.toUpperCase()}</Text>
+    <View style={s.cell}>
+      <Text style={[s.infoLabel, { color: theme.textSecondary }]}>{label}</Text>
       <Text style={[s.infoValue, { color: theme.text }]}>{value || '—'}</Text>
     </View>
   );
@@ -1033,91 +970,46 @@ function InfoItem({ label, value, theme }: { label: string; value: string; theme
 // ─── Styles ────────────────────────────────────────────────────────────────────
 const s = StyleSheet.create({
   container: { flex: 1 },
+  flex: { flex: 1, minWidth: 0 },
 
-  scroll: { padding: 20, paddingBottom: 60 },
-  scrollCompacto: { paddingHorizontal: 10, paddingTop: 12, paddingBottom: 40 },
+  scroll: { paddingVertical: 20, paddingBottom: 60, gap: 20 },
+  scrollCompacto: { paddingTop: 12, paddingBottom: 40, gap: 16 },
+  inset: { marginHorizontal: 16 },
+  cell: { paddingHorizontal: 16, paddingVertical: 10, gap: 2 },
 
-  // Card
-  card: { borderRadius: 20, borderWidth: 1, overflow: 'hidden', marginBottom: 24 },
-  cardCompacto: { borderRadius: 16, marginBottom: 18 },
+  // Identificação e risco
+  hero: { marginHorizontal: 16, borderRadius: SpacingAlias.radiusLg, padding: 16, gap: 14 },
+  brandRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  logo: { width: 40, height: 40, borderRadius: 9 },
+  brandName: { ...TextStyles.headline },
+  brandSub: { ...TextStyles.footnote },
+  riskRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  riskCaption: { ...TextStyles.footnote },
+  riskLabel: { ...TextStyles.title2 },
+  riskPoints: { ...TextStyles.subhead, ...TabularNums },
+  coverageText: { ...TextStyles.footnote },
+  strong: { fontWeight: '700' },
 
-  // Brand header
-  brandHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 20, borderBottomWidth: 1, gap: 12 },
-  brandHeaderCompacto: { flexDirection: 'column', alignItems: 'stretch', padding: 14, gap: 12 },
-  brandLeft: { flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1 },
-  brandLeftCompacto: { flex: 0, gap: 10 },
-  logo: { width: 44, height: 44, borderRadius: 10 },
-  logoCompacto: { width: 40, height: 40, borderRadius: 9 },
-  brandName: { fontSize: 20, fontWeight: '900', letterSpacing: -0.5 },
-  brandSub: { fontSize: 9, fontWeight: '700', letterSpacing: 1.5, marginTop: 1 },
-  protoLabel: { fontSize: 9, fontWeight: '800', letterSpacing: 1 },
-  protoNum: { fontSize: 16, fontWeight: '900', marginTop: 2 },
-  // Protocolo em partes
-  protoBox: { borderWidth: 1, borderRadius: 12, padding: 10, alignItems: 'center', minWidth: 150 },
-  protoBoxCompacto: { minWidth: 0, width: '100%', paddingVertical: 9, paddingHorizontal: 8 },
-  protoBoxLabel: { fontSize: 8, fontWeight: '800', letterSpacing: 1.5, marginBottom: 6 },
-  protoPartes: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  protoParte: { paddingHorizontal: 7, paddingVertical: 4, borderRadius: 6 },
-  protoParteText: { fontSize: 11, fontWeight: '800', color: '#FFF' },
-  protoDot: { fontSize: 12, fontWeight: '900' },
-
-  // Risk banner
-  riscoBanner: { padding: 20, alignItems: 'center' },
-  riscoBannerCompacto: { paddingHorizontal: 12, paddingVertical: 15 },
-  bannerLabel: { color: '#FFF', fontSize: 9, fontWeight: '800', letterSpacing: 2, opacity: 0.85 },
-  bannerNivel: { color: '#FFF', fontSize: 28, fontWeight: '900', letterSpacing: -0.5, marginVertical: 4 },
-  bannerNivelCompacto: { fontSize: 23, lineHeight: 28, textAlign: 'center' },
-  bannerPts:   { color: '#FFF', fontSize: 12, opacity: 0.8 },
-
-  // Section
-  section: { padding: 18, borderBottomWidth: 1 },
-  sectionCompacta: { paddingHorizontal: 14, paddingVertical: 14 },
-  secTitle: { fontSize: 9, fontWeight: '800', letterSpacing: 1.5, textTransform: 'uppercase', marginBottom: 14 },
-
-  // Info grid
-  infoGrid: { gap: 12 },
-  infoItem: { gap: 3 },
-  infoLabel: { fontSize: 9, fontWeight: '700', letterSpacing: 0.5, textTransform: 'uppercase' },
-  infoValue: { fontSize: 14, fontWeight: '600' },
-
-  // Coverage summary
-  coverageRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  coverageText: { fontSize: 13, flex: 1 },
-
-  // Grupos de perguntas
-  grupo: { paddingBottom: 0 },
-  grupoHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 18, paddingVertical: 10 },
-  grupoHeaderCompacto: { paddingHorizontal: 14, paddingVertical: 9 },
-  grupoTitulo: { fontSize: 13, fontWeight: '800', flex: 1 },
-  pesoTag: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 8 },
-  pesoText: { fontSize: 10, fontWeight: '800' },
+  infoLabel: { ...TextStyles.footnote },
+  infoValue: { ...TextStyles.body },
 
   // Item de resposta
-  itemRow: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 18, paddingVertical: 12, gap: 12 },
-  itemRowCompacto: { alignItems: 'flex-start', paddingHorizontal: 14, paddingVertical: 11, gap: 8 },
-  dot: { width: 8, height: 8, borderRadius: 4, flexShrink: 0, marginTop: 2 },
-  itemPergunta: { fontSize: 11, fontWeight: '600', marginBottom: 3 },
-  itemResposta: { fontSize: 14, fontWeight: '700' },
-  itemObsBox: { marginTop: 8, borderRadius: 10, borderWidth: 1, padding: 10 },
-  itemObsLabel: { fontSize: 9, fontWeight: '800', textTransform: 'uppercase', letterSpacing: 0.8, marginBottom: 3 },
-  itemObsText: { fontSize: 12, lineHeight: 18 },
+  itemRow: { flexDirection: 'row', alignItems: 'flex-start', paddingHorizontal: 16, paddingVertical: 12, gap: 10 },
+  dot: { width: 8, height: 8, borderRadius: 4, flexShrink: 0, marginTop: 5 },
+  itemPergunta: { ...TextStyles.footnote },
+  itemResposta: { ...TextStyles.body },
+  itemObsBox: { marginTop: 8, borderRadius: SpacingAlias.radiusMd, padding: 10 },
+  itemObsLabel: { ...TextStyles.footnote, fontWeight: '600' },
+  itemObsText: { ...TextStyles.subhead },
   pesoBadge: { paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8 },
-  pesoBadgeText: { fontSize: 11, fontWeight: '800' },
+  pesoBadgeText: { fontSize: 12, fontWeight: '700', ...TabularNums },
 
-  // Assinatura
-  assinaturaCard: { borderWidth: 1, borderRadius: 12, padding: 16, gap: 12 },
-  assinaturaLinha: { width: 160, borderTopWidth: 1, marginBottom: 4 },
+  emptyText: { ...TextStyles.subhead, textAlign: 'center', marginHorizontal: 16 },
+  assinaturaLinha: { width: 160, borderTopWidth: 1, marginTop: 16 },
 
   // Exportação
-  exportLabel: { fontSize: 10, fontWeight: '800', letterSpacing: 1.5, marginBottom: 12 },
-  exportBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, height: 56, borderRadius: 14, marginBottom: 10 },
-  exportBtnText: { color: '#FFF', fontSize: 15, fontWeight: '700' },
-  exportBtnOutline: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, height: 52, borderRadius: 14, borderWidth: 1.5, marginBottom: 10 },
-  exportBtnOutlineText: { fontSize: 14, fontWeight: '600' },
-
-  // Empty
-  emptyText: { fontSize: 15, textAlign: 'center', lineHeight: 24, marginTop: 16, marginBottom: 28 },
-  emptyBtn: { paddingHorizontal: 28, paddingVertical: 12, borderRadius: 12, borderWidth: 1.5 },
+  exportActions: { gap: 10 },
+  exportLabel: { ...TextStyles.footnote, marginLeft: 16 },
 
   // Modal
   modalOverlay: { flex: 1, justifyContent: 'flex-end' },
@@ -1137,31 +1029,14 @@ const s = StyleSheet.create({
   },
   modalTitle: { fontSize: 18, fontWeight: '700' },
   modalSubtitle: { fontSize: 12, fontWeight: '500', marginTop: 2 },
+  modalClose: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
   modalScroll: { paddingHorizontal: 20, paddingVertical: 16, paddingBottom: 10 },
-  modalLabel: { fontSize: 12, fontWeight: '700', marginBottom: 6, marginTop: 12 },
-  modalInput: {
-    height: 52, borderRadius: 14, borderWidth: 1,
-    paddingHorizontal: 14, fontSize: 15, fontWeight: '500',
-  },
-  modalRow: { flexDirection: 'row' },
+  modalField: { marginTop: 12 },
+  modalRow: { flexDirection: 'row', gap: 10 },
   modalActions: {
     flexDirection: 'row', gap: 12, padding: 20, paddingBottom: 36,
     borderTopWidth: 1,
   },
-  modalCancelBtn: {
-    flex: 1, height: 52, borderRadius: 14, borderWidth: 1.5,
-    justifyContent: 'center', alignItems: 'center',
-  },
-  modalCancelText: { fontSize: 14, fontWeight: '700' },
-  modalGerarBtn: {
-    flex: 2, height: 52, borderRadius: 14,
-    flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 8,
-  },
-  modalGerarText: { color: '#FFF', fontSize: 14, fontWeight: '700' },
-  docBanner: {
-    flexDirection: 'row', alignItems: 'center', gap: 10,
-    borderRadius: 12, borderWidth: 1, padding: 12, marginBottom: 8,
-  },
-  docBannerTitle: { fontSize: 13, fontWeight: '700' },
-  docBannerSub: { fontSize: 11, marginTop: 1 },
+  modalCancel: { flex: 1 },
+  modalConfirm: { flex: 2 },
 });

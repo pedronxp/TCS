@@ -12,22 +12,20 @@ import { lerCodigoSistemaCache, serializarClassificacaoCache } from '../../../ut
 import {
   AppHeader,
   Button,
-  Card,
   EmptyState,
   ErrorState,
   FlowProgress,
+  IconTile,
+  InsetGroup,
   LoadingState,
   SectionHeader,
   StateBanner,
 } from '../../../components/ui';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useSubscription } from '../../../context/SubscriptionContext';
-import { FontSize, FontWeight } from '../../../constants/Typography';
+import { TextStyles } from '../../../constants/Typography';
+import { tcTile, TcTileColor } from '../../../constants/tokens';
 import { Spacing, SpacingAlias } from '../../../constants/Spacing';
-
-function colorWithAlpha(color: string, alpha: string): string {
-  return /^#[0-9A-Fa-f]{6}$/.test(color) ? `${color}${alpha}` : color;
-}
 
 // ─── Built-in JSON form catalog (mirrors formularios_list_screen.dart) ─────────
 const FORMULARIOS_BUILTIN = [
@@ -37,7 +35,7 @@ const FORMULARIOS_BUILTIN = [
     descricao: 'Água acumulada, enxurrada, erosão e áreas atingidas.',
     asset: require('../../../assets/formularios/risco_inundacao_v1.json'),
     icon: 'water-alert' as const,
-    iconColor: '#0EA5E9',
+    tile: 'blue' as const,
     featureCode: 'inspection_standard',
     isBuiltin: true,
   },
@@ -47,7 +45,7 @@ const FORMULARIOS_BUILTIN = [
     descricao: 'Vegetação seca, fumaça, fogo e propagação para áreas ocupadas.',
     asset: require('../../../assets/formularios/risco_incendio_vegetacao_v1.json'),
     icon: 'fire-alert' as const,
-    iconColor: '#EF4444',
+    tile: 'red' as const,
     featureCode: 'inspection_standard',
     isBuiltin: true,
   },
@@ -57,7 +55,7 @@ const FORMULARIOS_BUILTIN = [
     descricao: 'Danos visíveis, fundações, erosão e segurança de uso.',
     asset: require('../../../assets/formularios/inspecao_ponte_passarela_v1.json'),
     icon: 'bridge' as const,
-    iconColor: '#8B5CF6',
+    tile: 'purple' as const,
     featureCode: 'inspection_standard',
     isBuiltin: true,
   },
@@ -67,7 +65,7 @@ const FORMULARIOS_BUILTIN = [
     descricao: 'Obstrução, transbordamento, erosão e danos em vias.',
     asset: require('../../../assets/formularios/inspecao_bueiro_drenagem_v1.json'),
     icon: 'pipe-leak' as const,
-    iconColor: '#14B8A6',
+    tile: 'teal' as const,
     featureCode: 'inspection_standard',
     isBuiltin: true,
   },
@@ -109,7 +107,7 @@ interface FormularioItem {
   status?: string;
   asset?: any;
   icon?: any;
-  iconColor?: string;
+  tile?: TcTileColor;
   featureCode?: string;
   isBuiltin: boolean;
   isNew?: boolean;
@@ -129,8 +127,43 @@ const getFormIcon = (item: FormularioItem): string => {
  */
 const BLOQUEIO_POR_ASSINATURA: boolean = false;
 
+/** Linha de escolha única dentro do InsetGroup (InsetRow não expõe o papel "radio"). */
+function FormOption({ title, description, note, leading, selected, onPress }: {
+  title: string;
+  description?: string;
+  note?: string;
+  leading: React.ReactNode;
+  selected: boolean;
+  onPress: () => void;
+}) {
+  const { theme } = useTheme();
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="radio"
+      accessibilityState={{ checked: selected }}
+      style={({ pressed }) => [
+        styles.formRow,
+        selected && { backgroundColor: theme.primarySubtle },
+        pressed && { backgroundColor: theme.sunken },
+      ]}
+    >
+      {leading}
+      <View style={styles.formCopy}>
+        <Text style={[styles.formTitle, { color: theme.text }]}>{title}</Text>
+        <Text style={[styles.formDescription, { color: theme.textSecondary }]}>{description}</Text>
+        {note ? <Text style={[styles.teamLabel, { color: theme.primaryText }]}>{note}</Text> : null}
+      </View>
+      {selected
+        ? <View style={[styles.selectedMark, { backgroundColor: theme.primary }]}><Feather name="check" size={16} color={theme.onPrimary} /></View>
+        : <View style={[styles.unselectedMark, { borderColor: theme.borderStrong }]} />
+      }
+    </Pressable>
+  );
+}
+
 export default function SelecaoFormularioScreen() {
-  const { theme, isDark } = useTheme();
+  const { theme } = useTheme();
   const insets = useSafeAreaInsets();
   const { profile } = useAuth();
   const { isTrainingActive, session: trainingSession } = useTraining();
@@ -330,30 +363,24 @@ export default function SelecaoFormularioScreen() {
           subtitle="Selecione o modelo adequado ao tipo de ocorrência"
         />
 
-        {builtinForms.map(f => {
-          const sel = selected === f.id;
-          const accent = f.iconColor || theme.primary;
-          const iconBackground = colorWithAlpha(accent, isDark ? (sel ? '36' : '20') : (sel ? '24' : '14'));
-          return (
-            <Pressable key={f.id} onPress={() => setSelected(f.id)} accessibilityRole="radio" accessibilityState={{ checked: sel }}>
-              <Card style={{ ...styles.formCard, borderColor: sel ? accent : theme.cardBorder, backgroundColor: sel ? colorWithAlpha(accent, isDark ? '14' : '0A') : theme.surface }}>
-                <View style={styles.formRow}>
-                  <View style={[styles.formIcon, { backgroundColor: iconBackground }]}>
-                    <MaterialCommunityIcons name={f.icon as any} size={25} color={accent} />
+        {builtinForms.length > 0 && (
+          <InsetGroup separatorInset={72} style={styles.group}>
+            {builtinForms.map(f => (
+              <FormOption
+                key={f.id}
+                title={f.titulo}
+                description={f.descricao}
+                selected={selected === f.id}
+                onPress={() => setSelected(f.id)}
+                leading={(
+                  <View style={[styles.formIcon, { backgroundColor: tcTile[f.tile ?? 'blue'] }]}>
+                    <MaterialCommunityIcons name={f.icon as any} size={26} color="#FFFFFF" />
                   </View>
-                  <View style={styles.formCopy}>
-                    <Text style={[styles.formTitle, { color: theme.text }]}>{f.titulo}</Text>
-                    <Text style={[styles.formDescription, { color: theme.textSecondary }]}>{f.descricao}</Text>
-                  </View>
-                  {sel
-                    ? <View style={[styles.selectedMark, { backgroundColor: accent }]}><Feather name="check" size={16} color={theme.onPrimary} /></View>
-                    : <View style={[styles.unselectedMark, { borderColor: theme.border }]} />
-                  }
-                </View>
-              </Card>
-            </Pressable>
-          );
-        })}
+                )}
+              />
+            ))}
+          </InsetGroup>
+        )}
 
         {/* Async states for custom forms */}
         {loading && !isTrainingActive && <LoadingState />}
@@ -372,37 +399,28 @@ export default function SelecaoFormularioScreen() {
         {!loading && !formError && dynamicForms.length > 0 && (
           <>
             <SectionHeader title="Modelos da sua equipe" subtitle="Formulários publicados para esta operação" />
-            {dynamicForms.map(f => {
-              const sel = selected === f.id;
-              return (
-                <Pressable key={f.id} onPress={() => setSelected(f.id)} accessibilityRole="radio" accessibilityState={{ checked: sel }}>
-                  <Card style={{ ...styles.formCard, borderColor: sel ? theme.primary : theme.cardBorder, backgroundColor: sel ? theme.secondary : theme.surface }}>
-                    <View style={styles.formRow}>
-                      <View style={[styles.formIcon, { backgroundColor: sel ? theme.primary : theme.secondary }]}>
-                        <Feather name={getFormIcon(f) as any} size={22} color={sel ? theme.onPrimary : theme.primary} />
-                      </View>
-                      <View style={styles.formCopy}>
-                        <Text style={[styles.formTitle, { color: theme.text }]}>{f.titulo}</Text>
-                        <Text style={[styles.formDescription, { color: theme.textSecondary }]}>{f.descricao || 'Modelo técnico personalizado'}</Text>
-                        <Text style={[styles.teamLabel, { color: theme.primary }]}>Disponível para sua equipe</Text>
-                      </View>
-                      {sel
-                        ? <View style={[styles.selectedMark, { backgroundColor: theme.primary }]}><Feather name="check" size={16} color={theme.onPrimary} /></View>
-                        : <View style={[styles.unselectedMark, { borderColor: theme.border }]} />
-                      }
-                    </View>
-                  </Card>
-                </Pressable>
-              );
-            })}
+            <InsetGroup separatorInset={72} style={styles.group}>
+              {dynamicForms.map(f => (
+                <FormOption
+                  key={f.id}
+                  title={f.titulo}
+                  description={f.descricao || 'Modelo técnico personalizado'}
+                  note="Disponível para sua equipe"
+                  selected={selected === f.id}
+                  onPress={() => setSelected(f.id)}
+                  leading={<IconTile icon={getFormIcon(f) as React.ComponentProps<typeof IconTile>['icon']} size={44} />}
+                />
+              ))}
+            </InsetGroup>
           </>
         )}
       </ScrollView>
 
       <View style={[styles.footer, { backgroundColor: theme.background, borderTopColor: theme.border, paddingBottom: Math.max(insets.bottom, Spacing[4]) }]}>
-        <Button label="Voltar" variant="ghost" onPress={voltar} style={styles.backButton} />
+        <Button label="Voltar" variant="ghost" onPress={voltar} size="lg" style={styles.backButton} />
         <Button
           label="Iniciar avaliação"
+          size="lg"
           onPress={avancar}
           disabled={!selected}
           iconRight={<Feather name="arrow-right" size={18} color={theme.onPrimary} />}
@@ -416,19 +434,19 @@ export default function SelecaoFormularioScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   scroll: { padding: Spacing[4], paddingBottom: Spacing[8], gap: Spacing[4] },
-  formCard: { marginBottom: Spacing[3], borderWidth: 1.5 },
-  formRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing[3] },
+  group: { marginHorizontal: 0 },
+  formRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing[3], paddingHorizontal: Spacing[4], paddingVertical: Spacing[3], minHeight: 64 },
   formIcon: {
-    width: 52,
-    height: 52,
+    width: 44,
+    height: 44,
     borderRadius: SpacingAlias.radiusMd,
     alignItems: 'center',
     justifyContent: 'center',
   },
   formCopy: { flex: 1, minWidth: 0 },
-  formTitle: { fontSize: FontSize.md, fontWeight: FontWeight.semibold },
-  formDescription: { marginTop: Spacing[1], fontSize: FontSize.sm, lineHeight: 18 },
-  teamLabel: { marginTop: Spacing[2], fontSize: FontSize.xs, fontWeight: FontWeight.semibold },
+  formTitle: { ...TextStyles.headline },
+  formDescription: { ...TextStyles.subhead, marginTop: 1 },
+  teamLabel: { ...TextStyles.footnote, marginTop: Spacing[1] },
   selectedMark: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   unselectedMark: { width: 28, height: 28, borderRadius: 14, borderWidth: 1.5 },
   footer: { padding: Spacing[4], borderTopWidth: 1, flexDirection: 'row', gap: Spacing[2] },

@@ -1,7 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import {
-  View, Text, StyleSheet, TouchableOpacity, Image,
-  ScrollView, ActivityIndicator, Alert
+  View, Text, StyleSheet, ScrollView, Alert
 } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
@@ -20,11 +19,12 @@ import {
   solicitarPermissaoCamera as pedirPermissaoCamera,
 } from '../../../services/georeferencedPhotoService';
 import { formatGeoForDocument } from '../../../supabase/functions/_shared/exifGps';
-import { AppHeader, Button, EmptyState, SectionHeader, StateBanner } from '../../../components/ui';
+import { AppHeader, Button, SectionHeader, StateBanner } from '../../../components/ui';
+import { IconTile } from '../../../components/ui/IconTile';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { safeBack } from '../../../utils/navigationUtils';
-import { FontSize, FontWeight } from '../../../constants/Typography';
-import { Spacing, SpacingAlias } from '../../../constants/Spacing';
+import { TextStyles } from '../../../constants/Typography';
+import { Spacing } from '../../../constants/Spacing';
 import { InspectionPhotoGallery } from '../../../components/InspectionPhotoGallery';
 import { createCaptureGate, MAX_INSPECTION_PHOTOS } from '../../../utils/inspectionPhotos';
 import { finishInspectionMedia, prepareInspectionMedia } from '../../../services/InspectionMediaService';
@@ -493,13 +493,18 @@ export default function FotoScreen() {
       <ScrollView contentContainerStyle={styles.scrollContent}>
         {draftConflict && <>
           <StateBanner variant="warning" title="Fotos alteradas em outro dispositivo" description="Seu rascunho foi preservado. Ele não será enviado automaticamente sobre a versão mais recente." />
-          <TouchableOpacity accessibilityRole="button" style={{ minHeight: 44, padding: 12 }} onPress={() => Alert.alert(
-            'Descartar rascunho e recarregar?',
-            'As alterações fotográficas pendentes deste rascunho deixarão de ser enviadas. As evidências atuais do servidor não serão alteradas.',
-            [{ text: 'Manter rascunho', style: 'cancel' }, { text: 'Descartar rascunho', style: 'destructive', onPress: () => {
-              if (profile?.uid && id) void removeRemoteInspectionPhotoDraft(profile.uid, id).then(() => safeBack('/(panel)/inspecoes')).catch(() => Alert.alert('Não foi possível recarregar', 'Tente novamente.'));
-            } }],
-          )}><Text style={{ color: theme.primary }}>Descartar rascunho e abrir a versão atual</Text></TouchableOpacity>
+          <Button
+            label="Descartar rascunho e abrir a versão atual"
+            variant="ghost"
+            fullWidth
+            onPress={() => Alert.alert(
+              'Descartar rascunho e recarregar?',
+              'As alterações fotográficas pendentes deste rascunho deixarão de ser enviadas. As evidências atuais do servidor não serão alteradas.',
+              [{ text: 'Manter rascunho', style: 'cancel' }, { text: 'Descartar rascunho', style: 'destructive', onPress: () => {
+                if (profile?.uid && id) void removeRemoteInspectionPhotoDraft(profile.uid, id).then(() => safeBack('/(panel)/inspecoes')).catch(() => Alert.alert('Não foi possível recarregar', 'Tente novamente.'));
+              } }],
+            )}
+          />
         </>}
         {capturando && <StateBanner variant="info" title="Preparando a foto" description="Obtendo localização e gravando o carimbo na imagem…" />}
         {!isOnlineReal ? (
@@ -538,21 +543,15 @@ export default function FotoScreen() {
 
         <View style={styles.legenda}>
           <View style={styles.legendaItem}>
-            <View style={[styles.legendaDot, { backgroundColor: theme.successLight }]}>
-              <Feather name="cloud" size={12} color={theme.success} />
-            </View>
+            <IconTile icon="cloud" color="green" size={22} />
             <Text style={[styles.legendaText, { color: theme.textSecondary }]}>Sincronizado</Text>
           </View>
           <View style={styles.legendaItem}>
-            <View style={[styles.legendaDot, { backgroundColor: theme.secondary }]}>
-              <Feather name="smartphone" size={12} color={theme.primary} />
-            </View>
+            <IconTile icon="smartphone" color="blue" size={22} />
             <Text style={[styles.legendaText, { color: theme.textSecondary }]}>Local</Text>
           </View>
           <View style={styles.legendaItem}>
-            <View style={[styles.legendaDot, { backgroundColor: theme.errorLight }]}>
-              <Feather name="alert-circle" size={12} color={theme.error} />
-            </View>
+            <IconTile icon="alert-circle" color="red" size={22} />
             <Text style={[styles.legendaText, { color: theme.textSecondary }]}>Erro</Text>
           </View>
         </View>
@@ -579,70 +578,8 @@ export default function FotoScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   scrollContent: { padding: Spacing[4], paddingBottom: Spacing[8], gap: Spacing[4] },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing[3] },
-  fotoWrapper: {
-    width: '47%', flexGrow: 1, minHeight: 176, borderRadius: SpacingAlias.radiusLg, borderWidth: 1,
-    overflow: 'hidden', position: 'relative',
-  },
-  foto: { width: '100%', height: 176, backgroundColor: '#171717' },
-  loadingOverlay: {
-    ...StyleSheet.absoluteFill,
-    backgroundColor: 'rgba(0,0,0,0.5)',
-    justifyContent: 'center', alignItems: 'center', gap: 8,
-  },
-  uploadText: { color: '#FFF', fontSize: FontSize.xs, fontWeight: FontWeight.semibold },
-  erroOverlay: {
-    ...StyleSheet.absoluteFill,
-    backgroundColor: 'rgba(0,0,0,0.65)',
-    justifyContent: 'center', alignItems: 'center', gap: 6,
-    padding: 10,
-  },
-  erroText: { color: '#FFF', fontSize: FontSize.xs, fontWeight: FontWeight.bold, textAlign: 'center' },
-  retryBtn: {
-    flexDirection: 'row', alignItems: 'center', gap: 4,
-    backgroundColor: '#FFF', borderRadius: SpacingAlias.radiusMd,
-    paddingHorizontal: 10, paddingVertical: 5, marginTop: 2,
-  },
-  retryText: { fontSize: FontSize.xs, fontWeight: FontWeight.bold },
-  syncBadge: {
-    position: 'absolute', top: 8, left: 8,
-    width: 24, height: 24, borderRadius: 12,
-    justifyContent: 'center', alignItems: 'center',
-  },
-  localBadge: {
-    position: 'absolute', top: 8, left: 8,
-    width: 24, height: 24, borderRadius: 12,
-    justifyContent: 'center', alignItems: 'center',
-  },
-  removeBtn: {
-    position: 'absolute', top: 8, right: 8,
-    width: 32, height: 32, borderRadius: 16,
-    justifyContent: 'center', alignItems: 'center',
-  },
-  provenienciaBadge: {
-    flexDirection: 'row', alignItems: 'center', gap: 4,
-    backgroundColor: 'rgba(15, 23, 42, 0.78)',
-    paddingHorizontal: 6, paddingVertical: 4,
-  },
-  provenienciaTexto: {
-    color: '#FFF', fontSize: 9, fontWeight: FontWeight.medium, flex: 1,
-  },
-  addFotoBtn: {
-    width: '47%', flexGrow: 1, height: 176, borderRadius: SpacingAlias.radiusLg, borderWidth: 1.5,
-    borderStyle: 'dashed', justifyContent: 'center', alignItems: 'center', gap: 8,
-  },
-  addFotoText: { fontSize: FontSize.sm, fontWeight: FontWeight.semibold },
   legenda: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing[4], justifyContent: 'center' },
   legendaItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  legendaDot: {
-    width: 22, height: 22, borderRadius: 6,
-    justifyContent: 'center', alignItems: 'center',
-  },
-  legendaText: { fontSize: FontSize.sm, fontWeight: FontWeight.medium },
+  legendaText: { ...TextStyles.footnote },
   footer: { padding: Spacing[4], borderTopWidth: 1 },
-  saveBtn: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
-    height: 60, borderRadius: 16, gap: 10,
-  },
-  saveBtnText: { color: '#FFF', fontSize: 16, fontWeight: '600' },
 });

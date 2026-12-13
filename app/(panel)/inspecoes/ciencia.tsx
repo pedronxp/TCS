@@ -10,8 +10,6 @@ import {
   StyleSheet,
   Switch,
   Text,
-  TextInput,
-  TouchableOpacity,
   View,
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
@@ -31,11 +29,14 @@ import {
   Button,
   EmptyState,
   FormField,
-  SectionHeader,
   StateBanner,
 } from '../../../components/ui';
-import { Spacing } from '../../../constants/Spacing';
-import { TCSPalette } from '../../../constants/Colors';
+// Importados direto do arquivo: o teste de teclado substitui o índice do kit por um mock parcial.
+import { IconTile } from '../../../components/ui/IconTile';
+import { InsetGroup, InsetRow } from '../../../components/ui/InsetGroup';
+import { Segmented } from '../../../components/ui/Segmented';
+import { Spacing, SpacingAlias } from '../../../constants/Spacing';
+import { TextStyles } from '../../../constants/Typography';
 import {
   INITIAL_ACKNOWLEDGEMENT_DECLARATION,
   AcknowledgementOutcome,
@@ -69,10 +70,10 @@ import {
 import { formatarDataHora } from '../../../utils/htmlUtils';
 import { safeBack } from '../../../utils/navigationUtils';
 
-const OUTCOME_OPTIONS: Array<{ value: AcknowledgementOutcome; label: string; icon: keyof typeof Feather.glyphMap }> = [
-  { value: 'acknowledged', label: 'Ciente', icon: 'check-circle' },
-  { value: 'refused', label: 'Recusa', icon: 'x-circle' },
-  { value: 'unable_to_sign', label: 'Impossibilidade', icon: 'alert-circle' },
+const OUTCOME_OPTIONS: Array<{ value: AcknowledgementOutcome; label: string }> = [
+  { value: 'acknowledged', label: 'Ciente' },
+  { value: 'refused', label: 'Recusa' },
+  { value: 'unable_to_sign', label: 'Impossibilidade' },
 ];
 
 const OUTCOME_LABELS: Record<AcknowledgementOutcome, string> = {
@@ -341,7 +342,13 @@ export default function ElectronicAcknowledgementScreen() {
           />
         )}
 
-        <SectionHeader title="Documento apresentado" subtitle="Confira a versão antes de registrar a ciência" />
+        <InsetGroup header="Documento apresentado" footer="Confira a versão antes de registrar a ciência" style={styles.group}>
+          <InsetRow
+            leading={<IconTile icon="file-text" />}
+            title={DOCUMENT_LABELS[document.documentType]}
+            subtitle={`Versão ${document.documentVersion}`}
+          />
+        </InsetGroup>
         {isPreliminaryInspectionDocument(document.contentSnapshot) ? (
           <StateBanner
             variant="warning"
@@ -352,14 +359,23 @@ export default function ElectronicAcknowledgementScreen() {
         <View style={[styles.preview, { borderColor: theme.border }]}>
           <WebView originWhitelist={['*']} source={{ html: document.previewHtml }} scrollEnabled nestedScrollEnabled />
         </View>
-        {!document.pdfLocalUri && document.remotePath ? <Button label="Abrir PDF preservado" variant="secondary" onPress={openPreservedPdf} disabled={!isOnlineReal} fullWidth /> : null}
-        <Button
-          label="Verificar integridade desta versão"
-          variant="secondary"
-          onPress={checkIntegrity}
-          iconLeft={<Feather name="shield" size={17} color={theme.primaryDark} />}
-          fullWidth
-        />
+        <InsetGroup separatorInset={58} style={styles.group}>
+          {!document.pdfLocalUri && document.remotePath ? (
+            <InsetRow
+              leading={<IconTile icon="external-link" />}
+              title="Abrir PDF preservado"
+              tone="action"
+              onPress={openPreservedPdf}
+              disabled={!isOnlineReal}
+            />
+          ) : null}
+          <InsetRow
+            leading={<IconTile icon="shield" />}
+            title="Verificar integridade desta versão"
+            tone="action"
+            onPress={checkIntegrity}
+          />
+        </InsetGroup>
         {!event && !document.trainingMode && (
           <Button
             label="Enviar link para ciência"
@@ -373,7 +389,7 @@ export default function ElectronicAcknowledgementScreen() {
         )}
 
         {event ? (
-          <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+          <View style={styles.block}>
             <Badge
               label={event.syncStatus === 'confirmed'
                 ? 'Registro confirmado'
@@ -385,14 +401,24 @@ export default function ElectronicAcknowledgementScreen() {
               variant={statusVariant}
               showDot
             />
-            <Text style={[styles.detail, { color: theme.text }]}>Resultado: {OUTCOME_LABELS[event.outcome]}</Text>
-            <Text style={[styles.detail, { color: theme.textSecondary }]}>Destinatário: {event.recipientName}</Text>
-            <Text style={[styles.detail, { color: theme.textSecondary }]}>Coleta: {formatarDataHora(event.occurredAtDevice)}</Text>
-            <Text style={[styles.detail, { color: theme.textSecondary }]}>Protocolo: {event.protocol || 'aguardando servidor'}</Text>
+            <InsetGroup header="Registro" style={styles.group}>
+              {[
+                { label: 'Resultado', value: OUTCOME_LABELS[event.outcome] },
+                { label: 'Destinatário', value: event.recipientName },
+                { label: 'Coleta', value: formatarDataHora(event.occurredAtDevice) },
+                { label: 'Protocolo', value: event.protocol || 'aguardando servidor' },
+              ].map(row => (
+                <View key={row.label} style={styles.cell}>
+                  <Text style={[styles.cellLabel, { color: theme.textSecondary }]}>{row.label}</Text>
+                  <Text style={[styles.cellValue, { color: theme.text }]}>{row.value}</Text>
+                </View>
+              ))}
+            </InsetGroup>
             {event.errorCode && (
-              <Text style={[styles.detail, { color: theme.error }]}>
-                {SYNC_ERROR_MESSAGES[event.errorCode] || 'Não foi possível concluir a sincronização. Tente novamente.'}
-              </Text>
+              <StateBanner
+                variant="danger"
+                title={SYNC_ERROR_MESSAGES[event.errorCode] || 'Não foi possível concluir a sincronização. Tente novamente.'}
+              />
             )}
             {event.syncStatus === 'superseded' && (
               <StateBanner
@@ -423,67 +449,52 @@ export default function ElectronicAcknowledgementScreen() {
               />
             )}
             {(remoteHistory.length > 1 || (event.syncStatus === 'superseded' && remoteHistory.length > 0)) && (
-              <View style={{ marginTop: 16 }}>
-                <Text style={[styles.fieldLabel, { color: theme.textSecondary }]}>HISTÓRICO DO REGISTRO</Text>
+              <InsetGroup header="Histórico do registro" style={styles.group}>
                 {remoteHistory.map(item => (
-                  <View key={item.id} style={{ paddingVertical: 8, borderTopWidth: 1, borderTopColor: theme.border }}>
-                    <Text style={{ color: theme.text, fontSize: 12, fontWeight: '700' }}>
+                  <View key={item.id} style={styles.cell}>
+                    <Text style={[styles.cellValue, { color: theme.text }]}>
                       {item.event_kind === 'outcome' && item.outcome && item.outcome in OUTCOME_LABELS
                         ? OUTCOME_LABELS[item.outcome as AcknowledgementOutcome]
                         : item.event_kind} · {item.protocol}
                     </Text>
-                    {item.correction_reason && <Text style={{ color: theme.textSecondary, fontSize: 12 }}>{item.correction_reason}</Text>}
-                    <Text style={{ color: theme.textSecondary, fontSize: 11 }}>{formatarDataHora(item.recorded_at_server)}</Text>
+                    {item.correction_reason && <Text style={[styles.cellLabel, { color: theme.textSecondary }]}>{item.correction_reason}</Text>}
+                    <Text style={[styles.cellLabel, { color: theme.textSecondary }]}>{formatarDataHora(item.recorded_at_server)}</Text>
                   </View>
                 ))}
-              </View>
+              </InsetGroup>
             )}
             {event.syncStatus === 'confirmed' && profile?.role !== 'agent' && !document.trainingMode && (
-              <View style={{ marginTop: 16 }}>
-                <Text style={[styles.fieldLabel, { color: theme.textSecondary }]}>CORREÇÃO OU INVALIDAÇÃO</Text>
-                <TextInput
+              <View style={styles.block}>
+                <Text style={[styles.groupHeader, { color: theme.textSecondary }]}>Correção ou invalidação</Text>
+                <FormField
+                  label="Motivo auditável"
                   value={correctionReason}
                   onChangeText={setCorrectionReason}
                   placeholder="Motivo auditável"
-                  placeholderTextColor={theme.textSecondary}
-                  style={[styles.input, { color: theme.text, borderColor: theme.border, backgroundColor: theme.background }]}
                 />
                 <View style={styles.rowButtons}>
-                  <TouchableOpacity disabled={submitting} onPress={() => correctEvent('corrected')} style={[styles.smallButton, { borderColor: theme.border }]}>
-                    <Text style={{ color: theme.primary, fontWeight: '700' }}>Anexar correção</Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity disabled={submitting} onPress={() => correctEvent('invalidated')} style={[styles.smallButton, { borderColor: theme.error }]}>
-                    <Text style={{ color: theme.error, fontWeight: '700' }}>Invalidar evento</Text>
-                  </TouchableOpacity>
+                  <Button label="Anexar correção" variant="secondary" disabled={submitting} onPress={() => correctEvent('corrected')} style={styles.rowButton} />
+                  <Button label="Invalidar evento" variant="danger" disabled={submitting} onPress={() => correctEvent('invalidated')} style={styles.rowButton} />
                 </View>
               </View>
             )}
           </View>
         ) : (
           <>
-            <SectionHeader title="Resultado da apresentação" subtitle="Selecione como o destinatário recebeu o documento" />
-            <View style={styles.outcomes}>
-              {OUTCOME_OPTIONS.map(option => (
-                <TouchableOpacity
-                  key={option.value}
-                  accessibilityRole="radio"
-                  accessibilityState={{ selected: outcome === option.value }}
-                  onPress={() => {
-                    // The signature canvas may unmount before receiving a gesture-end event.
-                    setSignatureInteractionActive(false);
-                    setOutcome(option.value);
-                    setDeclarationAccepted(false);
-                  }}
-                  style={[styles.outcomeButton, {
-                    borderColor: outcome === option.value ? theme.primary : theme.border,
-                    backgroundColor: outcome === option.value ? theme.secondary : theme.surface,
-                  }]}
-                >
-                  <Feather name={option.icon} size={18} color={outcome === option.value ? theme.primary : theme.textSecondary} />
-                  <Text style={{ color: outcome === option.value ? theme.primary : theme.text, fontWeight: '700', fontSize: 12 }}>{option.label}</Text>
-                </TouchableOpacity>
-              ))}
-            </View>
+            <Text style={[styles.groupHeader, { color: theme.textSecondary }]}>Resultado da apresentação</Text>
+            <Segmented
+              accessibilityLabel="Resultado da apresentação"
+              options={OUTCOME_OPTIONS}
+              value={outcome}
+              onChange={next => {
+                // The signature canvas may unmount before receiving a gesture-end event.
+                setSignatureInteractionActive(false);
+                setOutcome(next);
+                setDeclarationAccepted(false);
+              }}
+              style={styles.segmented}
+            />
+            <Text style={[styles.hint, { color: theme.textSecondary }]}>Selecione como o destinatário recebeu o documento</Text>
 
             <FormField
               label="Nome do destinatário"
@@ -502,14 +513,16 @@ export default function ElectronicAcknowledgementScreen() {
 
             {outcome === 'acknowledged' ? (
               <>
-                <View style={[styles.declaration, { borderColor: theme.border, backgroundColor: theme.surfaceHighlight }]}>
-                  <Text style={[styles.declarationText, { color: theme.text }]}>{INITIAL_ACKNOWLEDGEMENT_DECLARATION.text}</Text>
-                  <View style={styles.switchRow}>
-                    <Switch value={declarationAccepted} onValueChange={setDeclarationAccepted} />
-                    <Text style={[styles.switchLabel, { color: theme.text }]}>Confirmo que a declaração foi lida e aceita</Text>
+                <InsetGroup header="Declaração" style={styles.group}>
+                  <View style={styles.cell}>
+                    <Text style={[styles.declarationText, { color: theme.text }]}>{INITIAL_ACKNOWLEDGEMENT_DECLARATION.text}</Text>
                   </View>
-                </View>
-                <Text style={[styles.fieldLabel, { color: theme.textSecondary }]}>ASSINATURA DO DESTINATÁRIO</Text>
+                  <InsetRow
+                    title="Confirmo que a declaração foi lida e aceita"
+                    trailing={<Switch accessibilityLabel="Confirmo que a declaração foi lida e aceita" value={declarationAccepted} onValueChange={setDeclarationAccepted} />}
+                  />
+                </InsetGroup>
+                <Text style={[styles.groupHeader, { color: theme.textSecondary }]}>Assinatura do destinatário</Text>
                 <SignaturePad
                   value={signature}
                   onChange={setSignature}
@@ -521,28 +534,27 @@ export default function ElectronicAcknowledgementScreen() {
                 />
               </>
             ) : (
-              <TextInput
-                accessibilityLabel="Motivo"
+              <FormField
+                label="Motivo"
                 value={reason}
                 onChangeText={setReason}
                 multiline
                 placeholder={outcome === 'refused' ? 'Descreva a recusa' : 'Descreva a impossibilidade de assinatura'}
-                placeholderTextColor={theme.textSecondary}
-                style={[styles.input, styles.multiline, { color: theme.text, borderColor: theme.border, backgroundColor: theme.surfaceHighlight }]}
               />
             )}
 
-            <View style={styles.switchRow}>
-              <Switch value={includeWitness} onValueChange={setIncludeWitness} />
-              <Text style={[styles.switchLabel, { color: theme.text }]}>Registrar testemunha presente</Text>
-            </View>
+            <InsetGroup style={styles.group}>
+              <InsetRow
+                title="Registrar testemunha presente"
+                trailing={<Switch accessibilityLabel="Registrar testemunha presente" value={includeWitness} onValueChange={setIncludeWitness} />}
+              />
+            </InsetGroup>
             {includeWitness && (
-              <TextInput
+              <FormField
+                label="Testemunha"
                 value={witnessName}
                 onChangeText={setWitnessName}
                 placeholder="Nome da testemunha"
-                placeholderTextColor={theme.textSecondary}
-                style={[styles.input, { color: theme.text, borderColor: theme.border, backgroundColor: theme.surfaceHighlight }]}
               />
             )}
 
@@ -564,30 +576,17 @@ export default function ElectronicAcknowledgementScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 },
-  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingBottom: 12, borderBottomWidth: 1, gap: 12 },
-  headerButton: { width: 42, height: 42, alignItems: 'center', justifyContent: 'center' },
-  headerTitle: { fontSize: 19, fontWeight: '800' },
-  headerSubtitle: { fontSize: 11, marginTop: 2 },
   content: { padding: Spacing[4], paddingBottom: Spacing[8], gap: Spacing[3] },
-  sectionTitle: { fontSize: 15, fontWeight: '800', marginTop: 8, marginBottom: 10 },
-  preview: { height: 360, borderWidth: 1, borderRadius: 14, overflow: 'hidden', backgroundColor: '#FFF' },
-  outcomes: { flexDirection: 'row', gap: 8, marginBottom: 14 },
-  outcomeButton: { flex: 1, minHeight: 64, borderWidth: 1, borderRadius: 12, alignItems: 'center', justifyContent: 'center', gap: 5, padding: 6 },
-  input: { borderWidth: 1, borderRadius: 12, paddingHorizontal: 13, paddingVertical: 12, fontSize: 14, marginBottom: 10 },
-  multiline: { minHeight: 96, textAlignVertical: 'top' },
-  declaration: { borderWidth: 1, borderRadius: 12, padding: 14, marginBottom: 14 },
-  declarationText: { fontSize: 13, lineHeight: 19 },
-  switchRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginVertical: 10 },
-  switchLabel: { flex: 1, fontSize: 13, fontWeight: '600' },
-  fieldLabel: { fontSize: 10, fontWeight: '800', letterSpacing: 0.7, marginBottom: 7 },
-  primaryButton: { minHeight: 50, borderRadius: 12, alignItems: 'center', justifyContent: 'center', marginTop: 12, paddingHorizontal: 16 },
-  primaryButtonText: { color: '#FFF', fontSize: 14, fontWeight: '800' },
-  outlineButton: { minHeight: 44, borderWidth: 1, borderRadius: 11, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 8, marginVertical: 10 },
-  outlineButtonText: { fontSize: 13, fontWeight: '700' },
-  card: { borderWidth: 1, borderRadius: 14, padding: 15, marginTop: 10 },
-  status: { fontSize: 12, fontWeight: '900', marginBottom: 9 },
-  detail: { fontSize: 13, marginBottom: 5 },
-  rowButtons: { flexDirection: 'row', gap: 8, marginTop: 12 },
+  block: { gap: Spacing[3] },
+  group: { marginHorizontal: 0 },
+  groupHeader: { ...TextStyles.footnote, textTransform: 'uppercase', marginLeft: Spacing[4] },
+  hint: { ...TextStyles.footnote, marginHorizontal: Spacing[4] },
+  cell: { paddingHorizontal: Spacing[4], paddingVertical: 10, gap: 2 },
+  cellLabel: { ...TextStyles.subhead },
+  cellValue: { ...TextStyles.body },
+  preview: { height: 360, borderWidth: 1, borderRadius: SpacingAlias.radiusLg, overflow: 'hidden', backgroundColor: '#FFF' },
+  segmented: { minHeight: 48 },
+  declarationText: { ...TextStyles.callout },
+  rowButtons: { flexDirection: 'row', gap: Spacing[2] },
   rowButton: { flex: 1 },
-  smallButton: { flex: 1, borderWidth: 1, borderRadius: 10, padding: 11, alignItems: 'center' },
 });

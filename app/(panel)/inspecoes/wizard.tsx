@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Animated, View, Text, StyleSheet, TouchableOpacity, ScrollView, TextInput,
-  Alert, Keyboard, KeyboardAvoidingView, Platform, Image
+  Alert, Keyboard, KeyboardAvoidingView, Platform, Image, Modal, type ImageSourcePropType
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as ImagePicker from 'expo-image-picker';
@@ -52,7 +52,7 @@ import {
 } from '../../../utils/formulariosAssets';
 import { SvgXml } from 'react-native-svg';
 import { DESL_SVGS } from '../../../utils/deslizamentoSvgs';
-import { AppHeader, Button, EmptyState, FlowProgress, LoadingState } from '../../../components/ui';
+import { AppHeader, Button, EmptyState, FlowProgress, LoadingState, RiskBadge, type RiskCode } from '../../../components/ui';
 import { FontSize, FontWeight } from '../../../constants/Typography';
 import { Spacing, SpacingAlias } from '../../../constants/Spacing';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -129,6 +129,49 @@ const FORM_IMAGES: Record<string, any> = {
   cob_pessimo:  require('../../../assets/formularios/imagens/cob_pessimo.webp'),
 };
 
+// ─── Imagens de referência (só exibição) ─────────────────────────────────────
+
+interface ImagemReferencia {
+  chave: string;
+  titulo?: string;
+  descricao?: string;
+  svg?: string;
+  source?: ImageSourcePropType;
+}
+
+/** nv0–nv6 e opcao_sim/nao são amostras de cor, não ilustrações: ficam só no cartão da opção. */
+function imagemDaOpcao(op: PerguntaModel['opcoes'][number]): ImagemReferencia | null {
+  const base = { chave: op.id, titulo: op.texto, descricao: op.descricao };
+  if (op.svgKey && DESL_SVGS[op.svgKey]) return { ...base, svg: DESL_SVGS[op.svgKey] };
+  const local = op.imagemLocal;
+  if (!local || /^(nv\d|opcao_)/.test(local)) return null;
+  if (FORM_IMAGES[local]) return { ...base, source: FORM_IMAGES[local] };
+  return local.startsWith('http') ? { ...base, source: { uri: local } } : null;
+}
+
+function imagensDaPergunta(pergunta: PerguntaModel | undefined): ImagemReferencia[] {
+  if (!pergunta) return [];
+  const exemplo: ImagemReferencia[] = pergunta.imagemExemplo
+    ? [{ chave: 'exemplo', source: { uri: pergunta.imagemExemplo } }]
+    : [];
+  const opcoes = pergunta.tipo === 'cards' || pergunta.tipo === 'multipla_escolha'
+    ? pergunta.opcoes.map(imagemDaOpcao).filter((item): item is ImagemReferencia => item !== null)
+    : [];
+  return [...exemplo, ...opcoes];
+}
+
+function DesenhoReferencia({ item }: { item: ImagemReferencia }) {
+  if (item.svg) return <SvgXml xml={item.svg} width="100%" height="100%" />;
+  return (
+    <Image
+      source={item.source!}
+      style={styles.refImage}
+      resizeMode="contain"
+      accessibilityLabel={item.titulo ? `Imagem de referência: ${item.titulo}` : 'Imagem de referência'}
+    />
+  );
+}
+
 // ─── Types (mapeados de formulario_model.dart) ────────────────────────────────
 
 /** Respostas: id_pergunta → { opcaoId | texto_livre } */
@@ -179,6 +222,10 @@ export default function WizardAvaliacaoScreen() {
     AsyncStorage.setItem(draftKey, JSON.stringify(rascunho)).catch(() => null);
   };
   const riscoAnim = useRef(new Animated.Value(0)).current;
+  // Visor da imagem de referência: estado só de tela, não altera respostas.
+  const [referenciaAberta, setReferenciaAberta] = useState<number | null>(null);
+  const [referenciaAproximada, setReferenciaAproximada] = useState(false);
+  const [larguraVisor, setLarguraVisor] = useState(0);
 
   useEffect(() => {
     fetchPerguntas();
@@ -809,6 +856,20 @@ export default function WizardAvaliacaoScreen() {
     else finalizar();
   };
 
+  const referencias = imagensDaPergunta(perguntaAtual);
+  const referenciaDestaque = referencias.find(item => item.chave === 'exemplo')
+    ?? referencias.find(item => item.chave === resposta)
+    ?? referencias[0];
+  const referenciaNoVisor = referenciaAberta === null ? undefined : referencias[referenciaAberta];
+  const abrirReferencia = (indice: number | null) => {
+    setReferenciaAproximada(false);
+    setReferenciaAberta(indice);
+  };
+  // Risco oficial usa o selo do kit; metodologias próprias (árvore) mantêm ícone e rótulo.
+  const codigoRisco = apresentacaoRiscoAtual && /^r[1-4]$/.test(apresentacaoRiscoAtual.codigo)
+    ? apresentacaoRiscoAtual.codigo.toUpperCase() as RiskCode
+    : null;
+
   if (loading) {
     return (
       <View style={[styles.container, { backgroundColor: theme.background }]}>
@@ -839,11 +900,6 @@ export default function WizardAvaliacaoScreen() {
         </View>
         {perguntaAtual && (
           <>
-            {/* Image example */}
-            {perguntaAtual.imagemExemplo && (
-              <Image source={{ uri: perguntaAtual.imagemExemplo }} style={styles.exampleImage} resizeMode="cover" />
-            )}
-
             {/* Phase group label */}
             {perguntaAtual.grupo && (
               <View style={[styles.groupLabel, { backgroundColor: theme.iconBackground }]}>
@@ -865,6 +921,25 @@ export default function WizardAvaliacaoScreen() {
               <Text style={[styles.questionDesc, { color: theme.textSecondary }]}>{perguntaAtual.descricao}</Text>
             )}
 
+            {referenciaDestaque && (
+              <View style={[styles.refCard, { backgroundColor: theme.surface, borderColor: theme.cardBorder }]}>
+                <View style={[styles.refFrame, { backgroundColor: theme.sunken }]}>
+                  <DesenhoReferencia item={referenciaDestaque} />
+                </View>
+                <View style={styles.refFooter}>
+                  <Text style={[styles.refLegend, { color: theme.textSecondary }]}>
+                    {referenciaDestaque.titulo ? `Imagem de referência · ${referenciaDestaque.titulo}` : 'Imagem de referência'}
+                  </Text>
+                  <Button
+                    label="Ampliar"
+                    variant="secondary"
+                    size="sm"
+                    accessibilityLabel="Ampliar imagem de referência"
+                    onPress={() => { Keyboard.dismiss(); abrirReferencia(referencias.indexOf(referenciaDestaque)); }}
+                  />
+                </View>
+              </View>
+            )}
 
             {/* CARDS / MULTIPLA ESCOLHA */}
             {(perguntaAtual.tipo === 'cards' || perguntaAtual.tipo === 'multipla_escolha') && (
@@ -1017,11 +1092,13 @@ export default function WizardAvaliacaoScreen() {
               },
             ]}
           >
-            <Feather name={apresentacaoRiscoAtual.codigo === 'risco_iminente' || riscoAtual.nivel === 'r4' || riscoAtual.nivel === 'r3' ? 'alert-triangle' : 'shield'} size={16} color={apresentacaoRiscoAtual.cor} />
-            <Text style={[styles.riscoBannerLabel, { color: apresentacaoRiscoAtual.cor }]}>
+            {codigoRisco
+              ? <RiskBadge code={codigoRisco} size={24} />
+              : <Feather name={apresentacaoRiscoAtual.codigo === 'risco_iminente' || riscoAtual.nivel === 'r4' || riscoAtual.nivel === 'r3' ? 'alert-triangle' : 'shield'} size={16} color={apresentacaoRiscoAtual.cor} />}
+            <Text style={[styles.riscoBannerLabel, { color: theme.textSecondary }]}>
               RISCO ATUAL
             </Text>
-            <Text style={[styles.riscoBannerNivel, { color: apresentacaoRiscoAtual.cor }]}>
+            <Text style={[styles.riscoBannerNivel, { color: theme.text }]}>
               {apresentacaoRiscoAtual.label} · {riscoAtual.pontuacao.toLocaleString('pt-BR')} PONTOS
             </Text>
           </Animated.View>
@@ -1045,6 +1122,49 @@ export default function WizardAvaliacaoScreen() {
           />
         </View>
       </View>
+
+      <Modal visible={Boolean(referenciaNoVisor)} transparent animationType="fade" onRequestClose={() => abrirReferencia(null)}>
+        {referenciaNoVisor && referenciaAberta !== null && (
+          <View style={[styles.zoomRoot, { backgroundColor: theme.overlay }]}>
+            <View style={[styles.zoomCard, { backgroundColor: theme.surface, paddingBottom: Math.max(insets.bottom, Spacing[4]) }]}>
+              <Text style={[styles.refLegend, styles.zoomText, { color: theme.textSecondary }]}>
+                Imagem de referência{referencias.length > 1 ? ` · ${referenciaAberta + 1} de ${referencias.length}` : ''}
+              </Text>
+              <ScrollView
+                key={referenciaNoVisor.chave}
+                horizontal
+                scrollEnabled={referenciaAproximada}
+                onLayout={event => setLarguraVisor(event.nativeEvent.layout.width)}
+                style={{ flexGrow: 0, backgroundColor: theme.sunken }}
+              >
+                <TouchableOpacity
+                  activeOpacity={1}
+                  accessibilityRole="button"
+                  accessibilityLabel={referenciaAproximada ? 'Afastar imagem' : 'Aproximar imagem'}
+                  onPress={() => setReferenciaAproximada(valor => !valor)}
+                  style={[styles.zoomFrame, { width: larguraVisor * (referenciaAproximada ? 2 : 1) }]}
+                >
+                  <DesenhoReferencia item={referenciaNoVisor} />
+                </TouchableOpacity>
+              </ScrollView>
+              <Text style={[styles.refLegend, styles.zoomText, { color: theme.textSecondary }]}>
+                {referenciaAproximada ? 'Arraste para ver as laterais. Toque para afastar.' : 'Toque na imagem para aproximar.'}
+              </Text>
+              {referenciaNoVisor.titulo ? <Text style={[styles.zoomText, styles.zoomTitle, { color: theme.text }]}>{referenciaNoVisor.titulo}</Text> : null}
+              {referenciaNoVisor.descricao ? <Text style={[styles.zoomText, styles.questionDesc, { color: theme.textSecondary }]}>{referenciaNoVisor.descricao}</Text> : null}
+              <View style={styles.zoomActions}>
+                {referencias.length > 1 && (
+                  <View style={styles.footerActions}>
+                    <Button label="Anterior" variant="ghost" disabled={referenciaAberta === 0} onPress={() => abrirReferencia(referenciaAberta - 1)} style={styles.backAction} />
+                    <Button label="Próxima" variant="ghost" disabled={referenciaAberta === referencias.length - 1} onPress={() => abrirReferencia(referenciaAberta + 1)} style={styles.backAction} />
+                  </View>
+                )}
+                <Button label="Fechar" onPress={() => abrirReferencia(null)} />
+              </View>
+            </View>
+          </View>
+        )}
+      </Modal>
     </KeyboardAvoidingView>
   );
 }
@@ -1057,7 +1177,17 @@ const styles = StyleSheet.create({
   groupLabel: { flexDirection: 'row', alignItems: 'center', gap: Spacing[2], alignSelf: 'flex-start', paddingHorizontal: Spacing[3], paddingVertical: Spacing[2], borderRadius: SpacingAlias.radiusFull },
   groupText: { fontSize: FontSize.xs, fontWeight: FontWeight.bold, letterSpacing: 0.6, textTransform: 'uppercase' },
   instrucao: { fontSize: FontSize.base, lineHeight: 21 },
-  exampleImage: { width: '100%', height: 180, borderRadius: SpacingAlias.radiusLg },
+  refCard: { borderRadius: SpacingAlias.radiusLg, borderWidth: 1, overflow: 'hidden' },
+  refFrame: { width: '100%', aspectRatio: 16 / 9 },
+  refImage: { width: '100%', height: '100%' },
+  refFooter: { flexDirection: 'row', alignItems: 'center', gap: Spacing[3], paddingHorizontal: Spacing[3], paddingVertical: Spacing[2] },
+  refLegend: { flex: 1, fontSize: FontSize.sm, lineHeight: 18 },
+  zoomRoot: { flex: 1, justifyContent: 'flex-end' },
+  zoomCard: { borderTopLeftRadius: SpacingAlias.radiusXl, borderTopRightRadius: SpacingAlias.radiusXl, paddingTop: Spacing[4], gap: Spacing[2] },
+  zoomFrame: { height: 260 },
+  zoomText: { flex: 0, paddingHorizontal: Spacing[4] },
+  zoomTitle: { fontSize: FontSize.lg, fontWeight: FontWeight.bold },
+  zoomActions: { paddingHorizontal: Spacing[4], paddingTop: Spacing[2], gap: Spacing[2] },
   question: { fontSize: FontSize.xl, fontWeight: FontWeight.bold, lineHeight: 28 },
   questionDesc: { fontSize: FontSize.base, lineHeight: 20 },
   optionsGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing[3] },
@@ -1083,12 +1213,6 @@ const styles = StyleSheet.create({
   derivedInfo: { marginTop: 12, borderRadius: 12, borderWidth: 1, padding: 12, flexDirection: 'row', alignItems: 'center', gap: 8 },
   derivedInfoText: { fontSize: 13, fontWeight: '700', flex: 1 },
   validationError: { fontSize: FontSize.sm, fontWeight: FontWeight.semibold, marginTop: Spacing[2] },
-  fotoButton: { height: 160, borderRadius: 14, borderWidth: 1.5, borderStyle: 'dashed', justifyContent: 'center', alignItems: 'center', gap: 12 },
-  fotoButtonText: { fontSize: 15, fontWeight: '600' },
-  fotoPreviewWrap: { borderRadius: 14, overflow: 'hidden', position: 'relative' },
-  fotoPreview: { width: '100%', height: 300, borderRadius: 14, backgroundColor: '#171717' },
-  fotoOverlay: { position: 'absolute', top: 0, right: 0, backgroundColor: 'rgba(0,0,0,0.45)', flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 8, padding: 8 },
-  fotoOverlayText: { color: '#FFF', fontWeight: '600', fontSize: 14 },
   footer: { padding: Spacing[4], borderTopWidth: 1 },
   footerActions: { flexDirection: 'row', gap: Spacing[2] },
   backAction: { flex: 1 },

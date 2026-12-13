@@ -16,14 +16,15 @@ import { normalizeCoordinatePair } from '../../../utils/coordinateUtils';
 import {
   AppHeader,
   Button,
-  Card,
   FlowProgress,
   FormField,
+  IconTile,
+  InsetGroup,
+  InsetRow,
   SectionHeader,
   StateBanner,
 } from '../../../components/ui';
-import { FontSize, FontWeight } from '../../../constants/Typography';
-import { Spacing, SpacingAlias } from '../../../constants/Spacing';
+import { Spacing } from '../../../constants/Spacing';
 
 /** Estado interno do formulário de endereço */
 interface AddressForm {
@@ -266,16 +267,16 @@ export default function DadosIniciaisScreen() {
           title="Localização da ocorrência"
           subtitle="Use o GPS para registrar a posição e preencher o endereço"
         />
-        <Card style={styles.locationCard}>
-          <View style={styles.locationIntro}>
-            <View style={[styles.locationIcon, { backgroundColor: theme.secondary }]}>
-              <Feather name="navigation" size={22} color={theme.primary} />
-            </View>
-            <View style={styles.locationCopy}>
-              <Text style={[styles.locationTitle, { color: theme.text }]}>Posição do aparelho</Text>
-              <Text style={[styles.locationDescription, { color: theme.textSecondary }]}>Quanto maior a precisão, melhor o registro técnico.</Text>
-            </View>
-          </View>
+        <View style={styles.locationBlock}>
+          <InsetGroup style={styles.group}>
+            <InsetRow
+              leading={<IconTile icon="navigation" />}
+              title="Posição do aparelho"
+              subtitle="Quanto maior a precisão, melhor o registro técnico."
+            />
+            {form.lat !== null && <InsetRow title="Latitude" value={`${form.lat.toFixed(6)}°`} />}
+            {form.lat !== null && <InsetRow title="Longitude" value={`${form.lng?.toFixed(6)}°`} />}
+          </InsetGroup>
 
           <Button
             label={form.lat !== null ? 'Atualizar localização' : 'Obter localização'}
@@ -286,18 +287,6 @@ export default function DadosIniciaisScreen() {
             fullWidth
           />
 
-          {form.lat !== null && (
-            <View style={styles.coordinateGrid}>
-              <View style={[styles.coordinateCell, { backgroundColor: theme.secondary }]}>
-                <Text style={[styles.coordinateLabel, { color: theme.textSecondary }]}>Latitude</Text>
-                <Text style={[styles.coordinateValue, { color: theme.text }]}>{form.lat.toFixed(6)}°</Text>
-              </View>
-              <View style={[styles.coordinateCell, { backgroundColor: theme.secondary }]}>
-                <Text style={[styles.coordinateLabel, { color: theme.textSecondary }]}>Longitude</Text>
-                <Text style={[styles.coordinateValue, { color: theme.text }]}>{form.lng?.toFixed(6)}°</Text>
-              </View>
-            </View>
-          )}
           {form.gpsAcuracia !== null && (
             <StateBanner
               variant={form.gpsAcuracia <= 20 ? 'success' : 'warning'}
@@ -308,7 +297,7 @@ export default function DadosIniciaisScreen() {
           {gpsMessage && (
             <StateBanner variant="warning" title="Localização não confirmada" description={gpsMessage} />
           )}
-        </Card>
+        </View>
 
         <SectionHeader
           title="Endereço"
@@ -397,6 +386,7 @@ export default function DadosIniciaisScreen() {
         />
         <FormField
           label="Nome do solicitante ou responsável"
+          required
           placeholder="Informe o nome completo"
           value={form.responsavelNome}
           onChangeText={t => setForm(f => ({ ...f, responsavelNome: t }))}
@@ -407,9 +397,10 @@ export default function DadosIniciaisScreen() {
       </ScrollView>
 
       <View style={[styles.footer, { backgroundColor: theme.background, borderTopColor: theme.border, paddingBottom: Math.max(insets.bottom, Spacing[4]) }]}>
-        <Button label="Cancelar" variant="ghost" onPress={() => safeBack(backFallback)} style={styles.cancelButton} />
+        <Button label="Cancelar" variant="ghost" onPress={() => safeBack(backFallback)} size="lg" style={styles.cancelButton} />
         <Button
           label="Escolher formulário"
+          size="lg"
           onPress={avancar}
           disabled={buscandoCep}
           iconRight={<Feather name="arrow-right" size={18} color={theme.onPrimary} />}
@@ -423,22 +414,8 @@ export default function DadosIniciaisScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   scrollContent: { padding: Spacing[4], paddingBottom: Spacing[8], gap: Spacing[4] },
-  locationCard: { gap: Spacing[4] },
-  locationIntro: { flexDirection: 'row', alignItems: 'center', gap: Spacing[3] },
-  locationIcon: {
-    width: 48,
-    height: 48,
-    borderRadius: SpacingAlias.radiusMd,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  locationCopy: { flex: 1 },
-  locationTitle: { fontSize: FontSize.md, fontWeight: FontWeight.semibold },
-  locationDescription: { marginTop: 3, fontSize: FontSize.sm, lineHeight: 17 },
-  coordinateGrid: { flexDirection: 'row', gap: Spacing[2] },
-  coordinateCell: { flex: 1, borderRadius: SpacingAlias.radiusMd, padding: Spacing[3] },
-  coordinateLabel: { fontSize: FontSize.xs, fontWeight: FontWeight.semibold },
-  coordinateValue: { marginTop: Spacing[1], fontSize: FontSize.base, fontWeight: FontWeight.bold },
+  locationBlock: { gap: Spacing[3] },
+  group: { marginHorizontal: 0 },
   cepRow: { flexDirection: 'row', alignItems: 'flex-start', gap: Spacing[2] },
   cepField: { flex: 1 },
   cepButton: { marginTop: 24 },

@@ -10,15 +10,20 @@ import { useConnectivity } from '../../../context/ConnectivityContext';
 import { useAuth } from '../../../context/AuthContext';
 import { useTraining } from '../../../context/TrainingContext';
 import {
-  AppHeader,
   Badge,
   Button,
-  Card,
   ConfirmSheet,
   EmptyState,
   ErrorState,
+  IconTile,
+  InsetGroup,
+  InsetRow,
+  LargeTitle,
   LoadingState,
+  RiskBadge,
+  Segmented,
   StateBanner,
+  type RiskCode,
 } from '../../../components/ui';
 import { Feather } from '@expo/vector-icons';
 import { router, useFocusEffect } from 'expo-router';
@@ -32,7 +37,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useBottomTabPadding } from '../../../utils/useBottomTabPadding';
 import { safeBack } from '../../../utils/navigationUtils';
 import { resolverApresentacaoRisco } from '../../../utils/riscoUtils';
-import { FontSize, FontWeight } from '../../../constants/Typography';
+import { FontSize, FontWeight, TabularNums, TextStyles } from '../../../constants/Typography';
 import { ComponentSize, Spacing, SpacingAlias } from '../../../constants/Spacing';
 
 type ListFilter = 'todas' | 'pendentes' | 'alto_risco' | 'arquivadas';
@@ -56,7 +61,7 @@ const InspecaoCard = React.memo(({ item, theme, onDeleteLocal, trainingMode = fa
   const hasErro = isPendente && !!item.erro_sync;
   const maxTentativas = (item.tentativas_sync ?? 0) >= 5;
   const feitoOffline = item.origem === 'offline';
-  const riskVariant = apresentacao.nivelCompatibilidade.toUpperCase() as 'R1' | 'R2' | 'R3' | 'R4';
+  const riskCode = apresentacao.nivelCompatibilidade.toUpperCase() as RiskCode;
   const syncLabel = maxTentativas ? 'Falhou' : hasErro ? 'Erro no envio' : isPendente ? 'Pendente' : feitoOffline ? 'Feita offline' : 'Sincronizada';
   const syncVariant = maxTentativas || hasErro ? 'error' : isPendente ? 'warning' : 'success';
   const address = item.endereco_rua
@@ -78,49 +83,53 @@ const InspecaoCard = React.memo(({ item, theme, onDeleteLocal, trainingMode = fa
     : router.push(`/(panel)/inspecoes/${item.id}`);
 
   return (
-    <Card style={styles.inspectionCard} onPress={openInspection}>
-      <View style={styles.cardHeader}>
-        <Badge label={apresentacao.label} variant={riskVariant} size="sm" showDot />
-        <Badge label={item.owner_archived_at ? 'Arquivada' : syncLabel} variant={item.owner_archived_at ? 'neutral' : syncVariant} size="sm" />
-      </View>
+    <Pressable
+      style={({ pressed }) => [styles.inspectionRow, pressed && { backgroundColor: theme.sunken }]}
+      onPress={openInspection}
+      accessibilityRole="button"
+    >
+      <RiskBadge code={riskCode} />
 
-      <View style={styles.addressRow}>
-        <View style={[styles.addressIcon, { backgroundColor: theme.secondary }]}>
-          <Feather name="map-pin" size={19} color={theme.primary} />
+      <View style={styles.rowCopy}>
+        <View style={styles.rowTop}>
+          <Text style={[styles.level, { color: theme.text }]}>{apresentacao.label}</Text>
+          <Text style={[styles.points, TabularNums, { color: theme.textSecondary }]}>{item.pontuacao_total ?? 0} pts</Text>
         </View>
-        <View style={styles.cardCopy}>
-          <Text style={[styles.address, { color: theme.text }]} numberOfLines={2}>{address}</Text>
-          <Text style={[styles.municipality, { color: theme.textSecondary }]} numberOfLines={1}>
-            {item.municipio || 'Município não informado'}
+        <Text style={[styles.address, { color: theme.text }]} numberOfLines={2}>{address}</Text>
+        <Text style={[styles.municipality, { color: theme.textSecondary }]} numberOfLines={1}>
+          {item.municipio || 'Município não informado'}
+        </Text>
+        {/* Linha própria: InspectionMetadata usa flex: 1 e precisa de um pai em linha. */}
+        <View style={styles.metadataRow}>
+          <InspectionMetadata agent={item.agente_nome} date={item.data_vistoria} protocol={item.protocolo} id={item.id} color={theme.textSecondary} />
+        </View>
+
+        <View style={styles.statusRow}>
+          <Badge label={item.owner_archived_at ? 'Arquivada' : syncLabel} variant={item.owner_archived_at ? 'neutral' : syncVariant} size="sm" />
+          {isPendente && canDiscardUnsynchronizedInspection(item) ? (
+            <Pressable
+              style={({ pressed }) => [styles.deleteLocalBtn, { backgroundColor: theme.errorLight }, pressed && styles.pressed]}
+              onPress={(event) => {
+                event.stopPropagation();
+                onDeleteLocal(item);
+              }}
+              accessibilityRole="button"
+              accessibilityLabel="Excluir vistoria local"
+            >
+              <Feather name="trash-2" size={18} color={theme.error} />
+            </Pressable>
+          ) : null}
+        </View>
+
+        {hasErro && item.erro_sync ? (
+          <Text style={[styles.syncError, { color: theme.errorText }]}>
+            {item.erro_sync}
           </Text>
-        </View>
-        <Feather name="chevron-right" size={20} color={theme.textSecondary} />
-      </View>
-
-      <View style={[styles.cardFooter, { borderTopColor: theme.border }]}>
-        <InspectionMetadata agent={item.agente_nome} date={item.data_vistoria} protocol={item.protocolo} id={item.id} color={theme.textSecondary} />
-        <Text style={[styles.points, { color: theme.text }]}>{item.pontuacao_total ?? 0} pts</Text>
-        {isPendente && canDiscardUnsynchronizedInspection(item) ? (
-          <Pressable
-            style={({ pressed }) => [styles.deleteLocalBtn, { backgroundColor: theme.errorLight }, pressed && styles.pressed]}
-            onPress={(event) => {
-              event.stopPropagation();
-              onDeleteLocal(item);
-            }}
-            accessibilityRole="button"
-            accessibilityLabel="Excluir vistoria local"
-          >
-            <Feather name="trash-2" size={16} color={theme.error} />
-          </Pressable>
         ) : null}
       </View>
 
-      {hasErro && item.erro_sync ? (
-        <Text style={[styles.syncError, { color: theme.error }]}>
-          {item.erro_sync}
-        </Text>
-      ) : null}
-    </Card>
+      <Feather name="chevron-right" size={20} color={theme.textTertiary} />
+    </Pressable>
   );
 });
 
@@ -319,27 +328,52 @@ export default function InspecoesListScreen() {
     });
   }, [filter, query, vistorias]);
 
-  const renderItem = useCallback(({ item }: { item: VistoriaLocal }) => (
-    <View>
+  // Lista agrupada inset: cada célula desenha sua parte do grupo para manter a virtualização.
+  const renderItem = useCallback(({ item, index }: { item: VistoriaLocal; index: number }) => (
+    <View
+      style={[
+        styles.cell,
+        { backgroundColor: theme.surface },
+        index === 0 && styles.cellFirst,
+        index === filteredVistorias.length - 1 && styles.cellLast,
+      ]}
+    >
+      {index > 0 ? <View style={[styles.separator, { backgroundColor: theme.divider }]} /> : null}
       <InspecaoCard item={item} theme={theme} onDeleteLocal={handleDeleteLocal} trainingMode={isolatedMode} />
       {profile?.role === 'owner' && !isolatedMode && (item.sincronizado === 1 || Boolean(item.protocolo)) ? (
         <OwnerInspectionArchiveAction inspectionId={item.id} archived={Boolean(item.owner_archived_at)} onUpdated={async () => { if (activeProfile) await fetchVistorias(activeProfile); }} />
       ) : null}
     </View>
-  ), [theme, handleDeleteLocal, isolatedMode, profile?.role, activeProfile, isConnected]);
+  ), [theme, handleDeleteLocal, isolatedMode, profile?.role, activeProfile, isConnected, filteredVistorias.length]);
 
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>
-      <AppHeader
+      <LargeTitle
         title="Vistorias"
         subtitle={isolatedMode
           ? 'Histórico do treinamento'
           : `${vistorias.length} registro${vistorias.length === 1 ? '' : 's'} na operação`}
-        onBack={() => safeBack('/(panel)')}
-        actionIcon="plus"
-        actionLabel="Nova vistoria"
-        onAction={() => router.push('/(panel)/inspecoes/dados-iniciais')}
-        style={{ paddingTop: insets.top + Spacing[2], minHeight: insets.top + 72 }}
+        style={{ paddingTop: insets.top }}
+        trailing={(
+          <View style={styles.headerActions}>
+            <Pressable
+              onPress={() => safeBack('/(panel)')}
+              style={({ pressed }) => [styles.headerButton, pressed && styles.pressed]}
+              accessibilityRole="button"
+              accessibilityLabel="Voltar"
+            >
+              <Feather name="chevron-left" size={26} color={theme.primary} />
+            </Pressable>
+            <Pressable
+              onPress={() => router.push('/(panel)/inspecoes/dados-iniciais')}
+              style={({ pressed }) => [styles.headerButton, pressed && styles.pressed]}
+              accessibilityRole="button"
+              accessibilityLabel="Nova vistoria"
+            >
+              <Feather name="plus" size={24} color={theme.primary} />
+            </Pressable>
+          </View>
+        )}
       />
 
       {loading ? <LoadingState /> : null}
@@ -369,22 +403,18 @@ export default function InspecoesListScreen() {
                 />
               ) : null}
 
-              <View style={styles.summaryGrid}>
-                <View style={[styles.summaryCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
-                  <View style={[styles.summaryIcon, { backgroundColor: theme.secondary }]}>
-                    <Feather name="clipboard" size={20} color={theme.primary} />
-                  </View>
-                  <Text style={[styles.summaryValue, { color: theme.text }]}>{vistorias.length}</Text>
-                  <Text style={[styles.summaryLabel, { color: theme.textSecondary }]}>Total</Text>
-                </View>
-                <View style={[styles.summaryCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
-                  <View style={[styles.summaryIcon, { backgroundColor: pendentesCount > 0 ? theme.warningLight : theme.successLight }]}>
-                    <Feather name={pendentesCount > 0 ? 'upload-cloud' : 'check'} size={20} color={pendentesCount > 0 ? theme.warning : theme.success} />
-                  </View>
-                  <Text style={[styles.summaryValue, { color: theme.text }]}>{pendentesCount}</Text>
-                  <Text style={[styles.summaryLabel, { color: theme.textSecondary }]}>Pendentes</Text>
-                </View>
-              </View>
+              <InsetGroup separatorInset={58} style={styles.group}>
+                <InsetRow
+                  leading={<IconTile icon="clipboard" color="blue" />}
+                  title="Total"
+                  value={String(vistorias.length)}
+                />
+                <InsetRow
+                  leading={<IconTile icon={pendentesCount > 0 ? 'upload-cloud' : 'check'} color={pendentesCount > 0 ? 'orange' : 'green'} />}
+                  title="Pendentes"
+                  value={String(pendentesCount)}
+                />
+              </InsetGroup>
 
               {pendentesCount > 0 && isConnected && !isolatedMode ? (
                 <Button
@@ -397,52 +427,35 @@ export default function InspecoesListScreen() {
                 />
               ) : null}
 
-              <View style={[styles.searchBox, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+              <View style={[styles.searchBox, { backgroundColor: theme.sunken }]}>
                 <Feather name="search" size={20} color={theme.textSecondary} />
                 <TextInput
                   value={query}
                   onChangeText={setQuery}
                   placeholder="Buscar endereço, município ou agente"
-                  placeholderTextColor={theme.muted}
+                  placeholderTextColor={theme.textSecondary}
                   style={[styles.searchInput, { color: theme.text }]}
                   returnKeyType="search"
                   accessibilityLabel="Buscar vistorias"
                 />
                 {query ? (
-                  <Pressable onPress={() => setQuery('')} hitSlop={8} accessibilityLabel="Limpar busca">
+                  <Pressable onPress={() => setQuery('')} hitSlop={13} accessibilityLabel="Limpar busca">
                     <Feather name="x-circle" size={18} color={theme.textSecondary} />
                   </Pressable>
                 ) : null}
               </View>
 
-              <View style={styles.filterRow}>
-                {([
-                  ['todas', 'Todas'],
-                  ['pendentes', 'Pendentes'],
-                  ['alto_risco', 'Risco alto'],
-                  ...(profile?.role === 'owner' ? [['arquivadas', 'Arquivadas'] as const] : []),
-                ] as const).map(([value, label]) => {
-                  const selected = filter === value;
-                  return (
-                    <Pressable
-                      key={value}
-                      onPress={() => setFilter(value)}
-                      style={({ pressed }) => [
-                        styles.filterChip,
-                        {
-                          backgroundColor: selected ? theme.primary : theme.surface,
-                          borderColor: selected ? theme.primary : theme.border,
-                        },
-                        pressed && styles.pressed,
-                      ]}
-                      accessibilityRole="button"
-                      accessibilityState={{ selected }}
-                    >
-                      <Text style={[styles.filterLabel, { color: selected ? theme.onPrimary : theme.textSecondary }]}>{label}</Text>
-                    </Pressable>
-                  );
-                })}
-              </View>
+              <Segmented<ListFilter>
+                accessibilityLabel="Filtrar vistorias"
+                value={filter}
+                onChange={setFilter}
+                options={[
+                  { value: 'todas', label: 'Todas' },
+                  { value: 'pendentes', label: 'Pendentes' },
+                  { value: 'alto_risco', label: 'R3 e R4' },
+                  ...(profile?.role === 'owner' ? [{ value: 'arquivadas' as const, label: 'Arquivadas' }] : []),
+                ]}
+              />
 
               <Text style={[styles.resultsLabel, { color: theme.textSecondary }]}>
                 {filteredVistorias.length} {filteredVistorias.length === 1 ? 'resultado' : 'resultados'}
@@ -490,69 +503,42 @@ export default function InspecoesListScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  listContent: { paddingHorizontal: Spacing[4], paddingTop: Spacing[4], gap: Spacing[3] },
+  headerActions: { flex: 1, flexDirection: 'row', justifyContent: 'space-between', marginLeft: -12 },
+  headerButton: { width: ComponentSize.buttonMd, height: ComponentSize.buttonMd, alignItems: 'center', justifyContent: 'center' },
+  listContent: { paddingHorizontal: Spacing[4], paddingTop: Spacing[2] },
   listHeader: { gap: Spacing[4], marginBottom: Spacing[2] },
-  summaryGrid: { flexDirection: 'row', gap: Spacing[3] },
-  summaryCard: {
-    flex: 1,
-    minHeight: 112,
-    borderWidth: 1,
-    borderRadius: SpacingAlias.radiusLg,
-    padding: Spacing[3],
-  },
-  summaryIcon: {
-    width: ComponentSize.buttonSm,
-    height: ComponentSize.buttonSm,
-    borderRadius: SpacingAlias.radiusMd,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: Spacing[2],
-  },
-  summaryValue: { fontSize: FontSize['2xl'], fontWeight: FontWeight.bold },
-  summaryLabel: { marginTop: 2, fontSize: FontSize.sm, fontWeight: FontWeight.medium },
+  group: { marginHorizontal: 0 },
   searchBox: {
     minHeight: ComponentSize.input,
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing[2],
-    borderWidth: 1,
     borderRadius: SpacingAlias.radiusMd,
     paddingHorizontal: Spacing[3],
   },
   searchInput: { flex: 1, minHeight: ComponentSize.input, fontSize: FontSize.base },
-  filterRow: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing[2] },
-  filterChip: {
-    minHeight: 38,
-    justifyContent: 'center',
-    borderWidth: 1,
-    borderRadius: SpacingAlias.radiusFull,
-    paddingHorizontal: Spacing[4],
-  },
-  filterLabel: { fontSize: FontSize.sm, fontWeight: FontWeight.semibold },
-  resultsLabel: { fontSize: FontSize.xs, fontWeight: FontWeight.semibold, textTransform: 'uppercase', letterSpacing: 0.6 },
-  inspectionCard: { marginBottom: 0 },
-  cardHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: Spacing[2], marginBottom: Spacing[4] },
-  addressRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing[3] },
-  addressIcon: {
+  resultsLabel: { ...TextStyles.footnote, textTransform: 'uppercase', marginLeft: Spacing[4] },
+  cell: { overflow: 'hidden' },
+  cellFirst: { borderTopLeftRadius: SpacingAlias.radiusLg, borderTopRightRadius: SpacingAlias.radiusLg },
+  cellLast: { borderBottomLeftRadius: SpacingAlias.radiusLg, borderBottomRightRadius: SpacingAlias.radiusLg },
+  // 64 = 16 de margem + RiskBadge de 36 + 12 de espaço.
+  separator: { height: StyleSheet.hairlineWidth, marginLeft: 64 },
+  inspectionRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: Spacing[4], paddingVertical: Spacing[3] },
+  rowCopy: { flex: 1, minWidth: 0, gap: 2 },
+  rowTop: { flexDirection: 'row', justifyContent: 'space-between', gap: Spacing[2] },
+  level: { ...TextStyles.footnote, flexShrink: 1, fontWeight: FontWeight.semibold },
+  points: { ...TextStyles.footnote },
+  address: { ...TextStyles.headline },
+  municipality: { ...TextStyles.subhead },
+  metadataRow: { flexDirection: 'row', marginTop: Spacing[1] },
+  statusRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing[2], marginTop: Spacing[1] },
+  deleteLocalBtn: {
     width: ComponentSize.buttonMd,
     height: ComponentSize.buttonMd,
-    borderRadius: SpacingAlias.radiusMd,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  cardCopy: { flex: 1, minWidth: 0 },
-  address: { fontSize: FontSize.md, fontWeight: FontWeight.semibold, lineHeight: 21 },
-  municipality: { marginTop: 3, fontSize: FontSize.sm },
-  cardFooter: { flexDirection: 'row', alignItems: 'center', gap: Spacing[2], borderTopWidth: 1, marginTop: Spacing[4], paddingTop: Spacing[3] },
-  metadata: { flex: 1, fontSize: FontSize.xs },
-  points: { fontSize: FontSize.sm, fontWeight: FontWeight.bold },
-  deleteLocalBtn: {
-    width: 34,
-    height: 34,
     borderRadius: SpacingAlias.radiusFull,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  syncError: { marginTop: Spacing[2], fontSize: FontSize.xs, lineHeight: 16 },
+  syncError: { ...TextStyles.footnote, marginTop: Spacing[1] },
   pressed: { opacity: 0.72, transform: [{ scale: 0.98 }] },
 });

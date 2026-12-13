@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import {
   View, Text, StyleSheet, TouchableOpacity, ScrollView,
   ActivityIndicator, Alert, Share,
-  Modal, TextInput, KeyboardAvoidingView, Platform
+  Modal, KeyboardAvoidingView, Platform
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -28,8 +28,9 @@ import {
   getObservacaoCondicionalRiscoKey,
   getPerguntaIdFromObservacaoCondicionalRiscoKey,
 } from '../../../utils/formulariosAssets';
-import { AppHeader, Badge, Button, LoadingState, SectionHeader, StateBanner } from '../../../components/ui';
-import { Spacing } from '../../../constants/Spacing';
+import { AppHeader, Badge, Button, FormField, IconTile, InsetGroup, LoadingState, RiskBadge, RiskPill, StateBanner, type RiskCode } from '../../../components/ui';
+import { Spacing, SpacingAlias } from '../../../constants/Spacing';
+import { TabularNums, TextStyles } from '../../../constants/Typography';
 
 // ─── Form JSONs ──────────────────────────────────────────────────────────────
 const FORM_JSONS: Record<string, any> = {
@@ -97,7 +98,7 @@ function resolverItensVistoriados(
 
 export default function LaudoScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { theme, isDark } = useTheme();
+  const { theme } = useTheme();
   const insets = useSafeAreaInsets();
   const { profile } = useAuth();
   const [loading, setLoading] = useState(true);
@@ -398,10 +399,8 @@ export default function LaudoScreen() {
 
   if (!vistoria) return null;
   const apresentacao = resolverApresentacaoRisco({ formularioId: vistoria.formularioId, pontuacao: vistoria.pontuacaoTotal, nivelRisco: vistoria.nivelRisco, calculoRisco: vistoria.calculoRisco });
-  const riskCode = apresentacao.nivelCompatibilidade.toLowerCase();
-  const cor = ['r3', 'r4'].includes(riskCode) ? theme.error : riskCode === 'r2' ? theme.warning : theme.success;
   const nivel = apresentacao.label;
-  const riskVariant = apresentacao.nivelCompatibilidade.toUpperCase() as 'R1' | 'R2' | 'R3' | 'R4';
+  const riskVariant = apresentacao.nivelCompatibilidade.toUpperCase() as RiskCode;
   const isAvaliacaoArvore = vistoria.formularioId === 'avaliacao_arvore_cbmmg_v1';
 
   return (
@@ -418,15 +417,13 @@ export default function LaudoScreen() {
 
       <ScrollView contentContainerStyle={styles.scroll}>
         {/* Nível badge */}
-        <View style={[styles.nivelCard, { backgroundColor: `${cor}12`, borderColor: `${cor}30` }]}>
-          <View style={[styles.nivelIcon, { backgroundColor: `${cor}20` }]}>
-            <Feather name={['r3', 'r4'].includes(riskCode) ? 'alert-triangle' : riskCode === 'r2' ? 'alert-circle' : 'check-circle'} size={32} color={cor} />
-          </View>
+        <View style={[styles.nivelCard, { backgroundColor: theme.surface }]}>
+          <RiskBadge code={riskVariant} size={56} />
           <View style={{ flex: 1 }}>
             <Text style={[styles.nivelLabel, { color: theme.textSecondary }]}>{isAvaliacaoArvore ? 'RESULTADO CBMMG' : 'NÍVEL DE RISCO'}</Text>
-            <Badge label={nivel} variant={riskVariant} size="sm" showDot />
+            <Text style={[styles.nivelText, { color: theme.text }]}>{nivel}</Text>
           </View>
-          <Text style={[styles.pontuacao, { color: cor }]}>{formatarPontuacaoRisco(vistoria.pontuacaoTotal ?? 0)}<Text style={{ fontSize: 14 }}>pts</Text></Text>
+          <Text style={[styles.pontuacao, TabularNums, { color: theme.text }]}>{formatarPontuacaoRisco(vistoria.pontuacaoTotal ?? 0)}<Text style={styles.pontuacaoUnidade}>pts</Text></Text>
         </View>
 
         {/* Banner — laudo já gerado */}
@@ -438,65 +435,59 @@ export default function LaudoScreen() {
           />
         )}
 
-        <SectionHeader title="Identificação" subtitle="Dados vinculados ao documento" />
-        <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.cardBorder }]}>
+        <InsetGroup header="Identificação" footer="Dados vinculados ao documento" separatorInset={58} style={styles.group}>
           {[
             { icon: 'map-pin', label: 'Endereço', value: vistoria.endereco || `${vistoria.enderecoRua || ''}, ${vistoria.enderecoNumero || ''} — ${vistoria.enderecoBairro || ''}` },
             { icon: 'map', label: 'Município', value: vistoria.municipio || '—' },
             { icon: 'user', label: 'Responsável', value: vistoria.responsavelNome || '—' },
             { icon: 'calendar', label: 'Data', value: formatarData(vistoria.dataVistoria) },
             { icon: 'shield', label: 'Agente', value: vistoria.agenteNome || '—' },
-          ].map((row, i) => (
-            <View key={i} style={[styles.row, i > 0 && { borderTopWidth: 1, borderTopColor: theme.border }]}>
-              <Feather name={row.icon as any} size={15} color={theme.textSecondary} style={{ marginTop: 1 }} />
-              <View style={{ flex: 1, marginLeft: 12 }}>
+          ].map(row => (
+            <View key={row.label} style={styles.row}>
+              <IconTile icon={row.icon as React.ComponentProps<typeof Feather>['name']} color="gray" />
+              <View style={{ flex: 1 }}>
                 <Text style={[styles.rowLabel, { color: theme.textSecondary }]}>{row.label}</Text>
                 <Text style={[styles.rowValue, { color: theme.text }]}>{row.value}</Text>
               </View>
             </View>
           ))}
-        </View>
+        </InsetGroup>
 
         {/* Itens Vistoriados */}
         {vistoria.respostasJson && (() => {
           const grupos = resolverItensVistoriados(vistoria.formularioId || '', vistoria.respostasJson, vistoria.calculoRisco);
           if (grupos.length === 0) return null;
-          const riscoColors: Record<string, string> = {
-            r1: theme.success, r2: theme.warning, r3: theme.error, r4: theme.error,
-            baixo: theme.success, médio: theme.warning, alto: theme.error, iminente: theme.error,
+          const tonsResposta: Record<string, 'success' | 'warning' | 'error'> = {
+            baixo: 'success', médio: 'warning', alto: 'error', iminente: 'error',
           };
           let itemIndex = 0;
           return (
-            <>
-              <SectionHeader title="Itens vistoriados" subtitle="Respostas e observações registradas" />
+            <View style={styles.block}>
+              <View>
+                <Text accessibilityRole="header" style={[styles.sectionTitle, { color: theme.text }]}>Itens vistoriados</Text>
+                <Text style={[styles.sectionHint, { color: theme.textSecondary }]}>Respostas e observações registradas</Text>
+              </View>
               {grupos.map((grupo, gi) => (
-                <View key={gi}>
-                  {grupos.length > 1 && (
-                    <Text style={[styles.grupoTitle, { color: theme.textSecondary }]}>{grupo.grupo}</Text>
-                  )}
+                <InsetGroup key={gi} header={grupos.length > 1 ? grupo.grupo : undefined} style={styles.group}>
                   {grupo.itens.map((item, ii) => {
                     const idx = ++itemIndex;
-                    const isRisco = ['r1', 'r2', 'r3', 'r4', 'alto', 'médio', 'baixo', 'iminente'].includes(item.resposta.toLowerCase());
-                    const rCor = riscoColors[item.resposta.toLowerCase()];
+                    const resposta = item.resposta.toLowerCase();
+                    const isCodigoRisco = ['r1', 'r2', 'r3', 'r4'].includes(resposta);
+                    const tom = tonsResposta[resposta];
                     return (
-                      <View
-                        key={ii}
-                        style={[styles.respostaCard, { backgroundColor: theme.surface, borderColor: theme.cardBorder }]}
-                      >
-                        <View style={styles.respostaNumero}>
-                          <Text style={[styles.respostaNumeroText, { color: theme.textSecondary }]}>{idx}</Text>
-                        </View>
+                      <View key={ii} style={styles.row}>
+                        <Text style={[styles.respostaNumero, TabularNums, { color: theme.textSecondary }]}>{idx}</Text>
                         <View style={{ flex: 1 }}>
                           <Text style={[styles.respostaPergunta, { color: theme.textSecondary }]} numberOfLines={3}>{item.pergunta}</Text>
-                          {isRisco && rCor ? (
-                            <View style={[styles.respostaBadge, { backgroundColor: `${rCor}18` }]}>
-                              <Text style={[styles.respostaBadgeText, { color: rCor }]}>{item.resposta.toUpperCase()}</Text>
-                            </View>
+                          {isCodigoRisco ? (
+                            <RiskPill code={resposta.toUpperCase() as RiskCode} withCode />
+                          ) : tom ? (
+                            <Badge label={item.resposta.toUpperCase()} variant={tom} size="sm" />
                           ) : (
                             <Text style={[styles.respostaValor, { color: theme.text }]}>{item.resposta}</Text>
                           )}
                           {item.observacao && (
-                            <View style={[styles.observacaoBox, { backgroundColor: theme.iconBackground, borderColor: theme.border }]}>
+                            <View style={[styles.observacaoBox, { backgroundColor: theme.sunken }]}>
                               <Text style={[styles.observacaoLabel, { color: theme.textSecondary }]}>Observação do agente</Text>
                               <Text style={[styles.observacaoText, { color: theme.text }]}>{item.observacao}</Text>
                             </View>
@@ -505,9 +496,9 @@ export default function LaudoScreen() {
                       </View>
                     );
                   })}
-                </View>
+                </InsetGroup>
               ))}
-            </>
+            </View>
           );
         })()}
 
@@ -526,7 +517,7 @@ export default function LaudoScreen() {
             variant="danger"
             onPress={abrirModalTermo}
             disabled={gerando}
-            iconLeft={<Feather name="alert-octagon" size={20} color={theme.onPrimary} />}
+            iconLeft={<Feather name="alert-octagon" size={20} color={theme.onError} />}
             fullWidth
           />
         )}
@@ -549,40 +540,36 @@ export default function LaudoScreen() {
           >
             <View style={[styles.modalCard, { backgroundColor: theme.surfaceHighlight }]}>
               <View style={[styles.modalHeader, { borderBottomColor: theme.border }]}>
-                <View style={styles.modalHeaderIcon}>
-                  <Feather name="alert-triangle" size={20} color={theme.error} />
-                </View>
+                <IconTile icon="alert-triangle" color="red" size={40} />
                 <View style={{ flex: 1 }}>
                   <Text style={[styles.modalTitle, { color: theme.text }]}>Termo de Interdição</Text>
                   <Text style={[styles.modalSubtitle, { color: theme.textSecondary }]}>
                     Revise os dados do notificado
                   </Text>
                 </View>
-                <TouchableOpacity onPress={() => setShowTermoModal(false)}>
+                <TouchableOpacity
+                  onPress={() => setShowTermoModal(false)}
+                  accessibilityRole="button"
+                  accessibilityLabel="Fechar"
+                  style={styles.modalClose}
+                >
                   <Feather name="x" size={22} color={theme.textSecondary} />
                 </TouchableOpacity>
               </View>
 
               <ScrollView contentContainerStyle={styles.modalScroll} keyboardShouldPersistTaps="handled">
-                <Text style={[styles.modalLabel, { color: theme.textSecondary }]}>Nome do Notificado *</Text>
-                <TextInput
-                  style={[styles.modalInput, { backgroundColor: theme.background, borderColor: termoNomeErro ? theme.error : theme.border, color: theme.text }]}
+                <FormField
+                  label="Nome do Notificado"
+                  required
+                  error={termoNomeErro ? 'Campo obrigatório' : undefined}
                   placeholder="Nome completo"
-                  placeholderTextColor={theme.textSecondary}
                   value={termoForm.nomeNotificado}
                   onChangeText={t => { setTermoForm(f => ({ ...f, nomeNotificado: t })); setTermoNomeErro(false); }}
                 />
-                {termoNomeErro && (
-                  <Text style={{ color: theme.error, fontSize: 12, fontWeight: '600', marginTop: 4 }}>
-                    Campo obrigatório
-                  </Text>
-                )}
 
-                <Text style={[styles.modalLabel, { color: theme.textSecondary }]}>CPF</Text>
-                <TextInput
-                  style={[styles.modalInput, { backgroundColor: theme.background, borderColor: theme.border, color: theme.text }]}
+                <FormField
+                  label="CPF"
                   placeholder="000.000.000-00"
-                  placeholderTextColor={theme.textSecondary}
                   keyboardType="numeric"
                   maxLength={14}
                   value={termoForm.cpfNotificado}
@@ -590,92 +577,69 @@ export default function LaudoScreen() {
                 />
 
                 <View style={styles.modalRow}>
-                  <View style={{ flex: 3 }}>
-                    <Text style={[styles.modalLabel, { color: theme.textSecondary }]}>Rua</Text>
-                    <TextInput
-                      style={[styles.modalInput, { backgroundColor: theme.background, borderColor: theme.border, color: theme.text }]}
-                      placeholder="Logradouro"
-                      placeholderTextColor={theme.textSecondary}
-                      value={termoForm.enderecoRua}
-                      onChangeText={t => setTermoForm(f => ({ ...f, enderecoRua: t }))}
-                    />
-                  </View>
-                  <View style={{ flex: 1, marginLeft: 10 }}>
-                    <Text style={[styles.modalLabel, { color: theme.textSecondary }]}>Nº</Text>
-                    <TextInput
-                      style={[styles.modalInput, { backgroundColor: theme.background, borderColor: theme.border, color: theme.text }]}
-                      placeholder="Nº"
-                      placeholderTextColor={theme.textSecondary}
-                      keyboardType="numeric"
-                      value={termoForm.enderecoNumero}
-                      onChangeText={t => setTermoForm(f => ({ ...f, enderecoNumero: t }))}
-                    />
-                  </View>
+                  <FormField
+                    label="Rua"
+                    containerStyle={{ flex: 3 }}
+                    placeholder="Logradouro"
+                    value={termoForm.enderecoRua}
+                    onChangeText={t => setTermoForm(f => ({ ...f, enderecoRua: t }))}
+                  />
+                  <FormField
+                    label="Nº"
+                    containerStyle={{ flex: 1 }}
+                    placeholder="Nº"
+                    keyboardType="numeric"
+                    value={termoForm.enderecoNumero}
+                    onChangeText={t => setTermoForm(f => ({ ...f, enderecoNumero: t }))}
+                  />
                 </View>
 
                 <View style={styles.modalRow}>
-                  <View style={{ flex: 1 }}>
-                    <Text style={[styles.modalLabel, { color: theme.textSecondary }]}>Complemento</Text>
-                    <TextInput
-                      style={[styles.modalInput, { backgroundColor: theme.background, borderColor: theme.border, color: theme.text }]}
-                      placeholder="Apto, Bloco..."
-                      placeholderTextColor={theme.textSecondary}
-                      value={termoForm.complemento}
-                      onChangeText={t => setTermoForm(f => ({ ...f, complemento: t }))}
-                    />
-                  </View>
-                  <View style={{ flex: 1, marginLeft: 10 }}>
-                    <Text style={[styles.modalLabel, { color: theme.textSecondary }]}>Bairro</Text>
-                    <TextInput
-                      style={[styles.modalInput, { backgroundColor: theme.background, borderColor: theme.border, color: theme.text }]}
-                      placeholder="Bairro"
-                      placeholderTextColor={theme.textSecondary}
-                      value={termoForm.bairro}
-                      onChangeText={t => setTermoForm(f => ({ ...f, bairro: t }))}
-                    />
-                  </View>
+                  <FormField
+                    label="Complemento"
+                    containerStyle={{ flex: 1 }}
+                    placeholder="Apto, Bloco..."
+                    value={termoForm.complemento}
+                    onChangeText={t => setTermoForm(f => ({ ...f, complemento: t }))}
+                  />
+                  <FormField
+                    label="Bairro"
+                    containerStyle={{ flex: 1 }}
+                    placeholder="Bairro"
+                    value={termoForm.bairro}
+                    onChangeText={t => setTermoForm(f => ({ ...f, bairro: t }))}
+                  />
                 </View>
 
                 <View style={styles.modalRow}>
-                  <View style={{ flex: 1 }}>
-                    <Text style={[styles.modalLabel, { color: theme.textSecondary }]}>Cidade</Text>
-                    <TextInput
-                      style={[styles.modalInput, { backgroundColor: theme.background, borderColor: theme.border, color: theme.text }]}
-                      placeholder="Município"
-                      placeholderTextColor={theme.textSecondary}
-                      value={termoForm.cidade}
-                      onChangeText={t => setTermoForm(f => ({ ...f, cidade: t }))}
-                    />
-                  </View>
-                  <View style={{ flex: 1, marginLeft: 10 }}>
-                    <Text style={[styles.modalLabel, { color: theme.textSecondary }]}>Telefone</Text>
-                    <TextInput
-                      style={[styles.modalInput, { backgroundColor: theme.background, borderColor: theme.border, color: theme.text }]}
-                      placeholder="(00) 00000-0000"
-                      placeholderTextColor={theme.textSecondary}
-                      keyboardType="phone-pad"
-                      maxLength={15}
-                      value={termoForm.telefone}
-                      onChangeText={handlePhoneChange}
-                    />
-                  </View>
+                  <FormField
+                    label="Cidade"
+                    containerStyle={{ flex: 1 }}
+                    placeholder="Município"
+                    value={termoForm.cidade}
+                    onChangeText={t => setTermoForm(f => ({ ...f, cidade: t }))}
+                  />
+                  <FormField
+                    label="Telefone"
+                    containerStyle={{ flex: 1 }}
+                    placeholder="(00) 00000-0000"
+                    keyboardType="phone-pad"
+                    maxLength={15}
+                    value={termoForm.telefone}
+                    onChangeText={handlePhoneChange}
+                  />
                 </View>
               </ScrollView>
 
               <View style={[styles.modalActions, { borderTopColor: theme.border }]}>
-                <TouchableOpacity
-                  style={[styles.modalCancelBtn, { borderColor: theme.border }]}
-                  onPress={() => setShowTermoModal(false)}
-                >
-                  <Text style={[styles.modalCancelText, { color: theme.textSecondary }]}>Cancelar</Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                  style={[styles.modalGerarBtn, { backgroundColor: theme.error }]}
+                <Button label="Cancelar" variant="ghost" onPress={() => setShowTermoModal(false)} style={styles.modalCancelBtn} />
+                <Button
+                  label="Gerar Termo"
+                  variant="danger"
                   onPress={gerarTermoInterdicao}
-                >
-                  <Feather name="file-text" size={18} color="#FFF" />
-                  <Text style={styles.modalGerarText}>Gerar Termo</Text>
-                </TouchableOpacity>
+                  iconLeft={<Feather name="file-text" size={18} color={theme.onError} />}
+                  style={styles.modalGerarBtn}
+                />
               </View>
             </View>
           </KeyboardAvoidingView>
@@ -688,57 +652,28 @@ export default function LaudoScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  header: {
-    paddingBottom: 16, paddingHorizontal: 20,
-    flexDirection: 'row', alignItems: 'center', gap: 14, borderBottomWidth: 1,
-  },
-  backBtn: { width: 44, height: 44, borderRadius: 12, borderWidth: 1, justifyContent: 'center', alignItems: 'center' },
-  title: { fontSize: 20, fontWeight: '700' },
-  subtitle: { fontSize: 12, marginTop: 2 },
-  pdfBtn: {
-    flexDirection: 'row', alignItems: 'center', gap: 6,
-    paddingHorizontal: 14, paddingVertical: 10, borderRadius: 12,
-  },
-  pdfBtnText: { color: '#FFF', fontSize: 13, fontWeight: '700' },
-  scroll: { padding: 20, paddingBottom: 60 },
+  scroll: { padding: Spacing[4], paddingBottom: 60, gap: Spacing[4] },
+  block: { gap: Spacing[3] },
+  group: { marginHorizontal: 0 },
   nivelCard: {
-    flexDirection: 'row', alignItems: 'center', gap: 16,
-    borderRadius: 18, borderWidth: 1, padding: 20, marginBottom: 24,
+    flexDirection: 'row', alignItems: 'center', gap: Spacing[4],
+    borderRadius: SpacingAlias.radiusLg, padding: Spacing[4],
   },
-  nivelIcon: { width: 60, height: 60, borderRadius: 18, justifyContent: 'center', alignItems: 'center' },
-  nivelLabel: { fontSize: 10, fontWeight: '700', letterSpacing: 1, textTransform: 'uppercase' },
-  nivelText: { fontSize: 22, fontWeight: '900', letterSpacing: -0.5 },
-  pontuacao: { fontSize: 36, fontWeight: '900', letterSpacing: -1 },
-  sectionTitle: {
-    fontSize: 11, fontWeight: '700', textTransform: 'uppercase',
-    letterSpacing: 1, marginBottom: 12, marginTop: 4,
-  },
-  card: { borderRadius: 16, borderWidth: 1, marginBottom: 24, overflow: 'hidden' },
-  row: { flexDirection: 'row', alignItems: 'flex-start', padding: 14 },
-  rowLabel: { fontSize: 11, fontWeight: '600', textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 2 },
-  rowValue: { fontSize: 15, fontWeight: '600' },
-  respostaCard: {
-    flexDirection: 'row', alignItems: 'flex-start', gap: 12,
-    borderRadius: 14, borderWidth: 1, padding: 14, marginBottom: 8,
-  },
-  respostaNumero: {
-    width: 26, height: 26, borderRadius: 8, alignItems: 'center', justifyContent: 'center',
-    backgroundColor: 'rgba(100,100,100,0.1)',
-  },
-  respostaNumeroText: { fontSize: 12, fontWeight: '800' },
-  grupoTitle: { fontSize: 12, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.8, marginTop: 8, marginBottom: 6 },
-  respostaPergunta: { fontSize: 12, fontWeight: '600', marginBottom: 6, lineHeight: 17 },
-  respostaValor: { fontSize: 14, fontWeight: '700' },
-  respostaBadge: { alignSelf: 'flex-start', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 8 },
-  respostaBadgeText: { fontSize: 12, fontWeight: '800' },
-  observacaoBox: { marginTop: 10, borderRadius: 10, borderWidth: 1, padding: 10 },
-  observacaoLabel: { fontSize: 10, fontWeight: '800', textTransform: 'uppercase', letterSpacing: 0.8, marginBottom: 4 },
-  observacaoText: { fontSize: 13, lineHeight: 19 },
-  shareBtn: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
-    gap: 12, height: 60, borderRadius: 18, marginTop: 8,
-  },
-  shareBtnText: { color: '#FFF', fontSize: 16, fontWeight: '700' },
+  nivelLabel: { ...TextStyles.footnote },
+  nivelText: { ...TextStyles.headline },
+  pontuacao: { ...TextStyles.title1 },
+  pontuacaoUnidade: { ...TextStyles.footnote },
+  sectionTitle: { ...TextStyles.title3 },
+  sectionHint: { ...TextStyles.footnote },
+  row: { flexDirection: 'row', alignItems: 'flex-start', gap: Spacing[3], paddingHorizontal: Spacing[4], paddingVertical: 10 },
+  rowLabel: { ...TextStyles.footnote },
+  rowValue: { ...TextStyles.body },
+  respostaNumero: { ...TextStyles.subhead, minWidth: 22 },
+  respostaPergunta: { ...TextStyles.subhead, marginBottom: 6 },
+  respostaValor: { ...TextStyles.headline },
+  observacaoBox: { marginTop: 10, borderRadius: SpacingAlias.radiusMd, padding: 10 },
+  observacaoLabel: { ...TextStyles.caption, marginBottom: 4 },
+  observacaoText: { ...TextStyles.subhead },
 
   // Modal (Refatorado igual ao Relatório)
   modalOverlay: {
@@ -755,38 +690,15 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20, paddingTop: 24, paddingBottom: 16,
     borderBottomWidth: 1,
   },
-  modalHeaderIcon: {
-    width: 40, height: 40, borderRadius: 12,
-    backgroundColor: 'rgba(220,38,38,0.1)',
-    justifyContent: 'center', alignItems: 'center',
-  },
-  modalTitle: { fontSize: 18, fontWeight: '700' },
-  modalSubtitle: { fontSize: 12, fontWeight: '500', marginTop: 2 },
-  modalScroll: { paddingHorizontal: 20, paddingVertical: 16, paddingBottom: 10 },
-  modalLabel: { fontSize: 12, fontWeight: '700', marginBottom: 6, marginTop: 12 },
-  modalInput: {
-    height: 52, borderRadius: 14, borderWidth: 1,
-    paddingHorizontal: 14, fontSize: 15, fontWeight: '500',
-  },
-  modalRow: { flexDirection: 'row' },
+  modalClose: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  modalTitle: { ...TextStyles.headline },
+  modalSubtitle: { ...TextStyles.footnote, marginTop: 2 },
+  modalScroll: { paddingHorizontal: 20, paddingVertical: 16, gap: Spacing[3] },
+  modalRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 10 },
   modalActions: {
     flexDirection: 'row', gap: 12, padding: 20, paddingBottom: 36,
     borderTopWidth: 1,
   },
-  modalCancelBtn: {
-    flex: 1, height: 52, borderRadius: 14, borderWidth: 1.5,
-    justifyContent: 'center', alignItems: 'center',
-  },
-  modalCancelText: { fontSize: 14, fontWeight: '700' },
-  modalGerarBtn: {
-    flex: 2, height: 52, borderRadius: 14,
-    flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 8,
-  },
-  modalGerarText: { color: '#FFF', fontSize: 14, fontWeight: '700' },
-  docBanner: {
-    flexDirection: 'row', alignItems: 'center', gap: 10,
-    borderRadius: 12, borderWidth: 1, padding: 12, marginBottom: 12,
-  },
-  docBannerTitle: { fontSize: 13, fontWeight: '700' },
-  docBannerSub: { fontSize: 11, marginTop: 1 },
+  modalCancelBtn: { flex: 1 },
+  modalGerarBtn: { flex: 2 },
 });
