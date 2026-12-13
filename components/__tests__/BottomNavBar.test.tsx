@@ -28,7 +28,7 @@ describe('abas por papel (navegação aprovada)', () => {
     ['proprietário operando', { role: 'owner', ownerMode: 'operate' }, ['Início', 'Vistorias', 'Mapa', 'Mais']],
     ['programador sem mapa', { role: 'developer' }, ['Início', 'Mais']],
     ['programador com campo', { role: 'developer', permissions: FIELD }, ['Início', 'Mapa', 'Mais']],
-    ['suporte', { role: 'support' }, ['Início', 'Mais', 'Perfil']],
+    ['suporte', { role: 'support' }, ['Início', 'Perfil', 'Mais']],
     ['auditor com campo', { role: 'auditor', permissions: FIELD }, ['Início', 'Vistorias', 'Mapa', 'Mais']],
   ])('%s', (_nome, input, esperado) => {
     expect(labels(input)).toEqual(esperado);

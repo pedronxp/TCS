@@ -138,7 +138,7 @@ export default function DashboardScreen() {
   return (
     <SafeAreaView style={[styles.safeArea, { backgroundColor: theme.background }]} edges={['top']}>
       <LargeTitle
-        title={`Olá, ${firstName}`}
+        title="Início"
         subtitle={[dateLabel, organizationLabel, individualAccount ? 'Conta profissional' : 'Agente'].filter(Boolean).join(' · ')}
         trailing={(
           <View style={styles.headerActions}>

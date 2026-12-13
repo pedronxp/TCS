@@ -62,7 +62,7 @@ function baseTabs({ role, permissions, ownerMode }: NavTabsInput): NavTab[] {
     return [home('/internal'), ...(operations.includes('tactical-map') ? [MAPA] : []), MAIS];
   }
   if (operations.length) return internalFieldTabs(permissions);
-  if (role === 'support' || role === 'auditor') return [home('/internal'), MAIS, PERFIL];
+  if (role === 'support' || role === 'auditor') return [home('/internal'), PERFIL, MAIS];
   if (role === 'master_admin') return [home('/master'), MUNICIPIOS, MAPA, AVISOS, MAIS];
   if (role === 'admin') return [home('/admin'), MAPA, AVISOS, MAIS];
   if (role === 'supervisor') return [home('/supervisor'), VISTORIAS, MAPA, QUALIDADE, MAIS];

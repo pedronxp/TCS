@@ -129,7 +129,7 @@ export default function AdminDashboardScreen() {
       {/* Header */}
       <LargeTitle
         title="Início"
-        subtitle={`Olá, ${profile?.name?.split(' ')[0]} · ${profile?.municipio ?? '—'} · Admin · ${isConnected ? 'Conectado' : 'Offline'}`}
+        subtitle={`${new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' })} · ${profile?.municipio ?? '—'} · Admin · ${isConnected ? 'Conectado' : 'Offline'}`}
         style={{ paddingTop: insets.top }}
         trailing={(
           <>

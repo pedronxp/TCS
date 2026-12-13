@@ -138,7 +138,7 @@ export default function TrainingDashboardScreen() {
     <View style={[styles.container, { backgroundColor: theme.background }]}>
       <View style={{ paddingTop: insets.top }}>
         <AppHeader
-          title={`Olá, ${session.participantName.split(' ')[0]}`}
+          title="Treinamento"
           subtitle={session.mode === 'preview' ? 'Demonstração segura · dados locais' : `${session.className} · modo treinamento`}
           actionIcon="log-out"
           actionLabel={session.mode === 'preview' ? 'Sair do preview' : 'Sair do treinamento'}

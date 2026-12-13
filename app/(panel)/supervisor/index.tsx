@@ -117,8 +117,8 @@ export default function SupervisorDashboardScreen() {
     <View style={[styles.container, { backgroundColor: theme.background }]}>
       <LargeTitle
         style={{ paddingTop: insets.top }}
-        title={`Olá, ${profile?.name.split(' ')[0]}`}
-        subtitle={`${profile?.municipio ?? '—'} · Supervisor · ${isConnected ? 'Conectado' : 'Offline'}`}
+        title="Início"
+        subtitle={`${new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' })} · ${profile?.municipio ?? '—'} · Supervisor · ${isConnected ? 'Conectado' : 'Offline'}`}
         trailing={(
           <View style={styles.headerActions}>
             <Pressable style={styles.iconBtn} onPress={() => router.push('/(panel)/agendamentos')} accessibilityRole="button" accessibilityLabel="Abrir agenda">

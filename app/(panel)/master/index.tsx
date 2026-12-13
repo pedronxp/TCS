@@ -162,7 +162,7 @@ export default function MasterDashboardScreen() {
       <View style={[styles.header, { backgroundColor: theme.surfaceHighlight, borderBottomColor: theme.border, paddingTop: insets.top + 12 }]}>
         <View style={{ flex: 1 }}>
           <Text style={[styles.greeting, { color: theme.text }]} numberOfLines={1}>
-            Olá, {profile?.name?.split(' ')[0]}
+            Início
           </Text>
           <View style={styles.badgeRow}>
             <View style={[styles.chipBadge, { backgroundColor: `${theme.primary}15`, borderColor: `${theme.primary}25` }]}>

@@ -6,7 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '../../../context/AuthContext';
 import { useConnectivity } from '../../../context/ConnectivityContext';
 import { useTheme } from '../../../context/ThemeContext';
-import { MetricCard, ModuleCard, SectionHeader, StateBanner, badgeText } from '../../../components/ui';
+import { LargeTitle, MetricCard, ModuleCard, SectionHeader, StateBanner, badgeText } from '../../../components/ui';
 import { FontSize, FontWeight } from '../../../constants/Typography';
 import { Spacing, SpacingAlias } from '../../../constants/Spacing';
 import { supabase } from '../../../utils/supabase';
@@ -28,10 +28,10 @@ interface InternalAttention {
 }
 
 const ROLE_PRESENTATION = {
-  owner: { label: 'Proprietário TCS', title: 'Visão executiva', description: 'Acompanhe a operação sem misturar sua conta com uma prefeitura.' },
-  developer: { label: 'Desenvolvimento', title: 'Saúde técnica', description: 'Indicadores técnicos e situações que exigem acompanhamento.' },
-  support: { label: 'Suporte TCS', title: 'Atendimento e operação', description: 'Acompanhe as demandas permitidas para a sua conta.' },
-  auditor: { label: 'Auditoria TCS', title: 'Acompanhamento', description: 'Consulte apenas os indicadores liberados para seu perfil.' },
+  owner: { label: 'Proprietário TCS', title: 'Visão executiva' },
+  developer: { label: 'Desenvolvimento', title: 'Saúde técnica' },
+  support: { label: 'Suporte TCS', title: 'Atendimento e operação' },
+  auditor: { label: 'Auditoria TCS', title: 'Acompanhamento' },
 } as const;
 
 function parseMetrics(value: unknown): InternalMetric[] {
@@ -80,7 +80,6 @@ export default function InternalDashboardScreen() {
     ? {
         label: 'Comercial TCS',
         title: 'Carteira e assinaturas',
-        description: 'Acompanhe os indicadores comerciais autorizados para a sua conta.',
       }
     : profile && profile.role in ROLE_PRESENTATION
       ? ROLE_PRESENTATION[profile.role as keyof typeof ROLE_PRESENTATION]
@@ -127,7 +126,6 @@ export default function InternalDashboardScreen() {
     void load();
   }, [load]));
 
-  const firstName = profile?.name?.split(' ')[0] || 'equipe';
   const fieldOperations = new Set(
     profile?.role === 'owner'
       ? ownerMode === 'operate' ? ['new-inspection', 'inspections', 'tactical-map'] : []
@@ -136,34 +134,35 @@ export default function InternalDashboardScreen() {
 
   return (
     <SafeAreaView style={[styles.safeArea, { backgroundColor: theme.background }]} edges={['top']}>
-      <View style={styles.header}>
-        <View style={styles.headerCopy}>
-          <Text style={[styles.eyebrow, { color: theme.primary }]}>{presentation.label.toUpperCase()}</Text>
-          <Text style={[styles.greeting, { color: theme.text }]}>Olá, {firstName}</Text>
-          <Text style={[styles.subtitle, { color: theme.textSecondary }]}>{presentation.description}</Text>
-        </View>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={badgeCount > 0 ? `Avisos, ${badgeText(badgeCount)} novos` : 'Avisos'}
-          onPress={() => router.push('/(panel)/avisos')}
-          style={[styles.profileButton, { backgroundColor: theme.surface, borderColor: theme.border }]}
-        >
-          <Feather name="bell" size={20} color={theme.text} />
-          {badgeCount > 0 ? (
-            <View style={[styles.bellBadge, { backgroundColor: theme.error }]}>
-              <Text style={[styles.bellBadgeText, { color: theme.onError }]} maxFontSizeMultiplier={1}>{badgeText(badgeCount)}</Text>
-            </View>
-          ) : null}
-        </Pressable>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Abrir perfil"
-          onPress={() => router.push('/(panel)/perfil')}
-          style={[styles.profileButton, { backgroundColor: theme.surface, borderColor: theme.border }]}
-        >
-          <Feather name="user" size={20} color={theme.text} />
-        </Pressable>
-      </View>
+      <LargeTitle
+        title="Início"
+        subtitle={`${new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' })} · ${presentation.label}`}
+        trailing={(
+          <View style={styles.headerActions}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={badgeCount > 0 ? `Avisos, ${badgeText(badgeCount)} novos` : 'Avisos'}
+              onPress={() => router.push('/(panel)/avisos')}
+              style={[styles.profileButton, { backgroundColor: theme.surface, borderColor: theme.border }]}
+            >
+              <Feather name="bell" size={20} color={theme.text} />
+              {badgeCount > 0 ? (
+                <View style={[styles.bellBadge, { backgroundColor: theme.error }]}>
+                  <Text style={[styles.bellBadgeText, { color: theme.onError }]} maxFontSizeMultiplier={1}>{badgeText(badgeCount)}</Text>
+                </View>
+              ) : null}
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Abrir perfil"
+              onPress={() => router.push('/(panel)/perfil')}
+              style={[styles.profileButton, { backgroundColor: theme.surface, borderColor: theme.border }]}
+            >
+              <Feather name="user" size={20} color={theme.text} />
+            </Pressable>
+          </View>
+        )}
+      />
 
       <ScrollView
         contentContainerStyle={[styles.content, { paddingBottom: bottomPadding + Spacing[4] }]}
@@ -264,11 +263,7 @@ export default function InternalDashboardScreen() {
 
 const styles = StyleSheet.create({
   safeArea: { flex: 1 },
-  header: { paddingHorizontal: Spacing[5], paddingTop: Spacing[3], paddingBottom: Spacing[5], flexDirection: 'row', gap: Spacing[3] },
-  headerCopy: { flex: 1 },
-  eyebrow: { fontSize: FontSize.xs, fontWeight: FontWeight.extrabold, letterSpacing: 0.8 },
-  greeting: { fontSize: 28, lineHeight: 34, fontWeight: FontWeight.extrabold, marginTop: Spacing[1] },
-  subtitle: { fontSize: FontSize.sm, lineHeight: 19, marginTop: Spacing[2] },
+  headerActions: { flexDirection: 'row', alignItems: 'center', gap: Spacing[3], marginRight: Spacing[3] },
   profileButton: { width: 44, height: 44, borderRadius: SpacingAlias.radiusMd, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   bellBadge: { position: 'absolute', top: -4, right: -4, minWidth: 18, height: 18, paddingHorizontal: 5, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
   bellBadgeText: { fontSize: 11, fontWeight: FontWeight.semibold },
