@@ -17,6 +17,8 @@ import { router, useFocusEffect } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../../context/ThemeContext';
 import { useAuth } from '../../../context/AuthContext';
+import { useSubscription } from '../../../context/SubscriptionContext';
+import { isBillingActive } from '../../../utils/subscription';
 import { supabase } from '../../../utils/supabase';
 import { COMMERCIAL_PLANS, formatPlanPrice } from '../../../constants/CommercialPlans';
 import { useBottomTabPadding } from '../../../utils/useBottomTabPadding';
@@ -60,6 +62,8 @@ const ACTION_LABEL: Record<ReviewAction, string> = {
 export default function ContractRequestsScreen() {
   const { theme } = useTheme();
   const { profile } = useAuth();
+  const { context } = useSubscription();
+  const billingActive = isBillingActive(context);
   const insets = useSafeAreaInsets();
   const bottomPad = useBottomTabPadding();
   const [requests, setRequests] = useState<PurchaseRequest[]>([]);
@@ -212,12 +216,14 @@ export default function ContractRequestsScreen() {
                   </View>
                 </View>
 
-                <View style={[styles.priceBox, { backgroundColor: theme.surfaceVariant }]}>
-                  <Text style={[styles.priceLabel, { color: theme.textSecondary }]}>CONDIÇÃO</Text>
-                  <Text style={[styles.priceValue, { color: theme.text }]}>
-                    {request.billing_cycle === 'custom' ? 'Sob contrato' : `${price ? formatPlanPrice(price) : '—'} / ${request.billing_cycle === 'annual' ? 'ano' : 'mês'}`}
-                  </Text>
-                </View>
+                {billingActive ? (
+                  <View style={[styles.priceBox, { backgroundColor: theme.surfaceVariant }]}>
+                    <Text style={[styles.priceLabel, { color: theme.textSecondary }]}>CONDIÇÃO</Text>
+                    <Text style={[styles.priceValue, { color: theme.text }]}>
+                      {request.billing_cycle === 'custom' ? 'Sob contrato' : `${price ? formatPlanPrice(price) : '—'} / ${request.billing_cycle === 'annual' ? 'ano' : 'mês'}`}
+                    </Text>
+                  </View>
+                ) : null}
 
                 <View style={styles.contactBlock}>
                   <Text style={[styles.contactName, { color: theme.text }]}>{request.contact_name}</Text>

@@ -18,6 +18,8 @@ import { ProductIdentity } from '../brand';
 import { AppHeader, Button, FormField, StateBanner } from '../ui';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
+import { useSubscription } from '../../context/SubscriptionContext';
+import { isBillingActive } from '../../utils/subscription';
 import {
   BillingCycle,
   COMMERCIAL_PLANS,
@@ -55,6 +57,9 @@ const normalizePhone = (value: string) => value.replace(/[^0-9+()\-\s]/g, '').sl
 export function PlanCatalogScreen({ mode }: PlanCatalogScreenProps) {
   const { theme, isDark } = useTheme();
   const { session, profile } = useAuth();
+  const { context } = useSubscription();
+  // Sem contexto (inclusive visitante sem sessão) a cobrança conta como desligada.
+  const billingActive = isBillingActive(context);
   const insets = useSafeAreaInsets();
   const [audience, setAudience] = useState<PlanAudience>('organization');
   const [billingCycle, setBillingCycle] = useState<BillingCycle>('monthly');
@@ -179,7 +184,9 @@ export function PlanCatalogScreen({ mode }: PlanCatalogScreenProps) {
 
         <StateBanner
           title="Contratação assistida"
-          description="A equipe TCS analisa a solicitação antes de configurar pagamento e ativação."
+          description={billingActive
+            ? 'A equipe TCS analisa a solicitação antes de configurar pagamento e ativação.'
+            : 'A equipe TCS analisa a solicitação antes da ativação.'}
         />
 
         {(successId || latestRequest) && (
@@ -209,22 +216,24 @@ export function PlanCatalogScreen({ mode }: PlanCatalogScreenProps) {
           </TouchableOpacity>
         </View>
 
-        <View style={styles.billingRow}>
-          <Text style={[styles.sectionLabel, { color: theme.text }]}>Forma de contratação</Text>
-          <View style={[styles.billingToggle, { borderColor: theme.border }]}>
-            {(['monthly', 'annual'] as BillingCycle[]).map(cycle => (
-              <TouchableOpacity
-                key={cycle}
-                style={[styles.billingOption, billingCycle === cycle && { backgroundColor: theme.primary }]}
-                onPress={() => setBillingCycle(cycle)}
-              >
-                <Text style={[styles.billingText, { color: billingCycle === cycle ? theme.onPrimary : theme.textSecondary }]}>
-                  {cycle === 'monthly' ? 'Mensal' : 'Anual'}
-                </Text>
-              </TouchableOpacity>
-            ))}
+        {billingActive ? (
+          <View style={styles.billingRow}>
+            <Text style={[styles.sectionLabel, { color: theme.text }]}>Forma de contratação</Text>
+            <View style={[styles.billingToggle, { borderColor: theme.border }]}>
+              {(['monthly', 'annual'] as BillingCycle[]).map(cycle => (
+                <TouchableOpacity
+                  key={cycle}
+                  style={[styles.billingOption, billingCycle === cycle && { backgroundColor: theme.primary }]}
+                  onPress={() => setBillingCycle(cycle)}
+                >
+                  <Text style={[styles.billingText, { color: billingCycle === cycle ? theme.onPrimary : theme.textSecondary }]}>
+                    {cycle === 'monthly' ? 'Mensal' : 'Anual'}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </View>
           </View>
-        </View>
+        ) : null}
 
         <View style={styles.planList}>
           {visiblePlans.map(plan => {
@@ -239,12 +248,14 @@ export function PlanCatalogScreen({ mode }: PlanCatalogScreenProps) {
                 )}
                 <Text style={[styles.planName, { color: theme.text }]}>{plan.name}</Text>
                 <Text style={[styles.planDescription, { color: theme.textSecondary }]}>{plan.description}</Text>
-                <View style={styles.priceRow}>
-                  {plan.customContract && <Text style={[styles.fromText, { color: theme.textSecondary }]}>a partir de</Text>}
-                  <Text style={[styles.price, { color: theme.text }]}>{formatPlanPrice(price)}</Text>
-                  <Text style={[styles.period, { color: theme.textSecondary }]}>{shownCycle === 'annual' ? '/ano' : '/mês'}</Text>
-                </View>
-                {shownCycle === 'annual' && !plan.customContract && (
+                {billingActive ? (
+                  <View style={styles.priceRow}>
+                    {plan.customContract && <Text style={[styles.fromText, { color: theme.textSecondary }]}>a partir de</Text>}
+                    <Text style={[styles.price, { color: theme.text }]}>{formatPlanPrice(price)}</Text>
+                    <Text style={[styles.period, { color: theme.textSecondary }]}>{shownCycle === 'annual' ? '/ano' : '/mês'}</Text>
+                  </View>
+                ) : null}
+                {billingActive && shownCycle === 'annual' && !plan.customContract && (
                   <Text style={[styles.saving, { color: theme.successText }]}>2 mensalidades de economia no plano anual</Text>
                 )}
                 <View style={[styles.divider, { backgroundColor: theme.divider }]} />
