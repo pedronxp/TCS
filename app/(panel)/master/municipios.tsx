@@ -6,6 +6,7 @@ import {
 import { Feather } from '@expo/vector-icons';
 import { router, useFocusEffect } from 'expo-router';
 import { useTheme } from '../../../context/ThemeContext';
+import { useAuth } from '../../../context/AuthContext';
 import { supabase } from '../../../utils/supabase';
 import { logger } from '../../../utils/logger';
 import { ErrorState } from '../../../components/ui/ErrorState';
@@ -50,6 +51,8 @@ interface MunicipioData {
 export default function MunicipiosScreen() {
   const { theme } = useTheme();
   const insets = useSafeAreaInsets();
+  // No aplicativo, cadastrar e editar município é só do proprietário; os demais consultam.
+  const podeAdministrar = useAuth().profile?.role === 'owner';
   const bottomPad = useBottomTabPadding();
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -260,10 +263,12 @@ export default function MunicipiosScreen() {
         <AppHeader
           title="Rede municipal"
           subtitle={`${municipios.length} municípios registrados`}
-          onBack={() => router.back()}
-          actionIcon={criandoMunicipio ? 'x' : 'plus'}
-          actionLabel={criandoMunicipio ? 'Fechar criação' : 'Novo município'}
-          onAction={() => setCriandoMunicipio(value => !value)}
+          onBack={() => router.canGoBack() ? router.back() : router.replace('/(panel)/modulos')}
+          {...(podeAdministrar ? {
+            actionIcon: criandoMunicipio ? 'x' as const : 'plus' as const,
+            actionLabel: criandoMunicipio ? 'Fechar criação' : 'Novo município',
+            onAction: () => setCriandoMunicipio(value => !value),
+          } : {})}
         />
       </View>
 
@@ -330,7 +335,7 @@ export default function MunicipiosScreen() {
           <MetricCard value={totalAltoRisco} label="Alto risco" tone="danger" style={styles.metricCard} />
         </ScrollView>
         {filtrados.length === 0 ? (
-          <EmptyState icon="map" title="Nenhum município" description="Ajuste a busca ou cadastre o primeiro território." />
+          <EmptyState icon="map" title="Nenhum município" description={podeAdministrar ? 'Ajuste a busca ou cadastre o primeiro território.' : 'Ajuste a busca.'} />
         ) : (
           filtrados.map((m, i) => {
             const expanded = expandedMun === m.nome;
@@ -388,9 +393,11 @@ export default function MunicipiosScreen() {
                     <View style={styles.domainHeader}>
                       <Feather name="mail" size={14} color={theme.primary} />
                       <Text style={[styles.domainTitle, { color: theme.text }]}>Domínios de Email Autorizados</Text>
-                      <TouchableOpacity onPress={() => setEditandoDominio(editandoDominio === m.nome ? null : m.nome)}>
-                        <Feather name="plus" size={18} color={theme.primary} />
-                      </TouchableOpacity>
+                      {podeAdministrar ? (
+                        <TouchableOpacity onPress={() => setEditandoDominio(editandoDominio === m.nome ? null : m.nome)} accessibilityRole="button" accessibilityLabel="Adicionar domínio">
+                          <Feather name="plus" size={18} color={theme.primary} />
+                        </TouchableOpacity>
+                      ) : null}
                     </View>
 
                     {(!m.dominiosEmail || m.dominiosEmail.length === 0) && (
@@ -402,9 +409,11 @@ export default function MunicipiosScreen() {
                     {(m.dominiosEmail || []).map(dom => (
                       <View key={dom} style={[styles.domainChip, { backgroundColor: `${theme.primary}10`, borderColor: `${theme.primary}30` }]}>
                         <Text style={[styles.domainText, { color: theme.primary }]}>@{dom}</Text>
-                        <TouchableOpacity onPress={() => removerDominio(m, dom)}>
-                          <Feather name="x" size={14} color={theme.error} />
-                        </TouchableOpacity>
+                        {podeAdministrar ? (
+                          <TouchableOpacity onPress={() => removerDominio(m, dom)} accessibilityRole="button" accessibilityLabel={`Remover ${dom}`}>
+                            <Feather name="x" size={14} color={theme.error} />
+                          </TouchableOpacity>
+                        ) : null}
                       </View>
                     ))}
 

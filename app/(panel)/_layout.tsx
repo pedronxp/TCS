@@ -25,7 +25,6 @@ import { useTheme } from '../../context/ThemeContext';
 
 const WEB_ONLY_ROUTES = new Set([
   'master/contratacoes',
-  'master/municipios',
   'master/logs',
   'admin/form-editor',
   'admin/editor-perguntas',

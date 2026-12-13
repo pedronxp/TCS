@@ -1,204 +1,164 @@
-import React from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { Feather } from '@expo/vector-icons';
+import React, { useEffect, useState } from 'react';
+import { StyleSheet, View } from 'react-native';
 import { router, usePathname } from 'expo-router';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useTheme } from '../context/ThemeContext';
 import { useAuth } from '../context/AuthContext';
 import { useNotifications } from '../context/NotificationContext';
 import { useSubscription } from '../context/SubscriptionContext';
-import { getMobileFieldOperations, resolveMobileOrganizationAccess } from '../services/MobileAccessService';
-import { navSystemBottom } from '../utils/useBottomTabPadding';
-import { FontSize, FontWeight } from '../constants/Typography';
-import { Spacing, SpacingAlias } from '../constants/Spacing';
 import { useOwnerExperience } from '../context/OwnerExperienceContext';
+import { getMobileFieldOperations, resolveMobileOrganizationAccess } from '../services/MobileAccessService';
+import { supabase } from '../utils/supabase';
+import { TabBar, type TabBarItem } from './ui';
 
-interface NavTab {
+// Quais abas cada perfil vê: docs/design-system/00-fonte-de-verdade.md §6b.
+export interface NavTab {
   key: string;
   label: string;
-  icon: React.ComponentProps<typeof Feather>['name'];
+  icon: TabBarItem['icon'];
   route: string;
-  matchPaths?: string[];
+  matchPaths: string[];
 }
 
-const TABS_AGENT: NavTab[] = [
-  { key: 'home', label: 'Início', icon: 'home', route: '/(panel)/dashboard', matchPaths: ['/dashboard'] },
-  { key: 'inspecoes', label: 'Vistorias', icon: 'clipboard', route: '/(panel)/inspecoes', matchPaths: ['/inspecoes'] },
-  { key: 'avisos', label: 'Avisos', icon: 'bell', route: '/(panel)/avisos', matchPaths: ['/avisos'] },
-  { key: 'modulos', label: 'Módulos', icon: 'grid', route: '/(panel)/modulos', matchPaths: ['/modulos'] },
-];
-
-const TABS_SUPERVISOR: NavTab[] = [
-  { key: 'home', label: 'Início', icon: 'home', route: '/(panel)/supervisor', matchPaths: ['/supervisor'] },
-  { key: 'inspecoes', label: 'Vistorias', icon: 'clipboard', route: '/(panel)/inspecoes', matchPaths: ['/inspecoes'] },
-  { key: 'avisos', label: 'Avisos', icon: 'bell', route: '/(panel)/avisos', matchPaths: ['/avisos'] },
-  { key: 'modulos', label: 'Módulos', icon: 'grid', route: '/(panel)/modulos', matchPaths: ['/modulos'] },
-];
-
-const TABS_ADMIN: NavTab[] = [
-  { key: 'home', label: 'Início', icon: 'home', route: '/(panel)/admin', matchPaths: ['/admin'] },
-  { key: 'mapas', label: 'Mapa', icon: 'map-pin', route: '/(panel)/mapas', matchPaths: ['/mapas'] },
-  { key: 'avisos', label: 'Avisos', icon: 'bell', route: '/(panel)/avisos', matchPaths: ['/avisos'] },
-  { key: 'modulos', label: 'Módulos', icon: 'grid', route: '/(panel)/modulos', matchPaths: ['/modulos'] },
-];
-
-const TABS_MASTER: NavTab[] = [
-  { key: 'home', label: 'Início', icon: 'home', route: '/(panel)/master', matchPaths: ['/master'] },
-  { key: 'inspecoes', label: 'Vistorias', icon: 'clipboard', route: '/(panel)/inspecoes', matchPaths: ['/inspecoes'] },
-  { key: 'avisos', label: 'Avisos', icon: 'bell', route: '/(panel)/avisos', matchPaths: ['/avisos'] },
-  { key: 'modulos', label: 'Módulos', icon: 'grid', route: '/(panel)/modulos', matchPaths: ['/modulos'] },
-];
-
-const TABS_INTERNAL: NavTab[] = [
-  { key: 'home', label: 'Início', icon: 'home', route: '/(panel)/internal', matchPaths: ['/internal'] },
-  { key: 'modulos', label: 'Módulos', icon: 'grid', route: '/(panel)/modulos', matchPaths: ['/modulos'] },
-  { key: 'perfil', label: 'Perfil', icon: 'user', route: '/(panel)/perfil', matchPaths: ['/perfil'] },
-];
-
-function internalFieldTabs(permissions: readonly string[] | undefined): NavTab[] {
-  const operations = new Set(getMobileFieldOperations(permissions));
-  return [
-    { key: 'home', label: 'Início', icon: 'home', route: '/(panel)/internal', matchPaths: ['/internal'] },
-    ...(operations.has('inspections') ? [{ key: 'inspecoes', label: 'Vistorias', icon: 'clipboard' as const, route: '/(panel)/inspecoes', matchPaths: ['/inspecoes'] }] : []),
-    ...(operations.has('tactical-map') ? [{ key: 'mapas', label: 'Mapa', icon: 'map-pin' as const, route: '/(panel)/mapas', matchPaths: ['/mapas'] }] : []),
-    { key: 'modulos', label: 'Módulos', icon: 'grid', route: '/(panel)/modulos', matchPaths: ['/modulos'] },
-  ];
-}
-
-const NAVBAR_VISIBLE_PATHS = [
-  '/dashboard', '/inspecoes', '/perfil', '/modulos', '/mapas', '/avisos', '/internal',
-  '/admin', '/supervisor', '/master', '/admin/relatorios', '/admin/estatisticas', '/admin/form-editor', '/admin/editor-perguntas',
-];
-
-interface BottomNavBarInnerProps {
+export interface NavTabsInput {
   role: string;
-  pathname: string;
   permissions?: readonly string[];
   hasOrganization?: boolean;
   noticesEnabled?: boolean;
   ownerMode?: 'follow' | 'operate' | null;
 }
 
-export const BottomNavBarInner = React.memo(function BottomNavBarInner({ role, pathname, permissions, hasOrganization = true, noticesEnabled = true, ownerMode }: BottomNavBarInnerProps) {
-  const { theme } = useTheme();
+const tab = (key: string, label: string, icon: NavTab['icon'], path: string): NavTab =>
+  ({ key, label, icon, route: `/(panel)${path}`, matchPaths: [path] });
+
+const home = (path: string) => tab('home', 'Início', 'home', path);
+const VISTORIAS = tab('inspecoes', 'Vistorias', 'clipboard', '/inspecoes');
+const MAPA = tab('mapas', 'Mapa', 'map-pin', '/mapas');
+const AVISOS = tab('avisos', 'Avisos', 'bell', '/avisos');
+const QUALIDADE = tab('qe', 'Qualidade', 'check-square', '/qe');
+const MUNICIPIOS = tab('municipios', 'Municípios', 'map', '/master/municipios');
+const PERFIL = tab('perfil', 'Perfil', 'user', '/perfil');
+const MAIS = tab('modulos', 'Mais', 'more-horizontal', '/modulos');
+
+/** Abas de campo de um perfil interno, só com o que as permissões liberam. */
+function internalFieldTabs(permissions: readonly string[] | undefined): NavTab[] {
+  const operations = new Set(getMobileFieldOperations(permissions));
+  return [
+    home('/internal'),
+    ...(operations.has('inspections') ? [VISTORIAS] : []),
+    ...(operations.has('tactical-map') ? [MAPA] : []),
+    MAIS,
+  ];
+}
+
+function baseTabs({ role, permissions, ownerMode }: NavTabsInput): NavTab[] {
+  if (role === 'owner') {
+    return ownerMode === 'operate'
+      ? internalFieldTabs(['mobile.inspection.manage', 'mobile.map.read'])
+      : [home('/internal'), MUNICIPIOS, MAPA, QUALIDADE, MAIS];
+  }
+  const operations = getMobileFieldOperations(permissions);
+  // O programador ainda não abre Municípios nem Qualidade (rota e servidor
+  // recusam); aba que só redireciona não entra na barra.
+  if (role === 'developer') {
+    return [home('/internal'), ...(operations.includes('tactical-map') ? [MAPA] : []), MAIS];
+  }
+  if (operations.length) return internalFieldTabs(permissions);
+  if (role === 'support' || role === 'auditor') return [home('/internal'), MAIS, PERFIL];
+  if (role === 'master_admin') return [home('/master'), MUNICIPIOS, MAPA, AVISOS, MAIS];
+  if (role === 'admin') return [home('/admin'), MAPA, AVISOS, MAIS];
+  if (role === 'supervisor') return [home('/supervisor'), VISTORIAS, MAPA, QUALIDADE, MAIS];
+  return [home('/dashboard'), VISTORIAS, MAPA, AVISOS, MAIS];
+}
+
+export function getNavTabs(input: NavTabsInput): NavTab[] {
+  const { hasOrganization = true, noticesEnabled = true } = input;
+  const tabs = baseTabs(input);
+  if (hasOrganization && noticesEnabled) return tabs;
+  // Sem organização ou com avisos desligados, o lugar de Avisos vai para o Perfil.
+  return tabs.map(item => (item.key === 'avisos' ? PERFIL : item));
+}
+
+/** Entrada das abas para o usuário atual; a tela "Mais" usa para não repetir a barra. */
+export function useNavTabsInput(): NavTabsInput | null {
+  const { profile } = useAuth();
+  const { context, hasFeature } = useSubscription();
+  const { mode: ownerMode } = useOwnerExperience();
+  if (!profile) return null;
+  return {
+    role: profile.role,
+    ownerMode,
+    permissions: profile.permissions,
+    hasOrganization: resolveMobileOrganizationAccess(profile, context).hasOrganization,
+    noticesEnabled: !context?.features || !('comunicados' in context.features) || hasFeature('comunicados'),
+  };
+}
+
+const NAVBAR_VISIBLE_PATHS = [
+  '/dashboard', '/inspecoes', '/perfil', '/modulos', '/mapas', '/avisos', '/internal', '/qe',
+  '/admin', '/supervisor', '/master', '/master/municipios',
+  '/admin/relatorios', '/admin/estatisticas', '/admin/form-editor', '/admin/editor-perguntas',
+];
+
+const normalize = (pathname: string) => pathname.replace(/\/+$/, '');
+const matches = (pathname: string, paths: string[]) => paths.some(path => pathname === path || pathname.endsWith(path));
+export const isNavBarVisible = (pathname: string) => matches(normalize(pathname), NAVBAR_VISIBLE_PATHS);
+
+interface BottomNavBarInnerProps extends NavTabsInput {
+  pathname: string;
+  /** Vistorias aguardando revisão (selo da aba Qualidade). */
+  qualityCount?: number;
+}
+
+export const BottomNavBarInner = React.memo(function BottomNavBarInner({ pathname, qualityCount = 0, ...input }: BottomNavBarInnerProps) {
   const { badgeCount } = useNotifications();
-  const insets = useSafeAreaInsets();
-  const normalizedPath = pathname.replace(/\/+$/, '');
-  const shouldShow = NAVBAR_VISIBLE_PATHS.some(path => normalizedPath === path || normalizedPath.endsWith(path));
+  if (!isNavBarVisible(pathname)) return null;
 
-  if (!shouldShow) return null;
-
-  const fieldOperations = getMobileFieldOperations(permissions);
-  const baseTabs = role === 'owner'
-    ? ownerMode === 'operate' ? internalFieldTabs(['mobile.inspection.manage', 'mobile.map.read']) : TABS_INTERNAL
-    : fieldOperations.length
-    ? internalFieldTabs(permissions)
-    : ['developer', 'support', 'auditor'].includes(role)
-    ? TABS_INTERNAL
-    : role === 'master_admin'
-    ? TABS_MASTER
-    : role === 'admin'
-      ? TABS_ADMIN
-      : role === 'supervisor'
-        ? TABS_SUPERVISOR
-        : TABS_AGENT;
-
-  const tabs = hasOrganization && noticesEnabled
-    ? baseTabs
-    : baseTabs.map((tab) => {
-      if (tab.key !== 'avisos') return tab;
-      if (baseTabs.some((item) => item.key === 'mapas')) {
-        return { key: 'perfil', label: 'Perfil', icon: 'user' as const, route: '/(panel)/perfil', matchPaths: ['/perfil'] };
-      }
-      return { key: 'mapas', label: 'Mapa', icon: 'map-pin' as const, route: '/(panel)/mapas', matchPaths: ['/mapas'] };
-    });
-
-  const isActive = (tab: NavTab) => (
-    (tab.matchPaths ?? [tab.route]).some(path => normalizedPath === path || normalizedPath.endsWith(path))
-  );
+  const tabs = getNavTabs(input);
+  const normalizedPath = normalize(pathname);
+  const items: TabBarItem[] = tabs.map(({ key, label, icon }) => ({
+    key,
+    label,
+    icon,
+    badge: key === 'avisos' ? badgeCount : key === 'qe' ? qualityCount : undefined,
+  }));
 
   return (
-    <View style={styles.wrapper} pointerEvents="box-none">
-      <View
-        style={[
-          styles.dock,
-          {
-            backgroundColor: theme.surface,
-            borderColor: theme.border,
-            paddingBottom: Math.max(navSystemBottom(insets), Spacing[2]),
-          },
-        ]}
-      >
-        {tabs.map(tab => {
-          const active = isActive(tab);
-          return (
-            <Pressable
-              key={tab.key}
-              accessibilityRole="tab"
-              accessibilityLabel={tab.label}
-              accessibilityState={{ selected: active }}
-              onPress={() => router.push(tab.route as any)}
-              style={({ pressed }) => [styles.tab, pressed && styles.pressed]}
-            >
-              <View style={[styles.iconTile, active && { backgroundColor: theme.secondary }]}>
-                <Feather name={tab.icon} size={21} color={active ? theme.primary : theme.textSecondary} />
-                {tab.key === 'avisos' && badgeCount > 0 ? (
-                  <View style={[styles.badge, { backgroundColor: theme.error }]}>
-                    <Text style={styles.badgeText}>{badgeCount > 9 ? '9+' : badgeCount}</Text>
-                  </View>
-                ) : null}
-              </View>
-              <Text style={[styles.label, { color: active ? theme.primary : theme.textSecondary }, active && styles.labelActive]}>
-                {tab.label}
-              </Text>
-              <View style={[styles.dot, { backgroundColor: active ? theme.primary : 'transparent' }]} />
-            </Pressable>
-          );
-        })}
-      </View>
+    <View style={styles.wrapper}>
+      <TabBar
+        items={items}
+        activeKey={tabs.find(item => matches(normalizedPath, item.matchPaths))?.key ?? ''}
+        onSelect={key => {
+          const target = tabs.find(item => item.key === key);
+          if (target) router.push(target.route as any);
+        }}
+      />
     </View>
   );
 });
 
+/** Pendências da fila de qualidade; reconsulta a cada troca de tela com a barra visível. */
+function useQualityPendingCount(userId: string | undefined, pathname: string): number {
+  const [result, setResult] = useState<{ userId: string; count: number } | null>(null);
+  useEffect(() => {
+    if (!userId || !isNavBarVisible(pathname)) return;
+    let active = true;
+    Promise.resolve(supabase.rpc('qe_fila')).then(({ data, error }) => {
+      if (active && !error && Array.isArray(data)) setResult({ userId, count: data.length });
+    }).catch(() => undefined);
+    return () => { active = false; };
+  }, [userId, pathname]);
+  return result && result.userId === userId ? result.count : 0;
+}
+
 export function BottomNavBar() {
   const { profile } = useAuth();
-  const { context, hasFeature } = useSubscription();
   const pathname = usePathname();
-  const { mode: ownerMode } = useOwnerExperience();
-  if (!profile) return null;
-  const access = resolveMobileOrganizationAccess(profile, context);
-  return (
-    <BottomNavBarInner
-      role={profile.role}
-      ownerMode={ownerMode}
-      pathname={pathname}
-      permissions={profile.permissions}
-      hasOrganization={access.hasOrganization}
-      noticesEnabled={!context?.features || !('comunicados' in context.features) || hasFeature('comunicados')}
-    />
-  );
+  const input = useNavTabsInput();
+  const showsQuality = Boolean(input && getNavTabs(input).some(item => item.key === 'qe'));
+  const qualityCount = useQualityPendingCount(showsQuality ? profile?.uid : undefined, pathname);
+  if (!input) return null;
+  return <BottomNavBarInner {...input} pathname={pathname} qualityCount={qualityCount} />;
 }
 
 const styles = StyleSheet.create({
-  wrapper: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: Spacing[3], paddingBottom: Spacing[2] },
-  dock: {
-    flexDirection: 'row',
-    borderWidth: 1,
-    borderRadius: SpacingAlias.radiusXl,
-    paddingHorizontal: Spacing[2],
-    paddingTop: Spacing[2],
-    shadowColor: '#171A18',
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.12,
-    shadowRadius: 24,
-    elevation: 16,
-  },
-  tab: { flex: 1, minHeight: 58, alignItems: 'center', justifyContent: 'center', gap: 3 },
-  pressed: { opacity: 0.72 },
-  iconTile: { width: 40, height: 30, borderRadius: SpacingAlias.radiusMd, alignItems: 'center', justifyContent: 'center' },
-  badge: { position: 'absolute', top: -5, right: -3, minWidth: 17, height: 17, paddingHorizontal: 4, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
-  badgeText: { color: '#FFFFFF', fontSize: 9, fontWeight: FontWeight.extrabold },
-  label: { fontSize: FontSize.xs, fontWeight: FontWeight.medium },
-  labelActive: { fontWeight: FontWeight.bold },
-  dot: { width: 4, height: 4, borderRadius: 2 },
+  wrapper: { position: 'absolute', left: 0, right: 0, bottom: 0 },
 });

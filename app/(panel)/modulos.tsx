@@ -1,17 +1,20 @@
 import React, { useMemo, useState } from 'react';
-import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { router } from 'expo-router';
-import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTheme } from '../../context/ThemeContext';
 import { useAuth } from '../../context/AuthContext';
 import { useSubscription } from '../../context/SubscriptionContext';
 import { isInternalMobileRole } from '../../services/AppProfileService';
 import { getMobileFieldOperations, type MobileFieldOperation, resolveMobileOrganizationAccess } from '../../services/MobileAccessService';
 import { useBottomTabPadding } from '../../utils/useBottomTabPadding';
-import { ModuleCard, SectionHeader, StateBanner } from '../../components/ui';
-import { FontSize, FontWeight } from '../../constants/Typography';
-import { ComponentSize, Spacing, SpacingAlias } from '../../constants/Spacing';
+import { IconTile, InsetGroup, InsetRow, LargeTitle, StateBanner, badgeText } from '../../components/ui';
+import type { TcTileColor } from '../../constants/tokens';
+import { getNavTabs, useNavTabsInput } from '../../components/BottomNavBar';
+import { useNotifications } from '../../context/NotificationContext';
+import { FontSize } from '../../constants/Typography';
+import { HitSlop, Spacing, SpacingAlias } from '../../constants/Spacing';
 import { useOwnerExperience } from '../../context/OwnerExperienceContext';
 
 type FeatherName = React.ComponentProps<typeof Feather>['name'];
@@ -21,7 +24,7 @@ interface ModuleItem {
   description: string;
   icon: FeatherName;
   route: string;
-  badge?: string;
+  color: TcTileColor;
   feature?: string;
   requiresOrganization?: boolean;
 }
@@ -29,139 +32,64 @@ interface ModuleItem {
 interface ModuleSection {
   key: string;
   title: string;
-  description: string;
   items: ModuleItem[];
 }
 
-const subscription: ModuleItem = {
-  title: 'Minha assinatura',
-  description: 'Plano, consumo e situação da conta',
-  icon: 'credit-card',
-  route: '/(panel)/assinatura',
-};
+const item = (title: string, description: string, icon: FeatherName, color: TcTileColor, path: string, extra?: Partial<ModuleItem>): ModuleItem =>
+  ({ title, description, icon, color, route: `/(panel)${path}`, ...extra });
 
-const profile: ModuleItem = {
-  title: 'Meu perfil',
-  description: 'Dados pessoais e preferências',
-  icon: 'user',
-  route: '/(panel)/perfil',
-};
-
-const trainingAccess: ModuleItem = {
-  title: 'Treinamento',
-  description: 'Entrar em uma turma com código',
-  icon: 'book-open',
-  route: '/(panel)/treinamento/acesso',
-};
-
-const baseOperation: ModuleItem[] = [
-  { title: 'Vistorias', description: 'Histórico, evidências e laudos', icon: 'clipboard', route: '/(panel)/inspecoes' },
-  { title: 'Mapa tático', description: 'Ocorrências georreferenciadas', icon: 'map-pin', route: '/(panel)/mapas' },
-  { title: 'Avisos', description: 'Comunicados da organização', icon: 'bell', route: '/(panel)/avisos', feature: 'comunicados', requiresOrganization: true },
-];
+const NOVA = item('Nova vistoria', 'Iniciar coleta técnica', 'plus-circle', 'blue', '/inspecoes/dados-iniciais');
+const VISTORIAS = item('Vistorias', 'Histórico, evidências e laudos', 'clipboard', 'indigo', '/inspecoes');
+const MAPA = item('Mapa tático', 'Ocorrências georreferenciadas', 'map-pin', 'green', '/mapas');
+const AVISOS = item('Avisos', 'Comunicados da organização', 'bell', 'red', '/avisos', { feature: 'comunicados', requiresOrganization: true });
+const AVISOS_INTERNOS = item('Avisos', 'Caixa de entrada e revisões', 'bell', 'red', '/avisos');
+const AGENDA = item('Agenda', 'Compromissos e tarefas', 'calendar', 'orange', '/agendamentos');
+const RELATORIOS = item('Relatórios técnicos', 'Consultar laudos e relatórios', 'file-text', 'gray', '/admin/relatorios');
+const QE = item('Qualidade (QE)', 'Revisar vistorias', 'check-square', 'teal', '/qe');
+const EQUIPE = item('Equipe', 'Acompanhar profissionais', 'user-check', 'blue', '/equipe');
+const GRUPOS = item('Grupos', 'Agentes por área ou turno', 'users', 'purple', '/grupos');
+const ESTATISTICAS = item('Estatísticas', 'Métricas municipais', 'bar-chart-2', 'purple', '/admin/estatisticas');
+const PERSONALIZAR = item('Personalizar painel', 'Ordem e blocos do painel do agente', 'sliders', 'gray', '/admin/personalizar-dashboard');
+const MUNICIPIOS = item('Municípios', 'Consultar a rede municipal', 'map', 'teal', '/master/municipios');
+const PERFIL = item('Meu perfil', 'Dados pessoais e preferências', 'user', 'gray', '/perfil');
+const ASSINATURA = item('Minha assinatura', 'Plano, consumo e situação da conta', 'credit-card', 'green', '/assinatura');
+const TREINAMENTO = item('Treinamento', 'Entrar em uma turma com código', 'book-open', 'orange', '/treinamento/acesso');
+const PAINEL = item('Painel interno', 'Indicadores do seu perfil', 'activity', 'blue', '/internal');
+const ADMINISTRAR = item('Administrar TCS', 'Clientes, contas, equipe e auditoria', 'shield', 'indigo', '/internal/administracao');
+const MODO = item('Modo de uso', 'Acompanhar ou administrar e operar', 'sliders', 'gray', '/internal/modo');
 
 const fieldOperationItems: Record<MobileFieldOperation, ModuleItem> = {
-  'new-inspection': { title: 'Nova vistoria', description: 'Iniciar coleta técnica', icon: 'plus-circle', route: '/(panel)/inspecoes/dados-iniciais', badge: 'Principal' },
-  inspections: { title: 'Vistorias', description: 'Histórico, evidências e laudos', icon: 'clipboard', route: '/(panel)/inspecoes' },
-  'tactical-map': { title: 'Mapa tático', description: 'Ocorrências georreferenciadas', icon: 'map-pin', route: '/(panel)/mapas' },
+  'new-inspection': NOVA,
+  inspections: VISTORIAS,
+  'tactical-map': MAPA,
 };
 
+const CONTA = [TREINAMENTO, ASSINATURA, PERFIL];
+
+/** Seções fixas da tela "Mais": Operação · Qualidade · Equipe · Gestão municipal · Conta. */
 function sectionsForRole(role: string | undefined, permissions: readonly string[] | undefined, ownerMode?: string | null): ModuleSection[] {
+  const section = (operacao: ModuleItem[], qualidade: ModuleItem[], equipe: ModuleItem[], gestao: ModuleItem[], conta: ModuleItem[]): ModuleSection[] => [
+    { key: 'operacao', title: 'Operação', items: operacao },
+    { key: 'qualidade', title: 'Qualidade', items: qualidade },
+    { key: 'equipe', title: 'Equipe', items: equipe },
+    { key: 'gestao', title: 'Gestão municipal', items: gestao },
+    { key: 'conta', title: 'Conta', items: conta },
+  ];
+
   if (role === 'owner' && ownerMode === 'operate') {
-    return [
-      { key: 'owner', title: 'Administração global', description: 'Todas as organizações e operações TCS', items: [
-        { title: 'Administrar TCS', description: 'Clientes, contas, equipe, assinaturas e auditoria', icon: 'shield', route: '/(panel)/internal/administracao' },
-        { title: 'Qualidade (QE)', description: 'Revisar e devolver vistorias', icon: 'check-square', route: '/(panel)/qe' },
-        { title: 'Relatórios', description: 'Consultar documentos técnicos', icon: 'file-text', route: '/(panel)/admin/relatorios' },
-      ] },
-      { key: 'operation', title: 'Operação de campo', description: 'Coleta, evidências e documentos', items: Object.values(fieldOperationItems) },
-      { key: 'account', title: 'Minha conta', description: 'Preferências do proprietário', items: [profile, { title: 'Modo de uso', description: 'Acompanhar ou administrar e operar', icon: 'sliders', route: '/(panel)/internal/modo' }] },
-    ];
+    return section([NOVA, VISTORIAS, MAPA, AVISOS_INTERNOS, RELATORIOS], [QE], [], [ADMINISTRAR], [PERFIL, MODO]);
+  }
+  if (role === 'owner') {
+    return section([PAINEL, VISTORIAS, MAPA, AVISOS_INTERNOS, AGENDA, RELATORIOS], [QE], [EQUIPE], [MUNICIPIOS], [PERFIL, MODO]);
   }
   if (isInternalMobileRole(role)) {
-    const fieldOperation = (role === 'owner' ? [] : getMobileFieldOperations(permissions)).map(operation => fieldOperationItems[operation]);
-    return [
-      ...(fieldOperation.length ? [{
-        key: 'field-operation',
-        title: 'Operação de campo',
-        description: 'Ferramentas pessoais liberadas pelo console',
-        items: fieldOperation,
-      }] : []),
-      {
-        key: 'internal',
-        title: 'Acompanhamento TCS',
-        description: 'Acesso mobile conforme suas permissões',
-        items: [
-          { title: 'Painel interno', description: 'Indicadores do seu perfil', icon: 'activity', route: '/(panel)/internal' },
-          profile,
-        ],
-      },
-    ];
+    const field = getMobileFieldOperations(permissions).map(operation => fieldOperationItems[operation]);
+    return section([...field, PAINEL, ...(role === 'developer' ? [AVISOS_INTERNOS] : [])], [], [], [], [PERFIL]);
   }
-
-  if (role === 'master_admin') {
-    return [
-      {
-        key: 'operation', title: 'Acompanhamento operacional', description: 'Informações úteis durante o uso do aplicativo', items: [
-          ...baseOperation,
-          { title: 'Qualidade (QE)', description: 'Revisar vistorias da operação', icon: 'check-square', route: '/(panel)/qe' },
-          { title: 'Equipe', description: 'Acompanhar profissionais', icon: 'user-check', route: '/(panel)/equipe' },
-          { title: 'Agenda', description: 'Compromissos e atividades', icon: 'calendar', route: '/(panel)/agendamentos' },
-          { title: 'Relatórios', description: 'Consultar laudos disponíveis', icon: 'file-text', route: '/(panel)/admin/relatorios' },
-        ],
-      },
-      { key: 'account', title: 'Conta', description: 'Plano e preferências', items: [trainingAccess, subscription, profile] },
-    ];
-  }
-
-  if (role === 'admin') {
-    return [
-      {
-        key: 'municipal', title: 'Acompanhamento municipal', description: 'Equipe e organização do trabalho', items: [
-          { title: 'Equipe', description: 'Desempenho dos agentes', icon: 'user-check', route: '/(panel)/equipe' },
-          { title: 'Grupos', description: 'Organização por área ou turno', icon: 'grid', route: '/(panel)/grupos' },
-          { title: 'Agenda', description: 'Compromissos da organização', icon: 'calendar', route: '/(panel)/agendamentos' },
-        ],
-      },
-      {
-        key: 'technical', title: 'Operação técnica', description: 'Vistorias e inteligência local', items: [
-          ...baseOperation,
-          { title: 'Qualidade (QE)', description: 'Revisão de vistorias da equipe', icon: 'check-square', route: '/(panel)/qe' },
-          { title: 'Personalizar painel', description: 'Ordem e blocos do dashboard do agente', icon: 'sliders', route: '/(panel)/admin/personalizar-dashboard' },
-          { title: 'Relatórios', description: 'Consultar laudos', icon: 'file-text', route: '/(panel)/admin/relatorios' },
-          { title: 'Estatísticas', description: 'Métricas municipais', icon: 'bar-chart-2', route: '/(panel)/admin/estatisticas' },
-        ],
-      },
-      { key: 'account', title: 'Conta', description: 'Plano e preferências', items: [trainingAccess, subscription, profile] },
-    ];
-  }
-
-  if (role === 'supervisor') {
-    return [
-      {
-        key: 'operation', title: 'Operação da equipe', description: 'Campo, agenda e cobertura', items: [
-          ...baseOperation,
-          { title: 'Qualidade (QE)', description: 'Revisão de vistorias', icon: 'check-square', route: '/(panel)/qe' },
-          { title: 'Relatórios técnicos', description: 'Consultar os relatórios da equipe', icon: 'file-text', route: '/(panel)/admin/relatorios' },
-          { title: 'Grupos', description: 'Agentes por área ou turno', icon: 'grid', route: '/(panel)/grupos' },
-          { title: 'Agenda', description: 'Distribuição de tarefas', icon: 'calendar', route: '/(panel)/agendamentos' },
-        ],
-      },
-      { key: 'account', title: 'Conta', description: 'Plano e preferências', items: [trainingAccess, subscription, profile] },
-    ];
-  }
-
-  return [
-    {
-      key: 'field', title: 'Trabalho em campo', description: 'Acesso rápido à sua operação', items: [
-        { title: 'Nova vistoria', description: 'Iniciar coleta técnica', icon: 'plus-circle', route: '/(panel)/inspecoes/dados-iniciais', badge: 'Principal' },
-        ...baseOperation,
-        { title: 'Relatórios técnicos', description: 'Consultar os relatórios das suas vistorias', icon: 'file-text', route: '/(panel)/admin/relatorios' },
-        { title: 'Agenda', description: 'Tarefas atribuídas', icon: 'calendar', route: '/(panel)/agendamentos' },
-      ],
-    },
-    { key: 'account', title: 'Conta', description: 'Plano e preferências', items: [trainingAccess, subscription, profile] },
-  ];
+  if (role === 'master_admin') return section([VISTORIAS, MAPA, AVISOS, AGENDA, RELATORIOS], [QE], [EQUIPE], [MUNICIPIOS], CONTA);
+  if (role === 'admin') return section([VISTORIAS, MAPA, AVISOS, AGENDA, RELATORIOS], [QE], [EQUIPE, GRUPOS], [ESTATISTICAS, PERSONALIZAR], CONTA);
+  if (role === 'supervisor') return section([VISTORIAS, MAPA, AVISOS, AGENDA, RELATORIOS], [QE], [GRUPOS], [], CONTA);
+  return section([NOVA, VISTORIAS, MAPA, AVISOS, AGENDA, RELATORIOS], [], [], [], CONTA);
 }
 
 export default function ModulosScreen() {
@@ -169,15 +97,19 @@ export default function ModulosScreen() {
   const { profile: userProfile } = useAuth();
   const { mode: ownerMode } = useOwnerExperience();
   const { context: subscriptionContext, hasFeature } = useSubscription();
-  const insets = useSafeAreaInsets();
   const bottomPadding = useBottomTabPadding();
   const [query, setQuery] = useState('');
   const access = resolveMobileOrganizationAccess(userProfile, subscriptionContext);
   const organizationId = access.organizationId;
+  const { badgeCount } = useNotifications();
+  const navInput = useNavTabsInput();
+  // O que já está na barra não se repete aqui.
+  const inBar = (navInput ? getNavTabs(navInput) : []).map(tab => tab.route).join('|');
   const sections = useMemo(() => sectionsForRole(userProfile?.role, userProfile?.permissions, ownerMode)
     .map(section => ({
       ...section,
       items: section.items.filter(item => {
+        if (inBar.split('|').includes(item.route)) return false;
         if (item.route === '/(panel)/admin/relatorios' && ['agent', 'supervisor'].includes(userProfile?.role ?? '')) {
           return ['reports_basic', 'reports_advanced', 'reports_institutional'].some(hasFeature);
         }
@@ -187,7 +119,7 @@ export default function ModulosScreen() {
         return hasFeature(item.feature);
       }),
     }))
-    .filter(section => section.items.length > 0), [hasFeature, organizationId, subscriptionContext?.features, userProfile?.permissions, userProfile?.role, ownerMode]);
+    .filter(section => section.items.length > 0), [hasFeature, organizationId, subscriptionContext?.features, userProfile?.permissions, userProfile?.role, ownerMode, inBar]);
   const normalizedQuery = query.trim().toLocaleLowerCase('pt-BR');
   const visibleSections = useMemo(() => {
     if (!normalizedQuery) return sections;
@@ -211,73 +143,72 @@ export default function ModulosScreen() {
 
   return (
     <SafeAreaView style={[styles.safeArea, { backgroundColor: theme.background }]} edges={['top']}>
-      <View style={[styles.header, { paddingTop: Math.max(insets.top ? 0 : Spacing[3], 0) }]}>
-        <Text style={[styles.eyebrow, { color: theme.primary }]}>CENTRAL DE MÓDULOS</Text>
-        <Text style={[styles.title, { color: theme.text }]}>Tudo o que você precisa</Text>
-        <Text style={[styles.subtitle, { color: theme.textSecondary }]}>{roleLabel}</Text>
-      </View>
-
-      <View style={[styles.search, { backgroundColor: theme.surface, borderColor: theme.border }]}>
-        <Feather name="search" size={19} color={theme.textSecondary} />
-        <TextInput
-          value={query}
-          onChangeText={setQuery}
-          placeholder="Buscar módulo"
-          placeholderTextColor={theme.textSecondary}
-          style={[styles.searchInput, { color: theme.text }]}
-          accessibilityLabel="Buscar módulo"
-          autoCorrect={false}
-        />
-        {query ? (
-          <Feather name="x-circle" size={18} color={theme.textSecondary} onPress={() => setQuery('')} />
-        ) : null}
-      </View>
-
       <ScrollView
         showsVerticalScrollIndicator={false}
         contentContainerStyle={[styles.content, { paddingBottom: bottomPadding + Spacing[4] }]}
         keyboardShouldPersistTaps="handled"
       >
-        {(userProfile?.role === 'master_admin' || userProfile?.role === 'admin' || (isInternalMobileRole(userProfile?.role) && !(userProfile?.role === 'owner' && ownerMode === 'operate'))) ? (
-          <StateBanner
-            variant="info"
-            title="Administração disponível no painel web"
-            description="Ativação de módulos, permissões, contratações e configurações administrativas não são feitas pelo aplicativo."
+        <LargeTitle title="Mais" subtitle={roleLabel} />
+
+        <View style={[styles.search, { backgroundColor: theme.sunken }]}>
+          <Feather name="search" size={18} color={theme.textSecondary} />
+          <TextInput
+            value={query}
+            onChangeText={setQuery}
+            placeholder="Buscar"
+            placeholderTextColor={theme.textSecondary}
+            style={[styles.searchInput, { color: theme.text }]}
+            accessibilityLabel="Buscar módulo"
+            autoCorrect={false}
           />
+          {query ? (
+            <Pressable onPress={() => setQuery('')} accessibilityRole="button" accessibilityLabel="Limpar busca" hitSlop={HitSlop}>
+              <Feather name="x-circle" size={18} color={theme.textSecondary} />
+            </Pressable>
+          ) : null}
+        </View>
+
+        {(userProfile?.role === 'master_admin' || userProfile?.role === 'admin' || (isInternalMobileRole(userProfile?.role) && !(userProfile?.role === 'owner' && ownerMode === 'operate'))) ? (
+          <View style={styles.banner}>
+            <StateBanner
+              variant="info"
+              title="Administração disponível no painel web"
+              description="Ativação de módulos, permissões, contratações e configurações administrativas não são feitas pelo aplicativo."
+            />
+          </View>
         ) : null}
         {access.requiresOrganizationLink ? (
-          <StateBanner
-            variant="warning"
-            title="Vínculo com organização pendente"
-            description="Peça ao responsável para vincular sua conta pelo painel web. Avisos e módulos municipais ficam indisponíveis até a confirmação."
-          />
+          <View style={styles.banner}>
+            <StateBanner
+              variant="warning"
+              title="Vínculo com organização pendente"
+              description="Peça ao responsável para vincular sua conta pelo painel web. Avisos e módulos municipais ficam indisponíveis até a confirmação."
+            />
+          </View>
         ) : null}
         {visibleSections.length ? visibleSections.map(section => (
-          <View key={section.key} style={styles.section}>
-            <SectionHeader title={section.title} subtitle={section.description} />
-            <View style={styles.grid}>
-              {section.items.map(item => (
-                <View key={`${section.key}-${item.title}`} style={styles.gridCell}>
-                  <ModuleCard
-                    title={item.title}
-                    description={item.description}
-                    icon={item.icon}
-                    badge={item.badge}
-                    badgeVariant="success"
-                    onPress={() => router.push(item.route as any)}
-                  />
-                </View>
-              ))}
-            </View>
-          </View>
+          <InsetGroup key={section.key} header={section.title} separatorInset={58}>
+            {section.items.map(entry => (
+              <InsetRow
+                key={entry.route}
+                title={entry.title}
+                subtitle={entry.description}
+                leading={<IconTile icon={entry.icon} color={entry.color} />}
+                value={entry.title === 'Avisos' && badgeCount > 0 ? badgeText(badgeCount) : undefined}
+                onPress={() => router.push(entry.route as any)}
+              />
+            ))}
+          </InsetGroup>
         )) : (
-          <StateBanner
-            title="Nenhum módulo encontrado"
-            description="Tente buscar por vistoria, equipe, mapa ou relatório."
-            variant="info"
-            actionLabel="Limpar"
-            onAction={() => setQuery('')}
-          />
+          <View style={styles.banner}>
+            <StateBanner
+              title="Nada encontrado"
+              description="Tente buscar por vistoria, equipe, mapa ou relatório."
+              variant="info"
+              actionLabel="Limpar"
+              onAction={() => setQuery('')}
+            />
+          </View>
         )}
       </ScrollView>
     </SafeAreaView>
@@ -286,14 +217,8 @@ export default function ModulosScreen() {
 
 const styles = StyleSheet.create({
   safeArea: { flex: 1 },
-  header: { paddingHorizontal: Spacing[5], paddingTop: Spacing[4], gap: Spacing[2] },
-  eyebrow: { fontSize: FontSize.xs, fontWeight: FontWeight.extrabold, letterSpacing: 1.2 },
-  title: { fontSize: 28, lineHeight: 34, fontWeight: FontWeight.extrabold, letterSpacing: -0.8 },
-  subtitle: { fontSize: FontSize.sm },
-  search: { minHeight: ComponentSize.input, marginHorizontal: Spacing[5], marginTop: Spacing[5], borderWidth: 1, borderRadius: SpacingAlias.radiusMd, paddingHorizontal: Spacing[3], flexDirection: 'row', alignItems: 'center', gap: Spacing[2] },
+  content: { gap: Spacing[5] },
+  search: { minHeight: 36, marginHorizontal: 16, borderRadius: SpacingAlias.radiusMd, paddingHorizontal: Spacing[3], flexDirection: 'row', alignItems: 'center', gap: Spacing[2] },
   searchInput: { flex: 1, fontSize: FontSize.base, paddingVertical: Spacing[2] },
-  content: { paddingHorizontal: Spacing[5], paddingTop: Spacing[6], gap: Spacing[8] },
-  section: { gap: Spacing[1] },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing[3] },
-  gridCell: { width: '48%', flexGrow: 1, minWidth: 150 },
+  banner: { marginHorizontal: 16 },
 });
