@@ -334,10 +334,10 @@ export function buildTermoInterdicaoHtml(
       <td class="field-label">Nome</td>
       <td colspan="3">${escapeHtml(notificado.nomeNotificado || '-')}</td>
     </tr>
-    <tr>
+    ${notificado.cpfNotificado ? `<tr>
       <td class="field-label">CPF</td>
-      <td colspan="3">${escapeHtml(notificado.cpfNotificado || '-')}</td>
-    </tr>
+      <td colspan="3">${escapeHtml(notificado.cpfNotificado)}</td>
+    </tr>` : ''}
     <tr>
       <td class="field-label">Endereço</td>
       <td>R: ${escapeHtml(notificado.enderecoRua || '-')}</td>

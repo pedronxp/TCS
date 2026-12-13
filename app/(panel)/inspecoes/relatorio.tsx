@@ -18,6 +18,8 @@ import {
 } from '../../../utils/riscoUtils';
 import { parseProtocolo } from '../../../utils/uuid';
 import { buildTermoInterdicaoHtml, buildLaudoHtml, LaudoData } from '../../../utils/laudoPdfBuilder';
+import { useDocumentTerms } from '../../../context/DocumentTermsContext';
+import { dadosDoNotificado, erroDoCpf, MODELO_DESATIVADO } from '../../../utils/documentTerms';
 import { buildShareMessage } from '../../../utils/shareUtils';
 import { useAuth } from '../../../context/AuthContext';
 import { useConnectivity } from '../../../context/ConnectivityContext';
@@ -249,6 +251,9 @@ export default function RelatorioScreen() {
   const totalRespondidas = useMemo(() => grupos.reduce((acc, g) => acc + g.itens.length, 0), [grupos]);
 
   const [showTermoModal, setShowTermoModal] = useState(false);
+  const terms = useDocumentTerms();
+  const exigirCpf = terms.interdiction_term.requireCpf;
+  const [cpfErro, setCpfErro] = useState<string>();
   const [termoForm, setTermoForm] = useState({
     nomeNotificado: '',
     cpfNotificado: '',
@@ -311,7 +316,8 @@ export default function RelatorioScreen() {
     liberarSemCiencia: () => Promise<unknown>,
   ) => {
     const decision = resolveDocumentRelease(result);
-    if (decision === 'share') {
+    // Ciência desligada: o documento continua preservado, só não é cobrada.
+    if (decision === 'share' || (decision === 'collect_acknowledgement' && !terms.acknowledgement_receipt.enabled)) {
       await liberarSemCiencia();
       return;
     }
@@ -413,6 +419,10 @@ export default function RelatorioScreen() {
   };
 
   const emitirPdf = async () => {
+    if (!terms.inspection_report.enabled) {
+      Alert.alert('Modelo desativado', MODELO_DESATIVADO);
+      return;
+    }
     if (!(await ensureTrainingActionsAllowed()) || !(await podeEmitir())) return;
 
     setGerando(true);
@@ -497,6 +507,9 @@ export default function RelatorioScreen() {
       Alert.alert('Campo obrigatório', 'Preencha o nome do notificado.');
       return;
     }
+    const erroCpf = erroDoCpf(termoForm.cpfNotificado, exigirCpf);
+    setCpfErro(erroCpf);
+    if (erroCpf || !terms.interdiction_term.enabled) return;
     if (!(await podeEmitir())) return;
     setGerando(true);
     setShowTermoModal(false);
@@ -512,12 +525,13 @@ export default function RelatorioScreen() {
         modoTreinamento: isTrainingReport,
       };
 
-      const html = buildTermoInterdicaoHtml(laudoData, termoForm);
+      const notificado = dadosDoNotificado(termoForm, exigirCpf);
+      const html = buildTermoInterdicaoHtml(laudoData, notificado);
 
       const { uri } = await Print.printToFileAsync({ html, base64: false });
       const acknowledgementDocument = await prepararCiencia(
         'interdiction_term',
-        { ...laudoData, notified: termoForm },
+        { ...laudoData, notified: notificado },
         html,
         uri,
       );
@@ -579,6 +593,10 @@ export default function RelatorioScreen() {
         const existente = await preservedPdfUri(preservado);
         if (existente) await Print.printAsync({ uri: existente });
         else Alert.alert('Documento indisponível agora', 'Não foi possível abrir a versão já gerada. Confira a conexão; nenhuma versão nova foi criada.');
+        return;
+      }
+      if (!terms.inspection_report.enabled) {
+        Alert.alert('Modelo desativado', MODELO_DESATIVADO);
         return;
       }
       if (!(await podeEmitir())) return;
@@ -781,7 +799,7 @@ export default function RelatorioScreen() {
         <View style={[s.inset, s.exportActions]}>
           <Text style={[s.exportLabel, { color: theme.textSecondary }]}>EXPORTAR RELATÓRIO</Text>
 
-          {!isAvaliacaoArvore && (draft.nivelRisco === 'r3' || draft.nivelRisco === 'r4') && (
+          {terms.interdiction_term.enabled && !isAvaliacaoArvore && (draft.nivelRisco === 'r3' || draft.nivelRisco === 'r4') && (
             <Button
               variant="danger"
               label={gerando ? 'Gerando...' : 'Gerar documento de intervenção'}
@@ -793,37 +811,43 @@ export default function RelatorioScreen() {
             />
           )}
 
-          <Button
-            label={gerando ? 'Gerando PDF...' : 'Baixar PDF Vistoria'}
-            accessibilityLabel="Baixar PDF da vistoria"
-            onPress={exportarPDF}
-            disabled={gerando}
-            size="lg"
-            fullWidth
-            iconLeft={gerando
-              ? <ActivityIndicator size="small" color={theme.onPrimary} />
-              : <Feather name="download" size={20} color={theme.onPrimary} />}
-          />
+          {terms.inspection_report.enabled ? (
+            <Button
+              label={gerando ? 'Gerando PDF...' : 'Baixar PDF Vistoria'}
+              accessibilityLabel="Baixar PDF da vistoria"
+              onPress={exportarPDF}
+              disabled={gerando}
+              size="lg"
+              fullWidth
+              iconLeft={gerando
+                ? <ActivityIndicator size="small" color={theme.onPrimary} />
+                : <Feather name="download" size={20} color={theme.onPrimary} />}
+            />
+          ) : null}
 
-          <Button
-            label="Imprimir"
-            accessibilityLabel="Imprimir relatório"
-            variant="secondary"
-            onPress={imprimir}
-            disabled={gerando}
-            fullWidth
-            iconLeft={<Feather name="printer" size={20} color={theme.primaryInk} />}
-          />
+          {terms.inspection_report.enabled || findPreservedDocument(draft.vistoriaId) ? (
+            <Button
+              label="Imprimir"
+              accessibilityLabel="Imprimir relatório"
+              variant="secondary"
+              onPress={imprimir}
+              disabled={gerando}
+              fullWidth
+              iconLeft={<Feather name="printer" size={20} color={theme.primaryInk} />}
+            />
+          ) : null}
 
-          <Button
-            label="Compartilhar"
-            accessibilityLabel="Compartilhar relatório"
-            variant="ghost"
-            onPress={exportarPDF}
-            disabled={gerando}
-            fullWidth
-            iconLeft={<Feather name="share-2" size={20} color={theme.text} />}
-          />
+          {terms.inspection_report.enabled ? (
+            <Button
+              label="Compartilhar"
+              accessibilityLabel="Compartilhar relatório"
+              variant="ghost"
+              onPress={exportarPDF}
+              disabled={gerando}
+              fullWidth
+              iconLeft={<Feather name="share-2" size={20} color={theme.text} />}
+            />
+          ) : null}
         </View>
 
       </ScrollView>
@@ -861,15 +885,19 @@ export default function RelatorioScreen() {
                   onChangeText={t => setTermoForm(f => ({ ...f, nomeNotificado: t }))}
                 />
 
-                <FormField
-                  label="CPF"
-                  containerStyle={s.modalField}
-                  placeholder="000.000.000-00"
-                  keyboardType="numeric"
-                  maxLength={14}
-                  value={termoForm.cpfNotificado}
-                  onChangeText={handleCpfChange}
-                />
+                {exigirCpf ? (
+                  <FormField
+                    label="CPF"
+                    required
+                    error={cpfErro}
+                    containerStyle={s.modalField}
+                    placeholder="000.000.000-00"
+                    keyboardType="numeric"
+                    maxLength={14}
+                    value={termoForm.cpfNotificado}
+                    onChangeText={t => { setCpfErro(undefined); handleCpfChange(t); }}
+                  />
+                ) : null}
 
                 <View style={s.modalRow}>
                   <View style={{ flex: 3 }}>

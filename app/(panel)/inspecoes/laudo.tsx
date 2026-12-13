@@ -14,6 +14,8 @@ import { supabase } from '../../../utils/supabase';
 import { logger } from '../../../utils/logger';
 import { municipalInspectionFilter } from '../../../utils/inspectionScope';
 import { buildLaudoHtml, buildTermoInterdicaoHtml, LaudoData } from '../../../utils/laudoPdfBuilder';
+import { useDocumentTerms } from '../../../context/DocumentTermsContext';
+import { dadosDoNotificado, erroDoCpf, MODELO_DESATIVADO } from '../../../utils/documentTerms';
 import { formatarPontuacaoRisco, parseCalculoRiscoSnapshot, resolverApresentacaoRisco } from '../../../utils/riscoUtils';
 import { formatarData } from '../../../utils/htmlUtils';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -107,6 +109,9 @@ export default function LaudoScreen() {
 
   const [showTermoModal, setShowTermoModal] = useState(false);
   const [termoNomeErro, setTermoNomeErro] = useState(false);
+  const terms = useDocumentTerms();
+  const exigirCpf = terms.interdiction_term.requireCpf;
+  const [cpfErro, setCpfErro] = useState<string>();
   const [termoForm, setTermoForm] = useState({
     nomeNotificado: '',
     cpfNotificado: '',
@@ -203,7 +208,8 @@ export default function LaudoScreen() {
     liberarSemCiencia: () => Promise<unknown>,
   ) => {
     const decision = resolveDocumentRelease(result);
-    if (decision === 'share') {
+    // Ciência desligada: o documento continua preservado, só não é cobrada.
+    if (decision === 'share' || (decision === 'collect_acknowledgement' && !terms.acknowledgement_receipt.enabled)) {
       await liberarSemCiencia();
       return;
     }
@@ -304,6 +310,9 @@ export default function LaudoScreen() {
       return;
     }
     setTermoNomeErro(false);
+    const erroCpf = erroDoCpf(termoForm.cpfNotificado, exigirCpf);
+    setCpfErro(erroCpf);
+    if (erroCpf || !terms.interdiction_term.enabled) return;
 
     if (vistoria.termo_gerado_em) {
       Alert.alert(
@@ -339,11 +348,12 @@ export default function LaudoScreen() {
         pontuacaoTotal: vistoria.pontuacaoTotal || 0,
         endereco: vistoria.endereco || '—',
       };
-      const html = buildTermoInterdicaoHtml(laudoData, termoForm);
+      const notificado = dadosDoNotificado(termoForm, exigirCpf);
+      const html = buildTermoInterdicaoHtml(laudoData, notificado);
       const { uri } = await Print.printToFileAsync({ html, base64: false });
       const acknowledgementDocument = await prepararCiencia(
         'interdiction_term',
-        { ...laudoData, notified: termoForm },
+        { ...laudoData, notified: notificado },
         html,
         uri,
       );
@@ -511,7 +521,7 @@ export default function LaudoScreen() {
           />
         )}
 
-        {!isAvaliacaoArvore && (vistoria.nivelRisco === 'r3' || vistoria.nivelRisco === 'r4') && (
+        {terms.interdiction_term.enabled && !isAvaliacaoArvore && (vistoria.nivelRisco === 'r3' || vistoria.nivelRisco === 'r4') && (
           <Button
             label="Gerar termo de interdição"
             variant="danger"
@@ -522,13 +532,17 @@ export default function LaudoScreen() {
           />
         )}
 
-        <Button
-          label="Gerar relatório de vistoria"
-          onPress={gerarPDF}
-          loading={gerando}
-          iconLeft={<Feather name="file-text" size={20} color={theme.onPrimary} />}
-          fullWidth
-        />
+        {terms.technical_report.enabled ? (
+          <Button
+            label="Gerar relatório de vistoria"
+            onPress={gerarPDF}
+            loading={gerando}
+            iconLeft={<Feather name="file-text" size={20} color={theme.onPrimary} />}
+            fullWidth
+          />
+        ) : (
+          <StateBanner variant="info" title="Modelo desativado" description={MODELO_DESATIVADO} />
+        )}
       </ScrollView>
 
       {/* ═══════════════ MODAL TERMO DE INTERDIÇÃO ═══════════════ */}
@@ -567,14 +581,18 @@ export default function LaudoScreen() {
                   onChangeText={t => { setTermoForm(f => ({ ...f, nomeNotificado: t })); setTermoNomeErro(false); }}
                 />
 
-                <FormField
-                  label="CPF"
-                  placeholder="000.000.000-00"
-                  keyboardType="numeric"
-                  maxLength={14}
-                  value={termoForm.cpfNotificado}
-                  onChangeText={handleCpfChange}
-                />
+                {exigirCpf ? (
+                  <FormField
+                    label="CPF"
+                    required
+                    error={cpfErro}
+                    placeholder="000.000.000-00"
+                    keyboardType="numeric"
+                    maxLength={14}
+                    value={termoForm.cpfNotificado}
+                    onChangeText={t => { setCpfErro(undefined); handleCpfChange(t); }}
+                  />
+                ) : null}
 
                 <View style={styles.modalRow}>
                   <FormField

@@ -16,6 +16,7 @@ import { PhotoStampHost } from '../components/PhotoStampHost';
 import { LogBox } from 'react-native';
 import { resolveRootRedirect } from '../utils/rootRouting';
 import { SubscriptionProvider } from '../context/SubscriptionContext';
+import { DocumentTermsProvider } from '../context/DocumentTermsContext';
 import { SessionLifecycle } from '../services/SessionService';
 import { OpeningBoot } from '../components/brand';
 import {
@@ -192,16 +193,18 @@ export default function RootLayout() {
         <AuthProvider>
           <SubscriptionProvider>
             <SessionLifecycle />
-            <TrainingProvider>
-              <ReportProvider>
-                <NotificationProvider>
-                  <ForceUpdateGate>
-                    <RootNavigator />
-                    <PhotoStampHost />
-                  </ForceUpdateGate>
-                </NotificationProvider>
-              </ReportProvider>
-            </TrainingProvider>
+            <DocumentTermsProvider>
+              <TrainingProvider>
+                <ReportProvider>
+                  <NotificationProvider>
+                    <ForceUpdateGate>
+                      <RootNavigator />
+                      <PhotoStampHost />
+                    </ForceUpdateGate>
+                  </NotificationProvider>
+                </ReportProvider>
+              </TrainingProvider>
+            </DocumentTermsProvider>
           </SubscriptionProvider>
         </AuthProvider>
       </ThemeProvider>

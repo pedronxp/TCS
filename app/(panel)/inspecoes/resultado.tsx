@@ -19,6 +19,8 @@ import { getOfficialVistoriaById, getTrainingVistoriaById, queueLaudoUpload, upd
 import { forceSyncAll, syncPendentes } from '../../../services/SyncService';
 import { getSignedUrl } from '../../../services/StorageService';
 import { buildLaudoHtml, buildTermoInterdicaoHtml, LaudoData, LaudoLayout, LAUDO_LAYOUTS, TermoInterdicaoData } from '../../../utils/laudoPdfBuilder';
+import { useDocumentTerms } from '../../../context/DocumentTermsContext';
+import { dadosDoNotificado, erroDoCpf, MODELO_DESATIVADO } from '../../../utils/documentTerms';
 import { formatarPontuacaoRisco, normalizarNivelRisco, resolverApresentacaoRisco } from '../../../utils/riscoUtils';
 import { protocolDisplay } from '../../../utils/protocoloDisplay';
 import { buildShareMessage } from '../../../utils/shareUtils';
@@ -273,6 +275,9 @@ export default function ResultadoScreen() {
   // Modal Termo de Interdição
   const [showTermoModal, setShowTermoModal] = useState(false);
   const [termoNomeErro, setTermoNomeErro] = useState(false);
+  const terms = useDocumentTerms();
+  const exigirCpf = terms.interdiction_term.requireCpf;
+  const [cpfErro, setCpfErro] = useState<string>();
   const [termoForm, setTermoForm] = useState<TermoInterdicaoData>({
     nomeNotificado: '',
     cpfNotificado: '',
@@ -629,6 +634,10 @@ export default function ResultadoScreen() {
 
   /** Gera e preserva uma versão do relatório. Devolve null quando nada deve ser liberado. */
   const emitirRelatorio = async (agentSignatureStrokes?: SignatureStroke[]) => {
+    if (!terms.inspection_report.enabled) {
+      Alert.alert('Modelo desativado', MODELO_DESATIVADO);
+      return null;
+    }
     if (!(await podeEmitir())) return null;
     setGerando(true);
     const dados = buildDados(agentSignatureStrokes);
@@ -765,6 +774,9 @@ export default function ResultadoScreen() {
       return;
     }
     setTermoNomeErro(false);
+    const erroCpf = erroDoCpf(termoForm.cpfNotificado, exigirCpf);
+    setCpfErro(erroCpf);
+    if (erroCpf || !terms.interdiction_term.enabled) return;
     setShowTermoModal(false);
     // Aguardar modal fechar antes de iniciar a geração
     await new Promise(resolve => setTimeout(resolve, 300));
@@ -772,9 +784,10 @@ export default function ResultadoScreen() {
       if (!(await podeEmitir())) return;
       setGerando(true);
       const dados = buildDados(agentSignatureStrokes);
-      const html = buildTermoInterdicaoHtml(dados, termoForm);
+      const notificado = dadosDoNotificado(termoForm, exigirCpf);
+      const html = buildTermoInterdicaoHtml(dados, notificado);
       const { uri } = await Print.printToFileAsync({ html, base64: false });
-      const emitido = await prepararCiencia('interdiction_term', { ...dados, notified: termoForm }, html, uri);
+      const emitido = await prepararCiencia('interdiction_term', { ...dados, notified: notificado }, html, uri);
       if (emitido.cancelled) return;
       await liberarDocumento(emitido, async () => {
         if (await Sharing.isAvailableAsync()) {
@@ -803,9 +816,12 @@ export default function ResultadoScreen() {
 
   const solicitarAssinaturaAgente = (action: 'generate' | 'print' | 'share' | 'term') => {
     if (gerando) return;
-    if (action === 'term' && !termoForm.nomeNotificado.trim()) {
-      setTermoNomeErro(true);
-      return;
+    if (action === 'term') {
+      const semNome = !termoForm.nomeNotificado.trim();
+      const erroCpf = erroDoCpf(termoForm.cpfNotificado, exigirCpf);
+      setTermoNomeErro(semNome);
+      setCpfErro(erroCpf);
+      if (semNome || erroCpf) return;
     }
     if (!isolatedMode && (!vistoria?.agenteUid || vistoria.agenteUid !== activeProfile?.uid)) {
       if (action === 'term') {
@@ -1061,6 +1077,8 @@ export default function ResultadoScreen() {
     return { icon: 'rotate-ccw', detail: `Devolvida para correção${qe.ciclo > 1 ? ` · ciclo ${qe.ciclo}` : ''}`, tone: 'warning' };
   })();
 
+  // Com a ciência desligada, só aparece onde já houve coleta.
+  const mostrarCiencia = terms.acknowledgement_receipt.enabled || Boolean(activeReportAcknowledgement?.event);
   const cienciaStatus = activeReportAcknowledgement?.historyStatus ?? null;
   const cienciaLinha: { icon: keyof typeof Feather.glyphMap; detail: string; tone: 'done' | 'pending' | 'warning' | 'muted' } = (() => {
     if (acknowledgementRequiresInspectionSync) {
@@ -1129,7 +1147,10 @@ export default function ResultadoScreen() {
     if (acknowledgementHistory.length > 0) {
       opts.push({ key: 'versoes', title: 'Histórico de versões', subtitle: `${acknowledgementHistory.length} versão(ões) registrada(s)`, icon: 'clock' });
     }
-    return opts;
+    // Modelo desligado: nada novo; a cópia já gerada continua acessível.
+    return terms.inspection_report.enabled
+      ? opts
+      : opts.filter(opt => opt.key !== 'gerar' && opt.key !== 'nova_versao');
   })();
 
   const onLaudoSheetSelect = (key: string) => {
@@ -1249,11 +1270,13 @@ export default function ResultadoScreen() {
             ) : null}
           </View>
 
-          <InsetRow
-            leading={<IconTile icon={cienciaLinha.icon} color={cienciaLinha.tone === 'done' ? 'green' : cienciaLinha.tone === 'warning' ? 'orange' : 'gray'} />}
-            title="Ciência do morador"
-            subtitle={cienciaLinha.detail}
-          />
+          {mostrarCiencia ? (
+            <InsetRow
+              leading={<IconTile icon={cienciaLinha.icon} color={cienciaLinha.tone === 'done' ? 'green' : cienciaLinha.tone === 'warning' ? 'orange' : 'gray'} />}
+              title="Ciência do morador"
+              subtitle={cienciaLinha.detail}
+            />
+          ) : null}
         </InsetGroup>
 
         {isAvaliacaoArvore && (
@@ -1286,17 +1309,19 @@ export default function ResultadoScreen() {
             <Feather name="chevron-down" size={20} color={theme.textTertiary} />
           </TouchableOpacity>
 
-          <InsetRow
-            leading={<IconTile icon="check-square" />}
-            title={documentsLoading ? 'Consultando documentos preservados…' : activeReportAcknowledgement ? 'Coletar ou consultar ciência do morador' : 'Ciência do morador — gerar documento primeiro'}
-            subtitle={documentsError ? 'Falha ao consultar documentos no servidor. Toque para tentar novamente.' : cienciaLinha.detail}
-            trailing={cienciaBadge ? <Badge label={cienciaBadge} variant={cienciaBadgeVariant} size="sm" /> : undefined}
-            accessibilityHint={cienciaBadge ? `Situação: ${cienciaBadge}` : undefined}
-            chevron
-            onPress={abrirCiencia}
-          />
+          {mostrarCiencia ? (
+            <InsetRow
+              leading={<IconTile icon="check-square" />}
+              title={documentsLoading ? 'Consultando documentos preservados…' : activeReportAcknowledgement ? 'Coletar ou consultar ciência do morador' : 'Ciência do morador — gerar documento primeiro'}
+              subtitle={documentsError ? 'Falha ao consultar documentos no servidor. Toque para tentar novamente.' : cienciaLinha.detail}
+              trailing={cienciaBadge ? <Badge label={cienciaBadge} variant={cienciaBadgeVariant} size="sm" /> : undefined}
+              accessibilityHint={cienciaBadge ? `Situação: ${cienciaBadge}` : undefined}
+              chevron
+              onPress={abrirCiencia}
+            />
+          ) : null}
 
-          {isAltoRisco && !isAvaliacaoArvore && (
+          {terms.interdiction_term.enabled && isAltoRisco && !isAvaliacaoArvore && (
             <InsetRow
               leading={<IconTile icon="alert-triangle" color="red" />}
               title="Termo de interdição"
@@ -1446,15 +1471,19 @@ export default function ResultadoScreen() {
                   onChangeText={t => { setTermoForm(f => ({ ...f, nomeNotificado: t })); setTermoNomeErro(false); }}
                 />
 
-                <FormField
-                  label="CPF"
-                  containerStyle={styles.modalField}
-                  placeholder="000.000.000-00"
-                  keyboardType="numeric"
-                  maxLength={14}
-                  value={termoForm.cpfNotificado}
-                  onChangeText={handleCpfChange}
-                />
+                {exigirCpf ? (
+                  <FormField
+                    label="CPF"
+                    required
+                    error={cpfErro}
+                    containerStyle={styles.modalField}
+                    placeholder="000.000.000-00"
+                    keyboardType="numeric"
+                    maxLength={14}
+                    value={termoForm.cpfNotificado}
+                    onChangeText={t => { setCpfErro(undefined); handleCpfChange(t); }}
+                  />
+                ) : null}
 
                 <View style={styles.modalRow}>
                   <View style={{ flex: 3 }}>

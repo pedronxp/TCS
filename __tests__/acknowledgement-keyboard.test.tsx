@@ -8,6 +8,7 @@ import { syncPendentes } from '../services/SyncService';
 
 let mockOnline = false;
 let mockTraining = false;
+let mockCiencia = true;
 
 jest.mock('expo-router', () => ({ router: { back: jest.fn() }, useLocalSearchParams: () => ({ documentId: 'document-1' }) }));
 jest.mock('@expo/vector-icons', () => ({ Feather: () => null }));
@@ -36,6 +37,11 @@ jest.mock('../components/SignaturePad', () => {
   const { View } = require('react-native');
   return { SignaturePad: (props: object) => <View testID="signature-pad" {...props} /> };
 });
+jest.mock('../utils/supabase', () => ({ supabase: {} }));
+jest.mock('@react-native-async-storage/async-storage', () => require('@react-native-async-storage/async-storage/jest/async-storage-mock'));
+jest.mock('../context/DocumentTermsContext', () => ({
+  useDocumentTerms: () => ({ acknowledgement_receipt: { enabled: mockCiencia } }),
+}));
 jest.mock('../components/ui', () => {
   const { Text, TouchableOpacity } = require('react-native');
   return {
@@ -55,6 +61,7 @@ beforeEach(() => {
   jest.clearAllMocks();
   mockOnline = false;
   mockTraining = false;
+  mockCiencia = true;
   jest.mocked(listAcknowledgementEventsForDocument).mockReturnValue([]);
   jest.spyOn(Alert, 'alert').mockImplementation(() => {});
 });
@@ -159,4 +166,12 @@ it('reserva espaço para o teclado e mantém o toque nos campos', async () => {
   await screen.findByTestId('signature-pad');
   expect(screen.UNSAFE_getByType(KeyboardAvoidingView).props.behavior).toBe('padding');
   expect(screen.UNSAFE_getByType(ScrollView).props.keyboardShouldPersistTaps).toBe('handled');
+});
+
+it('com a ciência desativada não oferece nova coleta', async () => {
+  mockCiencia = false;
+  render(<ElectronicAcknowledgementScreen />);
+  expect(await screen.findByText('Ciência desativada')).toBeTruthy();
+  expect(screen.queryByTestId('signature-pad')).toBeNull();
+  expect(screen.queryByText('Registrar resultado')).toBeNull();
 });

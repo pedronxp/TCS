@@ -23,6 +23,8 @@ import { useAuth } from '../../../context/AuthContext';
 import { useTraining } from '../../../context/TrainingContext';
 import { useConnectivity } from '../../../context/ConnectivityContext';
 import { useTheme } from '../../../context/ThemeContext';
+import { useDocumentTerms } from '../../../context/DocumentTermsContext';
+import { MODELO_DESATIVADO } from '../../../utils/documentTerms';
 import { SignaturePad } from '../../../components/SignaturePad';
 import { isPreliminaryInspectionDocument } from '../../../services/InspectionDocumentPolicy';
 import {
@@ -106,6 +108,7 @@ export default function ElectronicAcknowledgementScreen() {
   const trainingUid = isTrainingActive ? trainingProfile?.uid : undefined;
   const { isOnlineReal } = useConnectivity();
   const { theme } = useTheme();
+  const terms = useDocumentTerms();
   const insets = useSafeAreaInsets();
   const [document, setDocument] = useState<LocalGeneratedDocument | null>(null);
   const [event, setEvent] = useState<LocalAcknowledgementEvent | null>(null);
@@ -407,7 +410,7 @@ export default function ElectronicAcknowledgementScreen() {
             onPress={checkIntegrity}
           />
         </InsetGroup>
-        {!event && !document.trainingMode && (
+        {!event && !document.trainingMode && terms.acknowledgement_receipt.enabled && (
           <Button
             label="Enviar link para ciência"
             variant="secondary"
@@ -510,6 +513,8 @@ export default function ElectronicAcknowledgementScreen() {
               </View>
             )}
           </View>
+        ) : !terms.acknowledgement_receipt.enabled ? (
+          <StateBanner variant="info" title="Ciência desativada" description={MODELO_DESATIVADO} />
         ) : (
           <>
             <Text style={[styles.groupHeader, { color: theme.textSecondary }]}>Resultado da apresentação</Text>
