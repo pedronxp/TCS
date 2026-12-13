@@ -302,3 +302,29 @@ SELECT id, "dataVistoria", status, municipio, organization_id IS NOT NULL AS com
   FROM public.vistorias WHERE nullif(btrim(protocolo), '') IS NULL ORDER BY 2;
 ```
 
+
+## 5. Registro de aplicação — 13/12/2026 (orquestrador)
+
+Aplicadas em produção via `apply_migration`, uma por vez, com as consultas de conferência antes e depois (todas com o resultado esperado).
+A versão gravada no banco é a do horário de aplicação; os arquivos do repositório ainda têm a numeração original.
+
+| Arquivo no repositório | Versão no banco |
+|---|---|
+| `20261212120200_admin_reset_password_scope_and_audit` | `20261213181938` |
+| `20261212120300_hide_internal_support_notes` | `20261213182157` |
+| `20261212120400_fix_retention_report_risk_column` | `20261213182200` |
+| `20261212100000_billing_master_switch` | `20261213182315` |
+| `20261213120000_billing_is_active_public` | `20261213182323` |
+| `20261212120600_isolate_notification_triggers` | `20261213183336` |
+| `20261212120700_qe_review_authorization` | `20261213183359` |
+| `20261212120900_scope_media_authorization_by_organization` | `20261213183415` |
+| `20261212121100_bot_delivery_queue_order` | `20261213183418` |
+| `20261212121200_qe_resubmit_returned_inspection` | `20261213183456` |
+| `20261112131720_operational_rate_limit_active_owner` | `20261213183611` |
+
+Os crons `billing-daily-engine` e `expire-overdue-trials` foram pausados antes (`cron.alter_job(..., active := false)`) e seguem pausados.
+
+**Ainda não aplicadas (mudam o comportamento para o app e o site publicados; aplicar na janela de publicação):**
+`20261212110000_password_step_up_replaces_mfa`, `20261212120500_validate_inspection_media_references`,
+`20261212120800_sync_inspection_owner_and_protocol_year`, `20261213100000_console_account_links`,
+`20261213130000_document_term_settings` (as duas últimas dependem da `110000`: usam `private.is_owner_or_developer`).
