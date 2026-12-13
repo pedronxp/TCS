@@ -7,7 +7,8 @@ import { supabase } from '../../../utils/supabase';
 import { useBottomTabPadding } from '../../../utils/useBottomTabPadding';
 import { AppHeader, EmptyState, ErrorState, LoadingState } from '../../../components/ui';
 import { InsetGroup, InsetRow } from '../../../components/ui/InsetGroup';
-import { RiskBadge, RISK_LABELS, type RiskCode } from '../../../components/ui/RiskBadge';
+import { RiskBadge, type RiskCode } from '../../../components/ui/RiskBadge';
+import { riscoParaRevisao } from '../../../utils/riscoUtils';
 
 interface FilaItem {
   revisao_id: string;
@@ -20,14 +21,20 @@ interface FilaItem {
   criado_em: string;
 }
 
-// Inclui os valores legados do banco (baixo = r1, medio = r2, alto = r3).
-const RISCO_CODE: Record<string, RiskCode> = { r1: 'R1', r2: 'R2', r3: 'R3', r4: 'R4', baixo: 'R1', medio: 'R2', alto: 'R3' };
+// A qe_fila não devolve a metodologia; sem ela a árvore apareceria como R1–R4.
+interface Metodologia {
+  id: string;
+  formularioId: string | null;
+  calculoRisco: unknown;
+  pontuacaoTotal: number | null;
+}
 
 export default function QeFilaScreen() {
   const { theme } = useTheme();
   const insets = useSafeAreaInsets();
   const bottomPad = useBottomTabPadding();
   const [itens, setItens] = useState<FilaItem[]>([]);
+  const [metodologias, setMetodologias] = useState<Record<string, Metodologia>>({});
   const [loading, setLoading] = useState(true);
   const [erro, setErro] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
@@ -38,7 +45,18 @@ export default function QeFilaScreen() {
     try {
       const { data, error } = await supabase.rpc('qe_fila');
       if (error) throw error;
-      setItens((data ?? []) as FilaItem[]);
+      const fila = (data ?? []) as FilaItem[];
+      const porVistoria: Record<string, Metodologia> = {};
+      if (fila.length > 0) {
+        // Falha aqui não esconde a fila: o risco cai para o nível gravado.
+        const { data: vistorias } = await supabase
+          .from('vistorias')
+          .select('id, "formularioId", "calculoRisco", "pontuacaoTotal"')
+          .in('id', fila.map(item => item.vistoria_id));
+        for (const v of (vistorias ?? []) as Metodologia[]) porVistoria[v.id] = v;
+      }
+      setMetodologias(porVistoria);
+      setItens(fila);
     } catch {
       setErro('Não foi possível carregar a fila de qualidade.');
     } finally {
@@ -78,15 +96,20 @@ export default function QeFilaScreen() {
         ) : (
           <InsetGroup separatorInset={64}>
             {itens.map(item => {
-              const code = RISCO_CODE[item.nivel_risco ?? ''];
-              const risco = code ? RISK_LABELS[code] : (item.nivel_risco ?? 'Risco n/d');
+              const metodologia = metodologias[item.vistoria_id];
+              const risco = riscoParaRevisao({
+                formularioId: metodologia?.formularioId,
+                pontuacao: metodologia?.pontuacaoTotal,
+                nivelRisco: item.nivel_risco,
+                calculoRisco: metodologia?.calculoRisco,
+              });
               const data = item.data_vistoria ? new Date(item.data_vistoria).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—';
               return (
                 <InsetRow
                   key={item.revisao_id}
-                  leading={code ? <RiskBadge code={code} /> : undefined}
+                  leading={risco.code ? <RiskBadge code={risco.code.toUpperCase() as RiskCode} /> : undefined}
                   title={item.agente_nome ?? 'Agente'}
-                  subtitle={`${risco} · ${data}\n${item.endereco ?? 'Endereço não informado'}`}
+                  subtitle={`${risco.label} · ${data}\n${item.endereco ?? 'Endereço não informado'}`}
                   value={item.ciclo > 1 ? `ciclo ${item.ciclo} ↻` : undefined}
                   chevron
                   accessibilityHint="Abre a revisão desta vistoria"

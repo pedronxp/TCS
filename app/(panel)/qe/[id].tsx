@@ -10,7 +10,8 @@ import { useBottomTabPadding } from '../../../utils/useBottomTabPadding';
 import { AppHeader, ErrorState, FormField, LoadingState, OptionSheet, StateBanner } from '../../../components/ui';
 import { Button } from '../../../components/ui/Button';
 import { InsetGroup, InsetRow } from '../../../components/ui/InsetGroup';
-import { RiskBadge, RISK_LABELS, type RiskCode } from '../../../components/ui/RiskBadge';
+import { RiskBadge, type RiskCode } from '../../../components/ui/RiskBadge';
+import { riscoParaRevisao } from '../../../utils/riscoUtils';
 
 const CHECKLIST_PADRAO = [
   'Fotos legíveis e suficientes',
@@ -35,13 +36,14 @@ const NOTAS_LABELS = [
 ];
 
 // Inclui os valores legados do banco (baixo = r1, medio = r2, alto = r3).
-const RISCO_CODE: Record<string, RiskCode> = { r1: 'R1', r2: 'R2', r3: 'R3', r4: 'R4', baixo: 'R1', medio: 'R2', alto: 'R3' };
 
 interface VistoriaDetalhe {
   id: string;
   agenteNome: string | null;
   endereco: string | null;
   nivelRisco: string | null;
+  formularioId?: string | null;
+  calculoRisco?: unknown;
   pontuacaoTotal: number | null;
   dataVistoria: string | null;
   fotosUrls: string[] | null;
@@ -91,7 +93,7 @@ export default function QeRevisarScreen() {
 
       const { data: v, error: vErr } = await supabase
         .from('vistorias')
-        .select('id, "agenteNome", endereco, "nivelRisco", "pontuacaoTotal", "dataVistoria", "fotoUrl", "fotosUrls", "respostasJson"')
+        .select('id, "agenteNome", endereco, "nivelRisco", "pontuacaoTotal", "dataVistoria", "fotoUrl", "fotosUrls", "respostasJson", "formularioId", "calculoRisco"')
         .eq('id', rev.vistoria_id)
         .single();
       if (vErr) throw vErr;
@@ -152,9 +154,12 @@ export default function QeRevisarScreen() {
 
   const marcados = checklist.filter(Boolean).length;
   const tudoOk = checklist.every(Boolean);
-  const codigoRisco = RISCO_CODE[(vistoria.nivelRisco ?? '').toLowerCase()];
-  // Sem nível gravado o selo continua mostrando R1, como antes, mas sem afirmar o rótulo.
-  const rotuloRisco = codigoRisco ? RISK_LABELS[codigoRisco] : 'Risco n/d';
+  const risco = riscoParaRevisao({
+    formularioId: vistoria.formularioId,
+    pontuacao: vistoria.pontuacaoTotal,
+    nivelRisco: vistoria.nivelRisco,
+    calculoRisco: vistoria.calculoRisco,
+  });
 
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>
@@ -170,9 +175,9 @@ export default function QeRevisarScreen() {
         {revisao.status !== 'pendente' && <View style={styles.bloco}><StateBanner variant="info" title="Revisão encerrada" description={revisao.status === 'aprovada' ? 'Esta vistoria já foi aprovada. Volte à fila para revisar outra vistoria.' : 'Esta vistoria já foi devolvida para correção.'} /></View>}
         <InsetGroup header="Resumo">
           <InsetRow
-            leading={<RiskBadge code={codigoRisco ?? 'R1'} />}
+            leading={risco.code ? <RiskBadge code={risco.code.toUpperCase() as RiskCode} /> : undefined}
             title={vistoria.agenteNome ?? 'Agente'}
-            subtitle={`${rotuloRisco}\n${vistoria.endereco ?? 'Endereço não informado'}`}
+            subtitle={`${risco.label}\n${vistoria.endereco ?? 'Endereço não informado'}`}
             value={vistoria.pontuacaoTotal != null ? `${vistoria.pontuacaoTotal} pts` : '—'}
           />
         </InsetGroup>

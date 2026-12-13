@@ -5,7 +5,7 @@ import {
 } from 'react-native';
 import MapView, { Marker, Heatmap, PROVIDER_GOOGLE, PROVIDER_DEFAULT, MapType } from 'react-native-maps';
 import * as Location from 'expo-location';
-import { Feather } from '@expo/vector-icons';
+import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
 import { router, useFocusEffect } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../context/ThemeContext';
@@ -173,7 +173,7 @@ function MarkerPin({ color, label, icon }: { color: string; label: string; icon?
         <View style={[markerStyles.pinHead, { borderColor: outline, backgroundColor: theme.surface }]}>
           {icon
             ? icon === 'fire'
-              ? <Text style={{ fontSize: ICON_SIZE, lineHeight: ICON_SIZE + 2 }}>🔥</Text>
+              ? <MaterialCommunityIcons name="fire" size={ICON_SIZE} color={outline} />
               : <Feather name={icon} size={ICON_SIZE} color={outline} />
             : <View style={[markerStyles.pinCenter, { backgroundColor: color, borderColor: theme.surface }]} />}
           <View style={[markerStyles.riskAccent, { backgroundColor: color, borderColor: theme.surface }]} />

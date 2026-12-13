@@ -177,7 +177,7 @@ export default function GerarTokenScreen() {
     if (!tokenGerado) return;
     const roleLabel = roles.find(r => r.key === role)?.label || role;
     await Share.share({
-      message: `🔐 Convite de Acesso — TCS Relatório de Risco\n\nVocê foi convidado para integrar a equipe de vistoria técnica.\n\nCódigo de acesso: ${tokenGerado}\nPerfil: ${roleLabel}\nMunicípio: ${municipio}\nValidade: ${labelDuracao} (expira em ${formatarExpiracao(horasSelecionadas)})\n\nBaixe o app TCS - Relatório de Risco e use este código na tela de validação de token para criar sua conta.`,
+      message: `Convite de Acesso — TCS Relatório de Risco\n\nVocê foi convidado para integrar a equipe de vistoria técnica.\n\nCódigo de acesso: ${tokenGerado}\nPerfil: ${roleLabel}\nMunicípio: ${municipio}\nValidade: ${labelDuracao} (expira em ${formatarExpiracao(horasSelecionadas)})\n\nBaixe o app TCS - Relatório de Risco e use este código na tela de validação de token para criar sua conta.`,
     });
   };
 

@@ -163,7 +163,7 @@ export default function TokensScreen() {
     const role = ROLE_LABELS[token.role] || token.role;
     const { texto } = getTempoRestante(token.expiraEm);
     await Share.share({
-      message: `🔐 Convite TCS\n\nCódigo: ${token.codigo}\nPerfil: ${role}\nMunicípio: ${token.municipio}\nExpira em: ${texto}\n\nAcesse o app e use este código para criar sua conta.`,
+      message: `Convite TCS\n\nCódigo: ${token.codigo}\nPerfil: ${role}\nMunicípio: ${token.municipio}\nExpira em: ${texto}\n\nAcesse o app e use este código para criar sua conta.`,
       title: 'Token de Acesso — TCS',
     });
   };

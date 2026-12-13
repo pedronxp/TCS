@@ -10,6 +10,7 @@ import {
   parseCalculoRiscoSnapshot,
   riscoColor,
   riscoLabel,
+  riscoParaRevisao,
 } from '../riscoUtils';
 
 const calcularNivelRisco = calcularNivelRiscoPorPontuacao;
@@ -419,5 +420,24 @@ describe('normalizacao e formatacao', () => {
   it('formata pontuacao decimal em padrao pt-BR simples', () => {
     expect(formatarPontuacaoRisco(4)).toBe('4');
     expect(formatarPontuacaoRisco(4.25)).toBe('4,3');
+  });
+});
+
+describe('riscoParaRevisao', () => {
+  it('mostra o rótulo oficial dos níveis gravados, inclusive os legados', () => {
+    expect(riscoParaRevisao({ nivelRisco: 'r4' })).toEqual({ code: 'r4', label: 'Risco alto' });
+    expect(riscoParaRevisao({ nivelRisco: 'medio' })).toEqual({ code: 'r2', label: 'Risco baixo' });
+  });
+
+  it('não afirma nível quando nada foi gravado', () => {
+    expect(riscoParaRevisao({ nivelRisco: null })).toEqual({ label: 'Risco n/d' });
+  });
+
+  it('usa só o rótulo da metodologia quando ela não é R1–R4', () => {
+    const risco = riscoParaRevisao({
+      nivelRisco: 'r3',
+      calculoRisco: { itens: [], nivelRisco: 'r3', resultadoCodigo: 'risco_iminente', resultadoLabel: 'RISCO IMINENTE' },
+    });
+    expect(risco).toEqual({ label: 'RISCO IMINENTE' });
   });
 });

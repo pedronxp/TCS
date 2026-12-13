@@ -789,6 +789,26 @@ export function riscoConduta(nivel: string): string {
   return map[normalizarNivelRisco(nivel)];
 }
 
+/**
+ * Risco exibido na revisão de qualidade. `code` só existe na escala R1–R4:
+ * metodologias próprias (árvore/CBMMG) mostram apenas o rótulo, e sem nível
+ * gravado a tela não afirma nenhum.
+ */
+export function riscoParaRevisao(params: {
+  formularioId?: string | null;
+  pontuacao?: number | null;
+  nivelRisco?: string | null;
+  calculoRisco?: unknown;
+}): { code?: NivelRisco; label: string } {
+  const apresentacao = resolverApresentacaoRisco(params);
+  if (!/^r[1-4]$/.test(apresentacao.codigo)) return { label: apresentacao.label };
+  // Fallbacks diferentes só divergem quando o nível é vazio ou desconhecido.
+  const semNivel = !parseCalculoRiscoSnapshot(params.calculoRisco)
+    && normalizarNivelRisco(params.nivelRisco, 'r1') !== normalizarNivelRisco(params.nivelRisco, 'r4');
+  if (semNivel) return { label: 'Risco n/d' };
+  return { code: apresentacao.codigo as NivelRisco, label: apresentacao.label };
+}
+
 export function resolverApresentacaoRisco(params: {
   formularioId?: string | null;
   pontuacao?: number | null;

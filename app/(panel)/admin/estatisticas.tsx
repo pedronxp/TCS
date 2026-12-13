@@ -90,7 +90,9 @@ export default function EstatisticasScreen() {
     if (!contagemAgentes[uid]) contagemAgentes[uid] = { uid, nome, count: 0, municipio: muni };
     contagemAgentes[uid].count++;
   });
-  const rankingAgentes = Object.values(contagemAgentes).sort((a, b) => b.count - a.count).slice(0, 5);
+  const agentes = Object.values(contagemAgentes).sort((a, b) => b.count - a.count);
+  // Os totais da equipe contam todos; o ranking mostra só os 5 primeiros.
+  const rankingAgentes = agentes.slice(0, 5);
 
   // Vistorias por dia — agrupa no período selecionado (máx 14 barras)
   const diasGrafico = Math.min(getDias(periodo), 14);
@@ -201,8 +203,8 @@ export default function EstatisticasScreen() {
         {/* Resumo de agentes */}
         {rankingAgentes.length > 0 && (
           <InsetGroup>
-            <InsetRow title="Agentes ativos" value={String(rankingAgentes.length)} />
-            <InsetRow title="Média por agente" value={rankingAgentes.length > 0 ? (total / rankingAgentes.length).toFixed(1) : '0'} />
+            <InsetRow title="Agentes ativos" value={String(agentes.length)} />
+            <InsetRow title="Média por agente" value={agentes.length > 0 ? (total / agentes.length).toFixed(1) : '0'} />
             <InsetRow title="Recorde do período" value={String(rankingAgentes[0]?.count ?? 0)} />
           </InsetGroup>
         )}
