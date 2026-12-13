@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Eye, EyeOff, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
@@ -7,7 +8,10 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Alert, AlertDescription } from '@/components/ui/Alert';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/Dialog';
 import { HighRiskDialog } from '@/components/ui/HighRiskDialog';
+import { useAuth } from '@/contexts/AuthContext';
 import { useOrganizationMutation } from '@/hooks/useOrganizationMutation';
+import { PROTOCOL_CODE_PATTERN, activeProtocolCode, protocolCodeError, sanitizeProtocolCode } from '@/lib/protocolCode';
+import { supabase } from '@/lib/supabase';
 import type { CustomerDetailRecord, CustomerOnboarding } from '@/types/domain';
 
 interface Props {
@@ -64,6 +68,23 @@ export function OrganizationFormDialog({ open, customer, onboarding, onClose, on
   const [error, setError] = useState<string | null>(null);
   const mutation = useOrganizationMutation();
   const editing = Boolean(customer);
+  // Código do protocolo: só o owner vê e altera; o servidor confere de novo.
+  const isOwner = useAuth().profile?.role === 'owner';
+  const queryClient = useQueryClient();
+  const [code, setCode] = useState<string | null>(null);
+  // Organização já gravada cujo código falhou: repetir não pode criar outra.
+  const savedRef = useRef<{ customer_id: string; organization_id: string } | null>(null);
+  const series = useQuery({
+    queryKey: ['protocol-series', 'raw'],
+    enabled: open && isOwner,
+    queryFn: async () => {
+      const { data, error: seriesError } = await supabase.rpc('list_internal_protocol_series');
+      if (seriesError) throw seriesError;
+      return data;
+    },
+  });
+  const currentCode = activeProtocolCode(series.data, customer?.subject_id);
+  const codeValue = code ?? (PROTOCOL_CODE_PATTERN.test(currentCode) ? currentCode : '');
 
   useEffect(() => {
     if (!open) return;
@@ -81,6 +102,8 @@ export function OrganizationFormDialog({ open, customer, onboarding, onClose, on
     setCoordinator(emptyCoordinator);
     setShowPassword(false);
     setError(null);
+    setCode(null);
+    savedRef.current = null;
   }, [customer, onboarding, open]);
 
   const payload = useMemo(() => ({
@@ -109,6 +132,7 @@ export function OrganizationFormDialog({ open, customer, onboarding, onClose, on
   function validate() {
     if (draft.displayName.trim().length < 3) return 'Informe um nome com pelo menos 3 caracteres.';
     if (!editing && !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(draft.slug)) return 'O identificador deve conter apenas letras minúsculas, números e hífens.';
+    if (isOwner && codeValue && !PROTOCOL_CODE_PATTERN.test(codeValue)) return 'O código do protocolo deve ter de 3 a 5 letras, sem acento (IND é reservado).';
     if (draft.stateCode && !/^[A-Z]{2}$/.test(draft.stateCode.toUpperCase())) return 'A UF deve ter exatamente duas letras.';
     if (draft.contactEmail && !/^\S+@\S+\.\S+$/.test(draft.contactEmail)) return 'Informe um e-mail válido.';
     if (!editing && !coordinator.sendEmailInvite) {
@@ -156,6 +180,18 @@ export function OrganizationFormDialog({ open, customer, onboarding, onClose, on
                 <Field label="Nome de exibição" value={draft.displayName} onChange={(value) => update('displayName', value)} required placeholder="Prefeitura de São Paulo" />
                 {!editing && (
                   <Field label="Identificador único" value={draft.slug} onChange={(value) => update('slug', slugify(value))} required placeholder="prefeitura-sao-paulo" helperText="Letras minúsculas, números e hífens" />
+                )}
+                {isOwner && (
+                  <Field
+                    label="Código do protocolo"
+                    value={codeValue}
+                    onChange={(value) => setCode(sanitizeProtocolCode(value))}
+                    placeholder="CAT"
+                    maxLength={5}
+                    helperText={editing
+                      ? `TCS-${codeValue || '???'}-AAAA-000001. Trocar vale só para novos protocolos.`
+                      : '3 a 5 letras, único. Em branco, o sistema sugere a partir do município.'}
+                  />
                 )}
                 <Field label="Razão social" value={draft.legalName} onChange={(value) => update('legalName', value)} placeholder="Município de São Paulo" />
                 <div className="grid grid-cols-[1fr_auto] gap-3">
@@ -279,15 +315,30 @@ export function OrganizationFormDialog({ open, customer, onboarding, onClose, on
         confirmLabel={editing ? 'Salvar organização' : 'Criar organização'}
         onClose={() => setConfirming(false)}
         onConfirm={async (reason) => {
-          const result = await mutation.mutateAsync({
-            organizationId: customer?.subject_id ?? null,
-            action: editing ? 'update' : 'create',
-            payload,
-            reason,
-          });
-          if (!result.ok || !result.data) throw new Error(result.error || 'Não foi possível salvar a organização.');
+          const newCode = isOwner && codeValue !== currentCode ? codeValue : '';
+          if (!savedRef.current) {
+            const result = await mutation.mutateAsync({
+              organizationId: customer?.subject_id ?? null,
+              action: editing ? 'update' : 'create',
+              payload,
+              reason,
+            });
+            if (!result.ok || !result.data) throw new Error(result.error || 'Não foi possível salvar a organização.');
+            savedRef.current = result.data;
+          }
+          if (newCode) {
+            const { error: codeError } = await supabase.rpc('rotate_internal_protocol_series', {
+              p_organization_id: savedRef.current.organization_id, p_code: newCode, p_reason: reason, p_operation_id: crypto.randomUUID(),
+            });
+            if (codeError) {
+              const message = `A organização foi salva, mas o código não: ${protocolCodeError(codeError.message)}`;
+              setError(message);
+              throw new Error(message);
+            }
+            await queryClient.invalidateQueries({ queryKey: ['protocol-series'] });
+          }
           setConfirming(false);
-          onSaved(result.data.customer_id);
+          onSaved(savedRef.current.customer_id);
         }}
       />
     </>

@@ -11,6 +11,7 @@ import { HighRiskDialog } from '@/components/ui/HighRiskDialog';
 import { BrazilMunicipalityPicker, BrazilStateSelect } from '@/components/BrazilMunicipalityPicker';
 import { useAuth } from '@/contexts/AuthContext';
 import { useAdministrativeMutation } from '@/hooks/useAdministrativeMutation';
+import { PROTOCOL_CODE_PATTERN, protocolCodeError, sanitizeProtocolCode } from '@/lib/protocolCode';
 import { supabase } from '@/lib/supabase';
 import { jsonArray, jsonObject, jsonString, jsonNumber } from '@/lib/json';
 import type { Json } from '@/types/supabase';
@@ -81,7 +82,7 @@ function parseSeries(data: Json | null): SeriesRecord[] {
 const dateFormat = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
 
 export function ProtocolsPage() {
-  const { can } = useAuth();
+  const { profile } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
   const [search, setSearch] = useState(searchParams.get('busca') ?? '');
   const status = searchParams.get('status') ?? 'all';
@@ -94,7 +95,7 @@ export function ProtocolsPage() {
   const [selectedSeries, setSelectedSeries] = useState<SeriesRecord | null>(null);
   const [nextCode, setNextCode] = useState('');
   const [confirmingRotation, setConfirmingRotation] = useState(false);
-  const canRotate = can('protocol.rotate');
+  const canRotate = profile?.role === 'owner';
   useEffect(() => {
     setSearchParams((current) => {
       const next = new URLSearchParams(current);
@@ -193,18 +194,18 @@ export function ProtocolsPage() {
       <Card className="shadow-none">
         <CardHeader><h2 className="text-[17px] font-semibold">Séries municipais</h2></CardHeader>
         <CardContent><AsyncBoundary loading={series.isLoading} error={series.error} onRetry={() => void series.refetch()}>
-          <div className="grid gap-3 md:grid-cols-2">{rows.map((item) => <article key={item.id} className="rounded-xl border p-4"><div className="flex items-start justify-between gap-3"><div><p className="font-semibold">{item.organization}</p><p className="mt-1 text-xs text-muted-foreground">{item.municipality || 'Município não informado'}</p></div><span className={item.active ? 'rounded-full bg-primary/10 px-2 py-1 text-[10px] font-bold text-primary' : 'rounded-full bg-muted px-2 py-1 text-[10px] font-bold text-muted-foreground'}>{item.active ? 'ATIVA' : 'HISTÓRICA'}</span></div><p className="mt-4 font-mono text-sm font-bold">TCS-{item.code}-AAAA-000001</p><p className="mt-2 text-xs text-muted-foreground">Sequência atual do ano: {item.currentSequence}</p>{canRotate && item.active && <Button variant="outline" className="mt-4" onClick={() => { setSelectedSeries(item); setNextCode(''); }}><ShieldCheck className="h-4 w-4" />Nova série</Button>}</article>)}</div>
+          <div className="grid gap-3 md:grid-cols-2">{rows.map((item) => <article key={item.id} className="rounded-xl border p-4"><div className="flex items-start justify-between gap-3"><div><p className="font-semibold">{item.organization}</p><p className="mt-1 text-xs text-muted-foreground">{item.municipality || 'Município não informado'}</p></div><span className={item.active ? 'rounded-full bg-primary/10 px-2 py-1 text-[10px] font-bold text-primary' : 'rounded-full bg-muted px-2 py-1 text-[10px] font-bold text-muted-foreground'}>{item.active ? 'ATIVA' : 'HISTÓRICA'}</span></div><p className="mt-4 font-mono text-sm font-bold">TCS-{item.code}-AAAA-000001</p><p className="mt-2 text-xs text-muted-foreground">Sequência atual do ano: {item.currentSequence}</p>{canRotate && item.active && <Button variant="outline" className="mt-4" onClick={() => { setSelectedSeries(item); setNextCode(''); }}><ShieldCheck className="h-4 w-4" />Trocar código</Button>}</article>)}</div>
         </AsyncBoundary></CardContent>
       </Card>
 
-      <HighRiskDialog open={confirmingRotation} title="Criar nova série de protocolo" description={`A série atual de ${selectedSeries?.organization || 'esta prefeitura'} será preservada como histórica. Nenhum protocolo emitido será alterado.`} confirmLabel="Criar série auditada" onClose={() => setConfirmingRotation(false)} onConfirm={async (reason) => {
-        if (!selectedSeries || !nextCode.trim()) throw new Error('Informe o código da nova série.');
-        const result = await rotation.mutateAsync({ series: selectedSeries, code: nextCode.trim().toUpperCase(), reason });
-        if (!result.ok) throw new Error(result.error || 'Não foi possível criar a série.');
+      <HighRiskDialog open={confirmingRotation} title="Trocar código do protocolo" description={`A série atual de ${selectedSeries?.organization || 'esta prefeitura'} será preservada como histórica. Nenhum protocolo emitido será alterado.`} confirmLabel="Trocar código" onClose={() => setConfirmingRotation(false)} onConfirm={async (reason) => {
+        if (!selectedSeries || !PROTOCOL_CODE_PATTERN.test(nextCode)) throw new Error(protocolCodeError('invalid_protocol_series_code'));
+        const result = await rotation.mutateAsync({ series: selectedSeries, code: nextCode, reason });
+        if (!result.ok) throw new Error(protocolCodeError(result.error));
         setConfirmingRotation(false);
         setSelectedSeries(null);
       }} />
-      {selectedSeries && !confirmingRotation && <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/35 p-4"><Card className="w-full max-w-md"><CardHeader><h2 className="text-lg font-semibold">Código da nova série</h2></CardHeader><CardContent><Input value={nextCode} onChange={(event) => setNextCode(event.target.value.replace(/[^a-zA-Z0-9-]/g, '').toUpperCase())} placeholder="Ex.: CATAGUASES-2027" aria-label="Código da nova série" /><p className="mt-3 text-xs text-muted-foreground">Depois de informar o código, confirme a operação com MFA e justificativa.</p><div className="mt-5 flex justify-end gap-2"><Button variant="ghost" onClick={() => setSelectedSeries(null)}>Cancelar</Button><Button disabled={!nextCode.trim()} onClick={() => setConfirmingRotation(true)}>Continuar</Button></div></CardContent></Card></div>}
+      {selectedSeries && !confirmingRotation && <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/35 p-4"><Card className="w-full max-w-md"><CardHeader><h2 className="text-lg font-semibold">Novo código do protocolo</h2></CardHeader><CardContent><Input value={nextCode} onChange={(event) => setNextCode(sanitizeProtocolCode(event.target.value))} placeholder="Ex.: CAT" maxLength={5} aria-label="Novo código do protocolo" /><p className="mt-3 text-xs text-muted-foreground">De 3 a 5 letras. Depois, confirme com sua senha e uma justificativa.</p><div className="mt-5 flex justify-end gap-2"><Button variant="ghost" onClick={() => setSelectedSeries(null)}>Cancelar</Button><Button disabled={!PROTOCOL_CODE_PATTERN.test(nextCode)} onClick={() => setConfirmingRotation(true)}>Continuar</Button></div></CardContent></Card></div>}
     </section>
   );
 }

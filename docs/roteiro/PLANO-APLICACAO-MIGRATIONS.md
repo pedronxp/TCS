@@ -72,6 +72,7 @@ divergente) e todas as demais até `20261115153400`.
 | 14 | `20261112131720_operational_rate_limit_active_owner` | Aplicar (conferir o corpo) |
 | 15 | `20261213100000_console_account_links` | Aplicar (depende da 6) |
 | 16 | `20261213130000_document_term_settings` | Aplicar (depende da 6) |
+| 17 | `20261213140000_organization_protocol_codes` | Aplicar por último (depende da 6; ver seção no fim) |
 | — | `20261212120100_private_inspection_buckets` | **NÃO aplicar como está** (quebra as fotos) |
 | — | `20261111100000_deslizamento_justificativa_condicional` | **NÃO aplicar como está** (não tem efeito: bug) |
 | — | `20261212120000_secure_password_recovery_requests` | Não aplicar (redundante) |
@@ -266,3 +267,38 @@ RLS. Aplicar não muda nada. Se quiserem o histórico alinhado, marque como apli
 A função **no banco** concede `individual_basic` (igual ao repositório). Existem os dois planos ativos (Individual Básico v4 e Profissional v5)
 e **nenhuma chave foi emitida**. O texto do app (`app/(panel)/internal/administracao.tsx`, aba de convites) promete "Individual Profissional".
 Decisão do Pedro: corrigir o texto para "Individual Básico", ou nova migration trocando o código do plano em `create_individual_access_key`.
+
+## Protocolo padronizado — `20261213140000_organization_protocol_codes.sql`
+
+**Ordem:** por último (depois da 16ª da tabela). Depende da `100000 console_account_links` só para as vistorias já terem sido
+atribuídas; tecnicamente depende apenas de `110000` (`has_aal2`) e das migrations de protocolo já aplicadas. Publicar o console junto.
+
+**Faz:** código de 3 a 5 letras por organização (`CAT` para Cataguases; as demais recebem uma sugestão tirada do município, que o
+owner troca no console); séries antigas viram históricas; troca de código só por owner com senha; piso nos contadores para continuar
+do maior número já emitido (inclui `IND`, cujo contador é por usuário e repetiria `000001`). Não altera nenhum protocolo emitido.
+Vistoria que muda de organização mantém o protocolo: a alocação devolve o existente e nada o reescreve.
+
+**[conferir] antes** (se a função não usar os contadores abaixo, ou houver outra alocação, parar):
+
+```sql
+SELECT pg_get_functiondef('private.sync_finalized_inspection_before_media(jsonb)'::regprocedure);
+SELECT p.oid::regprocedure FROM pg_proc p WHERE p.prosrc ILIKE '%TCS-%' AND p.pronamespace IN ('public'::regnamespace,'private'::regnamespace);
+SELECT pg_get_functiondef('public.rotate_internal_protocol_series(uuid,text,text,uuid)'::regprocedure);
+SELECT o.municipality_name, o.display_name, s.code, s.active FROM public.protocol_series s
+  JOIN public.organizations o ON o.id = s.organization_id ORDER BY 1, 4 DESC;
+```
+
+**Conferir depois:**
+
+```sql
+SELECT o.municipality_name, s.code FROM public.protocol_series s JOIN public.organizations o ON o.id = s.organization_id
+ WHERE s.active ORDER BY 1;  -- todos com 3 a 5 letras; Cataguases = CAT
+```
+
+**Vistorias sem protocolo (só listar, não gerar):**
+
+```sql
+SELECT id, "dataVistoria", status, municipio, organization_id IS NOT NULL AS com_organizacao
+  FROM public.vistorias WHERE nullif(btrim(protocolo), '') IS NULL ORDER BY 2;
+```
+
