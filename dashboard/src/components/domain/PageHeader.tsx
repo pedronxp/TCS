@@ -1,18 +1,27 @@
 import type { ReactNode } from 'react';
 import { cn } from '@/lib/utils';
 
-// Cabeçalho de página V4 (web_kit.page_head): título 28/34 bold, subtítulo 15/20 cinza,
-// ações alinhadas embaixo à direita e 20 px até o conteúdo.
+/**
+ * Cabeçalho de página V4 (web_kit.page_head): título 28/34 bold, subtítulo 15/20 cinza e
+ * 20 px até o conteúdo.
+ *
+ * - `segments`: período ou visão (Hoje · 7 dias · 30 dias, Executiva · Técnica…), sempre à
+ *   direita do título (item G3). Passe um <Segmented />.
+ * - `actions`: só o que não couber na barra superior; a ação principal e a busca da página
+ *   vão para a barra com <ToolbarActions> (item G2, ver components/layout/Toolbar.tsx).
+ */
 export function PageHeader({
   eyebrow,
   title,
   description,
+  segments,
   actions,
   className,
 }: {
   eyebrow?: string;
   title: string;
-  description?: string;
+  description?: ReactNode;
+  segments?: ReactNode;
   actions?: ReactNode;
   className?: string;
 }) {
@@ -34,7 +43,12 @@ export function PageHeader({
           </p>
         )}
       </div>
-      {actions && <div className="flex shrink-0 flex-wrap gap-2">{actions}</div>}
+      {(segments || actions) && (
+        <div className="flex shrink-0 flex-wrap items-center gap-2.5 sm:justify-end">
+          {segments && <div className="min-w-0 max-sm:w-full sm:w-auto">{segments}</div>}
+          {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
+        </div>
+      )}
     </header>
   );
 }

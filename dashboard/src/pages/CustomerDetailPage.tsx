@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
+import { useToolbarCrumb } from '@/components/layout/Toolbar';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
@@ -63,6 +64,8 @@ import {
 import { Textarea } from '@/components/ui/Textarea';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/Sheet';
 import { HighRiskDialog } from '@/components/ui/HighRiskDialog';
+import { ChangeClientPasswordDialog, useCanChangeClientPassword } from '@/components/domain/ChangeClientPasswordDialog';
+import { ActionMenu } from '@/components/ui/ActionMenu';
 import { useAuth } from '@/contexts/AuthContext';
 import { useAdministrativeMutation } from '@/hooks/useAdministrativeMutation';
 import { useCustomerDetail } from '@/hooks/useCustomerDetail';
@@ -173,6 +176,7 @@ export function CustomerDetailWorkspace({
   const [converting, setConverting] = useState(false);
   const navigate = useNavigate();
   const customer = detail.customer;
+  useToolbarCrumb(customer.display_name);
   const primarySections = customer.kind === 'organization' ? organizationPrimarySections : individualPrimarySections;
   const requestedSection = section === 'usuarios' && customer.kind === 'organization' ? 'equipe' : section;
   const sections = [...primarySections, ...moreSections] as const;
@@ -221,6 +225,9 @@ export function CustomerDetailWorkspace({
                 <Building2 className="h-4 w-4" />
                 Converter para município
               </Button>
+            )}
+            {customer.kind === 'individual' && detail.users[0] && (
+              <IndividualPasswordAction customerId={customer.customer_id} person={detail.users[0]} />
             )}
             {canEdit && (
               <Button variant="outline" className="h-9 min-w-24" onClick={() => setEditing(true)}>
@@ -1309,7 +1316,9 @@ function OperationsOverview({ detail }: { detail: CustomerDetail }) {
 
 function Team({ detail, onCustomerChanged }: { detail: CustomerDetail; onCustomerChanged?: () => void }) {
   const { profile } = useAuth();
+  const { can, user: currentUser } = useAuth();
   const [selected, setSelected] = useState<CustomerUser | null>(null);
+  const [passwordFor, setPasswordFor] = useState<CustomerUser | null>(null);
   const [linking, setLinking] = useState(false);
   const [params, setParams] = useSearchParams();
   const selectedMemberId = params.get('membro');
@@ -1354,26 +1363,62 @@ function Team({ detail, onCustomerChanged }: { detail: CustomerDetail; onCustome
             <td className="p-3"><StatusBadge value={user.status} /></td>
             <td className="p-3">{formatDate(user.last_login)}</td>
             <td className="p-3">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={(event) => { event.stopPropagation(); openMember(user); }}
-              >
-                Gerenciar membro
-                <ArrowRight className="h-3.5 w-3.5" />
-              </Button>
+              <div className="flex items-center gap-1" onClick={(event) => event.stopPropagation()} onKeyDown={(event) => event.stopPropagation()}>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={(event) => { event.stopPropagation(); openMember(user); }}
+                >
+                  Gerenciar membro
+                  <ArrowRight className="h-3.5 w-3.5" />
+                </Button>
+                {can('customer.write') && currentUser?.id !== user.user_id && (
+                  <ActionMenu
+                    label={`Mais ações de ${user.name || 'membro'}`}
+                    items={[{ label: 'Trocar senha', icon: KeyRound, onSelect: () => setPasswordFor(user) }]}
+                  />
+                )}
+              </div>
             </td>
           </tr>
         );
       })}
     </DataTable> : <AsyncEmpty title="Nenhum membro" description="Não há pessoas vinculadas a esta organização." />}
+    {passwordFor && (
+      <ChangeClientPasswordDialog
+        open
+        customerId={detail.customer.customer_id}
+        person={{ userId: passwordFor.user_id, name: passwordFor.name, email: passwordFor.email }}
+        onClose={() => setPasswordFor(null)}
+      />
+    )}
     <MemberAccessSheet
       customerId={detail.customer.customer_id}
       user={managedMember}
       onOpenChange={(open) => { if (!open) closeMember(); }}
     />
     <LinkExistingAgentDialog open={linking} organizationId={detail.customer.subject_id} onOpenChange={setLinking} onLinked={onCustomerChanged} />
+    </>
+  );
+}
+
+function IndividualPasswordAction({ customerId, person }: { customerId: string; person: CustomerUser }) {
+  const allowed = useCanChangeClientPassword(person.user_id);
+  const [open, setOpen] = useState(false);
+  if (!allowed) return null;
+  return (
+    <>
+      <Button variant="outline" className="h-9" onClick={() => setOpen(true)}>
+        <KeyRound className="h-4 w-4" />
+        Trocar senha
+      </Button>
+      <ChangeClientPasswordDialog
+        open={open}
+        customerId={customerId}
+        person={{ userId: person.user_id, name: person.name, email: person.email }}
+        onClose={() => setOpen(false)}
+      />
     </>
   );
 }

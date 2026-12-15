@@ -25,6 +25,7 @@ import { portalHome, portalRestrictionMessage, portalSubscriptionPresentation } 
 import type { PortalAccessContext } from '@/types/portal';
 import { cn } from '@/lib/utils';
 import { InboxBell, InboxUnreadCount } from '@/components/inbox/InboxBell';
+import { ToolbarActionsOutlet, ToolbarProvider, useToolbarCrumbValue } from '@/components/layout/Toolbar';
 
 const mobilePriorities = ['Início', 'Vistorias', 'Agenda', 'Documentos', 'Mapa'];
 const roleLabels = {
@@ -97,6 +98,7 @@ export function PortalShell() {
   );
 
   return (
+    <ToolbarProvider>
     <DialogPrimitive.Root open={mobileOpen} onOpenChange={setMobileOpen}>
       <div className="portal-shell min-h-screen overflow-x-hidden bg-background text-foreground">
       <a href="#portal-content" className="sr-only z-[100] rounded-md bg-card px-4 py-2 shadow-sm focus:not-sr-only focus:fixed focus:left-4 focus:top-4">
@@ -145,6 +147,7 @@ export function PortalShell() {
           </div>
           <div className="flex shrink-0 items-center gap-2.5">
             {access.billingActive && <Badge variant={subscription.tone} className="hidden text-foreground sm:inline-flex">{subscription.label}</Badge>}
+            <ToolbarActionsOutlet />
             <InboxBell workspace={access.accountKind} />
           </div>
         </header>
@@ -193,6 +196,7 @@ export function PortalShell() {
       </nav>
       </div>
     </DialogPrimitive.Root>
+    </ToolbarProvider>
   );
 }
 
@@ -219,7 +223,12 @@ function getPortalBreadcrumbs(pathname: string, items: PortalNavigationItem[], h
   return crumbs;
 }
 
-function PortalBreadcrumbs({ crumbs }: { crumbs: PortalCrumb[] }) {
+function PortalBreadcrumbs({ crumbs: routeCrumbs }: { crumbs: PortalCrumb[] }) {
+  // G1: nos detalhes, a página informa o nome do item (useToolbarCrumb) e ele substitui "Detalhe".
+  const itemName = useToolbarCrumbValue();
+  const crumbs = itemName && routeCrumbs.length > 1 && routeCrumbs[routeCrumbs.length - 2].to
+    ? [...routeCrumbs.slice(0, -1), { label: itemName }]
+    : routeCrumbs;
   return (
     <nav aria-label="Caminho" className="min-w-0">
       <ol className="flex min-w-0 items-center gap-1.5 text-sm">

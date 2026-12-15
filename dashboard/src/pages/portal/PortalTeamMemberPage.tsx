@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
+import { useToolbarCrumb } from '@/components/layout/Toolbar';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowLeft, Mail } from 'lucide-react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
@@ -63,6 +64,7 @@ export function PortalTeamMemberPage() {
   const currentRole = String(member?.subtitle ?? 'agent');
   const currentStatus = String(member?.status ?? 'active');
   const name = member ? String(member.title) : 'Pessoa da equipe';
+  useToolbarCrumb(member ? name : null);
   const firstName = name.split(/\s+/)[0];
 
   useEffect(() => { if (member) { setRole(String(member.subtitle ?? 'agent')); setStatus(String(member.status ?? 'active')); } }, [member]);

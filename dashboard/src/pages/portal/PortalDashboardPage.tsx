@@ -18,6 +18,7 @@ import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { PageHeader } from '@/components/domain/PageHeader';
+import { ToolbarActions } from '@/components/layout/Toolbar';
 import { PortalOnboardingChecklist } from '@/components/portal/PortalOnboardingChecklist';
 import { usePortalAuth } from '@/contexts/PortalAuthContext';
 import { fetchPortalDashboard, fetchPortalWorkspace, portalHome } from '@/lib/portal';
@@ -136,10 +137,13 @@ export function PortalDashboardPage() {
       <PageHeader
         title="Início"
         description={context}
-        actions={canSchedule ? (
-          <Button asChild><Link to={`${root}/agenda?novo=1`}><CalendarPlus aria-hidden="true" />Novo agendamento</Link></Button>
-        ) : undefined}
       />
+      <ToolbarActions>
+        <Button type="button" variant="secondary" size="icon" onClick={() => void query.refetch()} disabled={query.isFetching} aria-label={query.isFetching ? 'Atualizando dados' : 'Atualizar dados'}>
+          <Sym.sync className={cn('!size-[17px]', query.isFetching && 'animate-spin motion-reduce:animate-none')} strokeWidth={2} aria-hidden="true" />
+        </Button>
+        {canSchedule && <Button asChild><Link to={`${root}/agenda?novo=1`}><CalendarPlus aria-hidden="true" />Novo agendamento</Link></Button>}
+      </ToolbarActions>
 
       <PortalOnboardingChecklist />
 

@@ -8,6 +8,7 @@ import type { Theme } from '@/hooks/useTheme';
 import { useBillingActive } from '@/hooks/useBillingActive';
 import { navigationLabelFor } from '@/config/navigation';
 import { InboxBell } from '@/components/inbox/InboxBell';
+import { ToolbarActionsOutlet, useToolbarCrumbValue } from './Toolbar';
 
 type AppHeaderProps = {
   onOpenMobile: () => void;
@@ -106,7 +107,8 @@ export function AppHeader({ onOpenMobile, onOpenPalette }: AppHeaderProps) {
     pathname,
     profile?.role === 'owner' || profile?.role === 'developer' ? profile.role : undefined,
   );
-  const crumbs = [...pageContext.eyebrow.split(' / ').filter(Boolean), pageContext.title];
+  const itemName = useToolbarCrumbValue();
+  const crumbs = [...pageContext.eyebrow.split(' / ').filter(Boolean), itemName ?? pageContext.title];
   const shortcut = typeof navigator !== 'undefined' && /mac|iphone|ipad/i.test(navigator.platform) ? '⌘K' : 'Ctrl K';
   return (
     <header className="sticky top-0 z-30 h-[52px] border-b-[0.5px] border-bar-line bg-bar backdrop-blur-xl backdrop-saturate-[1.8]">
@@ -152,6 +154,7 @@ export function AppHeader({ onOpenMobile, onOpenPalette }: AppHeaderProps) {
               <Sym.search className="!size-[17px]" strokeWidth={2} aria-hidden="true" />
             </Button>
           ) : null}
+          <ToolbarActionsOutlet />
           {isCustomerDetail && can('customer.write') ? (
             <Button
               type="submit"

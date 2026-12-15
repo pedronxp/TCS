@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useTheme } from '@/hooks/useTheme';
 import { Outlet, useLocation } from 'react-router-dom';
 import { AppHeader } from './AppHeader';
+import { ToolbarProvider } from './Toolbar';
 import { AppSidebar } from './AppSidebar';
 import { CommandPalette } from './CommandPalette';
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/Sheet';
@@ -77,6 +78,7 @@ export function ConsoleShell() {
   }, []);
 
   return (
+    <ToolbarProvider>
     <div className="flex min-h-screen bg-background" data-density={density}>
       <a
         href="#console-content"
@@ -125,5 +127,6 @@ export function ConsoleShell() {
         </main>
       </div>
     </div>
+    </ToolbarProvider>
   );
 }

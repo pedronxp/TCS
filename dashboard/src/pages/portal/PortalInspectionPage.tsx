@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react';
+import { useToolbarCrumb } from '@/components/layout/Toolbar';
 import { useQuery } from '@tanstack/react-query';
 import { CalendarPlus, ChevronLeft, Copy, Download, Eye, FileText, MapPin } from 'lucide-react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
@@ -52,6 +53,7 @@ export function PortalInspectionPage() {
     enabled: Boolean(inspectionId && access && query.data),
   });
   const timedOut = useAsyncTimeout(query.isLoading);
+  useToolbarCrumb(query.data ? officialProtocol(query.data.protocol) : null);
   if (!access) return null;
   const root = portalHome(access.accountKind);
   const returnDestination = safeReturnDestination(searchParams.get('returnTo'), root);
