@@ -4,6 +4,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { PersonAvatar } from '@/components/ui/PersonAvatar';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/Button';
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/AlertDialog';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/Dialog';
 import { usePortalAuth } from '@/contexts/PortalAuthContext';
 import { useTheme } from '@/hooks/useTheme';
@@ -55,13 +56,16 @@ export function PortalProfilePage() {
   if (!access) return null;
   const googleLinked = user?.identities?.some((identity) => identity.provider === 'google') ?? false;
 
-  async function logoutEverywhere() {
+  async function logout(scope: 'local' | 'global') {
     setLoggingOut(true);
     setLogoutMessage(null);
     try {
-      await signOut();
+      if (scope === 'global') await signOut({ scope: 'global' });
+      else await signOut();
     } catch {
-      setLogoutMessage('Não foi possível concluir a saída global. Esta sessão continua aberta; tente novamente.');
+      setLogoutMessage(scope === 'global'
+        ? 'Não foi possível concluir a saída global. Esta sessão continua aberta; tente novamente.'
+        : 'Não foi possível sair. Sua sessão continua aberta; tente novamente.');
       setLoggingOut(false);
     }
   }
@@ -147,10 +151,26 @@ export function PortalProfilePage() {
         )}
       </ProfileSection>
 
-      <ProfileSection title="Sair" note="Sair desta conta encerra a sessão neste navegador. O app e outros navegadores continuam conectados até você sair neles.">
+      <ProfileSection title="Sair" note="Sair de todos os dispositivos encerra as sessões do portal e do app. Acessos já abertos podem levar algum tempo para expirar.">
         <div className="flex flex-wrap gap-2 px-4 py-3">
-          <Button variant="secondary" disabled={loggingOut} onClick={() => void logoutEverywhere()}>{loggingOut ? 'Saindo…' : 'Sair de todos os dispositivos'}</Button>
-          <Button variant="secondary" className="bg-destructive/10 text-destructive-ink hover:bg-destructive/15" disabled={loggingOut} onClick={() => void logoutEverywhere()}><LogOut aria-hidden="true" />{loggingOut ? 'Saindo…' : 'Sair desta conta'}</Button>
+          <AlertDialog>
+            <AlertDialogTrigger asChild>
+              <Button variant="secondary" disabled={loggingOut}>{loggingOut ? 'Saindo…' : 'Sair de todos os dispositivos'}</Button>
+            </AlertDialogTrigger>
+            <AlertDialogContent>
+              <AlertDialogHeader>
+                <AlertDialogTitle>Sair de todos os dispositivos?</AlertDialogTitle>
+                <AlertDialogDescription>
+                  Encerra as suas sessões do portal e do app, inclusive neste navegador. Vistorias ainda não enviadas ficam no celular até a mesma pessoa entrar de novo.
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel>Cancelar</AlertDialogCancel>
+                <AlertDialogAction onClick={() => void logout('global')}>Sair de todos</AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
+          <Button variant="secondary" className="bg-destructive/10 text-destructive-ink hover:bg-destructive/15" disabled={loggingOut} onClick={() => void logout('local')}><LogOut aria-hidden="true" />{loggingOut ? 'Saindo…' : 'Sair desta conta'}</Button>
         </div>
       </ProfileSection>
 

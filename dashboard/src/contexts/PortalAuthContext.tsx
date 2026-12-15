@@ -38,7 +38,8 @@ interface PortalAuthValue {
   bootstrapMunicipal: (input: MunicipalBootstrapInput) => Promise<string | null>;
   beginAffiliation: (choice: 'individual' | 'municipal', token?: string) => Promise<string | null>;
   recordOnboardingEvent: (event: CustomerOnboardingEvent) => Promise<void>;
-  signOut: () => Promise<void>;
+  /** Padrão: só este navegador. `global` encerra o portal e o app em todos os aparelhos. */
+  signOut: (options?: { scope?: 'local' | 'global' }) => Promise<void>;
   refreshAccess: () => Promise<void>;
   can: (permission: PortalPermission) => boolean;
 }
@@ -305,9 +306,10 @@ export function PortalAuthProvider({ children }: { children: ReactNode }) {
     return null;
   }
 
-  async function signOut() {
-    // Só este navegador: o app do mesmo usuário continua logado.
-    const { error: signOutError } = await supabase.auth.signOut({ scope: 'local' });
+  async function signOut(options?: { scope?: 'local' | 'global' }) {
+    // Padrão: só este navegador (o app do mesmo usuário continua logado). "Sair de todos os
+    // dispositivos" pede `global`; a limpeza de estado abaixo é a mesma nos dois casos.
+    const { error: signOutError } = await supabase.auth.signOut({ scope: options?.scope ?? 'local' });
     if (signOutError) throw signOutError;
     // Invalida hidratações em voo para que nenhuma delas reaplique acesso
     // depois do logout (mesma proteção do ramo SIGNED_OUT do AuthContext raiz).

@@ -10,6 +10,7 @@ const supabaseMock = vi.hoisted(() => ({
   auth: {
     getSession: vi.fn(),
     onAuthStateChange: vi.fn(),
+    signOut: vi.fn(),
   },
   rpc: vi.fn(),
 }));
@@ -89,6 +90,13 @@ function Probe() {
       })}
     </div>
   );
+}
+
+let signOutFn: ((options?: { scope?: 'local' | 'global' }) => Promise<void>) | undefined;
+
+function SignOutProbe() {
+  signOutFn = usePortalAuth().signOut;
+  return null;
 }
 
 function renderProvider() {
@@ -187,5 +195,27 @@ describe('PortalAuthContext', () => {
     expect(screen.getByTestId('probe')).toHaveTextContent('"access":"Acesso Novo"');
     expect(screen.getByTestId('probe')).toHaveTextContent('"session":"user-novo"');
     expect(screen.getByTestId('probe')).toHaveTextContent('"error":null');
+  });
+
+  it('signOut sai só deste navegador por padrão e de todos os aparelhos com scope global', async () => {
+    supabaseMock.auth.getSession.mockResolvedValue({ data: { session: null } });
+    supabaseMock.auth.signOut.mockResolvedValue({ error: null });
+    render(<PortalAuthProvider><SignOutProbe /></PortalAuthProvider>);
+    await act(async () => {});
+
+    await act(async () => { await signOutFn!(); });
+    expect(supabaseMock.auth.signOut).toHaveBeenLastCalledWith({ scope: 'local' });
+
+    await act(async () => { await signOutFn!({ scope: 'global' }); });
+    expect(supabaseMock.auth.signOut).toHaveBeenLastCalledWith({ scope: 'global' });
+  });
+
+  it('signOut global com erro mantém a sessão e propaga a falha', async () => {
+    supabaseMock.auth.getSession.mockResolvedValue({ data: { session: null } });
+    supabaseMock.auth.signOut.mockResolvedValue({ error: new Error('falha') });
+    render(<PortalAuthProvider><SignOutProbe /></PortalAuthProvider>);
+    await act(async () => {});
+
+    await expect(signOutFn!({ scope: 'global' })).rejects.toThrow('falha');
   });
 });

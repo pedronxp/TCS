@@ -173,6 +173,8 @@ describe('fundação do portal', () => {
     expect(await screen.findByRole('menuitem', { name: 'Meu perfil' })).toHaveAttribute('href', '/portal/municipal/perfil');
     await user.click(screen.getByRole('menuitem', { name: 'Sair' }));
     expect(authState.signOut).toHaveBeenCalledTimes(1);
+    // O rodapé continua saindo só deste navegador (signOut sem scope = local).
+    expect(authState.signOut).toHaveBeenCalledWith();
   });
 
   it('mantém o acesso visível e anuncia quando o logout falha', async () => {

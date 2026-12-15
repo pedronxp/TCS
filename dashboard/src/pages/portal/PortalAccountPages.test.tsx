@@ -417,12 +417,37 @@ describe('conta e administração do portal', () => {
     render(<PortalProfilePage />);
 
     const logout = screen.getByRole('button', { name: 'Sair de todos os dispositivos' });
-    expect(screen.getByRole('button', { name: 'Sair desta conta' })).toBeVisible();
     await user.click(logout);
+    await user.click(await screen.findByRole('button', { name: 'Sair de todos' }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Esta sessão continua aberta');
     expect(logout).toBeEnabled();
     expect(state.signOut).toHaveBeenCalledOnce();
+    expect(state.signOut).toHaveBeenCalledWith({ scope: 'global' });
+  });
+
+  it('confirma antes de sair de todos os dispositivos e cancelar não sai', async () => {
+    const user = userEvent.setup();
+    render(<PortalProfilePage />);
+
+    await user.click(screen.getByRole('button', { name: 'Sair de todos os dispositivos' }));
+    const dialog = await screen.findByRole('alertdialog', { name: 'Sair de todos os dispositivos?' });
+    expect(dialog).toHaveTextContent('portal e do app, inclusive neste navegador');
+    expect(dialog).toHaveTextContent('ficam no celular até a mesma pessoa entrar de novo');
+    await user.click(screen.getByRole('button', { name: 'Cancelar' }));
+
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    expect(state.signOut).not.toHaveBeenCalled();
+  });
+
+  it('"Sair desta conta" sai só deste navegador, sem confirmação', async () => {
+    const user = userEvent.setup();
+    render(<PortalProfilePage />);
+
+    await user.click(screen.getByRole('button', { name: 'Sair desta conta' }));
+
+    expect(state.signOut).toHaveBeenCalledOnce();
+    expect(state.signOut).toHaveBeenCalledWith();
   });
 
   it('informa indisponibilidade do provedor em resposta HTTP 503', async () => {
