@@ -352,8 +352,8 @@ function SimulationHero({
 }) {
   const row = jsonObject(simulation);
   return (
-    <section className="grid min-h-[156px] gap-5 rounded-lg border border-border/85 bg-muted/55 p-5 shadow-sm sm:p-6 lg:grid-cols-[minmax(0,1fr)_188px_366px] lg:items-center" aria-labelledby="simulation-title">
-      <div>
+    <section className="grid min-h-[156px] gap-5 rounded-lg border border-border/85 bg-muted/55 p-5 shadow-sm sm:p-6 md:grid-cols-[200px_minmax(0,1fr)] xl:grid-cols-[minmax(0,1fr)_188px_366px] xl:items-center" aria-labelledby="simulation-title">
+      <div className="md:col-span-2 xl:col-span-1">
         <span className="inline-flex rounded-full bg-primary px-3 py-1 text-xs font-semibold text-primary-foreground">Obrigatória</span>
         <h2 id="simulation-title" className="mt-3 text-lg font-bold">Simule antes de publicar</h2>
         <p className="mt-1 max-w-md text-xs leading-5 text-muted-foreground">
