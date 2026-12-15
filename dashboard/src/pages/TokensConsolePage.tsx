@@ -3,7 +3,6 @@ import { Ban, CheckCircle2, Clock, Copy, KeyRound, Plus, RefreshCw, Search, User
 import { Bar, BarChart, CartesianGrid, LabelList, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { useNavigate } from 'react-router-dom';
 import { ConsoleKpi, ConsoleKpiGrid, ConsoleSectionHeader, ConsoleStatus } from '@/components/console/ConsoleKpi';
-import { ConsoleSegmented } from '@/components/console/ConsoleSegmented';
 import { PageHeader } from '@/components/domain/PageHeader';
 import { ActionMenu } from '@/components/ui/ActionMenu';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/Alert';
@@ -14,6 +13,7 @@ import { HighRiskDialog } from '@/components/ui/HighRiskDialog';
 import { Input } from '@/components/ui/Input';
 import { Label } from '@/components/ui/Label';
 import { Skeleton } from '@/components/ui/Skeleton';
+import { Segmented } from '@/components/ui/Segmented';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/Table';
 import { useAdministrativeMutation } from '@/hooks/useAdministrativeMutation';
 import { useTokenAnalytics, type TokenAnalytics, type TokenStatus } from '@/hooks/useTokenAnalytics';
@@ -157,7 +157,7 @@ export function TokensConsolePage({ view = 'list' }: { view?: TokensView }) {
         description="Convites de uso único para criar conta no app"
         actions={(
           <>
-            <ConsoleSegmented
+            <Segmented
               label="Seção"
               value={view}
               options={[{ value: 'list', label: 'Tokens' }, { value: 'analysis', label: 'Análise' }]}
@@ -206,7 +206,7 @@ export function TokensConsolePage({ view = 'list' }: { view?: TokensView }) {
                 <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
                 <Input value={filterSearch} onChange={(event) => setFilterSearch(event.target.value)} className="h-9 pl-8" placeholder="Município, perfil ou emissor" />
               </label>
-              <ConsoleSegmented label="Filtrar por situação" value={filterStatus} options={statusFilters} onChange={setFilterStatus} />
+              <Segmented label="Filtrar por situação" value={filterStatus} options={statusFilters} onChange={setFilterStatus} />
             </ConsoleSectionHeader>
 
             <div className="overflow-hidden rounded-lg border border-border bg-card">
@@ -380,12 +380,12 @@ function TokenDraftDialog({ draft, onChange, onClose, onContinue }: { draft: Tok
           </div>
           <div className="space-y-2">
             <p className="text-sm font-medium">Perfil</p>
-            <ConsoleSegmented label="Perfil" value={draft.role} options={roleOptions} onChange={(role) => onChange({ ...draft, role })} />
+            <Segmented label="Perfil" value={draft.role} options={roleOptions} onChange={(role) => onChange({ ...draft, role })} />
             <p className="text-[13px] leading-5 text-muted-foreground"><strong className="text-foreground">{roleLabels[draft.role]}:</strong> {roleDescriptions[draft.role]}</p>
           </div>
           <div className="space-y-2">
             <p className="text-sm font-medium">Validade</p>
-            <ConsoleSegmented label="Validade" value={draft.expiresInMinutes} options={validityOptions} onChange={(expiresInMinutes) => onChange({ ...draft, expiresInMinutes })} />
+            <Segmented label="Validade" value={draft.expiresInMinutes} options={validityOptions} onChange={(expiresInMinutes) => onChange({ ...draft, expiresInMinutes })} />
           </div>
           <p className="rounded-lg bg-muted px-3 py-2 text-[13px] leading-5 text-muted-foreground">O código aparece depois da geração e fica disponível só nesta aba. Envie pelo WhatsApp ou e-mail da pessoa convidada.</p>
         </div>
