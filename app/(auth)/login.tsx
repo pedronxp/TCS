@@ -1,6 +1,5 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { supabase } from '../../utils/supabase';
@@ -9,10 +8,12 @@ import { recordLoginAttempt, getLoginBlockedUntil, clearLoginAttempts } from '..
 import { registrarAuditoria } from '../../utils/auditLogger';
 import { GoogleMark, ProductIdentity } from '../../components/brand';
 import { TurnstileChallenge } from '../../components/TurnstileChallenge';
-import { Button, FormField, StateBanner } from '../../components/ui';
+import { Button, FormField, InsetGroup, StateBanner } from '../../components/ui';
+import { AuthScreen } from '../../components/auth/AuthScreen';
+import { PasswordRow } from '../../components/auth/PasswordRow';
 import { useTheme } from '../../context/ThemeContext';
 import { TextStyles } from '../../constants/Typography';
-import { ComponentSize, HitSlop, Spacing, SpacingAlias } from '../../constants/Spacing';
+import { HitSlop, Spacing } from '../../constants/Spacing';
 import {
   getPublicAuthCapabilities,
   signInCustomerWithGoogle,
@@ -30,7 +31,7 @@ export default function LoginScreen() {
   const { isConnected } = useConnectivity();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [showPassword, setShowPassword] = useState(false);
+  const passwordRef = useRef<React.ComponentRef<typeof TextInput>>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [googleAvailable, setGoogleAvailable] = useState(false);
@@ -165,175 +166,128 @@ export default function LoginScreen() {
   };
 
   return (
-    <SafeAreaView style={[styles.safeArea, { backgroundColor: theme.background }]}>
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={styles.flex}>
-        <ScrollView
-          contentContainerStyle={styles.content}
-          keyboardShouldPersistTaps="handled"
-          showsVerticalScrollIndicator={false}
-        >
-          <View style={styles.navBar}>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Voltar"
-              hitSlop={HitSlop}
-              onPress={() => router.back()}
-              style={({ pressed }) => [styles.backButton, pressed && { opacity: 0.6 }]}
-            >
-              <Feather name="chevron-left" size={28} color={theme.primaryText} />
-              <Text style={[styles.backText, { color: theme.primaryText }]}>Voltar</Text>
-            </Pressable>
-          </View>
-
-          <View style={styles.titleBlock}>
-            <ProductIdentity variant="compact" />
-            <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}>Entrar</Text>
-            <Text style={[styles.subtitle, { color: theme.textSecondary }]}>Use a credencial vinculada ao seu perfil ou organização.</Text>
-          </View>
-
-          <View style={styles.form}>
-            <FormField
-              label="E-mail"
-              placeholder="nome@organizacao.com.br"
-              value={email}
-              onChangeText={setEmail}
-              autoCapitalize="none"
-              autoCorrect={false}
-              keyboardType="email-address"
-              textContentType="emailAddress"
-              autoComplete="email"
-              returnKeyType="next"
-              required
-            />
-
-            <View style={styles.passwordField}>
-              <Text style={[styles.fieldLabel, { color: theme.text }]}>Senha <Text style={{ color: theme.errorText }}>*</Text></Text>
-              <View style={[styles.passwordInput, { backgroundColor: theme.surface, borderColor: theme.border }]}>
-                <TextInput
-                  accessibilityLabel="Senha"
-                  style={[styles.passwordText, { color: theme.text }]}
-                  placeholder="Digite sua senha"
-                  placeholderTextColor={theme.muted}
-                  value={password}
-                  onChangeText={setPassword}
-                  secureTextEntry={!showPassword}
-                  textContentType="password"
-                  autoComplete="current-password"
-                  autoCapitalize="none"
-                  autoCorrect={false}
-                  returnKeyType="go"
-                  onSubmitEditing={handleLoginEmail}
-                />
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={showPassword ? 'Ocultar senha' : 'Mostrar senha'}
-                  hitSlop={HitSlop}
-                  onPress={() => setShowPassword(value => !value)}
-                  style={styles.passwordAction}
-                >
-                  <Feather name={showPassword ? 'eye-off' : 'eye'} size={20} color={theme.textSecondary} />
-                </Pressable>
-              </View>
-            </View>
-
-            {turnstile.enabled ? (
-              <TurnstileChallenge
-                key={captchaRevision}
-                configuration={turnstile}
-                onToken={setCaptchaToken}
-              />
-            ) : null}
-
-            {error ? <StateBanner title="Não foi possível entrar" description={error} variant="danger" /> : null}
-
+    <AuthScreen
+      backLabel="Início"
+      onBack={() => router.back()}
+      hero={<ProductIdentity variant="mark" />}
+      title="Entrar no TCS"
+      subtitle="Use o e-mail cadastrado pela sua organização."
+      centered
+      footer={(
+        <>
+          <Button
+            variant="primary"
+            size="lg"
+            fullWidth
+            loading={loading}
+            disabled={loading || googleLoading}
+            onPress={handleLoginEmail}
+          >
+            Entrar
+          </Button>
+          {googleAvailable ? (
             <Button
-              variant="primary"
+              variant="secondary"
               size="lg"
               fullWidth
-              loading={loading}
-              disabled={loading || googleLoading}
-              onPress={handleLoginEmail}
+              style={{ backgroundColor: theme.surface, borderColor: theme.borderStrong, borderWidth: 1 }}
+              labelStyle={{ color: theme.text }}
+              loading={googleLoading}
+              disabled={googleLoading || loading}
+              onPress={handleGoogle}
+              iconLeft={<GoogleMark size={18} />}
             >
-              Entrar
+              Continuar com Google
             </Button>
-
-            <Pressable
-              accessibilityRole="button"
-              hitSlop={HitSlop}
-              onPress={() => router.push('/(auth)/forgot-password')}
-              style={styles.linkButton}
-            >
-              <Text style={[styles.linkText, { color: theme.primaryText }]}>Esqueci a senha</Text>
-            </Pressable>
-
-            {googleAvailable ? (
-              <>
-                <View style={styles.dividerRow}>
-                  <View style={[styles.dividerLine, { backgroundColor: theme.divider }]} />
-                  <Text style={[styles.dividerText, { color: theme.textSecondary }]}>ou</Text>
-                  <View style={[styles.dividerLine, { backgroundColor: theme.divider }]} />
-                </View>
-                <Button
-                  variant="ghost"
-                  size="lg"
-                  fullWidth
-                  style={{ backgroundColor: theme.surface, borderColor: theme.borderStrong }}
-                  loading={googleLoading}
-                  disabled={googleLoading || loading}
-                  onPress={handleGoogle}
-                  iconLeft={<GoogleMark size={18} />}
-                >
-                  Entrar ou criar com Google
-                </Button>
-              </>
-            ) : null}
-          </View>
-
+          ) : null}
           <View style={styles.footer}>
-            <Text style={[styles.footerText, { color: theme.textSecondary }]}>Ainda não tem conta?</Text>
+            <Text style={[TextStyles.subhead, { color: theme.textSecondary }]}>Recebeu um convite?</Text>
             <Pressable
               accessibilityRole="button"
+              accessibilityLabel="Criar conta"
               hitSlop={HitSlop}
               onPress={() => router.push('/(auth)/register')}
-              style={styles.linkButton}
+              style={styles.inlineLink}
             >
-              <Text style={[styles.linkText, { color: theme.primaryText }]}>Criar conta</Text>
+              <Text style={[TextStyles.subhead, styles.strong, { color: theme.primaryText }]}>Criar conta</Text>
             </Pressable>
           </View>
+        </>
+      )}
+    >
+      <View style={styles.form}>
+        <InsetGroup>
+          <FormField
+            variant="settings"
+            label="E-mail"
+            placeholder="nome@organizacao.com.br"
+            value={email}
+            onChangeText={setEmail}
+            autoCapitalize="none"
+            autoCorrect={false}
+            keyboardType="email-address"
+            textContentType="emailAddress"
+            autoComplete="email"
+            returnKeyType="next"
+            onSubmitEditing={() => passwordRef.current?.focus()}
+            inputStyle={styles.leftInput}
+          />
+          <PasswordRow
+            ref={passwordRef}
+            label="Senha"
+            placeholder="Digite sua senha"
+            value={password}
+            onChangeText={setPassword}
+            textContentType="password"
+            autoComplete="current-password"
+            returnKeyType="go"
+            onSubmitEditing={handleLoginEmail}
+          />
+        </InsetGroup>
 
-          <View style={styles.securityNote}>
-            <Feather name="lock" size={13} color={theme.textSecondary} />
-            <Text style={[styles.securityText, { color: theme.textSecondary }]}>Sessão protegida e acesso controlado por perfil</Text>
+        <Pressable
+          accessibilityRole="button"
+          hitSlop={HitSlop}
+          onPress={() => router.push('/(auth)/forgot-password')}
+          style={styles.forgot}
+        >
+          <Text style={[TextStyles.subhead, { color: theme.primaryText }]}>Esqueceu a senha?</Text>
+        </Pressable>
+
+        {turnstile.enabled ? (
+          <View style={styles.inset}>
+            <TurnstileChallenge
+              key={captchaRevision}
+              configuration={turnstile}
+              onToken={setCaptchaToken}
+            />
           </View>
-        </ScrollView>
-      </KeyboardAvoidingView>
-    </SafeAreaView>
+        ) : null}
+
+        {error ? (
+          <View style={styles.inset}>
+            <StateBanner title="Não foi possível entrar" description={error} variant="danger" />
+          </View>
+        ) : null}
+
+        <View style={styles.securityNote}>
+          <Feather name="lock" size={13} color={theme.textSecondary} />
+          <Text style={[styles.securityText, { color: theme.textSecondary }]}>Sessão protegida e acesso controlado por perfil</Text>
+        </View>
+      </View>
+    </AuthScreen>
   );
 }
 
 const styles = StyleSheet.create({
-  flex: { flex: 1 },
-  safeArea: { flex: 1 },
-  content: { flexGrow: 1, width: '100%', maxWidth: 560, alignSelf: 'center', paddingHorizontal: Spacing[5], paddingBottom: Spacing[8], gap: Spacing[6] },
-  navBar: { minHeight: 44, flexDirection: 'row', alignItems: 'center', marginLeft: -Spacing[2] },
-  backButton: { minHeight: 44, flexDirection: 'row', alignItems: 'center', paddingRight: Spacing[2] },
-  backText: { ...TextStyles.body },
-  titleBlock: { gap: Spacing[2] },
-  title: { ...TextStyles.largeTitle, marginTop: Spacing[3] },
-  subtitle: { ...TextStyles.subhead, maxWidth: 360 },
-  form: { gap: Spacing[5] },
-  passwordField: { gap: Spacing[2] },
-  fieldLabel: { ...TextStyles.subhead, fontWeight: '600' },
-  passwordInput: { minHeight: ComponentSize.input, borderRadius: SpacingAlias.radiusMd, borderWidth: 1, flexDirection: 'row', alignItems: 'center', paddingLeft: SpacingAlias.inputPadding },
-  passwordText: { flex: 1, ...TextStyles.body, paddingVertical: Spacing[2] },
-  passwordAction: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
-  linkButton: { minHeight: 44, alignSelf: 'center', justifyContent: 'center', paddingHorizontal: Spacing[2] },
-  linkText: { ...TextStyles.body },
-  dividerRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing[3] },
-  dividerLine: { flex: 1, height: StyleSheet.hairlineWidth },
-  dividerText: { ...TextStyles.footnote },
-  footer: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', flexWrap: 'wrap' },
-  footerText: { ...TextStyles.body },
-  securityNote: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: Spacing[2] },
+  form: { gap: Spacing[3] },
+  // O FormField "settings" alinha o valor à direita; na prancha do login o e-mail começa junto do rótulo.
+  leftInput: { textAlign: 'left' },
+  forgot: { minHeight: 44, alignSelf: 'flex-end', justifyContent: 'center', paddingHorizontal: Spacing[5] },
+  inset: { paddingHorizontal: Spacing[4] },
+  footer: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', flexWrap: 'wrap', gap: Spacing[1] },
+  inlineLink: { minHeight: 44, justifyContent: 'center' },
+  strong: { fontWeight: '600' },
+  securityNote: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: Spacing[2], paddingHorizontal: Spacing[5], marginTop: Spacing[2] },
   securityText: { ...TextStyles.footnote, textAlign: 'center' },
 });

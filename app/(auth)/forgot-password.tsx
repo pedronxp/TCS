@@ -1,18 +1,14 @@
 import React, { useMemo, useState } from 'react';
-import {
-  StyleSheet, Text, View, Pressable,
-  KeyboardAvoidingView, Platform, ScrollView,
-} from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { Feather } from '@expo/vector-icons';
+import { StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { useTheme } from '../../context/ThemeContext';
-import { Button, FormField, StateBanner } from '../../components/ui';
+import { Button, FormField, InsetGroup, StateBanner } from '../../components/ui';
+import { AuthScreen } from '../../components/auth/AuthScreen';
 import { TurnstileChallenge } from '../../components/TurnstileChallenge';
 import { requestCustomerPasswordRecovery } from '../../services/CustomerAuthService';
 import { getTurnstileConfiguration } from '../../services/TurnstileService';
 import { TextStyles } from '../../constants/Typography';
-import { HitSlop, Spacing } from '../../constants/Spacing';
+import { Spacing } from '../../constants/Spacing';
 
 export default function ForgotPasswordScreen() {
   const { theme } = useTheme();
@@ -53,106 +49,79 @@ export default function ForgotPasswordScreen() {
 
   if (sent) {
     return (
-      <SafeAreaView style={[styles.flex, { backgroundColor: theme.background }]}>
-        <View style={styles.sentContainer}>
-          <Feather name="mail" size={48} color={theme.primary} />
-          <Text accessibilityRole="header" style={[styles.sentTitle, { color: theme.text }]}>Confira seu e-mail</Text>
-          <Text style={[styles.sentText, { color: theme.textSecondary }]}>
-            Se existir uma conta elegível, enviaremos um link seguro para redefinir a senha. O link expira e só pode ser usado uma vez.
-          </Text>
+      <AuthScreen
+        backLabel="Entrar"
+        onBack={() => router.replace('/(auth)/login')}
+        tile={{ icon: 'mail', color: 'blue' }}
+        title="Confira seu e-mail"
+        subtitle="Se existir uma conta elegível, enviaremos um link seguro para redefinir a senha. O link expira e só pode ser usado uma vez."
+        footer={(
           <Button variant="primary" size="lg" fullWidth onPress={() => router.replace('/(auth)/login')}>
             Voltar ao login
           </Button>
-        </View>
-      </SafeAreaView>
+        )}
+      />
     );
   }
 
+  const emailError = error === 'Informe o e-mail cadastrado.' ? error : undefined;
+
   return (
-    <SafeAreaView style={[styles.flex, { backgroundColor: theme.background }]}>
-      <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-        style={styles.flex}
-      >
-        <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-          <View style={styles.navBar}>
-            <Pressable
-              onPress={() => router.back()}
-              accessibilityRole="button"
-              accessibilityLabel="Voltar"
-              hitSlop={HitSlop}
-              style={({ pressed }) => [styles.backButton, pressed && { opacity: 0.6 }]}
-            >
-              <Feather name="chevron-left" size={28} color={theme.primaryText} />
-              <Text style={[styles.backText, { color: theme.primaryText }]}>Voltar</Text>
-            </Pressable>
+    <AuthScreen
+      backLabel="Entrar"
+      onBack={() => router.back()}
+      tile={{ icon: 'key', color: 'orange' }}
+      title="Esqueceu a senha?"
+      subtitle="Enviaremos um link para você criar uma nova senha."
+      footer={(
+        <Button variant="primary" size="lg" fullWidth loading={loading} onPress={handleEnviar} disabled={loading}>
+          Enviar link
+        </Button>
+      )}
+    >
+      <View style={styles.form}>
+        {/* Só e-mail: a recuperação por WhatsApp da prancha não existe no app (está em manutenção). */}
+        <InsetGroup>
+          <FormField
+            variant="settings"
+            label="E-mail"
+            placeholder="nome@organizacao.com.br"
+            value={email}
+            onChangeText={(value) => { setEmail(value); setError(null); }}
+            autoCapitalize="none"
+            autoCorrect={false}
+            keyboardType="email-address"
+            textContentType="emailAddress"
+            autoComplete="email"
+            returnKeyType="send"
+            onSubmitEditing={handleEnviar}
+            autoFocus
+            inputStyle={styles.leftInput}
+          />
+        </InsetGroup>
+        <Text style={[styles.note, { color: emailError ? theme.errorText : theme.textSecondary }]} accessibilityLiveRegion="polite">
+          {emailError ?? 'Use o e-mail cadastrado na sua conta.'}
+        </Text>
+
+        {turnstile.enabled ? (
+          <View style={styles.inset}>
+            <TurnstileChallenge configuration={turnstile} onToken={setCaptchaToken} />
           </View>
+        ) : null}
 
-          <View style={styles.titleSection}>
-            <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}>Recuperar acesso</Text>
-            <Text style={[styles.subtitle, { color: theme.textSecondary }]}>
-              Enviaremos um link seguro para você criar uma nova senha.
-            </Text>
+        {error !== null && !emailError ? (
+          <View style={styles.inset}>
+            <StateBanner variant="danger" title="Não foi possível enviar" description={error} />
           </View>
-
-          <View style={styles.form}>
-            <FormField
-              label="E-mail cadastrado"
-              placeholder="nome@organizacao.com.br"
-              value={email}
-              onChangeText={(value) => { setEmail(value); setError(null); }}
-              autoCapitalize="none"
-              autoCorrect={false}
-              keyboardType="email-address"
-              textContentType="emailAddress"
-              autoComplete="email"
-              returnKeyType="send"
-              onSubmitEditing={handleEnviar}
-              autoFocus
-              error={error === 'Informe o e-mail cadastrado.' ? error : undefined}
-              helperText="A recuperação por WhatsApp está em manutenção."
-            />
-
-            {turnstile.enabled ? (
-              <TurnstileChallenge configuration={turnstile} onToken={setCaptchaToken} />
-            ) : null}
-
-            {error !== null && error !== 'Informe o e-mail cadastrado.' ? (
-              <StateBanner variant="danger" title="Não foi possível enviar" description={error} />
-            ) : null}
-
-            <Button variant="primary" size="lg" fullWidth loading={loading} onPress={handleEnviar} disabled={loading}>
-              Enviar link de recuperação
-            </Button>
-
-            <Pressable
-              style={styles.linkBtn}
-              onPress={() => router.back()}
-              accessibilityRole="button"
-              hitSlop={HitSlop}
-            >
-              <Text style={[styles.linkText, { color: theme.primaryText }]}>Lembrou a senha? Voltar ao login</Text>
-            </Pressable>
-          </View>
-        </ScrollView>
-      </KeyboardAvoidingView>
-    </SafeAreaView>
+        ) : null}
+      </View>
+    </AuthScreen>
   );
 }
 
 const styles = StyleSheet.create({
-  flex: { flex: 1 },
-  content: { flexGrow: 1, width: '100%', maxWidth: 560, alignSelf: 'center', paddingHorizontal: Spacing[5], paddingBottom: Spacing[8] },
-  navBar: { minHeight: 44, flexDirection: 'row', alignItems: 'center', marginLeft: -Spacing[2] },
-  backButton: { minHeight: 44, flexDirection: 'row', alignItems: 'center', paddingRight: Spacing[2] },
-  backText: { ...TextStyles.body },
-  sentContainer: { flex: 1, justifyContent: 'center', alignItems: 'center', gap: Spacing[5], paddingHorizontal: Spacing[6], width: '100%', maxWidth: 560, alignSelf: 'center' },
-  sentTitle: { ...TextStyles.title1, textAlign: 'center' },
-  sentText: { ...TextStyles.body, textAlign: 'center' },
-  titleSection: { marginTop: Spacing[3], marginBottom: Spacing[6], gap: Spacing[2] },
-  title: { ...TextStyles.largeTitle },
-  subtitle: { ...TextStyles.subhead },
-  form: { gap: Spacing[5] },
-  linkBtn: { minHeight: 44, alignSelf: 'center', justifyContent: 'center', paddingHorizontal: Spacing[2] },
-  linkText: { ...TextStyles.body },
+  form: { gap: Spacing[2] },
+  leftInput: { textAlign: 'left' },
+  note: { ...TextStyles.footnote, paddingHorizontal: Spacing[5] },
+  inset: { paddingHorizontal: Spacing[4], marginTop: Spacing[3] },
 });

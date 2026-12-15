@@ -25,19 +25,21 @@ describe('public TCS entry', () => {
 
   it('shows the approved hierarchy and no personal credit', () => {
     const view = render(<WelcomeScreen />);
-    expect(view.getByText('RELATÓRIO DE RISCO')).toBeTruthy();
-    expect(view.getByText('Plataforma de vistoria técnica para Defesa Civil')).toBeTruthy();
+    expect(view.getByText('TCS')).toBeTruthy();
+    expect(view.getByText(/Relatório de Risco/)).toBeTruthy();
+    expect(view.getByText('Funciona sem sinal')).toBeTruthy();
+    expect(view.getByText('Laudo com ciência')).toBeTruthy();
     expect(view.queryByText(/Pedronxp/i)).toBeNull();
     expect(view.queryByText(/Defesa Civil Municipal/i)).toBeNull();
   });
 
   it('maps the simplified entry actions to account, preview and product routes', () => {
     const view = render(<WelcomeScreen />);
-    fireEvent.press(view.getByText('Acessar sistema'));
+    fireEvent.press(view.getByText('Entrar'));
     fireEvent.press(view.getByText('Criar conta'));
     fireEvent.press(view.getByText('Conhecer planos'));
-    fireEvent.press(view.getByText('Experimentar o TCS'));
-    fireEvent.press(view.getByText('Conhecer a plataforma'));
+    fireEvent.press(view.getByText('Experimentar sem conta'));
+    fireEvent.press(view.getByText('Conhecer o TCS'));
     expect(mockPush).toHaveBeenNthCalledWith(1, '/(auth)/login');
     expect(mockPush).toHaveBeenNthCalledWith(2, '/(auth)/register');
     expect(mockPush).toHaveBeenNthCalledWith(3, '/(auth)/planos');
@@ -47,6 +49,7 @@ describe('public TCS entry', () => {
     expect(view.queryByText('Território')).toBeNull();
     expect(view.queryByText('Laudos')).toBeNull();
     expect(view.queryByText('Offline')).toBeNull();
+    expect(view.queryByText('Acessar sistema')).toBeNull();
   });
 
   it('reports offline state without claiming the system is online', () => {
