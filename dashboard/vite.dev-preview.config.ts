@@ -39,6 +39,29 @@ async function readJson(req: IncomingMessage): Promise<Record<string, unknown>> 
   }
 }
 
+// Linhas fictícias para leituras diretas de tabela (vistorias e revisoes_qe) no portal municipal.
+function previewTables() {
+  const hoje = new Date();
+  const dia = (n: number, h = 10) => { const d = new Date(hoje); d.setDate(d.getDate() - n); d.setHours(h, 0, 0, 0); return d.toISOString(); };
+  const base = [
+    ['63000000-0000-4000-8000-000000000001', 'TCS-EXEMPLO-0001', 'R4', 'Rua das Acácias', '120', 'Centro', 'Joana Agente', 0],
+    ['63000000-0000-4000-8000-000000000002', 'TCS-EXEMPLO-0002', 'R3', 'Rua das Mangueiras', '42', 'Jardim Aurora', 'Carlos Supervisor', 0],
+    ['63000000-0000-4000-8000-000000000003', 'TCS-EXEMPLO-0003', 'R2', 'Avenida Brasil', '900', 'Vila Nova', 'Joana Agente', 1],
+    ['63000000-0000-4000-8000-000000000004', 'TCS-EXEMPLO-0004', 'R1', 'Praça Central', '100', 'Centro', 'Joana Agente', 3],
+  ] as const;
+  const vistorias = base.map(([id, protocolo, nivel, rua, numero, bairro, agente, dias], i) => ({
+    id, protocolo, status: 'concluida', nivelRisco: nivel, dataVistoria: dia(dias, 9 + i), criadoEm: dia(dias, 9 + i),
+    endereco: `${rua}, ${numero}`, enderecoRua: rua, enderecoNumero: numero, enderecoBairro: bairro, enderecoCep: '36770-000',
+    agenteNome: agente, agenteUid: '61000000-0000-4000-8000-000000000003', formularioId: 'vistoria_estrutural_v1', formularioVersao: 3,
+    pontuacaoTotal: 80 - i * 15,
+  }));
+  const revisoes = vistorias.slice(0, 2).map((v, i) => ({
+    id: `65000000-0000-4000-8000-00000000000${i + 1}`, vistoria_id: v.id, ciclo: 1, status: 'pendente',
+    criado_em: v.criadoEm, revisor_nome: null, respondida_em: null, vistoria: v,
+  }));
+  return { vistorias, revisoes_qe: revisoes };
+}
+
 async function fakeSupabase(req: IncomingMessage, res: ServerResponse) {
   const url = new URL(req.url ?? '/', 'http://local');
   const path = url.pathname;
@@ -57,6 +80,13 @@ async function fakeSupabase(req: IncomingMessage, res: ServerResponse) {
     body = isPortal ? portal.session() : internal.session();
   } else if (path.startsWith('/auth/v1/logout')) {
     body = {};
+  } else if (fixture === 'organization' && /\/rest\/v1\/(vistorias|revisoes_qe)$/.test(path)) {
+    const table = path.endsWith('revisoes_qe') ? 'revisoes_qe' : 'vistorias';
+    let rows: Array<Record<string, unknown>> = previewTables()[table];
+    const id = url.searchParams.get('id') ?? url.searchParams.get('vistoria_id');
+    if (id?.startsWith('eq.')) rows = rows.filter((row) => row.id === id.slice(3) || row.vistoria_id === id.slice(3));
+    body = req.headers.accept?.includes('vnd.pgrst.object') ? rows[0] ?? null : rows;
+    res.setHeader('content-range', `0-${Math.max(rows.length - 1, 0)}/${rows.length}`);
   } else if (rpc) {
     const payload = await readJson(req);
     if (rpc === 'get_public_billing_status' || rpc === 'billing_is_active') body = false;
@@ -74,7 +104,7 @@ async function fakeSupabase(req: IncomingMessage, res: ServerResponse) {
 
   res.statusCode = status;
   res.setHeader('content-type', 'application/json');
-  res.setHeader('content-range', '0-0/0');
+  if (!res.hasHeader('content-range')) res.setHeader('content-range', '0-0/0');
   res.end(req.method === 'HEAD' ? '' : JSON.stringify(body ?? null));
 }
 
