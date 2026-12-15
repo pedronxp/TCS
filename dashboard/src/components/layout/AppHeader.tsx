@@ -21,6 +21,7 @@ import { ThemePickerModal } from '@/components/ThemePickerModal';
 import type { Theme } from '@/hooks/useTheme';
 import { ptBrLabel } from '@/lib/ptBrLabels';
 import { useBillingActive } from '@/hooks/useBillingActive';
+import { navigationLabelFor } from '@/config/navigation';
 import { InboxBell } from '@/components/inbox/InboxBell';
 
 type AppHeaderProps = {
@@ -91,8 +92,11 @@ function resolvePageContext(pathname: string, role: 'owner' | 'developer' | unde
     return { eyebrow: 'Clientes', title: 'Carteira e implantação' };
   }
 
-  return STATIC_PAGE_CONTEXTS.find(({ prefix }) => pathname === prefix || pathname.startsWith(`${prefix}/`))?.context
-    ?? { eyebrow: 'TCS Console', title: 'Área interna' };
+  const found = STATIC_PAGE_CONTEXTS.find(({ prefix }) => pathname === prefix || pathname.startsWith(`${prefix}/`))?.context;
+  if (!found) return { eyebrow: 'TCS Console', title: 'Área interna' };
+  // O nome no topo é o do menu e o da página (uma só fonte: config/navigation).
+  const menuLabel = navigationLabelFor(pathname);
+  return menuLabel ? { ...found, title: menuLabel } : found;
 }
 
 export function AppHeader({ onOpenMobile, density, onDensityChange, theme, onThemeChange, onOpenPalette }: AppHeaderProps) {
