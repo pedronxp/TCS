@@ -69,14 +69,16 @@ vi.mock('@/components/customers/IndividualClientDialog', () => ({
 afterEach(() => { cleanup(); mocks.calls = []; });
 
 describe('Carteira de clientes', () => {
-  it('reproduz indicadores, filtros, tabela e radar aprovados', () => {
+  it('reproduz indicadores, filtros e tabela aprovados', () => {
     render(<MemoryRouter initialEntries={['/app/clientes']}><CustomersPage /></MemoryRouter>);
 
     expect(screen.getByRole('heading', { level: 1, name: 'Clientes' })).toBeVisible();
     expect(screen.getByText('Total da base')).toBeVisible();
-    expect(screen.getByText('Carteira completa')).toBeVisible();
+    expect(screen.getByText(/Carteira completa/)).toBeVisible();
     expect(screen.getByText('Prefeitura de Aurora')).toBeVisible();
-    expect(screen.getByText('Radar de implantação')).toBeVisible();
+    expect(screen.queryByText('Radar de implantação')).toBeNull();
+    expect(screen.queryByText('Análise por status')).toBeNull();
+    expect(screen.queryByRole('button', { name: /Novo cliente/ })).toBeNull();
   });
 
   it('não apresenta violações automatizadas de acessibilidade', async () => {
@@ -89,11 +91,11 @@ describe('Carteira de clientes', () => {
     const user = userEvent.setup();
     render(<MemoryRouter initialEntries={['/app/clientes?q=Aurora&status=active&page=2']}><CustomersPage /></MemoryRouter>);
 
-    expect(screen.getByPlaceholderText('Nome, município, contato ou identificador')).toHaveValue('Aurora');
-    expect(screen.getByRole('button', { name: 'Ativos' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByPlaceholderText('Nome, município ou contato')).toHaveValue('Aurora');
+    expect(screen.getByRole('radio', { name: 'Ativos' })).toBeChecked();
     expect(mocks.calls).toContainEqual(['Aurora', 'active', 2]);
 
-    await user.click(screen.getByRole('button', { name: 'Onboarding' }));
+    await user.click(screen.getByRole('radio', { name: 'Onboarding' }));
     expect(mocks.calls).toContainEqual(['Aurora', 'onboarding', 0]);
   });
 });

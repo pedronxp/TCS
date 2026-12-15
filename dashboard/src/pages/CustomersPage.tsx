@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ChevronLeft, ChevronRight, Copy, CreditCard, Download, Eye, FilterX, Phone, Plus, Search, Smartphone, Users, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Download, FilterX, Plus } from 'lucide-react';
 import { toast } from 'sonner';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { OrganizationFormDialog } from '@/components/customers/OrganizationFormDialog';
@@ -7,17 +7,14 @@ import { IndividualClientDialog } from '@/components/customers/IndividualClientD
 import { BrazilMunicipalityPicker, BrazilStateSelect } from '@/components/BrazilMunicipalityPicker';
 import { ChangeClientPasswordDialog } from '@/components/domain/ChangeClientPasswordDialog';
 import { PageHeader } from '@/components/domain/PageHeader';
+import { Sym } from '@/components/icons/TcsSymbols';
+import { ToolbarActions } from '@/components/layout/Toolbar';
 import { StatusBadge } from '@/components/domain/Badges';
 import { AsyncBoundary } from '@/components/states/AsyncBoundary';
 import { Button } from '@/components/ui/Button';
-import { Card, CardContent } from '@/components/ui/Card';
-import { Checkbox } from '@/components/ui/Checkbox';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from '@/components/ui/DropdownMenu';
+import { KpiCard, KpiGrid } from '@/components/ui/KpiCard';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/Popover';
+import { Segmented } from '@/components/ui/Segmented';
 import { ActionMenu } from '@/components/ui/ActionMenu';
 import { Inspector, InspectorField, InspectorSection } from '@/components/ui/Inspector';
 import { Input } from '@/components/ui/Input';
@@ -97,7 +94,6 @@ export function CustomersPage() {
   const page = Number.isInteger(rawPage) && rawPage >= 0 ? rawPage : 0;
   const navigate = useNavigate();
   const { can } = useAuth();
-  const [selected, setSelected] = useState<Set<string>>(() => new Set());
   const [inspectedId, setInspectedId] = useState<string | null>(null);
   const activityFrom = activityFromFor(activityPreset);
   const activityTo = '';
@@ -169,131 +165,93 @@ export function CustomersPage() {
   };
 
   const visibleItems = query.data?.items ?? [];
-  const allVisibleSelected = visibleItems.length > 0 && visibleItems.every((customer) => selected.has(customer.customer_id));
-  const toggleSelectAllVisible = () => {
-    setSelected((current) => {
-      const next = new Set(current);
-      if (allVisibleSelected) visibleItems.forEach((customer) => next.delete(customer.customer_id));
-      else visibleItems.forEach((customer) => next.add(customer.customer_id));
-      return next;
-    });
-  };
-  const toggleSelect = (customerId: string) => {
-    setSelected((current) => {
-      const next = new Set(current);
-      if (next.has(customerId)) next.delete(customerId);
-      else next.add(customerId);
-      return next;
-    });
-  };
-  const selectedItems = visibleItems.filter((customer) => selected.has(customer.customer_id));
   const inspected = visibleItems.find((customer) => customer.customer_id === inspectedId) ?? null;
 
   return (
     <div className="page-stack">
+      <ToolbarActions>
+        <ActionMenu
+          label="Mais ações de clientes"
+          items={[
+            ...(can('customer.write') ? [{ label: 'Nova conta individual', icon: Plus, onSelect: () => openCreate('individual') }] : []),
+            {
+              label: 'Exportar página (CSV)',
+              icon: Download,
+              disabled: !visibleItems.length,
+              onSelect: () => {
+                exportCustomersCsv(visibleItems);
+                toast.success(`Exportados ${visibleItems.length} cliente(s) para CSV.`);
+              },
+            },
+          ]}
+        />
+      </ToolbarActions>
+
       <PageHeader
         title="Clientes"
-        description="Carteira completa: filtre, veja o detalhe ao lado, gerencie acessos e exporte."
-        actions={can('customer.write') ? (
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button>
-                <Plus />
-                Novo cliente
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <DropdownMenuItem onSelect={() => openCreate('municipal')}>Organização municipal</DropdownMenuItem>
-              <DropdownMenuItem onSelect={() => openCreate('individual')}>Conta individual</DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-        ) : undefined}
+        description={totals.all > 0 ? `Carteira completa · ${totals.all.toLocaleString('pt-BR')} clientes` : 'Carteira completa'}
+        actions={(
+          <div className="relative">
+            <Sym.search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+            <Input
+              value={search}
+              onChange={(event) => setSearchFilter(event.target.value)}
+              placeholder="Nome, município ou contato"
+              aria-label="Buscar clientes"
+              className="w-[260px] border-0 bg-fill/[0.12] pl-8"
+            />
+          </div>
+        )}
       />
 
-      <CustomerOverview
-        totals={totals}
-        activePercent={activePercent}
-        activeStatus={status}
-        kpiHref={kpiHref}
-      />
+      <KpiGrid label="Visão geral da carteira">
+        <KpiCard label="Total da base" icon={Sym.building} tone="blue" value={totals.all} to={kpiHref('all')} />
+        <KpiCard label="Operação ativa" icon={Sym.check_circle} tone="green" value={totals.active} foot={`${activePercent}% da base`} to={kpiHref('active')} />
+        <KpiCard label="Em onboarding" icon={Sym.flag} tone="blue" value={totals.onboarding} foot={`${totals.pilot} em piloto`} to={kpiHref('onboarding')} />
+        <KpiCard label="Exigem atenção" icon={Sym.warn} tone="orange" value={totals.suspended} foot="Suspensos, requer revisão" to={kpiHref('suspended')} />
+      </KpiGrid>
 
-      <Card className="bg-card shadow-none">
-        <CardContent className="flex flex-col gap-3 p-3 sm:p-4">
-          <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
-            <label className="relative min-w-0 flex-1 xl:max-w-[420px]">
-              <span className="sr-only">Buscar clientes</span>
-              <Search className="pointer-events-none absolute left-4 top-3.5 h-4 w-4 text-muted-foreground" />
-              <Input
-                value={search}
-                onChange={(event) => setSearchFilter(event.target.value)}
-                placeholder="Nome, município, contato ou identificador"
-                className="h-11 border-0 bg-background pl-10"
-              />
-              {search && (
-                <Button type="button" variant="ghost" size="icon" onClick={() => setSearchFilter('')} className="absolute right-2 top-1.5 h-8 w-8 text-muted-foreground" aria-label="Limpar busca">
-                  <X className="h-4 w-4" />
-                </Button>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <Segmented
+          label="Situação da carteira"
+          value={status}
+          onChange={setStatusFilter}
+          options={statusFilters.map((filter) => ({ value: filter.value, label: filter.label }))}
+        />
+        <div className="flex items-center gap-2">
+          <span className="text-sm text-muted-foreground">UF</span>
+          <div className="min-w-[120px]">
+            <label htmlFor="clientes-filtro-uf" className="sr-only">Filtrar por UF</label>
+            <BrazilStateSelect id="clientes-filtro-uf" value={uf} onValueChange={setUfFilter} includeAll />
+          </div>
+          <Popover>
+            <PopoverTrigger asChild>
+              <Button type="button" variant="secondary" size="icon" aria-label={activeFilterCount > 0 ? `Mais filtros (${activeFilterCount} ativos)` : 'Mais filtros'}><Sym.filter /></Button>
+            </PopoverTrigger>
+            <PopoverContent align="end" className="w-[min(340px,calc(100vw-2rem))] space-y-4">
+              <p className="font-semibold">Mais filtros</p>
+              {uf && (
+                <div>
+                  <label htmlFor="clientes-filtro-municipio" className="mb-1 block text-sm font-medium">Município</label>
+                  <BrazilMunicipalityPicker id="clientes-filtro-municipio" uf={uf} value={municipio} onValueChange={setMunicipioFilter} includeAll allValue="" allLabel="Todos os municípios" placeholder="Todos os municípios" />
+                </div>
               )}
-            </label>
-            <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
-              {statusFilters.map((filter) => (
-                <Button
-                  key={filter.value}
-                  variant="outline"
-                  size="sm"
-                  aria-pressed={status === filter.value}
-                  onClick={() => setStatusFilter(filter.value)}
-                  className={cn(
-                    'h-8 rounded-full px-3 text-[11px] font-semibold',
-                    status === filter.value
-                      ? 'border-primary bg-accent text-accent-foreground hover:bg-accent'
-                      : 'text-muted-foreground hover:text-foreground',
-                  )}
-                >
-                  {filter.label}
-                </Button>
-              ))}
-            </div>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="min-w-[150px]">
-              <label htmlFor="clientes-filtro-uf" className="sr-only">Filtrar por UF</label>
-              <BrazilStateSelect id="clientes-filtro-uf" value={uf} onValueChange={setUfFilter} includeAll />
-            </div>
-            {uf && (
-              <div className="min-w-[190px]">
-                <label htmlFor="clientes-filtro-municipio" className="sr-only">Filtrar por município</label>
-                <BrazilMunicipalityPicker id="clientes-filtro-municipio" uf={uf} value={municipio} onValueChange={setMunicipioFilter} includeAll allValue="" allLabel="Todos os municípios" placeholder="Todos os municípios" />
+              <div>
+                <p className="mb-1 text-sm font-medium">Atividade</p>
+                <Segmented
+                  label="Atividade recente"
+                  value={activityPreset}
+                  onChange={setActivityPresetFilter}
+                  options={activityPresets.map((preset) => ({ value: preset.value, label: preset.label }))}
+                />
               </div>
-            )}
-            <div className="flex items-center gap-1.5">
-              {activityPresets.map((preset) => (
-                <Button
-                  key={preset.value}
-                  variant="outline"
-                  size="sm"
-                  aria-pressed={activityPreset === preset.value}
-                  onClick={() => setActivityPresetFilter(preset.value)}
-                  className={cn(
-                    'h-8 px-2.5 text-[11px] font-semibold',
-                    activityPreset === preset.value
-                      ? 'border-primary bg-accent text-accent-foreground hover:bg-accent'
-                      : 'text-muted-foreground hover:text-foreground',
-                  )}
-                >
-                  {preset.label}
-                </Button>
-              ))}
-            </div>
-            {activeFilterCount > 0 && (
-              <Button variant="outline" size="sm" className="h-8 gap-1.5 text-[11px]" onClick={clearFilters}>
-                <FilterX className="h-3.5 w-3.5" aria-hidden="true" />
-                Limpar filtros ({activeFilterCount})
-              </Button>
-            )}
-          </div>
-        </CardContent>
-      </Card>
+              {activeFilterCount > 0 && (
+                <Button variant="ghost" className="w-full" onClick={clearFilters}><FilterX />Limpar filtros ({activeFilterCount})</Button>
+              )}
+            </PopoverContent>
+          </Popover>
+        </div>
+      </div>
 
       <AsyncBoundary
         loading={query.isLoading}
@@ -305,49 +263,15 @@ export function CustomersPage() {
       >
         {query.data && query.data.items.length > 0 ? (
           <div className="flex flex-col items-start gap-5 xl:flex-row">
-            <Card className="w-full min-w-0 flex-1 overflow-hidden shadow-none">
-              <div className="flex items-center justify-between gap-4 border-b border-border px-6 py-4">
-                <h2 className="stat-label">Carteira completa</h2>
-                <p className="text-xs font-medium text-muted-foreground">
-                  {query.data.total.toLocaleString('pt-BR')} clientes
-                </p>
-              </div>
-              {selected.size > 0 && (
-                <div className="flex flex-wrap items-center gap-2 border-b border-border bg-accent px-6 py-2.5">
-                  <p className="text-xs font-semibold text-accent-foreground">{selected.size} selecionado(s)</p>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="h-7 gap-1.5 text-[11px]"
-                    onClick={() => {
-                      exportCustomersCsv(selectedItems);
-                      toast.success(`Exportados ${selectedItems.length} cliente(s) para CSV.`);
-                    }}
-                  >
-                    <Download className="h-3.5 w-3.5" aria-hidden="true" />
-                    Exportar CSV
-                  </Button>
-                  <Button variant="ghost" size="sm" className="ml-auto h-7 text-[11px]" onClick={() => setSelected(new Set())}>
-                    Limpar seleção
-                  </Button>
-                </div>
-              )}
-              <Table className="min-w-[760px]">
+            <div className="w-full min-w-0 flex-1 overflow-hidden rounded-lg bg-card shadow-card">
+              <Table className="min-w-[560px]">
                 <TableHeader>
                   <TableRow>
-                    <TableHead className="w-10 pl-6">
-                      <Checkbox
-                        checked={allVisibleSelected}
-                        onCheckedChange={toggleSelectAllVisible}
-                        aria-label={allVisibleSelected ? 'Desmarcar clientes da página' : 'Marcar clientes da página'}
-                      />
-                    </TableHead>
                     <TableHead>Cliente</TableHead>
                     <TableHead>Plano</TableHead>
-                    <TableHead className="text-center">Usuários</TableHead>
-                    <TableHead>Atividade</TableHead>
-                    <TableHead>Status</TableHead>
-                    <TableHead className="pr-6 text-right">Ações</TableHead>
+                    <TableHead className="text-right">Usuários</TableHead>
+                    <TableHead>Última atividade</TableHead>
+                    <TableHead>Situação</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -355,87 +279,38 @@ export function CustomersPage() {
                     <TableRow
                       key={customer.customer_id}
                       data-state={customer.customer_id === inspectedId ? 'selected' : undefined}
-                      className="cursor-pointer"
+                      className={cn('cursor-pointer', customer.customer_id === inspectedId && 'bg-accent hover:bg-accent')}
                       onClick={() => setInspectedId(customer.customer_id)}
                     >
-                      <TableCell className="pl-6">
-                        <Checkbox
-                          checked={selected.has(customer.customer_id)}
-                          onCheckedChange={() => toggleSelect(customer.customer_id)}
-                          aria-label={`Selecionar ${customer.display_name}`}
-                        />
-                      </TableCell>
                       <TableCell>
-                        <div className="flex items-center gap-3">
-                          <span
-                            aria-hidden="true"
-                            className={cn(
-                              'grid h-9 w-9 shrink-0 place-items-center rounded-full text-[11px] font-bold',
-                              customer.kind === 'organization' ? 'bg-info-soft text-info' : 'bg-success-soft text-success',
-                            )}
-                          >
-                            {customer.display_name.trim().charAt(0).toUpperCase()}
-                          </span>
-                          <div className="min-w-0">
-                            <Link
-                              className="block truncate text-[13px] font-semibold transition-colors hover:text-primary"
-                              to={customerDetailPath(customer.customer_id)}
-                            >
-                              {customer.display_name}
-                            </Link>
-                            <p className="mt-0.5 truncate text-[11px] text-muted-foreground">
-                              {customer.state_code || customer.municipality_name || (customer.kind === 'organization' ? 'Organização' : 'Conta individual')}
-                              {customer.kind === 'organization' && customer.state_code ? ' · Organização' : ''}
-                            </p>
-                          </div>
-                        </div>
+                        <Link
+                          className="block max-w-[300px] truncate font-medium hover:text-primary"
+                          to={customerDetailPath(customer.customer_id)}
+                          onClick={(event) => event.stopPropagation()}
+                        >
+                          {customer.display_name}
+                        </Link>
+                        <p className="max-w-[300px] truncate text-xs leading-4 text-muted-foreground">
+                          {customer.kind === 'organization' ? 'Prefeitura' : 'Individual'}
+                          {customer.municipality_name || customer.state_code ? ` · ${customer.municipality_name ?? ''}${customer.state_code ? ` (${customer.state_code})` : ''}` : ''}
+                        </p>
                       </TableCell>
-                      <TableCell className="text-[13px]">
-                        <span className="inline-flex rounded-md bg-secondary/80 px-2 py-0.5 text-[11px] font-medium text-foreground">
-                          {customer.plan_name || 'Sem plano'}
-                        </span>
-                      </TableCell>
-                      <TableCell className="text-center text-[13px] font-semibold tabular-nums">{customer.active_users}</TableCell>
-                      <TableCell className="text-[11px] text-muted-foreground">{formatActivity(customer.last_activity_at)}</TableCell>
+                      <TableCell className="whitespace-nowrap">{customer.plan_name || 'Sem plano'}</TableCell>
+                      <TableCell className="text-right tabular-nums">{customer.active_users}</TableCell>
+                      <TableCell className="whitespace-nowrap text-muted-foreground">{formatActivity(customer.last_activity_at)}</TableCell>
                       <TableCell><StatusBadge value={customer.status} /></TableCell>
-                      <TableCell className="pr-6 text-right">
-                        <span onClick={(event) => event.stopPropagation()}>
-                          <ActionMenu
-                            label={`Ações de ${customer.display_name}`}
-                            items={[
-                              { label: 'Ver detalhe', icon: Eye, onSelect: () => setInspectedId(customer.customer_id) },
-                              { label: 'Abrir cadastro', onSelect: () => navigate(customerDetailPath(customer.customer_id)) },
-                              { label: 'Assinatura e plano', icon: CreditCard, onSelect: () => navigate(`${customerDetailPath(customer.customer_id)}/assinatura`) },
-                              { label: 'Sessões do cliente', icon: Smartphone, onSelect: () => navigate(`${customerDetailPath(customer.customer_id)}/sessoes`) },
-                              ...(customer.kind === 'organization'
-                                ? [{ label: 'Equipe e acessos', icon: Users, onSelect: () => navigate(`${customerDetailPath(customer.customer_id)}/equipe`) }]
-                                : []),
-                              { type: 'separator' as const },
-                              {
-                                label: 'Copiar identificador',
-                                icon: Copy,
-                                onSelect: () => {
-                                  void navigator.clipboard?.writeText(customer.customer_id);
-                                  toast.success('Identificador copiado.');
-                                },
-                              },
-                            ]}
-                          />
-                        </span>
-                      </TableCell>
                     </TableRow>
                   ))}
                 </TableBody>
               </Table>
-              <div className="flex items-center justify-between gap-4 border-t px-6 py-4">
-                <p className="text-[11px] font-medium text-muted-foreground">
+              <div className="flex items-center justify-between gap-4 border-t border-hairline px-4 py-3">
+                <p className="text-[13px] text-muted-foreground">
                   {query.data.offset + 1}–{Math.min(query.data.offset + query.data.items.length, query.data.total)} de {query.data.total}
                 </p>
                 <div className="flex gap-2">
                   <Button
-                    variant="outline"
+                    variant="secondary"
                     size="icon"
-                    className="h-10 w-10"
                     disabled={query.isFetching || page <= 0}
                     onClick={() => setPageFilter(Math.max(0, page - 1))}
                     aria-label="Página anterior"
@@ -443,9 +318,8 @@ export function CustomersPage() {
                     <ChevronLeft />
                   </Button>
                   <Button
-                    variant="outline"
+                    variant="secondary"
                     size="icon"
-                    className="h-10 w-10"
                     disabled={query.isFetching || page + 1 >= pageCount}
                     onClick={() => setPageFilter(Math.min(pageCount - 1, page + 1))}
                     aria-label="Próxima página"
@@ -454,19 +328,18 @@ export function CustomersPage() {
                   </Button>
                 </div>
               </div>
-            </Card>
-            {inspected ? (
+            </div>
+            {inspected && (
               <Inspector
                 title={inspected.display_name}
-                subtitle={inspected.kind === 'organization' ? 'Organização' : 'Conta individual'}
                 onClose={() => setInspectedId(null)}
                 footer={(
                   <>
-                    <Button asChild size="sm">
+                    <Button asChild>
                       <Link to={customerDetailPath(inspected.customer_id)}>Abrir ficha completa</Link>
                     </Button>
                     {inspected.contact_email && (
-                      <Button asChild size="sm" variant="outline">
+                      <Button asChild variant="secondary">
                         <a href={`mailto:${inspected.contact_email}`}>Enviar mensagem</a>
                       </Button>
                     )}
@@ -474,11 +347,22 @@ export function CustomersPage() {
                   </>
                 )}
               >
+                <InspectorSection>
+                  <div className="flex items-center gap-3">
+                    <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-primary text-primary-foreground" aria-hidden="true">
+                      {inspected.kind === 'organization' ? <Sym.building className="h-5 w-5" /> : <Sym.person className="h-5 w-5" />}
+                    </span>
+                    <div className="min-w-0">
+                      <p className="truncate text-[17px] font-semibold leading-6">{inspected.display_name}</p>
+                      <p className="text-sm text-muted-foreground">{inspected.kind === 'organization' ? 'Organização municipal' : 'Conta individual'}</p>
+                    </div>
+                  </div>
+                  <div className="mt-3"><StatusBadge value={inspected.status} /></div>
+                </InspectorSection>
                 <InspectorSection title="Conta e plano">
                   <dl className="space-y-2">
-                    <InspectorField label="Situação"><StatusBadge value={inspected.status} /></InspectorField>
-                    <InspectorField label="Plano">{inspected.plan_name || 'Sem plano'}</InspectorField>
                     <InspectorField label="Município">{[inspected.municipality_name, inspected.state_code].filter(Boolean).join(' · ') || '—'}</InspectorField>
+                    <InspectorField label="Plano">{inspected.plan_name || 'Sem plano'}</InspectorField>
                     <InspectorField label="Usuários ativos">{inspected.active_users}</InspectorField>
                     <InspectorField label="Última atividade">{formatActivity(inspected.last_activity_at)}</InspectorField>
                   </dl>
@@ -490,11 +374,6 @@ export function CustomersPage() {
                   </dl>
                 </InspectorSection>
               </Inspector>
-            ) : (
-              <div className="grid w-full gap-5 xl:w-[300px] xl:shrink-0">
-                <StatusDonut totals={totals} />
-                <OnboardingRadar totals={totals} />
-              </div>
             )}
           </div>
         ) : null}
@@ -514,160 +393,6 @@ export function CustomersPage() {
   );
 }
 
-function CustomerOverview({
-  totals,
-  activePercent,
-  activeStatus,
-  kpiHref,
-}: {
-  totals: Record<'all' | 'onboarding' | 'pilot' | 'active' | 'suspended', number>;
-  activePercent: number;
-  activeStatus: string;
-  kpiHref: (status: string) => string;
-}) {
-  const items = [
-    { label: 'Total da base', value: totals.all, detail: 'dados persistidos', icon: Users, tone: 'bg-muted text-muted-foreground', filter: 'all' },
-    { label: 'Em onboarding', value: totals.onboarding, detail: `${totals.pilot} em piloto`, icon: Plus, tone: 'bg-warning-soft text-warning', filter: 'onboarding' },
-    { label: 'Operação ativa', value: totals.active, detail: `${activePercent}% da base`, icon: Phone, tone: 'bg-success-soft text-success', filter: 'active' },
-    { label: 'Exigem atenção', value: totals.suspended, detail: 'requer revisão', icon: X, tone: 'bg-destructive-soft text-destructive', filter: 'suspended' },
-  ];
-
-  return (
-    <section aria-label="Visão geral da carteira" className="grid grid-cols-2 gap-3 xl:grid-cols-4">
-      {items.map((item) => {
-        const Icon = item.icon;
-        const isFiltering = activeStatus === item.filter;
-        return (
-          <Link
-            key={item.label}
-            to={kpiHref(item.filter)}
-            aria-current={isFiltering ? 'true' : undefined}
-            title={isFiltering ? 'Filtro aplicado — clique para manter ou trocar' : `Filtrar carteira por ${item.label.toLowerCase()}`}
-            className={cn(
-              'min-w-0 rounded-lg border bg-card p-5 shadow-sm outline-none transition-all duration-200 focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none hover:-translate-y-0.5 hover:shadow-md',
-              isFiltering ? 'border-success/60' : 'border-border/75 hover:border-foreground/15',
-            )}
-          >
-            <span className={cn('grid h-10 w-10 place-items-center rounded-xl', item.tone)}>
-              <Icon className="h-5 w-5" aria-hidden="true" />
-            </span>
-            <p className="mt-4 text-3xl font-bold tabular-nums tracking-[-0.04em]">{item.value.toLocaleString('pt-BR')}</p>
-            <p className="mt-1 text-xs font-semibold text-foreground">{item.label}</p>
-            <p className="mt-0.5 text-xs text-muted-foreground">{item.detail}</p>
-          </Link>
-        );
-      })}
-    </section>
-  );
-}
-
-function StatusDonut({
-  totals,
-}: {
-  totals: Record<'all' | 'onboarding' | 'pilot' | 'active' | 'suspended', number>;
-}) {
-  const parts = [
-    { label: 'Operação ativa', value: totals.active, color: 'hsl(var(--success))' },
-    { label: 'Em onboarding', value: totals.onboarding, color: 'hsl(var(--warning))' },
-    { label: 'Em piloto', value: totals.pilot, color: 'hsl(var(--info))' },
-    { label: 'Exigem atenção', value: totals.suspended, color: 'hsl(var(--destructive))' },
-  ].filter((part) => part.value > 0);
-  const total = parts.reduce((sum, part) => sum + part.value, 0);
-  const circumference = 2 * Math.PI * 38;
-
-  return (
-    <Card className="shadow-none">
-      <CardContent className="p-6">
-        <p className="stat-label">Análise por status</p>
-        {total === 0 ? (
-          <p className="mt-4 text-sm text-muted-foreground">Nenhum cliente no filtro atual.</p>
-        ) : (
-          <div className="mt-5 flex items-center gap-5">
-            <svg width="112" height="112" viewBox="0 0 120 120" role="img" aria-label={`Distribuição da carteira por status: ${parts.map((part) => `${part.label} ${part.value}`).join(', ')}`}>
-              {(() => {
-                let consumed = 0;
-                return parts.map((part) => {
-                  const length = (part.value / total) * circumference;
-                  const offset = -(consumed / total) * circumference;
-                  consumed += part.value;
-                  return (
-                    <circle
-                      key={part.label}
-                      r="38"
-                      cx="60"
-                      cy="60"
-                      fill="none"
-                      stroke={part.color}
-                      strokeWidth="11"
-                      strokeDasharray={`${length} ${circumference - length}`}
-                      strokeDashoffset={offset}
-                      strokeLinecap="butt"
-                      transform="rotate(-90 60 60)"
-                    />
-                  );
-                });
-              })()}
-              <text x="60" y="57" textAnchor="middle" fontSize="1.3rem" fontWeight="700" fill="hsl(var(--foreground))">{total.toLocaleString('pt-BR')}</text>
-              <text x="60" y="73" textAnchor="middle" fontSize=".55rem" fill="hsl(var(--muted-foreground))" letterSpacing="1">CLIENTES</text>
-            </svg>
-            <ul className="min-w-0 flex-1 space-y-2.5">
-              {parts.map((part) => (
-                <li key={part.label} className="flex items-center gap-2.5 text-xs">
-                  <span aria-hidden="true" className="h-2.5 w-2.5 shrink-0 rounded-sm" style={{ background: part.color }} />
-                  <span className="min-w-0 flex-1 truncate text-muted-foreground">{part.label}</span>
-                  <span className="font-semibold tabular-nums text-foreground">{part.value.toLocaleString('pt-BR')}</span>
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
-      </CardContent>
-    </Card>
-  );
-}
-
-function OnboardingRadar({
-  totals,
-}: {
-  totals: Record<'all' | 'onboarding' | 'pilot' | 'active' | 'suspended', number>;
-}) {
-  const journeyTotal = totals.onboarding + totals.pilot;
-  const max = Math.max(totals.onboarding, totals.pilot, totals.active, totals.suspended, 1);
-  const stages = [
-    { label: 'Em onboarding', value: totals.onboarding, tone: 'bg-warning' },
-    { label: 'Em piloto', value: totals.pilot, tone: 'bg-info' },
-    { label: 'Operação ativa', value: totals.active, tone: 'bg-success' },
-    { label: 'Exigem atenção', value: totals.suspended, tone: 'bg-destructive' },
-  ];
-
-  return (
-    <Card className="bg-muted/60 shadow-none">
-      <CardContent className="p-6">
-        <p className="stat-label">Radar de implantação</p>
-        <strong className="mt-4 block text-2xl font-bold tracking-tight">{journeyTotal.toLocaleString('pt-BR')} clientes</strong>
-        <p className="mt-1 text-xs text-muted-foreground">em jornada de ativação</p>
-        <ul className="mt-10 space-y-7">
-          {stages.map((stage) => (
-            <li key={stage.label}>
-              <div className="flex items-center justify-between gap-3 text-sm">
-                <span className="font-medium text-foreground">{stage.label}</span>
-                <span className="font-bold tabular-nums text-foreground">{stage.value.toLocaleString('pt-BR')}</span>
-              </div>
-              <div className="mt-2.5 h-1.5 overflow-hidden rounded-full bg-muted">
-                <div
-                  className={cn('h-full rounded-full', stage.tone)}
-                  style={{ width: `${Math.max(stage.value > 0 ? 8 : 0, Math.round((stage.value / max) * 100))}%` }}
-                />
-              </div>
-            </li>
-          ))}
-        </ul>
-      </CardContent>
-    </Card>
-  );
-}
-
-/** Conta individual: o `subject_id` é o id da própria pessoa e o `customer_id` vem como `user:<id>`. */
 function InspectorPasswordButton({ customer }: { customer: CustomerRecord }) {
   const allowed = useCanChangeClientPassword(customer.subject_id);
   const [open, setOpen] = useState(false);
