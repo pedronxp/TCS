@@ -2,7 +2,6 @@ import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowRight, CheckCircle2, GitBranch, Plus, Rocket } from 'lucide-react';
 import { AsyncBoundary } from '@/components/states/AsyncBoundary';
-import { StatusBadge } from '@/components/domain/Badges';
 import { Button } from '@/components/ui/Button';
 import { Card, CardContent } from '@/components/ui/Card';
 import {
@@ -316,33 +315,31 @@ function ReleasePosture({
   onOpen: (version: VersionRow) => void;
 }) {
   const stages = [
-    { label: 'Em desenvolvimento', value: development, description: 'Próxima entrega em preparação.' },
-    { label: 'Mínima suportada', value: minimum, description: 'Piso aceito para permanecer compatível.' },
     { label: 'Em produção', value: published, description: 'Referência em uso pela operação.' },
+    { label: 'Mínima suportada', value: minimum, description: 'Piso aceito para permanecer compatível.' },
+    { label: 'Em desenvolvimento', value: development, description: 'Próxima entrega em preparação.' },
   ];
   return (
     <section className="rounded-lg border border-border/85 bg-card p-5 shadow-sm sm:p-6" aria-labelledby="release-posture-title">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <p id="release-posture-title" className="text-xs font-semibold text-muted-foreground">Postura de publicação</p>
-          <h2 className="mt-1 text-lg font-bold tracking-[-0.02em]">Versões que orientam a operação</h2>
+          <h2 id="release-posture-title" className="text-lg font-bold tracking-[-0.02em]">Versões que orientam a operação</h2>
         </div>
         <p className="max-w-xs text-xs leading-5 text-muted-foreground">Acompanhe o que está em preparação, o limite de compatibilidade e a referência publicada.</p>
       </div>
       <div className="mt-5 grid gap-3 md:grid-cols-3">
         {stages.map((stage, index) => (
-          <article key={stage.label} className="relative min-w-0 rounded-xl bg-muted/55 p-4 first:bg-primary/[0.04]">
+          <article key={stage.label} className="relative min-w-0 rounded-xl bg-muted/55 p-4 first:bg-primary/[0.06]">
             {index < stages.length - 1 && (
               <span className="absolute left-full top-1/2 z-10 hidden h-px w-3 bg-border md:block" aria-hidden="true" />
             )}
             <div className="flex items-center justify-between gap-3">
               <p className="text-xs font-semibold text-muted-foreground">{stage.label}</p>
-              <StatusBadge value={stage.value.status} />
             </div>
             <strong className="mt-5 block truncate text-[22px] tracking-[-0.03em]">{stage.value.version || '—'}</strong>
             <p className="mt-1 text-xs leading-5 text-muted-foreground">{stage.description}</p>
             <div className="mt-4 flex items-center justify-between gap-3 border-t border-border/70 pt-3">
-              <span className="text-[11px] font-semibold text-muted-foreground">{stage.value.adoption} eventos</span>
+              <span className="text-[11px] font-semibold text-muted-foreground">{stage.value.adoption} {stage.value.adoption === 1 ? 'evento' : 'eventos'}</span>
               <button className="inline-flex items-center gap-1 text-xs font-bold text-primary transition-colors hover:text-primary/75 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/30" onClick={() => onOpen(stage.value)}>
                 Notas <ArrowRight className="h-3 w-3" aria-hidden="true" />
               </button>
@@ -394,7 +391,7 @@ function CandidateChanges({ version }: { version: VersionRow }) {
       <CardContent className="p-6">
         <div className="flex items-center justify-between gap-4">
           <div>
-            <p className="text-[10px] font-bold uppercase text-muted-foreground">Changelog persistido</p>
+            <p className="text-xs font-semibold text-muted-foreground">Changelog persistido</p>
             <h2 className="mt-1 text-[17px] font-bold">Mudanças em desenvolvimento</h2>
           </div>
           <span className="font-mono text-xs text-muted-foreground">{version.version || '—'}</span>
