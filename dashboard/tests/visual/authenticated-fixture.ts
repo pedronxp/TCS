@@ -383,6 +383,85 @@ const termSettings = [
   { term_key: 'acknowledgement_receipt', title: 'Ciência do morador', enabled: false, require_cpf: false, settings: { require_signature: true, require_witness: false }, version: 2, updated_at: '2026-10-01T09:30:00Z', updated_by_name: 'Patrícia Owner' },
 ];
 
+/**
+ * Dados fictícios só da prévia (`npm run dev:preview`): Clientes e Suporte. As suítes do Playwright
+ * (TEST_WORKER_INDEX definido) continuam vendo as telas vazias que as capturas de referência esperam.
+ * Nomes, e-mails e telefones abaixo são inventados.
+ */
+const previewCustomerRows: Array<[string, 'organization' | 'individual', string, string | null, string | null, string, string, string, string, number, number]> = [
+  // [slug, tipo, nome, município, UF, status, plano, contato, e-mail, usuários ativos, horas desde a última atividade]
+  ['exemplo', 'organization', 'Prefeitura de Cidade Exemplo', 'Cidade Exemplo', 'XX', 'active', 'Municipal Profissional', 'Contato Exemplo Um', 'contato1@exemplo.invalid', 24, 3],
+  ['modelo', 'organization', 'Prefeitura de Cidade Modelo', 'Cidade Modelo', 'XX', 'active', 'Municipal Profissional', 'Contato Exemplo Dois', 'contato2@exemplo.invalid', 42, 5],
+  ['vila-modelo', 'organization', 'Prefeitura de Vila Modelo', 'Vila Modelo', 'XX', 'active', 'Municipal Básico', 'Contato Exemplo Três', 'contato3@exemplo.invalid', 12, 27],
+  ['vale-exemplo', 'organization', 'Prefeitura de Vale Exemplo', 'Vale Exemplo', 'YY', 'onboarding', 'Municipal Básico', 'Contato Exemplo Quatro', 'contato4@exemplo.invalid', 18, 30],
+  ['serra-modelo', 'organization', 'Prefeitura de Serra Modelo', 'Serra Modelo', 'YY', 'pilot', 'Municipal Básico', 'Contato Exemplo Cinco', 'contato5@exemplo.invalid', 7, 120],
+  ['campo-exemplo', 'organization', 'Prefeitura de Campo Exemplo', 'Campo Exemplo', 'YY', 'suspended', 'Municipal Básico', 'Contato Exemplo Seis', 'contato6@exemplo.invalid', 5, 600],
+  ['agente-um', 'individual', 'Agente Individual Um', 'Cidade Exemplo', 'XX', 'active', 'Individual Profissional', 'Agente Individual Um', 'agente1@exemplo.invalid', 1, 2],
+  ['agente-dois', 'individual', 'Agente Individual Dois', 'Vila Modelo', 'XX', 'onboarding', 'Individual Básico', 'Agente Individual Dois', 'agente2@exemplo.invalid', 1, 50],
+];
+
+function previewCustomerList() {
+  const now = Date.now();
+  const items = previewCustomerRows.map(([slug, kind, name, municipality, state, status, plan, contact, email, users, hours]) => ({
+    customer_id: `${kind}:${slug}`,
+    subject_id: `${kind}-${slug}`,
+    kind,
+    display_name: name,
+    legal_name: kind === 'organization' ? `Município de ${municipality}` : name,
+    municipality_name: municipality,
+    state_code: state,
+    status,
+    contact_name: contact,
+    contact_email: email,
+    subscription_status: null,
+    plan_name: plan,
+    active_users: users,
+    last_activity_at: new Date(now - hours * 3_600_000).toISOString(),
+  }));
+  return { items, total: items.length, limit: 25, offset: 0 };
+}
+
+function previewSupportQueue() {
+  const now = Date.now();
+  const at = (minutes: number) => new Date(now + minutes * 60_000).toISOString();
+  const ticket = (
+    n: number, subject: string, customer: [string, string] | null, priority: string, status: string,
+    assignee: [string, string] | null, dueInMinutes: number, createdAgoMinutes: number,
+  ) => ({
+    id: `00000000-0000-4000-8000-0000000005${String(n).padStart(2, '0')}`,
+    public_code: `SUP-${1030 + n}`,
+    subject,
+    description: `${subject}. Descrição fictícia do chamado para a prévia do console.`,
+    category: 'general',
+    priority,
+    status,
+    assigned_to: assignee?.[0] ?? null,
+    assigned_to_name: assignee?.[1] ?? null,
+    response_due_at: at(dueInMinutes),
+    resolution_due_at: at(dueInMinutes + 480),
+    escalate_at: null,
+    created_at: at(-createdAgoMinutes),
+    customer_id: customer?.[0] ?? null,
+    customer_name: customer?.[1] ?? null,
+    plan_id: null,
+    plan_name: customer ? 'Municipal Profissional' : null,
+    sla_breached: dueInMinutes < 0,
+    escalated: false,
+  });
+  return {
+    total: 6,
+    items: [
+      ticket(12, 'Laudos não geram PDF desde a atualização', ['organization:modelo', 'Prefeitura de Cidade Modelo'], 'critical', 'open', null, -60, 1500),
+      ticket(11, 'Vistorias de um agente não aparecem', ['organization:vila-modelo', 'Prefeitura de Vila Modelo'], 'high', 'in_progress', ['staff-1', 'Agente de Suporte Um'], -20, 900),
+      ticket(10, 'Agente não consegue sincronizar', ['organization:exemplo', 'Prefeitura de Cidade Exemplo'], 'high', 'in_progress', ['staff-2', 'Agente de Suporte Dois'], 42, 300),
+      ticket(9, 'Como transferir vistorias de um agente', ['organization:vale-exemplo', 'Prefeitura de Vale Exemplo'], 'normal', 'waiting_customer', ['staff-2', 'Agente de Suporte Dois'], 300, 200),
+      ticket(8, 'Incluir brasão no cabeçalho do laudo', ['organization:exemplo', 'Prefeitura de Cidade Exemplo'], 'normal', 'open', null, 420, 120),
+      ticket(6, 'Dúvida sobre limite de usuários do plano', null, 'low', 'waiting_customer', ['staff-1', 'Agente de Suporte Um'], 1440, 60),
+    ],
+    assignees: [{ id: 'staff-1', name: 'Agente de Suporte Um' }, { id: 'staff-2', name: 'Agente de Suporte Dois' }],
+  };
+}
+
 export function rpcResponse(name: string, role: InternalRole): unknown {
   switch (name) {
     case 'get_internal_staff_profile':
@@ -390,7 +469,11 @@ export function rpcResponse(name: string, role: InternalRole): unknown {
     case 'get_internal_dashboard':
       return dashboard(role);
     case 'list_internal_customers':
-      return { items: [], total: 0, limit: 25, offset: 0 };
+      return previewFullPermissions ? previewCustomerList() : { items: [], total: 0, limit: 25, offset: 0 };
+    case 'list_internal_support_queue':
+      return previewFullPermissions ? previewSupportQueue() : { total: 0, items: [], assignees: [] };
+    case 'list_internal_support_plan_options':
+      return previewFullPermissions ? [{ id: 'plan-1', name: 'Municipal Profissional' }, { id: 'plan-2', name: 'Municipal Básico' }] : [];
     case 'get_internal_customer_detail':
       return customerDetail;
     case 'get_internal_customer_operations':
