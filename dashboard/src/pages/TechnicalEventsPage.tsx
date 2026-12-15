@@ -40,7 +40,7 @@ interface EventRow {
 const pageCopy = {
   sync: {
     eyebrow: 'Operação técnica',
-    description: 'Acompanhe ciclos, conflitos e falhas de sincronização por cliente, versão e plataforma.',
+    description: 'Sincronização, armazenamento e logs do aplicativo, por cliente, versão e plataforma.',
     Icon: RefreshCw,
   },
   storage: {
@@ -118,7 +118,6 @@ export function TechnicalEventsPage({
   return (
     <div className="page-stack">
       <PageHeader
-        eyebrow={page.eyebrow}
         title={title}
         description={page.description}
         actions={(
@@ -240,7 +239,7 @@ function TechnicalPulse({
 }) {
   const indicators = [
     { label: 'Eventos retornados', value: metrics.total, icon: PrimaryIcon, tone: 'bg-info-soft text-info' },
-    { label: 'Erros críticos', value: metrics.critical, icon: AlertTriangle, tone: 'bg-destructive-soft text-destructive' },
+    { label: 'Erros', value: metrics.critical, icon: AlertTriangle, tone: 'bg-destructive-soft text-destructive' },
     { label: 'Avisos', value: metrics.warnings, icon: Boxes, tone: 'bg-warning-soft text-warning' },
     { label: 'Clientes afetados', value: metrics.customers, icon: CheckCircle2, tone: 'bg-success-soft text-success' },
   ];

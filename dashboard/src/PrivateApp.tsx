@@ -148,7 +148,7 @@ export default function PrivateApp() {
             <Route path="desenvolvimento/formularios" element={<ProtectedRoute requirePermission="technical.read"><FormsPage /></ProtectedRoute>} />
             <Route path="desenvolvimento/formularios/:formId" element={<ProtectedRoute requirePermission="technical.read"><FormsPage /></ProtectedRoute>} />
             <Route path="desenvolvimento/regras-risco" element={<ProtectedRoute requirePermission="technical.read"><RiskRulesPage /></ProtectedRoute>} />
-            <Route path="desenvolvimento/sincronizacao" element={<ProtectedRoute requirePermission="technical.read"><TechnicalEventsPage category="sync" title="Sincronização" /></ProtectedRoute>} />
+            <Route path="desenvolvimento/sincronizacao" element={<ProtectedRoute requirePermission="technical.read"><TechnicalEventsPage category="sync" title="Saúde técnica" /></ProtectedRoute>} />
             <Route path="desenvolvimento/armazenamento" element={<ProtectedRoute requirePermission="technical.read"><TechnicalEventsPage category="storage" title="Armazenamento" /></ProtectedRoute>} />
             <Route path="desenvolvimento/logs" element={<ProtectedRoute requirePermission="technical.read"><TechnicalEventsPage title="Logs e erros" /></ProtectedRoute>} />
             <Route path="governanca/configuracoes" element={<Navigate to="/app/auditoria" replace />} />
