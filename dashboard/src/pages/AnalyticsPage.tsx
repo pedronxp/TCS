@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/Button';
 import { Card, CardContent, CardHeader } from '@/components/ui/Card';
 import { supabase } from '@/lib/supabase';
 import { useBillingActive } from '@/hooks/useBillingActive';
+import { MonthlyInspectionsChart } from '@/components/domain/MonthlyInspectionsChart';
 import {
   Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis,
 } from 'recharts';
@@ -135,7 +136,7 @@ export function AnalyticsPage() {
   if (!data) return <div className="p-6 text-sm text-muted-foreground">Sem dados.</div>;
 
   return (
-    <div className="space-y-6 p-6">
+    <div className="page-stack">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-[28px] font-bold leading-[34px] tracking-[-0.01em]">Analytics</h1>
@@ -146,7 +147,7 @@ export function AnalyticsPage() {
             <Download className="mr-1 h-4 w-4" />Vistorias
           </Button>
           <Button size="sm" variant="outline" onClick={() => exportar('orgs')} disabled={baixando !== null}>
-            <Download className="mr-1 h-4 w-4" />Orgs
+            <Download className="mr-1 h-4 w-4" />Organizações
           </Button>
           {billingActive && <Button size="sm" variant="outline" onClick={() => exportar('faturas')} disabled={baixando !== null}>
             <Download className="mr-1 h-4 w-4" />Faturas
@@ -160,24 +161,24 @@ export function AnalyticsPage() {
       {/* KPI cards */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {billingActive && <Card><CardContent className="p-4">
-          <p className="text-xs font-semibold uppercase text-muted-foreground">MRR</p>
+          <p className="text-xs font-semibold text-muted-foreground">MRR</p>
           <p className="mt-1 text-2xl font-bold">{fmt(data.mrr_centavos)}</p>
           <p className="text-xs text-muted-foreground">Somas mensais ativas</p>
         </CardContent></Card>}
         {billingActive && <Card><CardContent className="p-4">
-          <p className="text-xs font-semibold uppercase text-muted-foreground">Recebido este mês</p>
+          <p className="text-xs font-semibold text-muted-foreground">Recebido este mês</p>
           <p className="mt-1 text-2xl font-bold">{fmt(data.recebido_mes_centavos)}</p>
           <p className="text-xs text-muted-foreground">Comprovantes aprovados</p>
         </CardContent></Card>}
         <Card><CardContent className="p-4">
-          <p className="text-xs font-semibold uppercase text-muted-foreground">Organizações</p>
+          <p className="text-xs font-semibold text-muted-foreground">Organizações</p>
           <p className="mt-1 text-2xl font-bold">{data.organizacoes.active ?? 0} <span className="text-sm font-normal text-muted-foreground">ativas</span></p>
           <p className="text-xs text-muted-foreground">
             {data.organizacoes.trial ?? 0} trial · {data.organizacoes.suspended ?? 0} suspensas
           </p>
         </CardContent></Card>
         <Card><CardContent className="p-4">
-          <p className="text-xs font-semibold uppercase text-muted-foreground">Agentes ativos (30d)</p>
+          <p className="text-xs font-semibold text-muted-foreground">Agentes ativos (30d)</p>
           <p className="mt-1 text-2xl font-bold">{data.agentes_ativos_30d}</p>
           <p className="text-xs text-muted-foreground">Com vistoria no mês</p>
         </CardContent></Card>
@@ -201,17 +202,9 @@ export function AnalyticsPage() {
         </Card>}
 
         <Card>
-          <CardHeader><h2 className="text-sm font-semibold">Vistorias (últimos 6 meses)</h2></CardHeader>
-          <CardContent className="h-64">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={series}>
-                <CartesianGrid strokeDasharray="3 3" opacity={0.2} />
-                <XAxis dataKey="mes" fontSize={12} />
-                <YAxis fontSize={12} allowDecimals={false} />
-                <Tooltip />
-                <Bar dataKey="vistorias" name="Vistorias" fill="hsl(var(--success))" radius={[4, 4, 0, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
+          <CardHeader><h2 className="text-sm font-semibold">Vistorias por mês</h2></CardHeader>
+          <CardContent>
+            <MonthlyInspectionsChart series={series.map((point) => ({ mes: point.mes, vistorias: point.vistorias }))} />
           </CardContent>
         </Card>
       </div>
@@ -226,7 +219,8 @@ export function AnalyticsPage() {
             <Row label="Nota média" value={data.qe.nota_media != null ? `${data.qe.nota_media}/10` : '—'} />
             <Row label="Tempo médio de revisão" value={data.qe.tempo_medio_horas != null ? `${data.qe.tempo_medio_horas}h` : '—'} />
           </CardContent>
-        </Card>        <Card>
+        </Card>
+        <Card>
           <CardHeader><h2 className="text-sm font-semibold">Vistorias por organização (90 dias)</h2></CardHeader>
           <CardContent className="space-y-2 text-sm">
             {data.top_orgs_90d.length === 0
