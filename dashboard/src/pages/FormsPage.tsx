@@ -33,6 +33,7 @@ import {
 import { HighRiskDialog } from '@/components/ui/HighRiskDialog';
 import { Input } from '@/components/ui/Input';
 import { Label } from '@/components/ui/Label';
+import { Segmented } from '@/components/ui/Segmented';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/Select';
 import { Textarea } from '@/components/ui/Textarea';
 import { useAuth } from '@/contexts/AuthContext';
@@ -108,6 +109,8 @@ export function FormsPage() {
   const [selectedId, setSelectedId] = useState('');
   const [search, setSearch] = useState('');
   const [scope, setScope] = useState<'all' | 'global' | 'municipal'>('all');
+  const [panel, setPanel] = useState<'list' | 'main' | 'phone'>('list');
+  const [livePreview, setLivePreview] = useState<PhonePhase[] | null>(null);
 
   const query = useQuery({
     queryKey: ['internal-forms', user?.id, profile?.role],
@@ -163,14 +166,24 @@ export function FormsPage() {
     if (!result.ok) throw new Error(result.error);
   }
 
+  function closeEditor() {
+    setEditing(null);
+    setLivePreview(null);
+  }
+
+  async function saveEditor(payload: Json, reason: string) {
+    await mutate(editing === 'new' ? null : editing?.id || null, editing === 'new' ? 'create' : 'save_draft', payload, reason);
+    closeEditor();
+  }
+
   return (
-    <section className="page-stack max-w-[1094px]" aria-labelledby="forms-title">
+    <section className="page-stack max-w-[1180px]" aria-labelledby="forms-title">
       <form
         id="forms-create-form"
         className="hidden"
         onSubmit={(event) => {
           event.preventDefault();
-          if (can('configuration.prepare') || can('configuration.publish')) setEditing('new');
+          if (can('configuration.prepare') || can('configuration.publish')) { setEditing('new'); setPanel('main'); }
         }}
       />
 
@@ -180,7 +193,7 @@ export function FormsPage() {
           Edite perguntas, valide a prévia e publique versões com rastreabilidade.
         </p>
         {(can('configuration.prepare') || can('configuration.publish')) && (
-          <Button className="mt-4 sm:hidden" onClick={() => setEditing('new')}>
+          <Button className="mt-4 sm:hidden" onClick={() => { setEditing('new'); setPanel('main'); }}>
             <Plus />
             Novo formulário
           </Button>
@@ -204,94 +217,110 @@ export function FormsPage() {
               <FormMetric label="Rascunhos" value={drafts} hint="alterações não publicadas" icon={ClipboardList} tone="warning" />
             </section>
 
-            <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_350px]">
-              <Card className="min-w-0 overflow-hidden rounded-lg border-border/85 shadow-sm">
-                <div className="p-5 sm:p-6">
-                  <h2 className="text-base font-bold">Catálogo de formulários</h2>
-                  <p className="mt-1 text-xs text-muted-foreground">Versões publicadas e rascunhos</p>
-                  <div className="mt-5 grid gap-3 sm:grid-cols-[minmax(0,1fr)_180px]">
-                    <Label className="sr-only" htmlFor="forms-search">Buscar formulários</Label>
-                    <Input
-                      id="forms-search"
-                      value={search}
-                      onChange={(event) => setSearch(event.target.value)}
-                      placeholder="Buscar por título, município ou versão…"
-                    />
-                    <Label className="sr-only">Filtrar por escopo</Label>
-                    <Select
-                      value={scope}
-                      onValueChange={(value) => setScope(value as typeof scope)}
-                    >
-                      <SelectTrigger aria-label="Filtrar por escopo" className="h-11 rounded-xl bg-card"><SelectValue /></SelectTrigger>
-                      <SelectContent><SelectItem value="all">Todos os escopos</SelectItem><SelectItem value="global">Global</SelectItem><SelectItem value="municipal">Municipal</SelectItem></SelectContent>
-                    </Select>
-                  </div>
-                </div>
+            <Segmented
+              className="xl:hidden"
+              label="Painel do formulário"
+              value={panel}
+              onChange={setPanel}
+              options={[
+                { value: 'list', label: 'Lista' },
+                { value: 'main', label: editing ? 'Editor' : 'Resumo' },
+                { value: 'phone', label: 'Prévia' },
+              ]}
+            />
 
-                <div className="overflow-x-auto">
-                  <table className="w-full min-w-[690px] text-left text-sm">
-                    <thead className="border-y bg-secondary/35 text-[10px] text-muted-foreground">
-                      <tr>
-                        <th className="px-6 py-3 font-bold">Formulário</th>
-                        <th className="px-4 py-3 font-bold">Escopo</th>
-                        <th className="px-4 py-3 font-bold">Versão</th>
-                        <th className="px-4 py-3 font-bold">Recursos</th>
-                        <th className="px-4 py-3 font-bold">Status</th>
-                        <th className="relative px-6 py-3"><span className="sr-only">Ações</span></th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y">
-                      {filteredForms.map((form) => (
-                        <tr key={form.id} className={cn('transition-colors hover:bg-secondary/50', selected?.id === form.id && 'bg-accent')}>
-                          <td className="px-6 py-4">
-                            <button className="max-w-[270px] text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" onClick={() => setSelectedId(form.id)}>
-                              <span className="block truncate font-semibold">{form.title}</span>
-                              <span className="mt-1 flex items-center gap-2 text-[11px] text-muted-foreground">{form.systemCode && <span className="rounded bg-info-soft px-1.5 py-0.5 font-semibold text-info-foreground">Sistema</span>}{formatUpdated(form.updatedAt)}</span>
-                            </button>
-                          </td>
-                          <td className="px-4 py-4 text-xs text-muted-foreground">{form.municipality || 'Global'}</td>
-                          <td className="px-4 py-4 text-xs font-bold">v{form.version}</td>
-                          <td className="px-4 py-4"><VisualResourceBadges inventory={visualInventory(form)} compact /></td>
-                          <td className="px-4 py-4"><OperationalStatusBadge form={form} /></td>
-                          <td className="px-6 py-4 text-right">
-                            <Button variant="ghost" size="icon" aria-label={`Visualizar ${form.title}`} onClick={() => { setSelectedId(form.id); navigate(`/app/desenvolvimento/formularios/${form.id}`); }}>
-                              <Eye />
-                            </Button>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
+            <div className="grid items-start gap-5 xl:grid-cols-[280px_minmax(0,1fr)_300px]">
+              <Card className={cn('min-w-0 overflow-hidden shadow-none', panel !== 'list' && 'max-xl:hidden')}>
+                <div className="space-y-3 p-4">
+                  <div>
+                    <h2 className="text-base font-bold">Catálogo de formulários</h2>
+                    <p className="mt-1 text-xs text-muted-foreground">Versões publicadas e rascunhos</p>
+                  </div>
+                  <Label className="sr-only" htmlFor="forms-search">Buscar formulários</Label>
+                  <Input
+                    id="forms-search"
+                    value={search}
+                    onChange={(event) => setSearch(event.target.value)}
+                    placeholder="Buscar por título, município ou versão…"
+                  />
+                  <Select value={scope} onValueChange={(value) => setScope(value as typeof scope)}>
+                    <SelectTrigger aria-label="Filtrar por escopo" className="h-11 rounded-xl bg-card"><SelectValue /></SelectTrigger>
+                    <SelectContent><SelectItem value="all">Todos os escopos</SelectItem><SelectItem value="global">Global</SelectItem><SelectItem value="municipal">Municipal</SelectItem></SelectContent>
+                  </Select>
+                  {editing && <p className="rounded-lg bg-muted p-2 text-xs text-muted-foreground">Termine ou cancele a edição para trocar de formulário.</p>}
                 </div>
+                <ul className="divide-y border-t border-border">
+                  {filteredForms.map((form) => (
+                    <li key={form.id} className={cn('flex items-center gap-1 pr-2', selected?.id === form.id && 'bg-accent')}>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        disabled={Boolean(editing)}
+                        aria-current={selected?.id === form.id ? 'true' : undefined}
+                        className="h-auto min-w-0 flex-1 flex-col items-start gap-1 whitespace-normal rounded-none px-4 py-3 text-left font-normal"
+                        onClick={() => { setSelectedId(form.id); setPanel('main'); }}
+                      >
+                        <span className="block w-full truncate text-sm font-semibold">{form.title}</span>
+                        <span className="flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground">
+                          {form.systemCode && <span className="rounded border border-border bg-card px-1.5 py-0.5 font-semibold text-foreground">Sistema</span>}
+                          <span>{form.municipality || 'Global'}</span>
+                          <span className="font-bold text-foreground">v{form.version}</span>
+                        </span>
+                        <OperationalStatusBadge form={form} />
+                      </Button>
+                      <Button variant="ghost" size="icon" aria-label={`Visualizar ${form.title}`} onClick={() => { setSelectedId(form.id); navigate(`/app/desenvolvimento/formularios/${form.id}`); }}>
+                        <Eye />
+                      </Button>
+                    </li>
+                  ))}
+                </ul>
                 {!filteredForms.length && (
                   <p className="px-6 py-10 text-center text-sm text-muted-foreground">Nenhum formulário corresponde aos filtros.</p>
                 )}
               </Card>
 
-              {selected && (
-                <FormPreview
-                  form={selected}
-                  canPrepare={can('configuration.prepare') || can('configuration.publish')}
-                  canPublish={can('configuration.publish')}
-                  onEdit={() => setEditing(selected)}
-                  onStatusChange={(operationalStatus) => setPending({ form: selected, action: 'set_status', operationalStatus })}
-                  onRollback={(version) => setPending({ form: selected, action: 'rollback', version })}
+              <div className={cn('min-w-0', panel !== 'main' && 'max-xl:hidden')}>
+                {editing ? (
+                  <FormEditor
+                    inline
+                    form={editing === 'new' ? undefined : editing}
+                    open
+                    onPreview={setLivePreview}
+                    onClose={closeEditor}
+                    onSave={saveEditor}
+                  />
+                ) : selected ? (
+                  <FormPreview
+                    form={selected}
+                    canPrepare={can('configuration.prepare') || can('configuration.publish')}
+                    canPublish={can('configuration.publish')}
+                    onEdit={() => { setEditing(selected); setPanel('main'); }}
+                    onStatusChange={(operationalStatus) => setPending({ form: selected, action: 'set_status', operationalStatus })}
+                    onRollback={(version) => setPending({ form: selected, action: 'rollback', version })}
+                  />
+                ) : null}
+              </div>
+
+              <div className={cn('min-w-0', panel !== 'phone' && 'max-xl:hidden')}>
+                <PhonePreview
+                  title={editing ? (editing === 'new' ? 'Novo formulário' : editing.title) : selected?.title || ''}
+                  phases={editing && livePreview ? livePreview : selected ? phonePhasesFor(selected) : []}
+                  live={Boolean(editing)}
                 />
-              )}
+              </div>
             </div>
           </>
         )}
       </AsyncBoundary>
 
-      <FormEditor
-        form={editing === 'new' ? undefined : editing || undefined}
-        open={Boolean(editing)}
-        onClose={() => setEditing(null)}
-        onSave={async (payload, reason) => {
-          await mutate(editing === 'new' ? null : editing?.id || null, editing === 'new' ? 'create' : 'save_draft', payload, reason);
-          setEditing(null);
-        }}
-      />
+      {!forms.length && (
+        <FormEditor
+          form={editing === 'new' ? undefined : editing || undefined}
+          open={Boolean(editing)}
+          onClose={() => setEditing(null)}
+          onSave={saveEditor}
+        />
+      )}
 
       <FormDetailsDialog
         form={previewForm}
@@ -321,6 +350,55 @@ export function FormsPage() {
         />
       )}
     </section>
+  );
+}
+
+interface PhonePhase {
+  title: string;
+  questions: string[];
+}
+
+function phonePhasesFor(form: FormRow): PhonePhase[] {
+  const nested = jsonArray(form.phases).map((phase, index) => {
+    const row = jsonObject(phase);
+    return {
+      title: (typeof phase === 'string' ? phase : jsonString(row?.titulo) || jsonString(row?.nome) || jsonString(row?.label)) || `Etapa ${index + 1}`,
+      questions: jsonArray(row?.perguntas).map((question) => {
+        const item = jsonObject(question);
+        return jsonString(item?.texto) || jsonString(item?.pergunta) || jsonString(item?.label) || 'Pergunta sem título';
+      }),
+    };
+  }).filter((phase) => phase.questions.length || phase.title);
+  if (nested.some((phase) => phase.questions.length)) return nested;
+  const flat = previewQuestions(form.phases, form.questions);
+  return flat.length ? [{ title: 'Perguntas', questions: flat }] : nested;
+}
+
+function PhonePreview({ title, phases, live }: { title: string; phases: PhonePhase[]; live: boolean }) {
+  return (
+    <aside className="min-w-0" aria-label="Prévia no celular">
+      <p className="text-xs font-semibold text-muted-foreground">{live ? 'Prévia ao vivo' : 'Prévia no celular'}</p>
+      <div className="mx-auto mt-3 w-full max-w-[280px] rounded-[32px] border-[6px] border-foreground/80 bg-card p-3 shadow-sm">
+        <div className="mx-auto mb-3 h-1.5 w-16 rounded-full bg-muted" aria-hidden="true" />
+        <p className="truncate text-sm font-bold">{title || 'Novo formulário'}</p>
+        <div className="mt-3 max-h-[480px] space-y-4 overflow-y-auto pr-1">
+          {phases.length ? phases.map((phase, phaseIndex) => (
+            <section key={`${phase.title}-${phaseIndex}`}>
+              <p className="text-[11px] font-semibold text-primary">Etapa {phaseIndex + 1} · {phase.title}</p>
+              <ol className="mt-2 space-y-2">
+                {phase.questions.map((question, index) => (
+                  <li key={`${question}-${index}`} className="rounded-lg border border-border bg-muted/40 p-2.5 text-xs leading-5">
+                    {question}
+                  </li>
+                ))}
+              </ol>
+            </section>
+          )) : (
+            <p className="py-6 text-center text-xs text-muted-foreground">Adicione uma etapa e perguntas para ver a prévia.</p>
+          )}
+        </div>
+      </div>
+    </aside>
   );
 }
 
@@ -384,7 +462,7 @@ function FormPreview({
       <div className="mt-2 flex flex-wrap items-center gap-2">
         <OperationalStatusBadge form={form} />
         <span className="text-xs text-foreground">v{form.version}</span>
-        {form.systemCode && <span className="rounded bg-info-soft px-2 py-1 text-xs font-semibold text-info-foreground">Sistema</span>}
+        {form.systemCode && <span className="rounded border border-border bg-card px-2 py-1 text-xs font-semibold text-foreground">Sistema</span>}
       </div>
 
       <div className="my-6 h-px bg-border" />
@@ -462,30 +540,38 @@ function PreviewStat({ value, label }: { value: number; label: string }) {
 function FormEditor({
   form,
   open,
+  inline = false,
   onClose,
   onSave,
+  onPreview,
 }: {
   form?: FormRow;
   open: boolean;
+  inline?: boolean;
   onClose: () => void;
   onSave: (payload: Json, reason: string) => Promise<void>;
+  onPreview?: (phases: PhonePhase[]) => void;
 }) {
   const editorKey = `${form?.id || 'new'}-${open}`;
   return open ? (
-    <FormEditorContent key={editorKey} form={form} open={open} onClose={onClose} onSave={onSave} />
+    <FormEditorContent key={editorKey} form={form} open={open} inline={inline} onClose={onClose} onSave={onSave} onPreview={onPreview} />
   ) : null;
 }
 
 function FormEditorContent({
   form,
   open,
+  inline,
   onClose,
   onSave,
+  onPreview,
 }: {
   form?: FormRow;
   open: boolean;
+  inline: boolean;
   onClose: () => void;
   onSave: (payload: Json, reason: string) => Promise<void>;
+  onPreview?: (phases: PhonePhase[]) => void;
 }) {
   const [title, setTitle] = useState(form?.title || '');
   const [description, setDescription] = useState(form?.description || '');
@@ -505,6 +591,13 @@ function FormEditorContent({
   // "component did not update as expected".
   const [initialSnapshot] = useState(() => editorSnapshot);
   const hasUnsavedChanges = initialSnapshot !== editorSnapshot;
+
+  useEffect(() => {
+    onPreview?.(phases.map((phase) => ({
+      title: phase.titulo || 'Etapa sem nome',
+      questions: phase.perguntas.map((question) => question.texto || 'Pergunta sem título'),
+    })));
+  }, [phases, onPreview]);
 
   useEffect(() => {
     if (!hasUnsavedChanges) return;
@@ -590,6 +683,119 @@ function FormEditorContent({
 
   return (
     <>
+      {inline ? (
+        <Card className="min-w-0 space-y-5 p-5 shadow-none sm:p-6" aria-labelledby="form-editor-title">
+          <div>
+            <h2 id="form-editor-title" className="text-lg font-bold">{form ? 'Editar formulário' : 'Novo formulário'}</h2>
+            <p className="mt-1 text-xs text-muted-foreground">Edite os metadados e valide a estrutura antes de salvar uma nova versão. Alterações não salvas serão protegidas ao fechar ou atualizar a página.</p>
+          </div>
+          <div className={cn('grid gap-5', !inline && 'xl:grid-cols-[minmax(0,1fr)_300px]')}>
+          <div className="min-w-0 space-y-5">
+            <div className="grid gap-4 md:grid-cols-3">
+              <EditorField id="form-title" label="Título" value={title} onChange={setTitle} />
+              <EditorField
+                id="form-municipality"
+                label="Município (vazio = global)"
+                value={municipality}
+                onChange={setMunicipality}
+                disabled={Boolean(form)}
+              />
+              <div>
+                <Label>Tipo de cálculo</Label>
+                <Select
+                  value={calculation}
+                  onValueChange={setCalculation}
+                >
+                  <SelectTrigger aria-label="Tipo de cálculo" className="mt-2 h-11 rounded-xl bg-card"><SelectValue /></SelectTrigger>
+                  <SelectContent><SelectItem value="soma_total">Soma total</SelectItem><SelectItem value="ponderada_max_elemento">Ponderada por fase</SelectItem></SelectContent>
+                </Select>
+              </div>
+            </div>
+            <div>
+              <Label htmlFor="form-description">Descrição</Label>
+              <Textarea id="form-description" value={description} onChange={(event) => setDescription(event.target.value)} rows={2} className="mt-2" />
+            </div>
+            <section className="space-y-3" aria-labelledby="form-builder-title">
+              <div className="flex flex-wrap items-end justify-between gap-3">
+                <div>
+                  <h3 id="form-builder-title" className="font-bold">Etapas, cards e pontuação</h3>
+                  <p className="mt-1 text-xs text-muted-foreground">O que for salvo aqui aparece no app após a publicação e sincronização.</p>
+                </div>
+                <Button type="button" variant="outline" size="sm" onClick={() => setPhases((current) => [...current, newPhase()])}><Plus />Adicionar etapa</Button>
+              </div>
+              {phases.map((phase, phaseIndex) => (
+                <div key={phase.id} className="rounded-lg border border-border/85 bg-secondary/30 p-4">
+                  <div className="flex items-end gap-3">
+                    <div className="min-w-0 flex-1">
+                      <Label htmlFor={`phase-${phase.id}`}>Nome da etapa</Label>
+                      <Input id={`phase-${phase.id}`} className="mt-2" value={phase.titulo} onChange={(event) => replacePhase(phaseIndex, { ...phase, titulo: event.target.value })} placeholder="Ex.: Identificação do imóvel" />
+                    </div>
+                    <Button type="button" variant="ghost" size="icon" aria-label={`Remover etapa ${phaseIndex + 1}`} onClick={() => setPhases((current) => current.filter((_, index) => index !== phaseIndex))}><Trash2 /></Button>
+                  </div>
+                  <div className="mt-4 space-y-3">
+                    {phase.perguntas.map((question, questionIndex) => (
+                      <QuestionEditor
+                        key={question.id}
+                        question={question}
+                        position={questionIndex + 1}
+                        uploading={uploading}
+                        onChange={(next) => replaceQuestion(phaseIndex, questionIndex, next)}
+                        onRemove={() => replacePhase(phaseIndex, { ...phase, perguntas: phase.perguntas.filter((_, index) => index !== questionIndex) })}
+                        onUpload={(file, target, onUploaded) => void uploadImage(file, target, onUploaded)}
+                      />
+                    ))}
+                  </div>
+                  <Button type="button" variant="secondary" size="sm" className="mt-4" onClick={() => replacePhase(phaseIndex, { ...phase, perguntas: [...phase.perguntas, newQuestion()] })}><Plus />Adicionar pergunta</Button>
+                </div>
+              ))}
+              {!phases.length && <p className="rounded-xl border border-dashed p-4 text-sm text-muted-foreground">Adicione uma etapa para começar a montar o formulário.</p>}
+            </section>
+            <div className="rounded-xl border border-info/20 bg-info-soft p-4">
+              <p className="text-sm font-semibold">Classificação de risco automática</p>
+              <p className="mt-1 text-xs leading-5 text-muted-foreground">Defina a pontuação diretamente nas respostas. O sistema preserva as regras existentes e calcula o resultado sem exigir edição em JSON.</p>
+            </div>
+            {form ? (
+              <p className="text-xs text-muted-foreground">O escopo municipal é imutável depois da criação. Para outro escopo, crie um novo formulário.</p>
+            ) : null}
+            <div>
+              <Label htmlFor="form-reason">Justificativa auditada</Label>
+              <Textarea
+                id="form-reason"
+                value={reason}
+                onChange={(event) => setReason(event.target.value)}
+                rows={3}
+                className="mt-2"
+                placeholder="Explique a criação ou alteração deste rascunho"
+              />
+            </div>
+          </div>
+
+          {!inline && <aside className="rounded-lg border border-border/85 bg-secondary/35 p-4" aria-label="Pré-visualização das perguntas">
+            <p className="flex items-center gap-2 font-bold"><Eye className="h-4 w-4" />Pré-visualização</p>
+            {preview.length ? (
+              <ol className="mt-4 space-y-2">
+                {preview.slice(0, 20).map((item, index) => (
+                  <li key={`${item}-${index}`} className="flex gap-2 text-xs leading-5">
+                    <span className="font-bold text-primary">{String(index + 1).padStart(2, '0')}</span>
+                    <span>{item}</span>
+                  </li>
+                ))}
+              </ol>
+            ) : (
+              <p className="mt-3 text-sm text-muted-foreground">Adicione uma etapa e perguntas para ver a prévia.</p>
+            )}
+          </aside>}
+        </div>
+
+        {error && <p className="rounded-lg bg-destructive-soft p-3 text-sm text-foreground" role="alert">{error}</p>}
+          <div className="flex flex-wrap justify-end gap-2">
+            <Button variant="outline" disabled={saving} onClick={requestClose}>Cancelar</Button>
+            <Button disabled={saving} onClick={() => void saveDraft()}>
+              {saving ? 'Salvando…' : 'Salvar rascunho'}
+            </Button>
+          </div>
+        </Card>
+      ) : (
       <Dialog open={open} onOpenChange={(next) => { if (!next) requestClose(); }}>
           <DialogContent className="max-w-6xl">
           <DialogHeader>
@@ -597,7 +803,7 @@ function FormEditorContent({
             <DialogDescription>Edite os metadados e valide a estrutura antes de salvar uma nova versão. Alterações não salvas serão protegidas ao fechar ou atualizar a página.</DialogDescription>
           </DialogHeader>
 
-          <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_300px]">
+          <div className={cn('grid gap-5', !inline && 'xl:grid-cols-[minmax(0,1fr)_300px]')}>
             <div className="min-w-0 space-y-5">
               <div className="grid gap-4 md:grid-cols-3">
                 <EditorField id="form-title" label="Título" value={title} onChange={setTitle} />
@@ -678,7 +884,7 @@ function FormEditorContent({
               </div>
             </div>
 
-            <aside className="rounded-lg border border-border/85 bg-secondary/35 p-4" aria-label="Pré-visualização das perguntas">
+            {!inline && <aside className="rounded-lg border border-border/85 bg-secondary/35 p-4" aria-label="Pré-visualização das perguntas">
               <p className="flex items-center gap-2 font-bold"><Eye className="h-4 w-4" />Pré-visualização</p>
               {preview.length ? (
                 <ol className="mt-4 space-y-2">
@@ -692,7 +898,7 @@ function FormEditorContent({
               ) : (
                 <p className="mt-3 text-sm text-muted-foreground">Adicione uma etapa e perguntas para ver a prévia.</p>
               )}
-            </aside>
+            </aside>}
           </div>
 
           {error && <p className="rounded-lg bg-destructive-soft p-3 text-sm text-foreground" role="alert">{error}</p>}
@@ -704,6 +910,7 @@ function FormEditorContent({
           </DialogFooter>
         </DialogContent>
       </Dialog>
+      )}
       <Dialog open={confirmDiscard} onOpenChange={setConfirmDiscard}>
         <DialogContent className="max-w-md">
           <DialogHeader className="pr-8 text-left">
@@ -1108,10 +1315,4 @@ function calculationLabel(value: string) {
   if (value === 'ponderada_max_elemento') return 'Pontuação ponderada por fase';
   if (value === 'soma_total') return 'Soma total';
   return value.replace(/_/g, ' ');
-}
-
-function formatUpdated(value: string) {
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return 'Atualização não informada';
-  return `Atualizado em ${new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: 'short', year: 'numeric' }).format(date)}`;
 }
