@@ -42,6 +42,9 @@ vi.mock('@/contexts/AuthContext', () => ({
   }),
 }));
 
+const billing = vi.hoisted(() => ({ active: false }));
+vi.mock('@/hooks/useBillingActive', () => ({ useBillingActive: () => billing.active }));
+
 vi.mock('@/hooks/useCustomers', () => ({
   useCustomers: () => ({ isLoading: false, data: { items: [] } }),
 }));
@@ -120,6 +123,19 @@ describe('Chrome do console', () => {
     expect(screen.getByLabelText('Navegação do console')).toHaveClass('w-[72px]');
     expect(screen.getByRole('button', { name: 'Expandir navegação' })).toHaveClass('h-7', 'w-7');
     expect(screen.getByRole('link', { name: 'Visão geral' })).toHaveClass('h-10', 'w-10');
+  });
+
+  it('esconde Faturas do menu com a cobrança desligada e mostra ao religar', () => {
+    authState.profile.permissions = [...authState.profile.permissions, 'commercial.read'];
+    billing.active = false;
+    const { unmount } = render(<MemoryRouter initialEntries={['/app']}><AppSidebar collapsed={false} onCollapsedChange={vi.fn()} /></MemoryRouter>);
+    expect(screen.queryByRole('link', { name: 'Faturas' })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Assinaturas' })).toBeVisible();
+    unmount();
+    billing.active = true;
+    render(<MemoryRouter initialEntries={['/app']}><AppSidebar collapsed={false} onCollapsedChange={vi.fn()} /></MemoryRouter>);
+    expect(screen.getByRole('link', { name: 'Faturas' })).toHaveAttribute('href', '/app/faturas');
+    billing.active = false;
   });
 
   it('filtra os módulos diretamente no menu lateral', async () => {

@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/Tooltip';
 import { cn } from '@/lib/utils';
+import { useBillingActive } from '@/hooks/useBillingActive';
 
 type AppSidebarProps = {
   collapsed: boolean;
@@ -20,6 +21,7 @@ type AppSidebarProps = {
 // neutro com ícone azul. Grupo sem título no topo. Funciona em claro e escuro.
 export function AppSidebar({ collapsed, onCollapsedChange, onNavigate, mobile = false }: AppSidebarProps) {
   const { profile } = useAuth();
+  const billingActive = useBillingActive();
   const [query, setQuery] = useState('');
   const groups = resolveNavigation(
     profile?.role === 'developer' ? 'developer' : 'owner',
@@ -30,9 +32,9 @@ export function AppSidebar({ collapsed, onCollapsedChange, onNavigate, mobile = 
   const visibleGroups = useMemo(() => groups
     .map((group) => ({
       ...group,
-      items: group.items.filter((item) => !item.hidden && normalizeNavigationQuery(item.label).includes(normalizedQuery)),
+      items: group.items.filter((item) => (billingActive || !item.billingOnly) && normalizeNavigationQuery(item.label).includes(normalizedQuery)),
     }))
-    .filter((group) => group.items.length > 0), [groups, normalizedQuery]);
+    .filter((group) => group.items.length > 0), [groups, normalizedQuery, billingActive]);
   const consoleLabel = profile?.role === 'developer' ? 'Equipe técnica' : 'Interno';
 
   return (

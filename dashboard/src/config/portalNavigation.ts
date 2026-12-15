@@ -30,8 +30,8 @@ export interface PortalNavigationItem {
   icon: LucideIcon;
   permission: PortalPermission;
   group: PortalNavigationGroup;
-  /** Fora do menu lateral (cobrança desativada), mas a rota continua acessível. */
-  hidden?: boolean;
+  /** Só no menu com a cobrança ligada; a rota continua acessível. */
+  billingOnly?: boolean;
 }
 
 export const portalNavigationGroupLabels: Record<PortalNavigationGroup, string> = {
@@ -84,7 +84,7 @@ export function getPortalNavigation(access: PortalAccessContext): PortalNavigati
         icon,
         permission,
         group,
-        ...(path === 'assinatura' ? { hidden: true } : {}),
+        ...(path === 'assinatura' ? { billingOnly: true } : {}),
       })),
   ];
 }

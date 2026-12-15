@@ -33,8 +33,8 @@ export interface NavigationItem {
   label: string;
   icon: typeof Gauge;
   permission: InternalPermission;
-  /** Fora do menu lateral, mas ainda na paleta ⌘K e acessível pela rota. */
-  hidden?: boolean;
+  /** Só aparece no menu lateral com a cobrança ligada; a rota e a paleta ⌘K continuam. */
+  billingOnly?: boolean;
 }
 
 export interface NavigationGroup {
@@ -45,8 +45,8 @@ export interface NavigationGroup {
 // Estrutura V4 (dez/2026, docs/design-system/00-fonte-de-verdade.md §6b): 5 grupos —
 // um sem título (Visão geral, Clientes, Vínculos, Suporte, Protocolos) mais
 // Negócio, Comunicação, Produto e Administração. Todas as rotas continuam
-// acessíveis, cada uma com a sua permissão. `hidden` tira o item do menu mas
-// o mantém na paleta ⌘K (cobrança desativada: Faturas).
+// acessíveis, cada uma com a sua permissão. `billingOnly` tira o item do menu enquanto a
+// cobrança estiver desligada (volta sozinho ao religar); a paleta ⌘K o mantém.
 export const OWNER_NAVIGATION: NavigationGroup[] = [
   {
     label: '',
@@ -65,7 +65,7 @@ export const OWNER_NAVIGATION: NavigationGroup[] = [
       { to: '/app/planos', label: 'Planos', icon: CreditCard, permission: 'commercial.read' },
       { to: '/app/assinaturas', label: 'Assinaturas', icon: ClipboardList, permission: 'commercial.read' },
       { to: '/app/analytics', label: 'Analytics', icon: TrendingUp, permission: 'commercial.read' },
-      { to: '/app/faturas', label: 'Faturas', icon: Receipt, permission: 'commercial.read', hidden: true },
+      { to: '/app/faturas', label: 'Faturas', icon: Receipt, permission: 'commercial.read', billingOnly: true },
     ],
   },
   {

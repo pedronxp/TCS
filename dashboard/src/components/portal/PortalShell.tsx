@@ -35,7 +35,7 @@ export function PortalShell() {
   const closeButtonRef = useRef<HTMLButtonElement>(null);
 
   if (!access) return null;
-  const navigation = getPortalNavigation(access);
+  const navigation = getPortalNavigation(access).filter((item) => access.billingActive || !item.billingOnly);
   const prioritized = mobilePriorities
     .map((label) => navigation.find((item) => item.label === label))
     .filter((item): item is PortalNavigationItem => Boolean(item));
@@ -68,7 +68,7 @@ export function PortalShell() {
       <aside className="fixed inset-y-0 left-0 z-50 hidden w-[248px] flex-col border-r border-border bg-card text-foreground lg:flex">
         <PortalBrand audienceLabel={audienceLabel} />
         {roleMunicipalityTag && <RoleMunicipalityTag tag={roleMunicipalityTag} />}
-        <PortalNavigation items={navigation} home={home} />
+        <PortalNavigation items={navigation} home={home} billingActive={access.billingActive} />
         <PortalIdentity name={access.displayName} detail={identityDetail} onSignOut={handleSignOut} signingOut={signingOut} error={signOutError} />
       </aside>
 
@@ -93,7 +93,7 @@ export function PortalShell() {
               </DialogPrimitive.Close>
             </div>
             {roleMunicipalityTag && <RoleMunicipalityTag tag={roleMunicipalityTag} />}
-            <PortalNavigation items={navigation} home={home} onNavigate={() => setMobileOpen(false)} />
+            <PortalNavigation items={navigation} home={home} billingActive={access.billingActive} onNavigate={() => setMobileOpen(false)} />
             <PortalIdentity name={access.displayName} detail={identityDetail} onSignOut={handleSignOut} signingOut={signingOut} error={signOutError} />
           </DialogPrimitive.Content>
         </DialogPrimitive.Portal>
@@ -173,15 +173,15 @@ function PortalBrand({ audienceLabel }: { audienceLabel: string }) {
   );
 }
 
-function PortalNavigation({ items, home, onNavigate }: { items: PortalNavigationItem[]; home: string; onNavigate?: () => void }) {
+function PortalNavigation({ items, home, billingActive, onNavigate }: { items: PortalNavigationItem[]; home: string; billingActive: boolean; onNavigate?: () => void }) {
   const [query, setQuery] = useState('');
   const normalizedQuery = normalizeNavigationQuery(query);
   const groups = useMemo(() => portalNavigationGroupOrder
     .map((group: PortalNavigationGroup) => ({
       group,
-      items: items.filter((item) => !item.hidden && item.group === group && normalizeNavigationQuery(item.label).includes(normalizedQuery)),
+      items: items.filter((item) => (billingActive || !item.billingOnly) && item.group === group && normalizeNavigationQuery(item.label).includes(normalizedQuery)),
     }))
-    .filter(({ items: groupItems }) => groupItems.length > 0), [items, normalizedQuery]);
+    .filter(({ items: groupItems }) => groupItems.length > 0), [items, normalizedQuery, billingActive]);
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">

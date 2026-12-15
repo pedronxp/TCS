@@ -76,6 +76,18 @@ describe('fundação do portal', () => {
     expect(screen.getByRole('heading', { name: 'Conteúdo municipal' })).toBeVisible();
   });
 
+  it('esconde Assinatura do menu com a cobrança desligada e mostra ao religar', () => {
+    authState.access = municipalAccess({ billingActive: false, permissions: ['dashboard.read', 'billing.read', 'usage.read'] });
+    const { unmount } = renderShell();
+    expect(screen.queryByRole('link', { name: 'Assinatura' })).not.toBeInTheDocument();
+    expect(screen.getAllByRole('link', { name: 'Consumo' }).length).toBeGreaterThan(0);
+    unmount();
+    cleanup();
+    authState.access = municipalAccess({ billingActive: true, permissions: ['dashboard.read', 'billing.read', 'usage.read'] });
+    renderShell();
+    expect(screen.getAllByRole('link', { name: 'Assinatura' })[0]).toHaveAttribute('href', '/portal/municipal/assinatura');
+  });
+
   it('mostra a tag Papel · Município no cabeçalho e na sidebar', () => {
     authState.access = municipalAccess({ role: 'master' });
     renderShell();
