@@ -72,7 +72,7 @@ afterEach(() => {
 describe('Chrome do console', () => {
   it.each([
     ['/app', 'Visão geral'],
-    ['/app/clientes', 'Carteira e implantação'],
+    ['/app/clientes', 'Clientes'],
     ['/app/clientes/organizacoes/aurora/resumo', 'Visão da organização'],
     ['/app/clientes/organizacoes/aurora/equipe?membro=user-1', 'Visão da organização'],
     ['/app/clientes/contas/maria/resumo', 'Visão da pessoa'],

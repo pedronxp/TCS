@@ -157,9 +157,9 @@ export function NotificationCampaignsPage() {
                 <TableBody>{rows.map((campaign) => {
                   const active = selected?.id === campaign.id;
                   return <TableRow key={campaign.id} className={cn('cursor-pointer', active && 'bg-primary/10 hover:bg-primary/10')} onClick={() => open(campaign.id)}>
-                    <TableCell className="py-2 pl-4">
-                      <button type="button" aria-pressed={active} className="block max-w-full truncate text-left font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring" onClick={(event) => { event.stopPropagation(); open(campaign.id); }}>{campaign.title}</button>
-                      <p className="truncate text-[13px] text-muted-foreground">{formatShort(isScheduled(campaign) ? campaign.scheduled_at as string : campaign.created_at)} · {categoryLabels[campaign.category as Category] ?? campaign.category} · {platforms(campaign)}</p>
+                    <TableCell className="py-1.5 pl-4">
+                      <button type="button" aria-pressed={active} className="block max-w-full truncate text-left font-medium leading-[18px] outline-none focus-visible:ring-2 focus-visible:ring-ring" onClick={(event) => { event.stopPropagation(); open(campaign.id); }}>{campaign.title}</button>
+                      <p className="truncate text-[13px] leading-[18px] text-muted-foreground">{formatShort(isScheduled(campaign) ? campaign.scheduled_at as string : campaign.created_at)} · {categoryLabels[campaign.category as Category] ?? campaign.category} · {platforms(campaign)}</p>
                     </TableCell>
                     <TableCell className="truncate text-muted-foreground" title={audience(campaign)}>{audience(campaign)}</TableCell>
                     <TableCell className="whitespace-nowrap text-right tabular-nums">{campaign.recipient_count === 0 && !isScheduled(campaign) ? '0 de 0' : delivery(campaign)}</TableCell>

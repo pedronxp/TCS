@@ -102,7 +102,7 @@ export function AppSidebar({ collapsed, onCollapsedChange, onNavigate, mobile = 
           {visibleGroups.map((group) => (
             <div key={group.label || 'inicio'}>
               {group.label && !compact ? <SidebarGroupLabel>{group.label}</SidebarGroupLabel> : <div className="h-1" />}
-              <div className="space-y-px">
+              <div>
                 {group.items.map((item) => {
                   const link = (
                     <SidebarItem

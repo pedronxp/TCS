@@ -276,7 +276,7 @@ function PortalNavigation({ items, home, workspace, billingActive, onNavigate, s
         {groups.map(({ group, items: groupItems }) => (
           <div key={group}>
             {portalNavigationGroupLabels[group] ? <SidebarGroupLabel>{portalNavigationGroupLabels[group]}</SidebarGroupLabel> : <div className="h-1" />}
-            <div className="space-y-px">
+            <div>
               {groupItems.map((item) => (
                 <SidebarItem
                   key={item.path}

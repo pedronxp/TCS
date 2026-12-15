@@ -1,5 +1,5 @@
 import { Fragment } from 'react';
-import { Download, Menu, Pencil, Plus } from 'lucide-react';
+import { Menu, Pencil, Plus } from 'lucide-react';
 import { Link, useLocation } from 'react-router-dom';
 import { Button } from '@/components/ui/Button';
 import { Sym } from '@/components/icons/TcsSymbols';
@@ -81,7 +81,7 @@ function resolvePageContext(pathname: string, role: 'owner' | 'developer' | unde
   }
 
   if (pathname === '/app/clientes' || pathname === '/app/clientes/') {
-    return { eyebrow: 'Clientes', title: 'Carteira e implantação' };
+    return { eyebrow: '', title: 'Clientes' };
   }
 
   const match = STATIC_PAGE_CONTEXTS.find(({ prefix }) => pathname === prefix || pathname.startsWith(`${prefix}/`));
@@ -175,15 +175,6 @@ export function AppHeader({ onOpenMobile, onOpenPalette }: AppHeaderProps) {
               <Pencil />
               {customerEditLabel}
             </Button>
-          ) : pathname.startsWith('/app/auditoria') && can('audit.read') ? (
-            <Button
-              type="submit"
-              form="audit-export-form"
-              className="hidden sm:inline-flex"
-            >
-              <Download />
-              Exportar trilha
-            </Button>
           ) : pathname.startsWith('/app/assinaturas') && can('commercial.write') && billingActive ? (
             <Button
               type="submit"
@@ -192,15 +183,6 @@ export function AppHeader({ onOpenMobile, onOpenPalette }: AppHeaderProps) {
             >
               <Plus />
               Nova assinatura
-            </Button>
-          ) : pathname.startsWith('/app/staff') && can('staff.manage') ? (
-            <Button
-              type="submit"
-              form="staff-create-form"
-              className="hidden sm:inline-flex"
-            >
-              <Plus />
-              Adicionar membro
             </Button>
           ) : pathname.startsWith('/app/desenvolvimento/regras-risco') ? null
           : can('customer.write') && SHOWS_NEW_CUSTOMER.includes(pathname.replace(/\/+$/, '') || '/') ? (
