@@ -197,7 +197,7 @@ export function FormsPage() {
       >
         {query.data && forms.length > 0 && (
           <>
-            <section className="grid gap-3 rounded-lg border border-border/85 bg-muted/45 p-5 sm:grid-cols-2 xl:grid-cols-4 sm:p-6" aria-label="Resumo dos formulários">
+            <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4" aria-label="Resumo dos formulários">
               <FormMetric label="Ativados" value={active} hint="visíveis no aplicativo" icon={CircleCheck} />
               <FormMetric label="Em manutenção" value={maintenance} hint="temporariamente indisponíveis" icon={Wrench} tone="warning" />
               <FormMetric label="Desativados" value={inactive} hint="fora do catálogo do app" icon={CircleOff} tone="info" />
@@ -329,7 +329,6 @@ function FormMetric({
   value,
   hint,
   icon: Icon,
-  tone = 'default',
 }: {
   label: string;
   value: number;
@@ -339,14 +338,12 @@ function FormMetric({
 }) {
   return (
       <div className={cn(
-      'min-w-0 rounded-xl bg-card/55 p-4',
-      tone === 'warning' && 'bg-warning-soft',
-      tone === 'info' && 'bg-info-soft',
+      'min-w-0 rounded-lg border border-border bg-card p-4',
     )}>
       <div className="flex items-start justify-between gap-3">
         <div>
           <p className="text-xs font-semibold text-muted-foreground">{label}</p>
-          <p className="mt-2 text-2xl font-bold">{String(value).padStart(2, '0')}</p>
+          <p className="mt-2 text-2xl font-bold">{value}</p>
           <p className="mt-1 text-xs text-muted-foreground">{hint}</p>
         </div>
         <span className="grid h-9 w-9 place-items-center rounded-xl bg-card text-muted-foreground">
