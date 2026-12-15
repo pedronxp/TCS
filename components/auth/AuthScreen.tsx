@@ -100,7 +100,7 @@ const styles = StyleSheet.create({
   content: { flexGrow: 1, width: '100%', maxWidth: 560, alignSelf: 'center', paddingBottom: Spacing[6], gap: Spacing[5] },
   head: { paddingHorizontal: Spacing[5], paddingTop: Spacing[2], gap: Spacing[2] },
   headCentered: { alignItems: 'center' },
-  tile: { marginBottom: Spacing[2] },
+  tile: { marginBottom: Spacing[2], shadowColor: '#000000', shadowOpacity: 0.18, shadowRadius: 12, shadowOffset: { width: 0, height: 6 }, elevation: 6 },
   centerText: { textAlign: 'center' },
   footer: { width: '100%', maxWidth: 560, alignSelf: 'center', paddingHorizontal: Spacing[4], paddingTop: Spacing[2], paddingBottom: Spacing[3], gap: Spacing[3] },
 });

@@ -25,7 +25,8 @@ const BADGES: Array<{ icon: FeatherName; label: string }> = [
   { icon: 'edit-3', label: 'Laudo com ciência' },
 ];
 
-function HeroLink({ label, onPress }: { label: string; onPress: () => void }) {
+/** Links de apoio: texto simples e mais claro, para não disputar com "Entrar" e "Criar conta". */
+function HeroLink({ label, onPress, minor = false }: { label: string; onPress: () => void; minor?: boolean }) {
   return (
     <Pressable
       accessibilityRole="button"
@@ -33,7 +34,7 @@ function HeroLink({ label, onPress }: { label: string; onPress: () => void }) {
       onPress={onPress}
       style={({ pressed }) => [styles.link, pressed && { opacity: 0.6 }]}
     >
-      <Text style={styles.linkText} maxFontSizeMultiplier={FontScale.control}>{label}</Text>
+      <Text style={minor ? styles.linkMinor : styles.linkText} maxFontSizeMultiplier={FontScale.control}>{label}</Text>
     </Pressable>
   );
 }
@@ -101,14 +102,16 @@ export default function WelcomeScreen() {
             >
               <Text style={[styles.buttonText, { color: ON_HERO }]} maxFontSizeMultiplier={FontScale.control}>Criar conta</Text>
             </Pressable>
-            <View style={styles.links}>
-              <HeroLink label="Experimentar sem conta" onPress={() => router.push('/(auth)/preview')} />
-              <HeroLink label="Conhecer o TCS" onPress={() => router.push('/onboarding')} />
-            </View>
-            {/* Acessos públicos que o app já tem e a prancha não mostra: ficam, mais discretos. */}
-            <View style={styles.links}>
-              <HeroLink label="Sala de treinamento" onPress={() => router.push('/(auth)/treinamento')} />
-              <HeroLink label="Conhecer planos" onPress={() => router.push('/(auth)/planos')} />
+            <View style={styles.linkBlock}>
+              <View style={styles.links}>
+                <HeroLink label="Experimentar sem conta" onPress={() => router.push('/(auth)/preview')} />
+                <HeroLink label="Conhecer o TCS" onPress={() => router.push('/onboarding')} />
+              </View>
+              {/* Acessos públicos que o app já tem e a prancha não mostra: ficam, menores. */}
+              <View style={styles.links}>
+                <HeroLink minor label="Sala de treinamento" onPress={() => router.push('/(auth)/treinamento')} />
+                <HeroLink minor label="Conhecer planos" onPress={() => router.push('/(auth)/planos')} />
+              </View>
             </View>
             <View style={styles.note}>
               <Feather name="shield" size={12} color={ON_HERO_SOFT} />
@@ -146,8 +149,10 @@ const styles = StyleSheet.create({
   pressed: { opacity: 0.82 },
   buttonText: { ...TextStyles.headline },
   links: { flexDirection: 'row', justifyContent: 'center', flexWrap: 'wrap', columnGap: Spacing[5] },
-  link: { minHeight: 44, justifyContent: 'center' },
-  linkText: { ...TextStyles.subhead, fontWeight: FontWeight.semibold, color: ON_HERO },
+  linkBlock: { marginTop: Spacing[1] },
+  link: { minHeight: 36, justifyContent: 'center' },
+  linkText: { ...TextStyles.subhead, color: ON_HERO_SOFT },
+  linkMinor: { ...TextStyles.footnote, color: ON_HERO_SOFT },
   note: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: Spacing[1] + 2 },
   noteText: { ...TextStyles.caption, color: ON_HERO_SOFT },
 });
