@@ -245,15 +245,12 @@ export function SupportPage() {
                 { value: 'metrics', label: 'Métricas' },
               ]}
             />
-            <select
-              aria-label="Cliente"
-              value={customer}
-              onChange={(event) => setCustomer(event.target.value)}
-              className="h-8 rounded-lg border bg-card px-3 text-sm"
-            >
-              <option value="">Todos os clientes</option>
-              {(customers.data?.items ?? []).map((item) => <option key={item.customer_id} value={item.customer_id}>{item.display_name}</option>)}
-            </select>
+            <div className="w-[200px]">
+              <FilterSelect label="Cliente" value={customer} onChange={setCustomer}>
+                <option value="">Todos os clientes</option>
+                {(customers.data?.items ?? []).map((item) => <option key={item.customer_id} value={item.customer_id}>{item.display_name}</option>)}
+              </FilterSelect>
+            </div>
           </div>
         </div>
 
@@ -585,7 +582,7 @@ function TicketInspector({
             <dt className="text-muted-foreground">Responsável</dt>
             <dd className="flex items-center gap-3 text-right font-medium">
               {ticket.assignedName || 'Não atribuído'}
-              {canAssignToMe && <button type="button" disabled={busy} className="text-sm font-semibold text-accent-foreground hover:underline" onClick={() => void act('assignee', currentUserId ?? '')}>Atribuir a mim</button>}
+              {canAssignToMe && <Button type="button" variant="ghost" size="sm" disabled={busy} className="h-auto px-1 py-0 text-accent-foreground" onClick={() => void act('assignee', currentUserId ?? '')}>Atribuir a mim</Button>}
             </dd>
           </div>
         </dl>
