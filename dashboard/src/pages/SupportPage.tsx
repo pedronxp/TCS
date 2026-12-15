@@ -1,13 +1,14 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { AlertTriangle, Filter, Send } from 'lucide-react';
-import { StatusBadge } from '@/components/domain/Badges';
 import { PageHeader } from '@/components/domain/PageHeader';
 import { Sym } from '@/components/icons/TcsSymbols';
 import { AsyncBoundary, AsyncError, AsyncLoading } from '@/components/states/AsyncBoundary';
+import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card, CardContent } from '@/components/ui/Card';
-import { DataTable } from '@/components/ui/AsyncState';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/Select';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/Table';
 import { Inspector, InspectorSection } from '@/components/ui/Inspector';
 import { KpiCard, KpiGrid } from '@/components/ui/KpiCard';
 import { Input } from '@/components/ui/Input';
@@ -174,7 +175,7 @@ export function SupportPage() {
                 onChange={(event) => setSearch(event.target.value)}
                 placeholder="Código ou assunto"
                 aria-label="Buscar chamado"
-                className="w-[220px] pl-8"
+                className="w-[220px] border-0 bg-fill/[0.12] pl-8"
               />
             </div>
             <FilterPopover
@@ -245,12 +246,13 @@ export function SupportPage() {
                 { value: 'metrics', label: 'Métricas' },
               ]}
             />
-            <div className="w-[200px]">
-              <FilterSelect label="Cliente" value={customer} onChange={setCustomer}>
-                <option value="">Todos os clientes</option>
-                {(customers.data?.items ?? []).map((item) => <option key={item.customer_id} value={item.customer_id}>{item.display_name}</option>)}
-              </FilterSelect>
-            </div>
+            <Select value={customer || 'all'} onValueChange={(value) => setCustomer(value === 'all' ? '' : value)}>
+              <SelectTrigger aria-label="Cliente" className="h-7 w-auto min-w-[170px] text-sm"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">Todos os clientes</SelectItem>
+                {(customers.data?.items ?? []).map((item) => <SelectItem key={item.customer_id} value={item.customer_id}>{item.display_name}</SelectItem>)}
+              </SelectContent>
+            </Select>
           </div>
         </div>
 
@@ -336,7 +338,7 @@ function TicketColumn({
             >
               <div className="flex items-center justify-between gap-3">
                 <span className="font-mono text-[10px] font-semibold text-muted-foreground">{ticket.code}</span>
-                <StatusBadge value={ticket.priority} />
+                <TicketBadge kind="priority" value={ticket.priority} />
               </div>
               <p className="mt-4 text-xs font-semibold">{ticket.customerName}</p>
               <p className="mt-2 text-[13px] leading-5">{ticket.subject}</p>
@@ -377,7 +379,7 @@ function SlaTower({ tickets }: { tickets: Ticket[] }) {
           const matching = tickets.filter((ticket) => ticket.priority === priority);
           return (
             <div key={priority} className="grid grid-cols-[1fr_auto] border-b border-border/80 py-4 text-xs first:pt-0">
-              <dt className="font-semibold">{ptBrLabel(priority)}</dt>
+              <dt className="font-semibold">{labelOf(priority)}</dt>
               <dd className="font-semibold">{matching.length}</dd>
               <dd className="col-span-2 mt-2 text-[10px] text-muted-foreground">{minimumDue(matching)}</dd>
             </div>
@@ -388,12 +390,25 @@ function SlaTower({ tickets }: { tickets: Ticket[] }) {
         <p className="text-xs font-semibold text-primary">Leitura da fila</p>
         <p className="mt-3 text-xs leading-5 text-muted-foreground">
           {categories.length
-            ? `Chamados críticos concentrados em ${categories.map((item) => ptBrLabel(item)).join(', ')}.`
+            ? `Chamados críticos concentrados em ${categories.map((item) => labelOf(item)).join(', ')}.`
             : 'Nenhuma concentração crítica foi identificada nos dados retornados.'}
         </p>
       </div>
     </aside>
   );
+}
+
+/** Textos da fila: a prancha usa Urgente, Atendendo e Aguardando. */
+function labelOf(value: string) {
+  const own: Record<string, string> = { critical: 'Urgente', in_progress: 'Atendendo', waiting_customer: 'Aguardando' };
+  return own[value] ?? ptBrLabel(value);
+}
+
+function TicketBadge({ kind, value }: { kind: 'priority' | 'status'; value: string }) {
+  const priority = { critical: 'destructive', high: 'warning' } as const;
+  const status = { open: 'info', in_progress: 'info', waiting_customer: 'warning', resolved: 'success' } as const;
+  const variant = (kind === 'priority' ? priority : status)[value as keyof typeof priority & keyof typeof status] ?? 'secondary';
+  return <Badge variant={variant}>{labelOf(value)}</Badge>;
 }
 
 type Segment = 'open' | 'mine' | 'waiting' | 'resolved';
@@ -424,40 +439,47 @@ function slaCell(ticket: Ticket): { text: string; className: string } {
 
 function TicketList({ tickets, selectedId, onSelect, canWrite }: { tickets: Ticket[]; selectedId: string | null; onSelect: (id: string) => void; canWrite: boolean }) {
   return (
-    <div>
-      <DataTable headers={['Chamado', 'Prioridade', 'Responsável', 'SLA', 'Situação']} minWidth={560}>
-        {tickets.map((ticket) => {
-          const sla = slaCell(ticket);
-          return (
-            <tr
-              key={ticket.id}
-              className={cn('cursor-pointer border-t hover:bg-secondary/60', selectedId === ticket.id && 'bg-accent')}
-              onClick={() => onSelect(ticket.id)}
-              tabIndex={0}
-              onKeyDown={(event) => {
-                if (event.key === 'Enter' || event.key === ' ') {
-                  event.preventDefault();
-                  onSelect(ticket.id);
-                }
-              }}
-            >
-              <td className="p-3">
-                <p className="max-w-[340px] truncate font-medium">{ticket.subject}</p>
-                <p className="mt-0.5 text-xs text-muted-foreground"><span className="font-mono">{ticket.code}</span> · {ticket.customerName}</p>
-                {ticket.escalated && <span className="text-xs font-bold text-destructive"><AlertTriangle className="mr-1 inline h-3 w-3" />Escalonado</span>}
-              </td>
-              <td className="p-3"><StatusBadge value={ticket.priority} /></td>
-              <td className="p-3">{ticket.assignedName || <span className="text-muted-foreground">Não atribuído</span>}</td>
-              <td className={cn('p-3 text-sm', sla.className)}>{sla.text}</td>
-              <td className="p-3"><StatusBadge value={ticket.status} />{!canWrite && <span className="sr-only">Somente leitura</span>}</td>
-            </tr>
-          );
-        })}
-        {!tickets.length && (
-          <tr><td colSpan={5} className="p-8 text-center text-sm text-muted-foreground">Nenhum chamado nesta situação.</td></tr>
-        )}
-      </DataTable>
-      <p className="mt-3 text-[13px] text-muted-foreground">{tickets.length} {tickets.length === 1 ? 'chamado' : 'chamados'} · ordenados pelo prazo do SLA</p>
+    <div className="overflow-hidden rounded-lg bg-card shadow-card">
+      <Table style={{ minWidth: 560 }}>
+        <TableHeader>
+          <TableRow>
+            {['Chamado', 'Prioridade', 'Responsável', 'SLA', 'Situação'].map((header) => <TableHead key={header} scope="col">{header}</TableHead>)}
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {tickets.map((ticket) => {
+            const sla = slaCell(ticket);
+            return (
+              <TableRow
+                key={ticket.id}
+                className={cn('h-[51px] cursor-pointer border-b', selectedId === ticket.id && 'bg-accent hover:bg-accent')}
+                onClick={() => onSelect(ticket.id)}
+                tabIndex={0}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter' || event.key === ' ') {
+                    event.preventDefault();
+                    onSelect(ticket.id);
+                  }
+                }}
+              >
+                <TableCell>
+                  <p className="max-w-[340px] truncate font-medium">{ticket.subject}</p>
+                  <p className="text-xs leading-4 text-muted-foreground"><span className="font-mono">{ticket.code}</span> · {ticket.customerName}</p>
+                  {ticket.escalated && <span className="text-xs font-bold text-destructive"><AlertTriangle className="mr-1 inline h-3 w-3" />Escalonado</span>}
+                </TableCell>
+                <TableCell><TicketBadge kind="priority" value={ticket.priority} /></TableCell>
+                <TableCell>{ticket.assignedName || <span className="text-muted-foreground">Não atribuído</span>}</TableCell>
+                <TableCell className={sla.className}>{sla.text}</TableCell>
+                <TableCell><TicketBadge kind="status" value={ticket.status} />{!canWrite && <span className="sr-only">Somente leitura</span>}</TableCell>
+              </TableRow>
+            );
+          })}
+          {!tickets.length && (
+            <TableRow><TableCell colSpan={5} className="py-8 text-center text-muted-foreground">Nenhum chamado nesta situação.</TableCell></TableRow>
+          )}
+        </TableBody>
+      </Table>
+      <p className="border-t border-hairline px-4 py-3 text-[13px] text-muted-foreground">{tickets.length} {tickets.length === 1 ? 'chamado' : 'chamados'} · ordenados pelo prazo do SLA</p>
     </div>
   );
 }
@@ -494,7 +516,7 @@ function FilterPopover({
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <Button variant="outline"><Filter />Filtros</Button>
+        <Button variant="secondary" size="icon" aria-label="Filtros"><Filter /></Button>
       </PopoverTrigger>
       <PopoverContent align="end" className="w-[min(360px,calc(100vw-2rem))]">
         <p className="font-semibold">Filtros da fila</p>
@@ -506,11 +528,11 @@ function FilterPopover({
           <div className="grid grid-cols-2 gap-3">
             <FilterSelect label="Prioridade" value={priority} onChange={setPriority}>
               <option value="">Prioridades</option>
-              {['low', 'normal', 'high', 'critical'].map((value) => <option key={value} value={value}>{ptBrLabel(value)}</option>)}
+              {['low', 'normal', 'high', 'critical'].map((value) => <option key={value} value={value}>{labelOf(value)}</option>)}
             </FilterSelect>
             <FilterSelect label="Status" value={status} onChange={setStatus}>
               <option value="">Status</option>
-              {['open', 'in_progress', 'waiting_customer', 'resolved', 'closed'].map((value) => <option key={value} value={value}>{ptBrLabel(value)}</option>)}
+              {['open', 'in_progress', 'waiting_customer', 'resolved', 'closed'].map((value) => <option key={value} value={value}>{labelOf(value)}</option>)}
             </FilterSelect>
           </div>
           <FilterSelect label="Responsável" value={assignee} onChange={setAssignee}>
@@ -566,11 +588,12 @@ function TicketInspector({
   }
 
   return (
-    <Inspector title={ticket.subject} subtitle={`${ticket.code} · ${ticket.customerName} · ${ticket.planName || 'Sem plano'}`} onClose={onClose}>
+    <Inspector title={ticket.code} onClose={onClose}>
       <InspectorSection>
-        <div className="flex flex-wrap items-center gap-2">
-          <StatusBadge value={ticket.status} />
-          <StatusBadge value={ticket.priority} />
+        <h3 className="text-[17px] font-semibold leading-6">{ticket.subject}</h3>
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <TicketBadge kind="status" value={ticket.status} />
+          <TicketBadge kind="priority" value={ticket.priority} />
           {sla.text !== '—' && <span className={cn('text-xs', sla.className)}>SLA {sla.text}</span>}
         </div>
       </InspectorSection>
@@ -590,10 +613,10 @@ function TicketInspector({
       <InspectorSection title="Atendimento">
         <div className="grid gap-3">
           <FilterSelect value={ticket.status} onChange={(value) => void act('status', value)} label="Status" disabled={busy || !canWrite}>
-            {['open', 'in_progress', 'waiting_customer', 'resolved', 'closed'].map((value) => <option key={value} value={value}>{ptBrLabel(value)}</option>)}
+            {['open', 'in_progress', 'waiting_customer', 'resolved', 'closed'].map((value) => <option key={value} value={value}>{labelOf(value)}</option>)}
           </FilterSelect>
           <FilterSelect value={ticket.priority} onChange={(value) => void act('priority', value)} label="Prioridade" disabled={busy || !canWrite}>
-            {['low', 'normal', 'high', 'critical'].map((value) => <option key={value} value={value}>{ptBrLabel(value)}</option>)}
+            {['low', 'normal', 'high', 'critical'].map((value) => <option key={value} value={value}>{labelOf(value)}</option>)}
           </FilterSelect>
           <FilterSelect value={ticket.assignedTo || ''} onChange={(value) => void act('assignee', value)} label="Responsável" disabled={busy || !canWrite}>
             <option value="">Não atribuído</option>
@@ -658,17 +681,18 @@ function SupportEvents({ ticketId }: { ticketId: string }) {
         <ol className="relative space-y-4 pl-5">
           <span className="absolute left-[7px] top-1 bottom-1 w-px bg-border" aria-hidden="true" />
           {query.data.map((event) => (
-            <li
-              key={event.id}
-              className="relative rounded-lg bg-secondary p-3 text-sm"
-            >
-              <span className="absolute -left-[14px] top-3 grid h-3 w-3 place-items-center rounded-full bg-primary ring-2 ring-background" aria-hidden="true" />
-              <div className="flex justify-between gap-3">
-                <strong>{ptBrLabel(event.event_type)}</strong>
-                <time className="text-xs text-muted-foreground">{new Date(event.created_at).toLocaleString('pt-BR')}</time>
-              </div>
-              <p className="mt-1 text-xs text-muted-foreground">Responsável interno · {shortActor(event.actor_id)}</p>
-              {event.message && <p className="mt-1 whitespace-pre-wrap text-foreground/80">{event.message}</p>}
+            <li key={event.id} className={cn('relative', event.event_type !== 'message' && event.event_type !== 'note' && 'text-sm')}>
+              <p className="mb-1 text-xs text-muted-foreground">
+                {event.event_type === 'note' ? 'Nota interna · ' : ''}Responsável interno · {shortActor(event.actor_id)} · <time>{new Date(event.created_at).toLocaleString('pt-BR')}</time>
+              </p>
+              {event.event_type === 'message' || event.event_type === 'note' ? (
+                <p className={cn('whitespace-pre-wrap rounded-2xl px-4 py-3 text-sm', event.event_type === 'note' ? 'border border-dashed border-warning/60 bg-warning-soft' : 'bg-secondary')}>{event.message}</p>
+              ) : (
+                <>
+                  <strong>{labelOf(event.event_type)}</strong>
+                  {event.message && <p className="mt-1 whitespace-pre-wrap text-foreground/80">{event.message}</p>}
+                </>
+              )}
             </li>
           ))}
         </ol>
@@ -742,8 +766,9 @@ function formatDuration(milliseconds: number) {
   if (minutes < 60) return `${minutes} min`;
   const hours = Math.floor(minutes / 60);
   const remainder = minutes % 60;
-  if (hours < 24) return `${hours}h${remainder ? ` ${remainder}m` : ''}`;
-  return `${Math.floor(hours / 24)}d ${hours % 24}h`;
+  if (hours < 24) return `${hours} h${remainder ? ` ${remainder} min` : ''}`;
+  const days = Math.floor(hours / 24);
+  return `${days} ${days === 1 ? 'dia' : 'dias'}${hours % 24 ? ` ${hours % 24} h` : ''}`;
 }
 
 function initials(value: string | null) {

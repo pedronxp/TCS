@@ -140,7 +140,7 @@ describe('Central de suporte', () => {
   it('abre o inspetor com cliente, conversa, histórico e alternância mensagem/nota', () => {
     render(<SupportPage />);
     fireEvent.click(screen.getByRole('row', { name: /SUP-1042/ }));
-    expect(screen.getByText('Responsável interno · staff-12…')).toBeVisible();
+    expect(screen.getByText(/Nota interna · Responsável interno · staff-12…/)).toBeVisible();
     expect(screen.getByText('Contexto validado')).toBeVisible();
     expect(screen.getByRole('heading', { name: 'Conversa' })).toBeVisible();
     expect(screen.getByRole('button', { name: 'Resolver' })).toBeVisible();
