@@ -180,7 +180,7 @@ export function FormsPage() {
           Edite perguntas, valide a prévia e publique versões com rastreabilidade.
         </p>
         {(can('configuration.prepare') || can('configuration.publish')) && (
-          <Button className="mt-4" onClick={() => setEditing('new')}>
+          <Button className="mt-4 sm:hidden" onClick={() => setEditing('new')}>
             <Plus />
             Novo formulário
           </Button>
