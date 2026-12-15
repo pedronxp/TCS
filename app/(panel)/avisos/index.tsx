@@ -25,7 +25,7 @@ import { resolveMobileOrganizationAccess } from '../../../services/MobileAccessS
 import { logger } from '../../../utils/logger';
 import { supabase } from '../../../utils/supabase';
 import { useBottomTabPadding } from '../../../utils/useBottomTabPadding';
-import { Button, EmptyState, IconTile, InsetGroup, InsetRow, LargeTitle, LoadingState, Segmented, StateBanner } from '../../../components/ui';
+import { ActionMenu, Badge, Button, EmptyState, IconTile, InsetGroup, LargeTitle, LoadingState, Segmented, StateBanner } from '../../../components/ui';
 import type { TcTileColor } from '../../../constants/tokens';
 import { FontSize, FontWeight, TextStyles } from '../../../constants/Typography';
 import { Spacing } from '../../../constants/Spacing';
@@ -85,6 +85,30 @@ function formatarData(value: string | null): string {
   const data = new Date(value);
   if (Number.isNaN(data.getTime())) return '';
   return data.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' });
+}
+
+const SEVERIDADE_BADGE: Record<Severidade, 'error' | 'warning' | 'neutral'> = {
+  emergencia: 'error',
+  alerta: 'warning',
+  informacao: 'neutral',
+};
+
+function formatarDiaMes(value: string): string {
+  const data = new Date(value);
+  if (Number.isNaN(data.getTime())) return '';
+  return data.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
+}
+
+/** "Hoje", "Ontem" ou dd/mm, como na lista do iOS. */
+function dataRelativa(value: string | null | undefined): string {
+  if (!value) return '';
+  const data = new Date(value);
+  if (Number.isNaN(data.getTime())) return '';
+  const inicio = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  const dias = Math.round((inicio(new Date()) - inicio(data)) / 86400000);
+  if (dias === 0) return 'Hoje';
+  if (dias === 1) return 'Ontem';
+  return formatarDiaMes(value);
 }
 
 function destinoLabel(destinos: ComunicadoApp['destinos']): string {
@@ -402,10 +426,11 @@ export default function AvisosScreen() {
   );
 
   const naoLidos = comunicados.filter((item) => !item.lido).length;
-  const visiveis = filtroLidos === 'nao_lidos' ? comunicados.filter((item) => !item.lido) : comunicados;
-  const secoes = filtroLidos === 'nao_lidos'
-    ? [{ titulo: 'Não lidos', itens: visiveis }]
-    : [{ titulo: 'Não lidos', itens: visiveis.filter((item) => !item.lido) }, { titulo: 'Lidos', itens: visiveis.filter((item) => item.lido) }];
+  const visiveis = (filtroLidos === 'nao_lidos' ? comunicados.filter((item) => !item.lido) : comunicados)
+    .slice()
+    .sort((x, y) => (y.publicado_em ?? y.criado_em ?? '').localeCompare(x.publicado_em ?? x.criado_em ?? ''));
+  const [menuAberto, setMenuAberto] = useState(false);
+  const podeAtivarPush = !carregando && Boolean(organizationId) && noticesEnabled && !hasPermission && pushSupported;
 
   // Mesmo registro de leitura de "abrir", aplicado a todos os não lidos.
   async function marcarTodosComoLidos() {
@@ -483,22 +508,38 @@ export default function AvisosScreen() {
   return (
     <SafeAreaView style={[styles.safeArea, { backgroundColor: theme.background }]} edges={['top']}>
       <LargeTitle
-        trailing={avisosEhAba ? undefined : (
-          <Pressable
-            onPress={() => safeBack('/(panel)')}
-            style={styles.voltar}
-            accessibilityRole="button"
-            accessibilityLabel="Voltar ao Início"
-            hitSlop={12}
-          >
-            <Feather name="chevron-left" size={22} color={theme.primaryText} />
-            <Text style={[TextStyles.body, { color: theme.primaryText }]}>Início</Text>
-          </Pressable>
+        trailing={(
+          <View style={styles.barra}>
+            {!avisosEhAba ? (
+              <Pressable
+                onPress={() => safeBack('/(panel)')}
+                style={styles.voltar}
+                accessibilityRole="button"
+                accessibilityLabel="Voltar ao Início"
+                hitSlop={12}
+              >
+                <Feather name="chevron-left" size={22} color={theme.primaryText} />
+                <Text style={[TextStyles.body, { color: theme.primaryText }]}>Início</Text>
+              </Pressable>
+            ) : null}
+            {naoLidos > 0 || podeAtivarPush ? (
+              <Pressable
+                onPress={() => setMenuAberto(true)}
+                style={styles.mais}
+                accessibilityRole="button"
+                accessibilityLabel="Mais ações dos avisos"
+                hitSlop={8}
+              >
+                <Feather name="more-horizontal" size={22} color={theme.primaryText} />
+              </Pressable>
+            ) : null}
+          </View>
         )}
         title="Avisos"
-        subtitle={naoLidos > 0
-          ? `${naoLidos} não lido${naoLidos === 1 ? '' : 's'}`
-          : subscriptionContext?.organization?.display_name || 'Comunicados da organização'}
+        subtitle={[
+          subscriptionContext?.organization?.display_name || 'Comunicados da organização',
+          naoLidos > 0 ? `${naoLidos} não lido${naoLidos === 1 ? '' : 's'}` : null,
+        ].filter(Boolean).join(' · ')}
       />
       <ScrollView
         showsVerticalScrollIndicator={false}
@@ -515,21 +556,36 @@ export default function AvisosScreen() {
           />
         }
       >
-        {!carregando && organizationId && noticesEnabled && !hasPermission && pushSupported ? (
-          <StateBanner
-            variant="info"
-            title="Receba novos avisos no aparelho"
-            description="Autorize as notificações para receber comunicados da sua organização mesmo com o aplicativo fechado."
-            actionLabel={pedindoPermissao ? 'Aguarde…' : 'Ativar'}
-            onAction={!pedindoPermissao ? () => void ativarNotificacoes() : undefined}
-          />
+        {podeAtivarPush ? (
+          <InsetGroup style={styles.group}>
+            <View style={styles.push}>
+              <IconTile icon="bell" color="red" />
+              <View style={styles.pushCopy}>
+                <Text style={[TextStyles.body, { color: theme.text }]}>Receba avisos no aparelho</Text>
+                <Text style={[TextStyles.subhead, { color: theme.textSecondary }]}>
+                  Autorize as notificações para receber comunicados mesmo com o app fechado.
+                </Text>
+              </View>
+              <Pressable
+                onPress={!pedindoPermissao ? () => void ativarNotificacoes() : undefined}
+                accessibilityRole="button"
+                accessibilityLabel="Ativar notificações"
+                accessibilityState={{ disabled: pedindoPermissao }}
+                style={[styles.pill, { backgroundColor: theme.primaryLight ?? theme.sunken }]}
+              >
+                <Text style={[TextStyles.subhead, styles.pillText, { color: theme.primaryText }]}>{pedindoPermissao ? 'Aguarde…' : 'Ativar'}</Text>
+              </Pressable>
+            </View>
+          </InsetGroup>
         ) : null}
         {!carregando && organizationId && !pushSupported ? (
-          <StateBanner
-            variant="info"
-            title="Avisos disponíveis dentro do aplicativo"
-            description="Notificações push em segundo plano exigem uma versão instalada do aplicativo; elas não funcionam no Expo Go."
-          />
+          <View style={styles.banner}>
+            <StateBanner
+              variant="info"
+              title="Avisos disponíveis dentro do aplicativo"
+              description="Notificações push em segundo plano exigem uma versão instalada do aplicativo; elas não funcionam no Expo Go."
+            />
+          </View>
         ) : null}
         {carregando && <LoadingState message="Carregando avisos…" />}
         {!carregando && erro && (
@@ -575,34 +631,71 @@ export default function AvisosScreen() {
             accessibilityLabel="Filtrar avisos"
             value={filtroLidos}
             onChange={setFiltroLidos}
-            options={[{ value: 'todos', label: 'Todos' }, { value: 'nao_lidos', label: naoLidos ? `Não lidos (${naoLidos})` : 'Não lidos' }]}
+            options={[{ value: 'todos', label: 'Todos' }, { value: 'nao_lidos', label: naoLidos ? `Não lidos ${naoLidos}` : 'Não lidos' }]}
             style={styles.segmented}
           />
         ) : null}
         {!carregando && !erro && comunicados.length > 0 && filtroLidos === 'nao_lidos' && naoLidos === 0 ? (
-          <EmptyState icon="check-circle" title="Tudo lido" description="Nenhum aviso esperando leitura." />
+          <EmptyState icon="check-circle" title="Tudo lido" description="Você está em dia com os comunicados." />
         ) : null}
-        {!carregando && !erro && secoes.filter((secao) => secao.itens.length).map((secao) => (
-          <InsetGroup key={secao.titulo} header={secao.titulo} separatorInset={58} style={styles.group}>
-            {[
-              ...secao.itens.map((comunicado) => (
-                <InsetRow
+        {!carregando && !erro && visiveis.length > 0 ? (
+          <InsetGroup
+            header={`Comunicados · ${visiveis.length}`}
+            footer="A leitura é registrada ao abrir o aviso. Sem conexão, ela fica guardada e é enviada depois."
+            separatorInset={40}
+            style={styles.group}
+          >
+            {visiveis.map((comunicado) => {
+              const expira = comunicado.expira_em ? formatarDiaMes(comunicado.expira_em) : null;
+              return (
+                <Pressable
                   key={comunicado.id}
-                  title={comunicado.titulo}
-                  subtitle={`${SEVERIDADE_LABEL[comunicado.severidade]} · ${destinoLabel(comunicado.destinos)} · ${formatarData(comunicado.publicado_em ?? comunicado.criado_em)}`}
-                  leading={<IconTile icon={severidadeIcone[comunicado.severidade]} color={severidadeTile[comunicado.severidade]} />}
-                  trailing={!comunicado.lido ? <View accessibilityLabel="Não lido" style={[styles.naoLido, { backgroundColor: theme.primary }]} /> : undefined}
-                  accessibilityHint="Abre o aviso"
                   onPress={() => void abrir(comunicado)}
-                />
-              )),
-              ...(secao.titulo === 'Não lidos' && secao.itens.length > 1
-                ? [<InsetRow key="marcar" title="Marcar todos como lidos" tone="action" onPress={() => void marcarTodosComoLidos()} />]
-                : []),
-            ]}
+                  accessibilityRole="button"
+                  accessibilityLabel={[
+                    comunicado.lido ? null : 'Não lido',
+                    SEVERIDADE_LABEL[comunicado.severidade],
+                    comunicado.titulo,
+                    destinoLabel(comunicado.destinos),
+                    dataRelativa(comunicado.publicado_em ?? comunicado.criado_em),
+                  ].filter(Boolean).join(', ')}
+                  accessibilityHint="Abre o aviso"
+                  style={({ pressed }) => [styles.aviso, pressed && { backgroundColor: theme.sunken }]}
+                >
+                  <View style={styles.dotCol}>
+                    {!comunicado.lido ? <View style={[styles.naoLido, { backgroundColor: theme.primary }]} /> : null}
+                  </View>
+                  <View style={styles.avisoCorpo}>
+                    <View style={styles.avisoTopo}>
+                      <Badge label={SEVERIDADE_LABEL[comunicado.severidade]} variant={SEVERIDADE_BADGE[comunicado.severidade]} size="sm" />
+                      <Text style={[TextStyles.subhead, styles.avisoData, { color: theme.textSecondary }]}>
+                        {dataRelativa(comunicado.publicado_em ?? comunicado.criado_em)}
+                      </Text>
+                    </View>
+                    <Text style={[TextStyles.body, styles.avisoTitulo, { color: theme.text }]} numberOfLines={2}>{comunicado.titulo}</Text>
+                    <Text style={[TextStyles.subhead, { color: theme.textSecondary }]} numberOfLines={2}>{comunicado.conteudo}</Text>
+                    <View style={styles.avisoMeta}>
+                      <Feather name="map-pin" size={13} color={theme.textSecondary} />
+                      <Text style={[TextStyles.footnote, { color: theme.textSecondary, flexShrink: 1 }]} numberOfLines={1}>
+                        {destinoLabel(comunicado.destinos)}{expira ? ` · expira ${expira}` : ''}
+                      </Text>
+                    </View>
+                  </View>
+                </Pressable>
+              );
+            })}
           </InsetGroup>
-        ))}
+        ) : null}
       </ScrollView>
+
+      <ActionMenu
+        visible={menuAberto}
+        actions={[
+          ...(naoLidos > 0 ? [{ key: 'lidos', label: 'Marcar todos como lidos', icon: 'check-circle' as const, onPress: () => { setMenuAberto(false); void marcarTodosComoLidos(); } }] : []),
+          ...(podeAtivarPush ? [{ key: 'push', label: 'Ativar notificações', icon: 'bell' as const, onPress: () => { setMenuAberto(false); void ativarNotificacoes(); } }] : []),
+        ]}
+        onDismiss={() => setMenuAberto(false)}
+      />
 
       <Modal
         visible={selecionado !== null}
@@ -630,6 +723,7 @@ export default function AvisosScreen() {
                   <Text style={[styles.modalMeta, { color: theme.textSecondary }]}>
                     {SEVERIDADE_LABEL[selecionado.severidade]} · {destinoLabel(selecionado.destinos)} ·{' '}
                     {formatarData(selecionado.publicado_em ?? selecionado.criado_em)}
+                    {selecionado.expira_em ? ` · expira em ${formatarData(selecionado.expira_em)}` : ''}
                   </Text>
                 ) : selecionado ? (
                   <Text style={[styles.modalMeta, { color: theme.textSecondary }]}>
@@ -666,13 +760,27 @@ export default function AvisosScreen() {
 }
 
 const styles = StyleSheet.create({
-  segmented: {},
-  group: { marginHorizontal: 0 },
+  segmented: { marginHorizontal: 16 },
+  group: {},
+  banner: { marginHorizontal: 16 },
   naoLido: { width: 10, height: 10, borderRadius: 5 },
+  barra: { flex: 1, flexDirection: 'row', alignItems: 'center' },
   voltar: { flexDirection: 'row', alignItems: 'center', minHeight: 44, marginRight: 'auto', marginLeft: -8 },
+  mais: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center', marginLeft: 'auto' },
+  push: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 12 },
+  pushCopy: { flex: 1, gap: 2 },
+  pill: { borderRadius: 999, paddingHorizontal: 14, minHeight: 32, justifyContent: 'center' },
+  pillText: { fontWeight: '600' },
+  aviso: { flexDirection: 'row', paddingVertical: 12, paddingRight: 16 },
+  dotCol: { width: 28, alignItems: 'center', paddingTop: 6 },
+  avisoCorpo: { flex: 1, gap: 4 },
+  avisoTopo: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  avisoData: { marginLeft: 'auto' },
+  avisoTitulo: { fontWeight: '600' },
+  avisoMeta: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 2 },
   card: { gap: Spacing[2] },
   safeArea: { flex: 1 },
-  content: { padding: Spacing[4], gap: Spacing[3] },
+  content: { paddingTop: Spacing[2], gap: Spacing[4] },
   cardTopo: { flexDirection: 'row', alignItems: 'center', gap: Spacing[3] },
   severidadeIndicador: { width: 10, height: 10, borderRadius: 5 },
   cardTitulos: { flex: 1, gap: 2 },
