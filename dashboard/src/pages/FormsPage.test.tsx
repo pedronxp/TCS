@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { axe } from 'vitest-axe';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
@@ -89,20 +90,32 @@ describe('Formulários versionados', () => {
     return render(<MemoryRouter initialEntries={[initialEntry]}><Routes><Route path="/app/desenvolvimento/formularios" element={<FormsPage />} /><Route path="/app/desenvolvimento/formularios/:formId" element={<FormsPage />} /></Routes></MemoryRouter>);
   }
 
+  async function pickMenu(name: string) {
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: 'Mais ações do formulário' }));
+    await user.click(await screen.findByRole('menuitem', { name }));
+    return user;
+  }
+
+  async function openSettings() {
+    const user = await pickMenu('Configurações do formulário');
+    await screen.findByRole('dialog', { name: 'Configurações do formulário' });
+    return user;
+  }
+
   it('abre direto no construtor, com etapas em abas e sem cartões de totais', () => {
     renderForms();
 
-    expect(screen.getByRole('heading', { level: 1, name: 'Formulários' })).toBeVisible();
-    expect(screen.getByRole('heading', { level: 2, name: 'Licenciamento urbano' })).toBeVisible();
+    expect(screen.getByRole('heading', { level: 1, name: 'Licenciamento urbano' })).toBeVisible();
+    expect(screen.getByText('v8 · Global · Soma total')).toBeVisible();
     expect(screen.getByRole('tab', { name: /1 · Identificação/ })).toHaveAttribute('aria-selected', 'true');
     expect(screen.getByRole('tab', { name: /2 · Documentos/ })).toBeVisible();
-    expect(screen.getByLabelText('Título')).toHaveValue('Licenciamento urbano');
-    expect(screen.getByText('Histórico da versão')).toBeVisible();
+    expect(screen.queryByLabelText('Título')).not.toBeInTheDocument();
     expect(screen.queryByText('Estrutura reconhecida')).not.toBeInTheDocument();
     expect(screen.queryByText('visíveis no aplicativo')).not.toBeInTheDocument();
     expect(screen.getAllByText('Ativado').length).toBeGreaterThan(0);
     expect(screen.getAllByText(/SVG/).length).toBeGreaterThan(0);
-    expect(screen.getAllByText('1 pergunta').length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/Global · v8 · 1 pergunta/).length).toBeGreaterThan(0);
   });
 
   it('recolhe e expande cada pergunta', () => {
@@ -120,7 +133,7 @@ describe('Formulários versionados', () => {
     fireEvent.click(screen.getByRole('radio', { name: 'Municipal' }));
     expect(screen.queryByRole('button', { name: /^Checklist legado/ })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: /^Vistoria sanitária/ })).toBeVisible();
-    expect(screen.getByRole('heading', { level: 2, name: 'Licenciamento urbano' })).toBeVisible();
+    expect(screen.getByRole('heading', { level: 1, name: 'Licenciamento urbano' })).toBeVisible();
   });
 
   it('não apresenta violações automatizadas de acessibilidade', async () => {
@@ -129,44 +142,59 @@ describe('Formulários versionados', () => {
     expect(result.violations).toEqual([]);
   });
 
-  it('não promete editar um escopo imutável', () => {
+  it('guarda título, escopo, cálculo, situação e histórico na folha de configurações', async () => {
     renderForms();
+    await openSettings();
+    expect(screen.getByLabelText('Título')).toHaveValue('Licenciamento urbano');
+    expect(screen.getByLabelText('Tipo de cálculo')).toBeVisible();
+    expect(screen.getByLabelText('Descrição')).toBeVisible();
+    expect(screen.getByLabelText('Status operacional')).toBeVisible();
+  });
+
+  it('não promete editar um escopo imutável', async () => {
+    renderForms();
+    await openSettings();
     expect(screen.getByLabelText('Município (vazio = global)')).toBeDisabled();
     expect(screen.getByText(/escopo municipal é imutável/)).toBeVisible();
   });
 
   it('abre a visualização na rota do formulário em um popup', () => {
-    renderForms();
-    fireEvent.click(screen.getByRole('button', { name: 'Visualizar Licenciamento urbano' }));
+    renderForms('/app/desenvolvimento/formularios/form-1');
     expect(screen.getByRole('dialog')).toHaveTextContent('Visualização do formulário');
     expect(screen.getByText('Perguntas com recursos visuais')).toBeVisible();
     expect(screen.getByText(/SVG em cards/)).toBeVisible();
   });
 
-  it('protege alterações não salvas antes de fechar o editor', () => {
+  it('protege alterações não salvas antes de descartar o editor', async () => {
     renderForms();
+    const user = await openSettings();
     fireEvent.change(screen.getByLabelText('Título'), { target: { value: 'Licenciamento urbano revisado' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
+    await user.keyboard('{Escape}');
+    await pickMenu('Descartar alterações');
     expect(screen.getByRole('dialog', { name: 'Descartar alterações não salvas?' })).toBeVisible();
     expect(screen.getByText(/Atualizar, fechar ou trocar de rota/)).toBeVisible();
   });
 
-  it('pede confirmação ao trocar de formulário com alterações e troca direto sem elas', () => {
+  it('pede confirmação ao trocar de formulário com alterações e troca direto sem elas', async () => {
     renderForms();
     fireEvent.click(screen.getByRole('button', { name: /^Vistoria sanitária/ }));
-    expect(screen.getByRole('heading', { level: 2, name: 'Vistoria sanitária' })).toBeVisible();
+    expect(screen.getByRole('heading', { level: 1, name: 'Vistoria sanitária' })).toBeVisible();
 
+    const user = await openSettings();
     fireEvent.change(screen.getByLabelText('Título'), { target: { value: 'Vistoria sanitária 2' } });
+    await user.keyboard('{Escape}');
     fireEvent.click(screen.getByRole('button', { name: /^Licenciamento urbano/ }));
     expect(screen.getByRole('dialog', { name: 'Trocar de formulário?' })).toBeVisible();
     fireEvent.click(screen.getByRole('button', { name: 'Descartar e trocar' }));
-    expect(screen.getByRole('heading', { level: 2, name: 'Licenciamento urbano' })).toBeVisible();
+    expect(screen.getByRole('heading', { level: 1, name: 'Licenciamento urbano' })).toBeVisible();
   });
 
   it('salva um formulário em fases com o mesmo formato (extras e pontuação preservados)', async () => {
     mutateAsync.mockResolvedValue({ ok: true });
     renderForms();
+    const user = await openSettings();
     fireEvent.change(screen.getByLabelText('Título'), { target: { value: 'Licenciamento urbano revisado' } });
+    await user.keyboard('{Escape}');
     fireEvent.change(screen.getByLabelText('Justificativa auditada'), { target: { value: 'Ajuste do título' } });
     fireEvent.click(screen.getAllByRole('button', { name: 'Salvar rascunho' })[0]);
 
@@ -196,7 +224,9 @@ describe('Formulários versionados', () => {
     expect(screen.getByRole('tab', { name: /1 · Etapa principal/ })).toBeVisible();
     expect(screen.getByLabelText('Pergunta')).toHaveValue('Pergunta antiga');
 
+    const user = await openSettings();
     fireEvent.change(screen.getByLabelText('Título'), { target: { value: 'Checklist legado v2' } });
+    await user.keyboard('{Escape}');
     fireEvent.change(screen.getByLabelText('Justificativa auditada'), { target: { value: 'Migração para fases' } });
     fireEvent.click(screen.getAllByRole('button', { name: 'Salvar rascunho' })[0]);
 
