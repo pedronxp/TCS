@@ -1,9 +1,11 @@
 import { useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Download, ExternalLink, Eye, Image, ShieldAlert } from 'lucide-react';
-import { Link, useParams } from 'react-router-dom';
+import { Download, ExternalLink, Eye, Lock, Pencil, ShieldAlert } from 'lucide-react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Sym } from '@/components/icons/TcsSymbols';
+import { ActionMenu, type ActionMenuItem } from '@/components/ui/ActionMenu';
 import { cn } from '@/lib/utils';
-import { useToolbarCrumb } from '@/components/layout/Toolbar';
+import { ToolbarActions, useHideGlobalSearch, useToolbarCrumb } from '@/components/layout/Toolbar';
 import { AsyncBoundary } from '@/components/states/AsyncBoundary';
 import { Badge } from '@/components/ui/Badge';
 import { RiskBadge, StatusBadge } from '@/components/domain/Badges';
@@ -58,10 +60,15 @@ export function ProtocolInspectionPage() {
   });
 
   useToolbarCrumb(query.data?.protocol ?? 'Vistoria');
+  useHideGlobalSearch();
 
   return (
     <div className="page-stack mx-auto max-w-[1180px]">
-      <header className="flex flex-wrap items-start gap-4">
+      <ToolbarActions>
+        {query.data && <Button asChild><Link to={`/app/protocolos/${query.data.id}/relatorio`}><Pencil aria-hidden="true" />Gerar ou editar</Link></Button>}
+      </ToolbarActions>
+
+      <header className="flex flex-wrap items-center gap-4">
         {query.data ? (
           <span className={cn('grid h-14 w-14 shrink-0 place-items-center rounded-xl text-lg font-bold text-white', riskTile(asRisk(query.data.riskLevel)))} aria-hidden="true">{asRisk(query.data.riskLevel) ?? '—'}</span>
         ) : null}
@@ -84,6 +91,7 @@ export function ProtocolInspectionPage() {
 }
 
 function InspectionWorkspace({ inspection, onUpdated }: { inspection: InspectionDetail; onUpdated: () => void }) {
+  const navigate = useNavigate();
   const [resource, setResource] = useState<ResourceResult | null>(null);
   const [requesting, setRequesting] = useState<string | null>(null);
   const [resourceError, setResourceError] = useState<string | null>(null);
@@ -113,57 +121,114 @@ function InspectionWorkspace({ inspection, onUpdated }: { inspection: Inspection
     <>
       <section className="grid items-start gap-5 lg:grid-cols-[1.15fr_0.85fr]">
         <div className="space-y-5">
-        <Card className="shadow-card">
-          <CardHeader><CardTitle className="text-[17px]">Resumo da vistoria</CardTitle></CardHeader>
-          <CardContent className="grid gap-x-8 sm:grid-cols-2">
-            <Info label="Data da vistoria" value={formatDate(inspection.occurredAt)} />
-            <Info label="Pontuação" value={inspection.score?.toLocaleString('pt-BR') ?? 'Não calculada'} />
-            <Info label="Responsável" value={inspection.responsibleName ?? inspection.agentName ?? 'Não informado'} />
-            <Info label="Origem" value={inspection.organization ?? inspection.municipality ?? 'Agente individual'} />
-            <Info label="Formulário" value={inspection.formId ? `${inspection.formId}${inspection.formVersion ? ` · v${inspection.formVersion}` : ''}` : 'Não informado'} />
-            <Info label="Sincronização" value={`Dados recebidos · ${inspectionMediaLabel(parseInspectionMediaStatus(inspection.mediaStatus, inspection.photoCount))}`} />
-          </CardContent>
-        </Card>
-        <Card className="shadow-card">
-          <CardHeader><CardTitle className="text-[17px]">Dados da execução</CardTitle></CardHeader>
-          <CardContent className="space-y-5">
-            {inspection.canViewSensitive ? <Info label="Endereço" value={inspection.address ?? 'Não informado'} /> : <div className="rounded-lg border border-warning/30 bg-warning-soft/30 p-4 text-sm text-muted-foreground"><p className="flex items-center gap-2 font-medium text-foreground"><ShieldAlert className="h-4 w-4 text-warning-foreground" />Dados pessoais protegidos</p><p className="mt-1">O endereço e as respostas só são exibidos com acesso sensível à organização ou à conta vinculada.</p></div>}
-          </CardContent>
-        </Card>
-        </div>
-        <div className="space-y-5">
-        <Card className="shadow-card">
-          <CardHeader><CardTitle className="text-[17px]">Evidências geradas</CardTitle></CardHeader>
-          <CardContent className="space-y-3">
-            <EvidenceRow label="Laudo" available={inspection.documents.laudo}>
-              <div className="flex flex-wrap gap-2">
-                <Button size="sm" variant="secondary" onClick={() => void authorizeResource('laudo')} disabled={!inspection.documents.laudo || requesting !== null}><Eye aria-hidden="true" />{requesting === 'laudo:view' ? 'Autorizando…' : 'Ver'}</Button>
-                <Button size="sm" variant="secondary" onClick={() => void authorizeResource('laudo', 'download')} disabled={!inspection.documents.laudo || requesting !== null}><Download aria-hidden="true" />{requesting === 'laudo:download' ? 'Autorizando…' : 'Baixar'}</Button>
-                <Button asChild size="sm" variant="ghost"><Link to={`/app/protocolos/${inspection.id}/laudo`}>Área do laudo<ExternalLink aria-hidden="true" /></Link></Button>
+          <Card className="shadow-card">
+            <CardHeader><CardTitle className="text-[17px]">Resumo da vistoria</CardTitle></CardHeader>
+            <CardContent>
+              <dl>
+                <Info label="Data da vistoria" value={formatDate(inspection.occurredAt)} />
+                <Info label="Responsável" value={inspection.responsibleName ?? inspection.agentName ?? 'Não informado'} />
+                <Info label="Origem" value={inspection.organization ?? inspection.municipality ?? 'Agente individual'} />
+                <Info label="Formulário" value={inspection.formId ? `${inspection.formId}${inspection.formVersion ? ` · v${inspection.formVersion}` : ''}` : 'Não informado'} />
+                <Info label="Pontuação" value={inspection.score?.toLocaleString('pt-BR') ?? 'Não calculada'} />
+                <Info label="Sincronização" value="Dados recebidos" />
+              </dl>
+            </CardContent>
+          </Card>
+
+          <Card className="shadow-card">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2 text-[17px]">
+                {!inspection.canViewSensitive && <Lock className="h-4 w-4 text-muted-foreground" aria-hidden="true" />}
+                {inspection.canViewSensitive ? 'Dados da execução' : 'Dados pessoais protegidos'}
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              {inspection.canViewSensitive ? (
+                <dl><Info label="Endereço" value={inspection.address ?? 'Não informado'} /></dl>
+              ) : (
+                <div className="flex items-center gap-3 rounded-lg bg-secondary p-4 text-sm text-muted-foreground">
+                  <ShieldAlert className="h-5 w-5 shrink-0" aria-hidden="true" />
+                  <p>O endereço e as respostas só são exibidos com acesso sensível à organização ou à conta vinculada.</p>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+
+          <Card className="shadow-card">
+            <CardHeader>
+              <CardTitle className="text-[17px]">Fotos registradas</CardTitle>
+              <p className="text-[13px] text-muted-foreground">{inspection.photoCount} {inspection.photoCount === 1 ? 'foto' : 'fotos'} · {inspectionMediaLabel(parseInspectionMediaStatus(inspection.mediaStatus, inspection.photoCount))} · links temporários, não ficam públicos no Console</p>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              <div className="flex flex-wrap items-center gap-2">
+                {inspection.photoCount > 0 && <Button size="sm" variant="secondary" onClick={() => void authorizeResource('photo')} disabled={requesting !== null}><Eye aria-hidden="true" />{requesting === 'photo:view' ? 'Abrindo…' : 'Visualizar fotos'}</Button>}
+                <Button asChild size="sm" variant="ghost"><Link to={`/app/protocolos/${inspection.id}/fotos`}>Área das fotos<ExternalLink aria-hidden="true" /></Link></Button>
               </div>
-            </EvidenceRow>
-            <EvidenceRow label="Relatório" available={inspection.documents.report} detail="Edite a observação complementar e gere uma emissão em PDF pela área web.">
-              <Button asChild size="sm" variant="secondary"><Link to={`/app/protocolos/${inspection.id}/relatorio`}>Gerar ou editar<ExternalLink aria-hidden="true" /></Link></Button>
-            </EvidenceRow>
-            <EvidenceRow label="Termo" available={inspection.documents.term} detail="Preencha a identificação do notificado e gere o Termo pela área web quando a classificação permitir.">
-              <Button asChild size="sm" variant="secondary"><Link to={`/app/protocolos/${inspection.id}/termo`}>Gerar Termo<ExternalLink aria-hidden="true" /></Link></Button>
-            </EvidenceRow>
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-3 text-sm">
-              <span className="flex items-center gap-2"><Image className="h-4 w-4" />Fotos registradas <strong>{inspection.photoCount}</strong></span>
-              <div className="flex flex-wrap gap-2">{inspection.photoCount > 0 && <Button size="sm" variant="secondary" onClick={() => void authorizeResource('photo')} disabled={requesting !== null}><Eye aria-hidden="true" />{requesting === 'photo:view' ? 'Abrindo…' : 'Visualizar fotos'}</Button>}<Button asChild size="sm" variant="ghost"><Link to={`/app/protocolos/${inspection.id}/fotos`}>Área das fotos<ExternalLink aria-hidden="true" /></Link></Button></div>
-            </div>
-            <LaudoVersions inspectionId={inspection.id} />
-            {inspection.canViewSensitive && <InspectionMediaPanel inspectionId={inspection.id} mediaStatus={inspection.mediaStatus} photoPaths={inspection.photoPaths} onUpdated={onUpdated} />}
-            {authorizedLaudo && <div className="rounded-lg border border-success/30 bg-success-soft/30 p-3 text-sm" role="status"><p>Link temporário autorizado. Ele expira em breve para proteger o documento.</p><Button asChild size="sm" className="mt-3"><a href={authorizedLaudo.url} target="_blank" rel="noopener noreferrer"><ExternalLink aria-hidden="true" />{resource?.mode === 'download' ? 'Baixar laudo autorizado' : 'Abrir laudo autorizado'}</a></Button></div>}
-            {resourceError && <p className="text-sm text-destructive" role="alert">{resourceError}</p>}
-          </CardContent>
-        </Card>
-        <Card className="shadow-card">
-          <CardHeader><CardTitle className="text-[17px]">Tudo que aconteceu</CardTitle></CardHeader>
-          <CardContent>
-            {inspection.timeline.length ? <ol className="space-y-4 border-l border-border pl-5">{inspection.timeline.map((event, index) => <li key={`${event.kind}-${index}`} className="relative"><span className="absolute -left-[25px] top-1.5 h-2.5 w-2.5 rounded-full bg-primary" /><p className="text-sm font-medium">{event.label}</p>{event.detail && <p className="font-mono text-xs text-muted-foreground">{event.detail}</p>}<p className="mt-1 text-xs text-muted-foreground">{formatDate(event.occurred_at)}</p></li>)}</ol> : <p className="text-sm text-muted-foreground">Não há eventos com data para compor a linha do tempo.</p>}
-          </CardContent>
-        </Card>
+              {inspection.canViewSensitive && <InspectionMediaPanel inspectionId={inspection.id} mediaStatus={inspection.mediaStatus} photoPaths={inspection.photoPaths} onUpdated={onUpdated} />}
+            </CardContent>
+          </Card>
+        </div>
+
+        <div className="space-y-5">
+          <Card className="shadow-card">
+            <CardHeader>
+              <CardTitle className="text-[17px]">Evidências geradas</CardTitle>
+              <p className="text-[13px] text-muted-foreground">Documentos oficiais desta vistoria</p>
+            </CardHeader>
+            <CardContent>
+              <EvidenceRow
+                tone="bg-primary"
+                label="Laudo"
+                detail={inspection.documents.laudo ? 'Disponível' : 'Não gerado'}
+                action={<Button size="sm" variant="secondary" onClick={() => void authorizeResource('laudo')} disabled={!inspection.documents.laudo || requesting !== null}>{requesting === 'laudo:view' ? 'Autorizando…' : 'Ver'}</Button>}
+                menuLabel="Mais ações do laudo"
+                menu={[
+                  { label: requesting === 'laudo:download' ? 'Autorizando…' : 'Baixar', icon: Download, disabled: !inspection.documents.laudo || requesting !== null, onSelect: () => void authorizeResource('laudo', 'download') },
+                  { label: 'Área do laudo', icon: ExternalLink, onSelect: () => navigate(`/app/protocolos/${inspection.id}/laudo`) },
+                ]}
+              />
+              <EvidenceRow
+                tone="bg-success"
+                label="Relatório"
+                detail={inspection.documents.report ? 'Disponível · edite a observação e gere o PDF pela área web' : 'Não gerado · edite a observação e gere o PDF pela área web'}
+                action={<Button asChild size="sm" variant="secondary"><Link to={`/app/protocolos/${inspection.id}/relatorio`}>Abrir relatório</Link></Button>}
+                menuLabel="Mais ações do relatório"
+                menu={[{ label: 'Gerar ou editar', icon: ExternalLink, onSelect: () => navigate(`/app/protocolos/${inspection.id}/relatorio`) }]}
+              />
+              <EvidenceRow
+                tone="bg-muted-foreground"
+                label="Termo"
+                detail={inspection.documents.term ? 'Disponível' : 'Ainda não gerado · depende da classificação'}
+                action={<Button asChild size="sm" variant="tinted"><Link to={`/app/protocolos/${inspection.id}/termo`}>Gerar Termo</Link></Button>}
+              />
+              <LaudoVersions inspectionId={inspection.id} />
+              {authorizedLaudo && <div className="mt-3 rounded-lg border border-success/30 bg-success-soft/30 p-3 text-sm" role="status"><p>Link temporário autorizado. Ele expira em breve para proteger o documento.</p><Button asChild size="sm" className="mt-3"><a href={authorizedLaudo.url} target="_blank" rel="noopener noreferrer"><ExternalLink aria-hidden="true" />{resource?.mode === 'download' ? 'Baixar laudo autorizado' : 'Abrir laudo autorizado'}</a></Button></div>}
+              {resourceError && <p className="mt-3 text-sm text-destructive" role="alert">{resourceError}</p>}
+            </CardContent>
+          </Card>
+
+          <Card className="shadow-card">
+            <CardHeader>
+              <CardTitle className="text-[17px]">Tudo que aconteceu</CardTitle>
+              <p className="text-[13px] text-muted-foreground">Consulta auditada</p>
+            </CardHeader>
+            <CardContent>
+              {inspection.timeline.length ? (
+                <ol>
+                  {inspection.timeline.map((event, index) => (
+                    <li key={`${event.kind}-${index}`} className="flex items-start gap-3 border-b border-hairline py-3 last:border-b-0">
+                      <span className={cn('mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-lg text-white', timelineTone(event.kind))} aria-hidden="true"><Sym.doc className="h-4 w-4" /></span>
+                      <div className="min-w-0 flex-1">
+                        <p className="text-sm font-medium">{event.label}</p>
+                        {event.detail && <p className="truncate font-mono text-xs text-muted-foreground">{event.detail}</p>}
+                      </div>
+                      <time className="shrink-0 text-xs text-muted-foreground">{shortDateTime(event.occurred_at)}</time>
+                    </li>
+                  ))}
+                </ol>
+              ) : <p className="text-sm text-muted-foreground">Não há eventos com data para compor a linha do tempo.</p>}
+            </CardContent>
+          </Card>
         </div>
       </section>
       <Dialog open={authorizedPhotos.length > 0} onOpenChange={(open) => { if (!open) setResource(null); }}>
@@ -181,8 +246,18 @@ function InspectionWorkspace({ inspection, onUpdated }: { inspection: Inspection
   );
 }
 
-function EvidenceRow({ label: name, available, detail, children }: { label: string; available: boolean; detail?: string; children?: ReactNode }) {
-  return <div className="flex flex-wrap items-center justify-between gap-3 border-b border-hairline py-3 text-sm"><div><p className="font-medium">{name}</p>{detail && <p className="mt-1 max-w-sm text-xs text-muted-foreground">{detail}</p>}</div><div className="flex items-center gap-2"><Badge variant={available ? 'success' : 'secondary'}>{available ? 'Disponível' : 'Não gerado'}</Badge>{children}</div></div>;
+function EvidenceRow({ tone, label: name, detail, action, menu, menuLabel }: { tone: string; label: string; detail: string; action: ReactNode; menu?: ActionMenuItem[]; menuLabel?: string }) {
+  return (
+    <div className="flex items-center gap-3 border-b border-hairline py-3 text-sm last:border-b-0">
+      <span className={cn('grid h-9 w-9 shrink-0 place-items-center rounded-lg text-white', tone)} aria-hidden="true"><Sym.doc className="h-5 w-5" /></span>
+      <div className="min-w-0 flex-1">
+        <p className="font-medium">{name}</p>
+        <p className="text-xs text-muted-foreground">{detail}</p>
+      </div>
+      {action}
+      {menu && menuLabel && <ActionMenu label={menuLabel} items={menu} />}
+    </div>
+  );
 }
 
 type LaudoVersionRow = {
@@ -278,7 +353,21 @@ function LaudoVersions({ inspectionId }: { inspectionId: string }) {
 }
 
 function Info({ label: name, value }: { label: string; value: string }) {
-  return <div className="flex items-baseline justify-between gap-4 border-b border-hairline py-2.5 text-sm"><p className="text-muted-foreground">{name}</p><p className="text-right font-medium">{value}</p></div>;
+  return <div className="grid h-9 grid-cols-[120px_minmax(0,1fr)] items-center gap-3 border-b border-hairline text-sm"><dt className="text-muted-foreground">{name}</dt><dd className="truncate">{value}</dd></div>;
+}
+
+function timelineTone(kind: string) {
+  if (/laudo|document|report/i.test(kind)) return 'bg-primary';
+  if (/sync|sincron/i.test(kind)) return 'bg-success';
+  if (/ack|ciencia|science/i.test(kind)) return 'bg-info';
+  return 'bg-muted-foreground';
+}
+
+function shortDateTime(value: string | null) {
+  if (!value) return '—';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return '—';
+  return `${new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: '2-digit' }).format(date)} ${new Intl.DateTimeFormat('pt-BR', { hour: '2-digit', minute: '2-digit' }).format(date)}`;
 }
 
 function riskTile(risk: 'R1' | 'R2' | 'R3' | 'R4' | null) {
