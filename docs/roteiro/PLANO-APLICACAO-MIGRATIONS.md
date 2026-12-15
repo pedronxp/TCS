@@ -348,7 +348,24 @@ A versão gravada no banco é a do horário de aplicação; os arquivos do repos
 
 Os crons `billing-daily-engine` e `expire-overdue-trials` foram pausados antes (`cron.alter_job(..., active := false)`) e seguem pausados.
 
-**Ainda não aplicadas (mudam o comportamento para o app e o site publicados; aplicar na janela de publicação):**
-`20261212110000_password_step_up_replaces_mfa`, `20261212120500_validate_inspection_media_references`,
-`20261212120800_sync_inspection_owner_and_protocol_year`, `20261213100000_console_account_links`,
-`20261213130000_document_term_settings` (as duas últimas dependem da `110000`: usam `private.is_owner_or_developer`).
+### Segundo lote (autorizado pelo Pedro)
+
+| Arquivo no repositório | Versão no banco |
+|---|---|
+| `20261212110000_password_step_up_replaces_mfa` | `20261213192726` |
+| `20261212120500_validate_inspection_media_references` | `20261213192824` |
+| `20261212120800_sync_inspection_owner_and_protocol_year` | `20261213192826` |
+| `20261213100000_console_account_links` | `20261213193023` |
+| `20261213130000_document_term_settings` | `20261213193056` |
+| `20261213140000_organization_protocol_codes` | `20261213193207` |
+| `20261213150000_internal_reset_password_scope` | aplicada em 15/12/2026 |
+
+Conferido: séries ativas `CAT`, `UBA` e `AST`; quatro modelos de termos ativos, com CPF desligado; `internal_reset_password` só com justificativa.
+Em 14/12 três vistorias novas de Cataguases receberam os protocolos `TCS-CAT-2026-000087` a `000089`; duas têm foto e laudo.
+
+Efeito até a publicação: ações sensíveis do painel e do app publicados falham, porque a versão publicada não pede a senha.
+
+Pendente: as 54 vistorias do dono em Cataguases seguem sem organização. A tentativa por SQL foi recusada por
+`private.assign_request_organization` (exige dono autenticado) e desfeita inteira. Fazer pela aba Vínculos.
+
+Não aplicar: ver a lista no início deste documento.
