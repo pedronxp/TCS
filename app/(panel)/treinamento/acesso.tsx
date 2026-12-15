@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Feather } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { AppHeader, Button, Card, FormField, IconTile, StateBanner } from '../../../components/ui';
+import { AppHeader, Button, IconTile, InsetGroup, InsetRow, StateBanner } from '../../../components/ui';
 import { useAuth } from '../../../context/AuthContext';
 import { useTheme } from '../../../context/ThemeContext';
 import { useTraining } from '../../../context/TrainingContext';
@@ -42,36 +43,66 @@ export default function TrainingAccessScreen() {
     }
   };
 
+  const completo = token.length === 14;
+
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: theme.background }]} edges={['top']}>
-      <AppHeader title="Treinamento" subtitle="Ambiente completo para contas autenticadas" onBack={() => router.back()} />
-      <View style={styles.content}>
-        <Card style={styles.card}>
-          <IconTile icon="book-open" color="green" size={54} />
+      <AppHeader title="Treinamento" onBack={() => router.back()} backLabel="Mais" />
+      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+        <View style={styles.hero}>
+          <IconTile icon="award" color="orange" size={64} />
           <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}>Entrar em uma turma</Text>
-          <Text style={[styles.subtitle, { color: theme.textSecondary }]}>Use o código fornecido pelo instrutor. As vistorias da turma não possuem o limite do preview público.</Text>
-          <FormField
-            label="Código da turma"
-            value={token}
-            onChangeText={(value) => { setToken(formatTrainingToken(value)); setError(null); }}
-            placeholder="XXXX-XXXX-XXXX"
-            autoCapitalize="characters"
-            maxLength={14}
-            inputStyle={styles.input}
-          />
-          {error && <StateBanner variant="danger" title="Acesso não concluído" description={error} />}
-          <Button size="lg" fullWidth loading={loading} onPress={submit}>Entrar no treinamento</Button>
-        </Card>
-      </View>
+          <Text style={[styles.subtitle, { color: theme.textSecondary }]}>Use o código fornecido pelo instrutor. As vistorias da turma não têm o limite da demonstração pública.</Text>
+        </View>
+
+        <InsetGroup header="Código da turma" footer="Letras e números; os hifens entram sozinhos.">
+          <View style={styles.codeRow}>
+            <Feather name="key" size={18} color={theme.textSecondary} />
+            <TextInput
+              value={token}
+              onChangeText={(value) => { setToken(formatTrainingToken(value)); setError(null); }}
+              placeholder="XXXX-XXXX-XXXX"
+              placeholderTextColor={theme.textTertiary}
+              autoCapitalize="characters"
+              autoCorrect={false}
+              maxLength={14}
+              accessibilityLabel="Código da turma"
+              returnKeyType="go"
+              onSubmitEditing={() => { if (completo) void submit(); }}
+              style={[styles.input, { color: theme.text }]}
+            />
+            <Text style={[styles.contador, { color: theme.textSecondary }]}>{`${token.replace(/-/g, '').length}/12`}</Text>
+          </View>
+        </InsetGroup>
+
+        {error ? (
+          <View style={styles.bloco}>
+            <StateBanner variant="danger" title="Acesso não concluído" description={error} />
+          </View>
+        ) : null}
+
+        <InsetGroup header="Como funciona" separatorInset={58}>
+          <InsetRow title="Formulários reais da turma" subtitle="Mesmo fluxo da vistoria em campo." leading={<IconTile icon="file-text" />} />
+          <InsetRow title="Separado da operação oficial" subtitle="Nada entra na operação oficial." leading={<IconTile icon="lock" color="gray" />} />
+          <InsetRow title="Acesso com horário" subtitle="Termina no horário definido pelo instrutor." leading={<IconTile icon="clock" color="orange" />} />
+        </InsetGroup>
+
+        <View style={styles.bloco}>
+          <Button size="lg" fullWidth loading={loading} disabled={!completo || loading} onPress={submit}>Entrar no treinamento</Button>
+        </View>
+      </ScrollView>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  input: { ...TextStyles.headline, letterSpacing: 2 },
   container: { flex: 1 },
-  content: { padding: Spacing[5], width: '100%', maxWidth: 600, alignSelf: 'center' },
-  card: { padding: Spacing[5], gap: Spacing[4] },
-  title: { ...TextStyles.title2 },
-  subtitle: { ...TextStyles.subhead },
+  content: { paddingTop: Spacing[3], paddingBottom: Spacing[8], gap: Spacing[5], width: '100%', maxWidth: 600, alignSelf: 'center' },
+  hero: { alignItems: 'center', gap: Spacing[2], paddingHorizontal: Spacing[6] },
+  title: { ...TextStyles.title2, fontWeight: '700', marginTop: Spacing[2], textAlign: 'center' },
+  subtitle: { ...TextStyles.subhead, textAlign: 'center' },
+  codeRow: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 52, paddingHorizontal: 16 },
+  input: { ...TextStyles.headline, flex: 1, letterSpacing: 2, paddingVertical: 12 },
+  contador: { ...TextStyles.footnote, fontVariant: ['tabular-nums'] },
+  bloco: { marginHorizontal: 16 },
 });

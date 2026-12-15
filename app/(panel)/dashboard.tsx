@@ -226,7 +226,13 @@ export default function DashboardScreen() {
         />
 
         {!isConnected ? (
-          <StateBanner title="Modo offline ativo" description="Você pode criar vistorias normalmente. A sincronização retorna com a conexão." variant="warning" />
+          <StateBanner
+            title="Sem conexão"
+            description={pendingSync > 0
+              ? `${pendingSync} ${plural(pendingSync, 'vistoria guardada', 'vistorias guardadas')} neste aparelho. Envio automático quando o sinal voltar.`
+              : 'Pode continuar trabalhando. As vistorias ficam guardadas neste aparelho.'}
+            variant="warning"
+          />
         ) : null}
 
         <BillingBanner />

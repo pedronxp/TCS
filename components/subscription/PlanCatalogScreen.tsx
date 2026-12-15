@@ -1,21 +1,13 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import {
-  Alert,
-  KeyboardAvoidingView,
-  Modal,
-  Platform,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
-} from 'react-native';
+import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ProductIdentity } from '../brand';
-import { AppHeader, Button, FormField, StateBanner } from '../ui';
+import { AuthScreen } from '../auth/AuthScreen';
+import { AppHeader, Button, FormField, FormSheet, IconTile, InsetGroup, Segmented, StateBanner } from '../ui';
+import { Spacing } from '../../constants/Spacing';
+import { TextStyles } from '../../constants/Typography';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
 import { useSubscription } from '../../context/SubscriptionContext';
@@ -28,7 +20,6 @@ import {
   PlanAudience,
 } from '../../constants/CommercialPlans';
 import { supabase } from '../../utils/supabase';
-import { useReducedMotion } from '../ui/useReducedMotion';
 
 type Mode = 'public' | 'panel';
 
@@ -57,7 +48,6 @@ const normalizePhone = (value: string) => value.replace(/[^0-9+()\-\s]/g, '').sl
 
 export function PlanCatalogScreen({ mode }: PlanCatalogScreenProps) {
   const { theme, isDark } = useTheme();
-  const reduzirMovimento = useReducedMotion();
   const { session, profile } = useAuth();
   const { context } = useSubscription();
   // Sem contexto (inclusive visitante sem sessão) a cobrança conta como desligada.
@@ -66,6 +56,7 @@ export function PlanCatalogScreen({ mode }: PlanCatalogScreenProps) {
   const [audience, setAudience] = useState<PlanAudience>('organization');
   const [billingCycle, setBillingCycle] = useState<BillingCycle>('monthly');
   const [selectedPlan, setSelectedPlan] = useState<CommercialPlan | null>(null);
+  const [escolhidoCode, setEscolhidoCode] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [successId, setSuccessId] = useState<string | null>(null);
   const [latestRequest, setLatestRequest] = useState<LatestRequest | null>(null);
@@ -167,31 +158,35 @@ export function PlanCatalogScreen({ mode }: PlanCatalogScreenProps) {
       ? 'danger' as const
       : 'warning' as const;
 
-  return (
-    <View style={[styles.root, { backgroundColor: theme.background }]}>
-      <StatusBar style={isDark ? 'light' : 'dark'} />
-      <View style={{ paddingTop: insets.top }}>
-        <AppHeader
-          title="Planos TCS"
-          subtitle="Estrutura adequada para cada operação"
-          onBack={() => router.back()}
-          actionIcon={mode === 'panel' ? 'help-circle' : undefined}
-          actionLabel="Falar com suporte"
-          onAction={mode === 'panel' ? () => router.push('/(panel)/suporte') : undefined}
-        />
-      </View>
+  const escolhido = visiblePlans.find(plan => plan.code === escolhidoCode)
+    ?? visiblePlans.find(plan => plan.featured)
+    ?? visiblePlans[0];
 
-      <ScrollView contentContainerStyle={[styles.content, { paddingBottom: Math.max(insets.bottom, 24) + 40 }]} showsVerticalScrollIndicator={false}>
-        {mode === 'public' && <View style={styles.identity}><ProductIdentity variant="compact" /></View>}
+  const precoDoPlano = (plan: CommercialPlan) => {
+    if (plan.customContract) return `a partir de ${formatPlanPrice(plan.monthlyPriceCents)}/mês`;
+    return billingCycle === 'annual'
+      ? `${formatPlanPrice(plan.annualPriceCents)}/ano`
+      : `${formatPlanPrice(plan.monthlyPriceCents)}/mês`;
+  };
 
-        <StateBanner
-          title={billingActive ? 'Contratação assistida' : 'Acesso por solicitação'}
-          description={billingActive
-            ? 'A equipe TCS analisa a solicitação antes de configurar pagamento e ativação.'
-            : 'A equipe TCS analisa a solicitação antes da ativação.'}
-        />
+  const corpo = (
+    <View style={styles.corpo}>
+      {mode === 'panel' && !billingActive ? (
+        <InsetGroup>
+          <View style={styles.offCard}>
+            <IconTile icon="credit-card" color="gray" size={44} />
+            <View style={styles.offCopy}>
+              <Text style={[TextStyles.title3, styles.forte, { color: theme.text }]}>Cobrança desativada</Text>
+              <Text style={[TextStyles.subhead, { color: theme.textSecondary }]}>
+                Nenhuma fatura é gerada e nenhum acesso é bloqueado por assinatura. A equipe TCS analisa cada solicitação antes da ativação.
+              </Text>
+            </View>
+          </View>
+        </InsetGroup>
+      ) : null}
 
-        {(successId || latestRequest) && (
+      {(successId || latestRequest) ? (
+        <View style={styles.bloco}>
           <StateBanner
             variant={successId ? 'success' : requestVariant}
             title={successId ? 'Solicitação recebida' : latestStatus?.label || 'Em análise'}
@@ -199,173 +194,177 @@ export function PlanCatalogScreen({ mode }: PlanCatalogScreenProps) {
               ? 'Nossa equipe fará a análise e entrará em contato pelos dados informados.'
               : `${latestPlanName || 'Plano solicitado'} · acompanhe o retorno pelo seu contato cadastrado.`}
           />
-        )}
-
-        <View style={[styles.segment, { backgroundColor: theme.surfaceVariant }]}>
-          <TouchableOpacity
-            style={[styles.segmentButton, audience === 'individual' && { backgroundColor: theme.surface }]}
-            onPress={() => chooseAudience('individual')}
-          >
-            <Feather name="user" size={16} color={audience === 'individual' ? theme.primary : theme.textSecondary} />
-            <Text style={[styles.segmentLabel, { color: audience === 'individual' ? theme.text : theme.textSecondary }]}>Individual</Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={[styles.segmentButton, audience === 'organization' && { backgroundColor: theme.surface }]}
-            onPress={() => chooseAudience('organization')}
-          >
-            <Feather name="shield" size={16} color={audience === 'organization' ? theme.primary : theme.textSecondary} />
-            <Text style={[styles.segmentLabel, { color: audience === 'organization' ? theme.text : theme.textSecondary }]}>Defesa Civil</Text>
-          </TouchableOpacity>
         </View>
+      ) : null}
 
-        {billingActive ? (
-          <View style={styles.billingRow}>
-            <Text style={[styles.sectionLabel, { color: theme.text }]}>Forma de contratação</Text>
-            <View style={[styles.billingToggle, { borderColor: theme.border }]}>
-              {(['monthly', 'annual'] as BillingCycle[]).map(cycle => (
-                <TouchableOpacity
-                  key={cycle}
-                  style={[styles.billingOption, billingCycle === cycle && { backgroundColor: theme.primary }]}
-                  onPress={() => setBillingCycle(cycle)}
-                >
-                  <Text style={[styles.billingText, { color: billingCycle === cycle ? theme.onPrimary : theme.textSecondary }]}>
-                    {cycle === 'monthly' ? 'Mensal' : 'Anual'}
-                  </Text>
-                </TouchableOpacity>
-              ))}
-            </View>
-          </View>
-        ) : null}
+      <View style={styles.bloco}>
+        <Segmented<PlanAudience>
+          options={[{ value: 'individual', label: 'Individual' }, { value: 'organization', label: 'Defesa Civil' }]}
+          value={audience}
+          onChange={chooseAudience}
+          accessibilityLabel="Tipo de plano"
+        />
+      </View>
 
-        <View style={styles.planList}>
-          {visiblePlans.map(plan => {
-            const shownCycle: BillingCycle = plan.customContract ? 'custom' : billingCycle;
-            const price = shownCycle === 'annual' ? plan.annualPriceCents : plan.monthlyPriceCents;
-            return (
-              <View key={plan.code} style={[styles.planCard, { backgroundColor: theme.surface, borderColor: plan.featured ? theme.primary : theme.border }]}>
-                {plan.featured && (
-                  <View style={[styles.featuredBadge, { backgroundColor: theme.primary }]}>
-                    <Text style={[styles.featuredText, { color: theme.onPrimary }]}>Mais escolhido</Text>
-                  </View>
-                )}
-                <Text style={[styles.planName, { color: theme.text }]}>{plan.name}</Text>
-                <Text style={[styles.planDescription, { color: theme.textSecondary }]}>{plan.description}</Text>
+      {billingActive ? (
+        <View style={styles.bloco}>
+          <Segmented<'monthly' | 'annual'>
+            options={[{ value: 'monthly', label: 'Mensal' }, { value: 'annual', label: 'Anual' }]}
+            value={billingCycle === 'annual' ? 'annual' : 'monthly'}
+            onChange={setBillingCycle}
+            accessibilityLabel="Forma de contratação"
+          />
+        </View>
+      ) : null}
+
+      <InsetGroup
+        footer={billingActive
+          ? 'A equipe TCS analisa a solicitação antes de configurar pagamento e ativação.'
+          : 'A cobrança está desativada. Os planos definem só recursos e limites.'}
+      >
+        {visiblePlans.map(plan => {
+          const marcado = escolhido?.code === plan.code;
+          return (
+            <Pressable
+              key={plan.code}
+              onPress={() => setEscolhidoCode(plan.code)}
+              accessibilityRole="radio"
+              accessibilityState={{ checked: marcado }}
+              accessibilityLabel={`${plan.name}${plan.featured ? ', mais escolhido' : ''}`}
+              style={({ pressed }) => [styles.planoRow, pressed && { backgroundColor: theme.sunken }]}
+            >
+              <View style={styles.planoCopy}>
+                <View style={styles.planoTopo}>
+                  <Text style={[TextStyles.headline, { color: theme.text }]}>{plan.name}</Text>
+                  {plan.featured ? (
+                    <View style={[styles.selo, { backgroundColor: theme.primaryLight }]}>
+                      <Text style={[TextStyles.caption, styles.forte, { color: theme.primaryText }]}>Mais escolhido</Text>
+                    </View>
+                  ) : null}
+                </View>
+                <Text style={[TextStyles.subhead, { color: theme.textSecondary }]}>{plan.description}</Text>
                 {billingActive ? (
-                  <View style={styles.priceRow}>
-                    {plan.customContract && <Text style={[styles.fromText, { color: theme.textSecondary }]}>a partir de</Text>}
-                    <Text style={[styles.price, { color: theme.text }]}>{formatPlanPrice(price)}</Text>
-                    <Text style={[styles.period, { color: theme.textSecondary }]}>{shownCycle === 'annual' ? '/ano' : '/mês'}</Text>
-                  </View>
+                  <Text style={[TextStyles.subhead, styles.forte, { color: theme.text }]}>{precoDoPlano(plan)}</Text>
                 ) : null}
-                {billingActive && shownCycle === 'annual' && !plan.customContract && (
-                  <Text style={[styles.saving, { color: theme.successText }]}>2 mensalidades de economia no plano anual</Text>
-                )}
-                <View style={[styles.divider, { backgroundColor: theme.divider }]} />
-                {plan.features.map(feature => (
-                  <View key={feature} style={styles.featureRow}>
-                    <Feather name="check" size={16} color={theme.success} />
-                    <Text style={[styles.featureText, { color: theme.text }]}>{feature}</Text>
-                  </View>
-                ))}
-                <Button
-                  label={plan.audience === 'organization' ? 'Solicitar proposta' : billingActive ? 'Solicitar contratação' : 'Solicitar acesso'}
-                  variant={plan.featured ? 'primary' : 'secondary'}
-                  onPress={() => openRequest(plan)}
-                  fullWidth
-                  style={styles.cta}
-                  iconRight={<Feather name="arrow-right" size={17} color={plan.featured ? theme.onPrimary : theme.primary} />}
-                />
+                <Text style={[TextStyles.footnote, { color: theme.textSecondary }]}>{plan.features.join(' · ')}</Text>
               </View>
-            );
-          })}
-        </View>
+              <View
+                style={[
+                  styles.radio,
+                  marcado
+                    ? { backgroundColor: theme.primary, borderColor: theme.primary }
+                    : { borderColor: theme.border },
+                ]}
+              >
+                {marcado ? <Feather name="check" size={14} color={theme.onPrimary} /> : null}
+              </View>
+            </Pressable>
+          );
+        })}
+      </InsetGroup>
 
-        {mode === 'public' && (
-          <TouchableOpacity style={styles.loginLink} onPress={() => router.push('/(auth)/login')}>
-            <Text style={[styles.loginText, { color: theme.textSecondary }]}>Já possui acesso? </Text>
-            <Text style={[styles.loginText, { color: theme.primary, fontWeight: '800' }]}>Entrar no sistema</Text>
-          </TouchableOpacity>
-        )}
+      {mode === 'public' ? (
+        <Pressable style={styles.loginLink} onPress={() => router.push('/(auth)/login')} accessibilityRole="link">
+          <Text style={[TextStyles.subhead, { color: theme.textSecondary }]}>Já possui acesso? </Text>
+          <Text style={[TextStyles.subhead, styles.forte, { color: theme.primaryText }]}>Entrar no sistema</Text>
+        </Pressable>
+      ) : null}
+    </View>
+  );
+
+  const ctaLabel = escolhido
+    ? `${escolhido.audience === 'organization' ? 'Solicitar proposta' : billingActive ? 'Solicitar contratação' : 'Solicitar acesso'} · ${escolhido.name}`
+    : 'Solicitar';
+  const rodape = (
+    <View style={styles.rodape}>
+      <Button label={ctaLabel} onPress={() => { if (escolhido) openRequest(escolhido); }} disabled={!escolhido} fullWidth size="lg" />
+      <Text style={[TextStyles.footnote, styles.centro, { color: theme.textSecondary }]}>
+        {billingActive ? 'Sem cobrança nesta etapa. A equipe TCS retorna pelo seu contato.' : 'Sem preço nem pagamento. A equipe TCS libera o acesso.'}
+      </Text>
+    </View>
+  );
+
+  const formulario = (
+    <FormSheet
+      visible={!!selectedPlan}
+      title={`Solicitar ${selectedPlan?.name ?? ''}`}
+      onCancel={closeRequest}
+      onSubmit={() => void submitRequest()}
+      submitLabel="Enviar"
+      submitting={submitting}
+      footer="Ao enviar, você autoriza o contato da equipe TCS exclusivamente sobre esta contratação."
+    >
+      <FormField label="Responsável" required value={contactName} onChangeText={setContactName} placeholder="Nome completo" />
+      <FormField label="E-mail" required value={contactEmail} onChangeText={setContactEmail} placeholder="nome@exemplo.com" keyboardType="email-address" autoCapitalize="none" />
+      <FormField label="Telefone / WhatsApp" value={contactPhone} onChangeText={value => setContactPhone(normalizePhone(value))} placeholder="(00) 00000-0000" keyboardType="phone-pad" />
+      {selectedPlan?.audience === 'organization' && (
+        <>
+          <FormField label="Prefeitura ou órgão" required value={organizationName} onChangeText={setOrganizationName} placeholder="Defesa Civil Municipal" />
+          <FormField label="Município" value={municipalityName} onChangeText={setMunicipalityName} placeholder="Município / UF" />
+        </>
+      )}
+      <FormField label="Observações" value={message} onChangeText={value => setMessage(value.slice(0, 1000))} placeholder="Conte brevemente sobre sua operação" multiline inputStyle={styles.textArea} />
+    </FormSheet>
+  );
+
+  if (mode === 'public') {
+    return (
+      <>
+        <AuthScreen
+          backLabel="Voltar"
+          onBack={() => router.back()}
+          tile={{ icon: 'layers', color: 'purple' }}
+          title="Planos"
+          footer={rodape}
+        >
+          {corpo}
+        </AuthScreen>
+        {formulario}
+      </>
+    );
+  }
+
+  return (
+    <View style={[styles.root, { backgroundColor: theme.background }]}>
+      <StatusBar style={isDark ? 'light' : 'dark'} />
+      <View style={{ paddingTop: insets.top }}>
+        <AppHeader
+          title="Planos"
+          onBack={() => router.back()}
+          backLabel="Plano"
+          large
+          actionIcon="help-circle"
+          actionLabel="Falar com suporte"
+          onAction={() => router.push('/(panel)/suporte')}
+        />
+      </View>
+      <ScrollView contentContainerStyle={[styles.content, { paddingBottom: Spacing[4] }]} showsVerticalScrollIndicator={false}>
+        {corpo}
       </ScrollView>
-
-      <Modal visible={!!selectedPlan} animationType={reduzirMovimento ? 'fade' : 'slide'} transparent onRequestClose={closeRequest}>
-        <KeyboardAvoidingView style={[styles.modalOverlay, { backgroundColor: theme.overlay }]} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-          <View style={[styles.modalSheet, { backgroundColor: theme.surface, paddingBottom: Math.max(insets.bottom, 18) }]}>
-            <View style={[styles.modalHandle, { backgroundColor: theme.border }]} />
-            <View style={styles.modalHeader}>
-              <View style={{ flex: 1 }}>
-                <Text style={[styles.modalTitle, { color: theme.text }]}>Solicitar {selectedPlan?.name}</Text>
-                <Text style={[styles.modalSubtitle, { color: theme.textSecondary }]}>Sem cobrança nesta etapa</Text>
-              </View>
-              <TouchableOpacity style={[styles.closeButton, { backgroundColor: theme.iconBackground }]} onPress={closeRequest}>
-                <Feather name="x" size={20} color={theme.text} />
-              </TouchableOpacity>
-            </View>
-            <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.form}>
-              <FormField label="Responsável" required value={contactName} onChangeText={setContactName} placeholder="Nome completo" />
-              <FormField label="E-mail" required value={contactEmail} onChangeText={setContactEmail} placeholder="nome@exemplo.com" keyboardType="email-address" autoCapitalize="none" />
-              <FormField label="Telefone / WhatsApp" value={contactPhone} onChangeText={value => setContactPhone(normalizePhone(value))} placeholder="(00) 00000-0000" keyboardType="phone-pad" />
-              {selectedPlan?.audience === 'organization' && (
-                <>
-                  <FormField label="Prefeitura ou órgão" required value={organizationName} onChangeText={setOrganizationName} placeholder="Defesa Civil Municipal" />
-                  <FormField label="Município" value={municipalityName} onChangeText={setMunicipalityName} placeholder="Município / UF" />
-                </>
-              )}
-              <FormField label="Observações" value={message} onChangeText={value => setMessage(value.slice(0, 1000))} placeholder="Conte brevemente sobre sua operação" multiline inputStyle={styles.textArea} />
-              <Button
-                label="Enviar solicitação"
-                onPress={() => void submitRequest()}
-                loading={submitting}
-                fullWidth
-                size="lg"
-                iconLeft={<Feather name="send" size={18} color={theme.onPrimary} />}
-              />
-              <Text style={[styles.privacyText, { color: theme.textSecondary }]}>Ao enviar, você autoriza o contato da equipe TCS exclusivamente sobre esta contratação.</Text>
-            </ScrollView>
-          </View>
-        </KeyboardAvoidingView>
-      </Modal>
+      <View style={[styles.rodapeFixo, { paddingBottom: Math.max(insets.bottom, 12), borderTopColor: theme.divider, backgroundColor: theme.background }]}>
+        {rodape}
+      </View>
+      {formulario}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  content: { width: '100%', maxWidth: 760, alignSelf: 'center', padding: 18 },
-  identity: { alignItems: 'center', paddingVertical: 18 },
-  segment: { flexDirection: 'row', padding: 4, borderRadius: 14, marginTop: 16, marginBottom: 18 },
-  segmentButton: { flex: 1, minHeight: 46, borderRadius: 11, flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center' },
-  segmentLabel: { fontSize: 13, fontWeight: '800' },
-  billingRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12, marginBottom: 14 },
-  sectionLabel: { fontSize: 15, fontWeight: '900', flex: 1 },
-  billingToggle: { flexDirection: 'row', borderWidth: 1, borderRadius: 10, overflow: 'hidden' },
-  billingOption: { paddingHorizontal: 13, paddingVertical: 9 },
-  billingText: { fontSize: 11, fontWeight: '800' },
-  planList: { flexDirection: 'row', flexWrap: 'wrap', gap: 14 },
-  planCard: { flexGrow: 1, flexBasis: '46%', minWidth: 280, borderRadius: 20, borderWidth: 1, padding: 20, overflow: 'hidden' },
-  featuredBadge: { alignSelf: 'flex-start', borderRadius: 99, paddingHorizontal: 10, paddingVertical: 5, marginBottom: 12 },
-  featuredText: { fontSize: 9, letterSpacing: 1, fontWeight: '900' },
-  planName: { fontSize: 22, fontWeight: '900' },
-  planDescription: { fontSize: 13, lineHeight: 19, marginTop: 5 },
-  priceRow: { flexDirection: 'row', alignItems: 'baseline', flexWrap: 'wrap', gap: 4, marginTop: 18 },
-  fromText: { fontSize: 11, width: '100%' },
-  price: { fontSize: 29, fontWeight: '900', letterSpacing: -0.8 },
-  period: { fontSize: 12, fontWeight: '700' },
-  saving: { fontSize: 11, fontWeight: '800', marginTop: 4 },
-  divider: { height: 1, marginVertical: 18 },
-  featureRow: { flexDirection: 'row', alignItems: 'center', gap: 9, marginBottom: 10 },
-  featureText: { fontSize: 13, flex: 1 },
-  cta: { marginTop: 10 },
-  loginLink: { flexDirection: 'row', justifyContent: 'center', paddingVertical: 24 },
-  loginText: { fontSize: 13 },
-  modalOverlay: { flex: 1, justifyContent: 'flex-end' },
-  modalSheet: { maxHeight: '92%', borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingTop: 10 },
-  modalHandle: { width: 42, height: 4, borderRadius: 99, alignSelf: 'center', marginBottom: 12 },
-  modalHeader: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 20, paddingBottom: 14 },
-  modalTitle: { fontSize: 19, fontWeight: '900' },
-  modalSubtitle: { fontSize: 12, marginTop: 2 },
-  closeButton: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
-  form: { paddingHorizontal: 20, paddingBottom: 24, gap: 14 },
+  content: { width: '100%', maxWidth: 760, alignSelf: 'center', paddingTop: Spacing[2] },
+  corpo: { gap: Spacing[5] },
+  bloco: { marginHorizontal: 16 },
+  forte: { fontWeight: '600' },
+  centro: { textAlign: 'center' },
+  offCard: { flexDirection: 'row', alignItems: 'flex-start', gap: 14, padding: 16 },
+  offCopy: { flex: 1, gap: 4 },
+  planoRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, paddingHorizontal: 16, minHeight: 60 },
+  planoCopy: { flex: 1, gap: 3 },
+  planoTopo: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8 },
+  selo: { borderRadius: 6, paddingHorizontal: 6, paddingVertical: 2 },
+  radio: { width: 24, height: 24, borderRadius: 12, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
+  loginLink: { flexDirection: 'row', justifyContent: 'center', minHeight: 44, alignItems: 'center' },
+  rodape: { gap: Spacing[2] },
+  rodapeFixo: { paddingHorizontal: 16, paddingTop: 12, borderTopWidth: StyleSheet.hairlineWidth },
   textArea: { minHeight: 92, paddingTop: 12, textAlignVertical: 'top' },
-  privacyText: { fontSize: 10, lineHeight: 15, textAlign: 'center', marginTop: 12, paddingHorizontal: 12 },
 });
