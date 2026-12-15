@@ -12,6 +12,10 @@ import { WhatsAppPairingDialog } from '@/components/domain/WhatsAppPairingDialog
 import { Input } from '@/components/ui/Input';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/DropdownMenu';
 import { GuidedTutorial } from '@/components/tutorial/GuidedTutorial';
+import { ComunicadosOrgRail } from '@/components/console-comms/ComunicadosOrgRail';
+import { orgMeta } from '@/components/console-comms/orgMeta';
+import { SegmentedFilter } from '@/components/console-comms/SegmentedFilter';
+import { ComunicadoHistoryTable } from '@/components/console-comms/ComunicadoHistoryTable';
 import {
   criarGrupoPeloBot,
   criarSessaoBotConsole,
@@ -21,6 +25,7 @@ import {
   fetchBotSessaoStatus,
   fetchBotVerificacao,
   fetchComunicadosOrgConsole,
+  fetchOrgsComunicadosConsole,
   mascararTelefone,
   operarSessaoBotConsole,
   removerSessaoBot,
@@ -64,6 +69,12 @@ const organizationRuntimeLabels: Record<string, string> = {
   banned: 'Números banidos',
 };
 
+const severidadeAjuda: Record<ComunicadoSeveridade, string> = {
+  informacao: 'Informação — avisos gerais.',
+  alerta: 'Alerta — atenção preventiva.',
+  emergencia: 'Emergência — risco imediato.',
+};
+
 function formatDate(value: string | null) {
   if (!value) return null;
   const parsed = new Date(value);
@@ -91,7 +102,7 @@ function explicarErroPareamento(erro: string | null): string {
 // programados, números vinculados e comunidades com admins/membros.
 export function ConsoleComunicadoOrgPage({
   backTo = '/app/comunicacoes',
-  backLabel = 'Comunicados e comunidades',
+  backLabel = 'Comunicados',
   mode = 'communications',
 }: {
   backTo?: string;
@@ -120,6 +131,12 @@ export function ConsoleComunicadoOrgPage({
   const [destinosWhatsApp, setDestinosWhatsApp] = useState<string[]>([]);
   const [enviarAposPublicar, setEnviarAposPublicar] = useState<boolean>(WHATSAPP_ENABLED);
   const [entregasVisiveis, setEntregasVisiveis] = useState(true);
+  // Prancha V4: abas segmentadas, publicação Agora/Agendar e confirmação antes de publicar.
+  const [aba, setAba] = useState<'msg' | 'hist'>('msg');
+  const [publicacao, setPublicacao] = useState<'agora' | 'agendar'>('agora');
+  const [confirmarPublicacao, setConfirmarPublicacao] = useState(false);
+  const orgsResumoQuery = useQuery({ queryKey: ['console', 'comunicados', 'orgs'], queryFn: fetchOrgsComunicadosConsole, enabled: !isWhatsAppMode });
+  const resumo = orgsResumoQuery.data?.find((item) => item.organizationId === orgId) ?? null;
 
   const orgQuery = useQuery({
     queryKey: ['console', 'comunicados', 'org', orgId],
@@ -353,6 +370,18 @@ export function ConsoleComunicadoOrgPage({
       setErrorMessage(erro instanceof Error ? erro.message : 'Não foi possível salvar a mensagem.');
     }
   }
+  function pedirPublicacao() {
+    setErrorMessage(null);
+    if (rascunho.titulo.trim().length < 3) {
+      setErrorMessage('Informe um título com pelo menos 3 caracteres.');
+      return;
+    }
+    if (publicacao === 'agendar' && (!rascunho.publicarEm || new Date(rascunho.publicarEm).getTime() <= Date.now())) {
+      setErrorMessage('Escolha uma data e hora futura para agendar.');
+      return;
+    }
+    setConfirmarPublicacao(true);
+  }
   const sessaoStatusMutation = useMutation({
     mutationFn: ({ id, acao }: { id: string; acao: SessaoBotAcao | 'remover' }) => acao === 'remover'
       ? removerSessaoBot(id)
@@ -379,8 +408,8 @@ export function ConsoleComunicadoOrgPage({
     },
     onError: (error: Error) => setErrorMessage(error.message),
   });
-  return (
-    <div className="communications-compact page-stack mx-auto max-w-[1220px]">
+  const page = (
+    <div className={isWhatsAppMode ? 'communications-compact page-stack mx-auto max-w-[1220px]' : 'communications-compact page-stack min-w-0'}>
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <p className="text-xs font-semibold text-muted-foreground">
@@ -390,9 +419,9 @@ export function ConsoleComunicadoOrgPage({
           </p>
           <h1 className="mt-1 text-[28px] font-bold leading-[34px] tracking-[-0.01em]">{org?.organization.name ?? 'Prefeitura'}</h1>
           <p className="mt-2 text-sm text-muted-foreground">
-            {org?.organization.municipality ?? ''} · {isWhatsAppMode
-              ? 'Números conectados, comunidades, grupos por bairro e entregas.'
-              : 'Conteúdo oficial, alcance territorial, agendamentos e histórico.'}
+            {isWhatsAppMode
+              ? `${org?.organization.municipality ?? ''} · Números conectados, comunidades, grupos por bairro e entregas.`
+              : [org?.organization.municipality, resumo ? orgMeta(resumo) : null].filter(Boolean).join(' · ') || 'Conteúdo oficial, alcance territorial, agendamentos e histórico.'}
           </p>
         </div>
         <GuidedTutorial
@@ -687,10 +716,13 @@ export function ConsoleComunicadoOrgPage({
             </Card>
           </div>}
 
-          <div className="space-y-6">
-            {!isWhatsAppMode && <Card data-tutorial="console-communication-composer">
+          <div className="min-w-0 space-y-6">
+            {!isWhatsAppMode && <SegmentedFilter label="Seção da prefeitura" value={aba} options={[['msg', 'Nova mensagem'], ['hist', 'Histórico']]} onChange={setAba} className="sm:w-80" />}
+
+            {!isWhatsAppMode && aba === 'msg' && <Card data-tutorial="console-communication-composer">
               <CardHeader>
                 <CardTitle className="flex items-center gap-2"><Megaphone /> Nova mensagem</CardTitle>
+                <p className="text-sm text-muted-foreground">Crie o conteúdo, defina a severidade e revise os destinos.</p>
               </CardHeader>
               <CardContent>
                 <form className="space-y-4" onSubmit={(event) => { event.preventDefault(); void enviarMensagem('rascunho'); }}>
@@ -710,27 +742,17 @@ export function ConsoleComunicadoOrgPage({
                     value={rascunho.conteudo}
                     onChange={(conteudo) => setRascunho((atual) => ({ ...atual, conteudo }))}
                   />
-                  <label className="block text-sm font-medium">
-                    Tipo de mensagem
-                    <select
-                      className="mt-1.5 h-11 w-full rounded-md border bg-card px-3 text-sm"
+                  <div className="space-y-1.5">
+                    <p className="text-sm font-medium">Severidade</p>
+                    <SegmentedFilter<ComunicadoSeveridade>
+                      label="Severidade"
                       value={rascunho.severidade}
-                      onChange={(event) => setRascunho((atual) => ({ ...atual, severidade: event.target.value as ComunicadoSeveridade }))}
-                    >
-                      <option value="informacao">Informação — avisos gerais</option>
-                      <option value="alerta">Alerta — atenção preventiva</option>
-                      <option value="emergencia">Emergência — risco imediato</option>
-                    </select>
-                  </label>
-                  <label className="block text-sm font-medium">
-                    Agendar para (opcional)
-                    <Input
-                      className="mt-1.5"
-                      type="datetime-local"
-                      value={rascunho.publicarEm}
-                      onChange={(event) => setRascunho((atual) => ({ ...atual, publicarEm: event.target.value }))}
+                      options={[['informacao', 'Informação'], ['alerta', 'Alerta'], ['emergencia', 'Emergência']]}
+                      onChange={(severidade) => setRascunho((atual) => ({ ...atual, severidade }))}
+                      className="sm:w-96"
                     />
-                  </label>
+                    <p className="text-xs text-muted-foreground">{severidadeAjuda[rascunho.severidade]}</p>
+                  </div>
                   {WHATSAPP_ENABLED && <>
                   <WhatsAppDestinationPicker
                     destinations={destinosDisponiveis}
@@ -747,10 +769,25 @@ export function ConsoleComunicadoOrgPage({
                     Disparar pelo bot ao publicar
                   </label>
                   </>}
-                  <div className="flex flex-wrap gap-2">
+                  <div className="space-y-1.5">
+                    <p className="text-sm font-medium">Publicação</p>
+                    <SegmentedFilter label="Publicação" value={publicacao} options={[['agora', 'Agora'], ['agendar', 'Agendar']]} onChange={setPublicacao} className="sm:w-64" />
+                  </div>
+                  {publicacao === 'agendar' && (
+                    <label className="block text-sm font-medium">
+                      Publicar em
+                      <Input
+                        className="mt-1.5"
+                        type="datetime-local"
+                        value={rascunho.publicarEm}
+                        onChange={(event) => setRascunho((atual) => ({ ...atual, publicarEm: event.target.value }))}
+                      />
+                      <span className="mt-1 block text-xs font-normal text-muted-foreground">Escolha uma data e hora futura.</span>
+                    </label>
+                  )}
+                  <div className="flex flex-wrap justify-end gap-2">
                     <Button type="submit" variant="outline">Salvar rascunho</Button>
-                    <Button type="button" onClick={() => void enviarMensagem('publicar')}>Publicar agora</Button>
-                    <Button type="button" variant="outline" onClick={() => void enviarMensagem('agendar')}>Agendar</Button>
+                    <Button type="button" onClick={pedirPublicacao}>{publicacao === 'agendar' ? 'Agendar' : 'Publicar'}</Button>
                   </div>
                   <p className="text-xs text-muted-foreground">
                     A mensagem será publicada no app e no portal para o município selecionado.
@@ -759,10 +796,11 @@ export function ConsoleComunicadoOrgPage({
               </CardContent>
             </Card>}
 
-            {!isWhatsAppMode && programados.length > 0 && (
+            {!isWhatsAppMode && aba === 'msg' && programados.length > 0 && (
                 <Card data-tutorial="console-communication-scheduled">
                 <CardHeader>
-                  <CardTitle className="flex items-center gap-2"><Clock /> Programados ({programados.length})</CardTitle>
+                  <CardTitle className="flex items-center gap-2"><Clock /> Agendadas ({programados.length})</CardTitle>
+                  <p className="text-sm text-muted-foreground">Mensagens antes da publicação.</p>
                 </CardHeader>
                 <CardContent>
                   <ul className="divide-y">
@@ -845,35 +883,13 @@ export function ConsoleComunicadoOrgPage({
               </CardContent>}
             </Card>}
 
-            {!isWhatsAppMode && <Card data-tutorial="console-communication-history">
-              <CardHeader><CardTitle>Comunicados</CardTitle></CardHeader>
-              <CardContent>
-                {org.comunicados.length === 0 && (
-                  <p className="rounded-md border border-dashed p-6 text-center text-sm text-muted-foreground">
-                    Nenhum comunicado emitido por esta prefeitura.
-                  </p>
-                )}
-                <ul className="divide-y">
-                  {org.comunicados.map((comunicado) => {
-                    const publicavel = comunicado.status === 'publicado' || comunicado.status === 'arquivado';
-                    return (
-                      <li key={comunicado.id} className="py-4">
-                        <div className="flex min-w-0 flex-wrap items-center gap-2">
-                          <Badge variant={comunicado.severidade === 'emergencia' ? 'destructive' : comunicado.severidade === 'alerta' ? 'warning' : 'info'}>
-                            {comunicadoSeverityLabels[comunicado.severidade]}
-                          </Badge>
-                          <span className="min-w-0 flex-1 break-words text-sm font-semibold">{comunicado.titulo}</span>
-                          {publicavel && <Badge variant="success">Conteúdo aprovado</Badge>}
-                        </div>
-                        <p className="mt-1 text-xs text-muted-foreground">
-                          {comunicado.status === 'agendado'
-                            ? `Agendado para ${formatDate(comunicado.publicarEm) ?? '—'}`
-                            : `${comunicado.status} · ${formatDate(comunicado.publicadoEm) ?? formatDate(comunicado.criadoEm) ?? ''}`}
-                        </p>
-                      </li>
-                  );
-                })}
-                </ul>
+            {!isWhatsAppMode && aba === 'hist' && <Card data-tutorial="console-communication-history">
+              <CardHeader>
+                <CardTitle>Histórico</CardTitle>
+                <p className="text-sm text-muted-foreground">Comunicados desta prefeitura, do mais recente ao mais antigo.</p>
+              </CardHeader>
+              <CardContent className="p-0">
+                <ComunicadoHistoryTable comunicados={org.comunicados} />
               </CardContent>
             </Card>}
           </div>
@@ -931,6 +947,29 @@ export function ConsoleComunicadoOrgPage({
       </AlertDialog>
 
       <WhatsAppPairingDialog key={`${wizard?.sessaoId ?? 'none'}-${pairingModalOpen ? 'open' : 'closed'}`} sessionId={wizard?.etapa === 'qr' ? wizard.sessaoId : null} open={pairingModalOpen} onOpenChange={setPairingModalOpen} />
+
+      <AlertDialog open={confirmarPublicacao} onOpenChange={setConfirmarPublicacao}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{publicacao === 'agendar' ? 'Agendar comunicado?' : 'Publicar comunicado?'}</AlertDialogTitle>
+            <AlertDialogDescription>
+              “{rascunho.titulo.trim() || 'Sem título'}” · severidade {comunicadoSeverityLabels[rascunho.severidade]} para {org?.organization.name ?? 'a prefeitura'}. {publicacao === 'agendar' ? `Publicação em ${formatDate(rascunho.publicarEm ? new Date(rascunho.publicarEm).toISOString() : null) ?? 'data informada'}.` : 'Publicação imediata.'} A mensagem aparece no app e no portal.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancelar</AlertDialogCancel>
+            <AlertDialogAction onClick={() => void enviarMensagem(publicacao === 'agendar' ? 'agendar' : 'publicar')}>{publicacao === 'agendar' ? 'Agendar' : 'Publicar'}</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </div>
+  );
+
+  if (isWhatsAppMode) return page;
+  return (
+    <div className="grid items-start gap-6 xl:grid-cols-[260px_minmax(0,1fr)]">
+      <ComunicadosOrgRail activeId={orgId} className="hidden xl:block" />
+      {page}
     </div>
   );
 }

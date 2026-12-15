@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
@@ -105,13 +105,38 @@ describe('comunicados no console interno', () => {
   afterEach(cleanup);
 
   it('lista prefeituras e o clique abre o espaço da prefeitura', async () => {
+    const user = userEvent.setup();
     renderPage('/app/comunicacoes');
-    expect(await screen.findByRole('heading', { name: 'Comunicados e comunidades' })).toBeVisible();
-    const botao = await screen.findByRole('button', { name: 'Abrir operação de Prefeitura de Cataguases' });
-    expect(botao).toBeVisible();
-    botao.click();
-    // A navegação leva ao espaço da prefeitura com o título dela em destaque.
+    expect(await screen.findByRole('heading', { name: 'Comunicados', level: 1 })).toBeVisible();
+    const link = await screen.findByRole('link', { name: 'Abrir operação de Prefeitura de Cataguases' });
+    expect(link).toBeVisible();
+    await user.click(link);
+    // A navegação leva ao espaço da prefeitura com o título dela em destaque e a mesma lista ao lado.
     expect(await screen.findByRole('heading', { name: 'Prefeitura de Cataguases', level: 1 })).toBeVisible();
+    expect(screen.getByRole('link', { name: 'Abrir operação de Prefeitura de Cataguases' })).toHaveAttribute('aria-current', 'page');
+  });
+
+  it('separa nova mensagem e histórico em abas e confirma antes de publicar', async () => {
+    moduleState.WHATSAPP_ENABLED = false;
+    const user = userEvent.setup();
+    renderPage('/app/comunicacoes/org-1');
+    await screen.findByRole('heading', { name: 'Nova mensagem' });
+    await user.click(screen.getByRole('button', { name: 'Histórico' }));
+    expect(screen.getByRole('button', { name: 'Histórico' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('cell', { name: 'Aviso de enchente' })).toBeVisible();
+    expect(screen.getByText('Emergência')).toBeVisible();
+    expect(screen.queryByRole('heading', { name: 'Nova mensagem' })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Nova mensagem' }));
+    await user.type(screen.getByLabelText('Título'), 'Comunicado de QA');
+    await user.click(screen.getByRole('button', { name: 'Alerta' }));
+    expect(screen.getByText('Alerta — atenção preventiva.')).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Publicar' }));
+    const dialog = await screen.findByRole('alertdialog');
+    expect(dialog).toHaveTextContent('Publicar comunicado?');
+    expect(dialog).toHaveTextContent('severidade Alerta');
+    expect(mocks.salvarComunicadoConsole).not.toHaveBeenCalled();
+    await user.click(within(dialog).getByRole('button', { name: 'Cancelar' }));
+    expect(mocks.salvarComunicadoConsole).not.toHaveBeenCalled();
   });
 
   it('rota do WhatsApp mostra entregas, número mascarado que enviou e fallback', async () => {
@@ -213,7 +238,8 @@ describe('comunicados no console interno', () => {
     expect(screen.queryByRole('group', { name: /grupos e comunidades do WhatsApp/i })).not.toBeInTheDocument();
     await user.type(screen.getByLabelText('Título'), 'Comunicado de QA');
     await user.type(screen.getByLabelText('Mensagem'), 'Aviso publicado no aplicativo.');
-    await user.click(screen.getByRole('button', { name: 'Publicar agora' }));
+    await user.click(screen.getByRole('button', { name: 'Publicar' }));
+    await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Publicar' }));
     await waitFor(() => expect(mocks.definirStatusComunicadoConsole).toHaveBeenCalled());
     expect(mocks.dispararBotConsole).not.toHaveBeenCalled();
     expect(mocks.fetchBotOnline).not.toHaveBeenCalled();
@@ -237,7 +263,8 @@ describe('comunicados no console interno', () => {
     await user.click(screen.getByRole('checkbox', { name: /Grupo Centro/i }));
     expect(screen.getByText('2 destinos selecionados para o disparo.')).toBeVisible();
 
-    await user.click(screen.getByRole('button', { name: 'Publicar agora' }));
+    await user.click(screen.getByRole('button', { name: 'Publicar' }));
+    await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Publicar' }));
 
     await waitFor(() => {
       expect(mocks.dispararBotConsole).toHaveBeenNthCalledWith(1, 'com-new', 'k-1');
@@ -261,7 +288,11 @@ describe('comunicados no console interno', () => {
   });
 
   it('mantém a estrutura acessível', async () => {
+    const user = userEvent.setup();
     const { container } = renderPage('/app/comunicacoes/org-1');
+    await screen.findByRole('heading', { name: 'Nova mensagem' });
+    expect((await axe(container)).violations.map((violacao) => violacao.id)).toEqual([]);
+    await user.click(screen.getByRole('button', { name: 'Histórico' }));
     await screen.findAllByText('Aviso de enchente');
     const resultado = await axe(container);
     expect(resultado.violations.map((violacao) => violacao.id)).toEqual([]);
