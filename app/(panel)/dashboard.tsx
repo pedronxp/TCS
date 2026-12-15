@@ -284,8 +284,8 @@ export default function DashboardScreen() {
                         value={metricsLoading ? '—' : metrics.weekHighRisk}
                         unit="R3–R4"
                         detail="Risco médio ou alto"
-                        // Soma R3 e R4: não usa a cor de um nível só (a prancha usa roxo; tom pedido ao kit).
-                        tone="primary"
+                        // Soma R3 e R4: roxo, como na prancha, e não a cor de um nível só.
+                        tone="purple"
                         style={styles.metricHalf}
                       />
                     </View>

@@ -239,7 +239,7 @@ export default function SupervisorDashboardScreen() {
                         value={fila.length}
                         unit="para revisar"
                         detail={maisAntiga ? `Mais antiga: ${hora(maisAntiga)}` : 'Nada aguardando'}
-                        tone={fila.length > 0 ? 'warning' : 'success'}
+                        tone="teal"
                         onPress={() => router.push('/(panel)/qe')}
                         style={styles.metricHalf}
                       />
@@ -251,8 +251,8 @@ export default function SupervisorDashboardScreen() {
                       value={altoRisco}
                       unit={altoRisco === 1 ? 'vistoria' : 'vistorias'}
                       detail="Total do município"
-                      // Soma dois níveis: não usa a cor de um nível só (a prancha usa roxo; tom pedido ao kit).
-                      tone="primary"
+                      // Soma dois níveis: roxo, e não a cor do R4.
+                      tone="purple"
                       onPress={() => router.push('/(panel)/mapas')}
                       style={styles.metricHalf}
                     />
