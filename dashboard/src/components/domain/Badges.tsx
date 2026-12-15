@@ -1,5 +1,6 @@
 import { Badge, type BadgeProps } from '@/components/ui/Badge';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/Tooltip';
+import { RISK_NAME } from '@/lib/riskLevels';
 import { ptBrLabel } from '@/lib/ptBrLabels';
 import { cn } from '@/lib/utils';
 
@@ -14,10 +15,9 @@ export function StatusBadge({ value, fallback = 'Sem status' }: { value: string 
 }
 
 export function RiskBadge({ risk }: { risk: 'R1' | 'R2' | 'R3' | 'R4' | null | undefined }) {
-  const descriptions = { R1: 'Baixo', R2: 'Moderado', R3: 'Alto', R4: 'Muito alto' } as const;
   if (!risk) return <Badge variant="secondary">Sem classificação</Badge>;
   const classes = { R1: 'border-transparent bg-risk-r1/12 text-risk-r1', R2: 'border-transparent bg-risk-r2/16 text-warning', R3: 'border-transparent bg-risk-r3/14 text-risk-r3', R4: 'border-transparent bg-risk-r4/12 text-risk-r4' };
-  return <Badge className={classes[risk]}><span aria-hidden="true">{risk}</span><span className="mx-1" aria-hidden="true">•</span>{descriptions[risk]}</Badge>;
+  return <Badge className={classes[risk]}><span aria-hidden="true">{risk}</span><span className="mx-1" aria-hidden="true">•</span>{RISK_NAME[risk]}</Badge>;
 }
 
 export function EnvironmentBadge({ environment }: { environment: string }) {

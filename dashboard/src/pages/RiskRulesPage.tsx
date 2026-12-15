@@ -22,6 +22,7 @@ import { useAdministrativeMutation } from '@/hooks/useAdministrativeMutation';
 import { jsonArray, jsonNumber, jsonObject, jsonString } from '@/lib/json';
 import { supabase } from '@/lib/supabase';
 import { cn } from '@/lib/utils';
+import { RISK_NAME } from '@/lib/riskLevels';
 import type { Json } from '@/types/supabase';
 
 const defaultConfig: Json = [
@@ -382,7 +383,7 @@ function SimulationHero({
           <div className="mt-3 flex items-center gap-3">
             <RiskLevelBadge level={level} />
             <div>
-              <p className="text-sm font-semibold text-foreground">{level === 'R4' ? 'Risco muito alto' : jsonString(row?.label) || 'Classificação encontrada'}</p>
+              <p className="text-sm font-semibold text-foreground">{RISK_NAME[level] ?? (jsonString(row?.label) || 'Classificação encontrada')}</p>
               <p className="mt-1 text-[11px] text-muted-foreground">{jsonString(row?.descricao) || 'Intervalo validado com sucesso.'}</p>
             </div>
           </div>
@@ -665,7 +666,7 @@ function parseTiers(value: Json): RiskTier[] {
     if (!level || min === null || max === null) return null;
     return {
       level,
-      label: level === 'R4' ? 'Risco muito alto' : jsonString(row?.label) || level,
+      label: RISK_NAME[level] ?? (jsonString(row?.label) || level),
       description: jsonString(row?.descricao) || '',
       min,
       max,

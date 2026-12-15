@@ -1,3 +1,4 @@
+import { riskLabel } from '@/lib/riskLevels';
 import { useState, useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import {
@@ -33,10 +34,10 @@ const RISCO_COR: Record<string, string> = {
 };
 
 const RISCO_LABEL: Record<string, string> = {
-  r1: 'R1 — Baixo',
-  r2: 'R2 — Médio',
-  r3: 'R3 — Alto',
-  r4: 'R4 — Muito alto',
+  r1: riskLabel('r1'),
+  r2: riskLabel('r2'),
+  r3: riskLabel('r3'),
+  r4: riskLabel('r4'),
 };
 
 // ─── Hook ─────────────────────────────────────────────────────────────────────
@@ -261,7 +262,7 @@ export function RelatoriosPage() {
           {/* Cards de resumo */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
             <CardResumo label="Total de vistorias" valor={vistorias.length} cor="text-foreground" />
-            <CardResumo label="Alto risco (R3 + R4)" valor={alto} cor="text-risk-r4" />
+            <CardResumo label="Risco médio e alto (R3 + R4)" valor={alto} cor="text-risk-r4" />
             <CardResumo label="Médio risco (R2)" valor={medio} cor="text-risk-r2" />
             <CardResumo label="Baixo risco (R1)" valor={baixo} cor="text-risk-r1" />
           </div>

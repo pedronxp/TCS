@@ -4,6 +4,7 @@ import 'maplibre-gl/dist/maplibre-gl.css';
 import { Layers, MapPin, Calendar, RotateCcw, Loader2, Search, X, Navigation } from 'lucide-react';
 import { useMapaDados, type PinVistoria, type PinAgendamento } from '@/hooks/useMapaDados';
 import { cn } from '@/lib/utils';
+import { riskLabel } from '@/lib/riskLevels';
 
 // ─── Constantes ───────────────────────────────────────────────────────────────
 
@@ -18,10 +19,10 @@ const RISCO_COR: Record<string, string> = {
 };
 
 const RISCO_LABEL: Record<string, string> = {
-  r1: 'R1 — Baixo',
-  r2: 'R2 — Médio',
-  r3: 'R3 — Alto',
-  r4: 'R4 — Muito alto',
+  r1: riskLabel('r1'),
+  r2: riskLabel('r2'),
+  r3: riskLabel('r3'),
+  r4: riskLabel('r4'),
 };
 
 // ─── Geocodificação (Nominatim + ViaCEP) ──────────────────────────────────────

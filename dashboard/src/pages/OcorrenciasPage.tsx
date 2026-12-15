@@ -1,3 +1,4 @@
+import { riskLabel } from '@/lib/riskLevels';
 import { useEffect, useMemo, useState } from 'react';
 import {
   ChevronRight,
@@ -303,10 +304,10 @@ export function OcorrenciasPage() {
 
   const riscos: { key: FiltroRisco; label: string }[] = [
     { key: 'todos', label: 'Todos' },
-    { key: 'r4', label: 'R4 — Muito alto' },
-    { key: 'r3', label: 'R3 — Alto' },
-    { key: 'r2', label: 'R2 — Médio' },
-    { key: 'r1', label: 'R1 — Baixo' },
+    { key: 'r4', label: riskLabel('r4') },
+    { key: 'r3', label: riskLabel('r3') },
+    { key: 'r2', label: riskLabel('r2') },
+    { key: 'r1', label: riskLabel('r1') },
   ];
 
   return (
