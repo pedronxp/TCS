@@ -30,13 +30,13 @@ const tab = (key: string, label: string, icon: NavTab['icon'], path: string): Na
   ({ key, label, icon, route: `/(panel)${path}`, matchPaths: [path] });
 
 const home = (path: string) => tab('home', 'Início', 'home', path);
-const VISTORIAS = tab('inspecoes', 'Vistorias', 'clipboard', '/inspecoes');
-const MAPA = tab('mapas', 'Mapa', 'map-pin', '/mapas');
+const VISTORIAS = tab('inspecoes', 'Vistorias', 'doc-lines', '/inspecoes');
+const MAPA = tab('mapas', 'Mapa', 'map-fold', '/mapas');
 const AVISOS = tab('avisos', 'Avisos', 'bell', '/avisos');
-const QUALIDADE = tab('qe', 'Qualidade', 'check-square', '/qe');
+const QUALIDADE = tab('qe', 'Qualidade', 'doc-search', '/qe');
 const MUNICIPIOS = tab('municipios', 'Municípios', 'map', '/master/municipios');
 const PERFIL = tab('perfil', 'Perfil', 'user', '/perfil');
-const MAIS = tab('modulos', 'Mais', 'more-horizontal', '/modulos');
+const MAIS = tab('modulos', 'Mais', 'grid-2x2', '/modulos');
 
 /** Abas de campo de um perfil interno, só com o que as permissões liberam. */
 function internalFieldTabs(permissions: readonly string[] | undefined): NavTab[] {

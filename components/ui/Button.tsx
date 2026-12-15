@@ -57,6 +57,12 @@ export const Button = React.memo(function Button({
   const isDisabled = disabled || loading;
   const shouldHaptic = haptic ?? variant === 'primary';
   const variantStyles = getVariantStyles(variant, theme);
+  // Desabilitado nos botões cheios: cinza da prancha (fundo neutro, texto terciário), não azul esmaecido.
+  const cinza = disabled && !loading && (variant === 'primary' || variant === 'tinted' || variant === 'danger');
+  if (cinza) {
+    variantStyles.container = { backgroundColor: theme.sunken };
+    variantStyles.label = { color: theme.textTertiary };
+  }
   const sizeStyles = getSizeStyles(size);
 
   const handlePress = () => {
@@ -71,7 +77,7 @@ export const Button = React.memo(function Button({
     ...styles.base,
     ...sizeStyles.container,
     ...variantStyles.container,
-    opacity: isDisabled ? theme.disabledOpacity : 1,
+    opacity: isDisabled && !cinza ? theme.disabledOpacity : 1,
     ...(fullWidth ? { width: '100%' } : {}),
   };
 

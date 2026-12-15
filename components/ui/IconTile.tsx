@@ -26,7 +26,7 @@ export const IconTile = React.memo(function IconTile({ icon, color = 'blue', siz
         style,
       ]}
     >
-      <Feather name={icon} size={Math.round(size * 0.6)} color="#FFFFFF" />
+      <Feather name={icon} size={Math.round(size * 0.53)} color="#FFFFFF" />
     </View>
   );
 });

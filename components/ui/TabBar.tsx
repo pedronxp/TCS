@@ -6,6 +6,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../context/ThemeContext';
+import { TabIcon, isTabIconName, type TabIconName } from './TabIcon';
 import { FontScale, FontWeight, TabularNums } from '../../constants/Typography';
 
 type FeatherName = React.ComponentProps<typeof Feather>['name'];
@@ -13,7 +14,7 @@ type FeatherName = React.ComponentProps<typeof Feather>['name'];
 export interface TabBarItem {
   key: string;
   label: string;
-  icon: FeatherName;
+  icon: FeatherName | TabIconName;
   /** Contador no selo vermelho; 0 ou vazio esconde. Acima de 99 mostra "99+". */
   badge?: number;
 }
@@ -66,7 +67,9 @@ export const TabBar = React.memo(function TabBar({ items, activeKey, onSelect, t
             style={styles.tab}
           >
             <View>
-              <Feather name={t.icon} size={25} color={color} />
+              {isTabIconName(t.icon)
+                ? <TabIcon name={t.icon} size={25} color={color} active={on} />
+                : <Feather name={t.icon} size={25} color={color} />}
               {b ? (
                 <View style={[styles.badge, { backgroundColor: theme.error }]}>
                   <Text style={[styles.badgeText, TabularNums, { color: theme.onError }]} maxFontSizeMultiplier={1}>{b}</Text>
