@@ -365,7 +365,7 @@ export default function PerfilScreen() {
             onChange={setThemeMode}
           />
           <Text style={[styles.sectionFooter, { color: theme.textSecondary }]}>
-            Sistema segue o ajuste do aparelho. Wizard, fotos e mapa ficam sempre no claro para ler no sol.
+            Sistema segue o ajuste do aparelho.
           </Text>
         </View>
         <InsetGroup style={styles.group} separatorInset={16}>

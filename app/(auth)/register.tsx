@@ -145,7 +145,7 @@ export default function RegisterScreen() {
         const { error: claimError } = await supabase.rpc('prepare_organization_token_signup', { p_codigo: token.trim().toUpperCase(), p_email: email.trim().toLowerCase(), p_organization_id: organization?.id });
         if (claimError) throw claimError;
         setAccessSummary(`Acesso vinculado a ${organization?.name}. As permissões são definidas pelo convite.`);
-      } else setAccessSummary('Conta individual, sem token. O cadastro não pede plano nem pagamento.');
+      } else setAccessSummary('Conta individual, sem convite. O cadastro não pede plano nem pagamento.');
       setEtapa('termos');
     } catch (e: any) {
       setError(signupError(e));
@@ -357,7 +357,7 @@ export default function RegisterScreen() {
         />
         <Text style={[styles.note, styles.kindNote, { color: theme.textSecondary }]}>
           {accountKind === 'individual'
-            ? 'Sem token. O cadastro não pede plano nem pagamento.'
+            ? 'Sem convite. O cadastro não pede plano nem pagamento.'
             : accountKind === 'individual_token'
               ? 'Criar conta com o acesso já liberado por uma chave individual.'
               : 'Requer convite da organização.'}
@@ -458,7 +458,7 @@ export default function RegisterScreen() {
             ? 'Este e-mail já está cadastrado. Utilize outro endereço.'
             : checkingEmail
               ? 'Verificando e-mail…'
-              : 'Número do Brasil (+55), com DDD. Usado apenas para login via WhatsApp e nunca compartilhado com terceiros.'}
+              : 'Número do Brasil (+55), com DDD. Nunca é compartilhado com terceiros.'}
         </Text>
       </View>
 

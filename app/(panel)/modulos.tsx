@@ -202,17 +202,25 @@ export default function ModulosScreen() {
 
         {userProfile && !normalizedQuery ? (
           <InsetGroup>
-            <InsetRow
-              title={userProfile.name || 'Meu perfil'}
-              subtitle={[roleLabel, organizationName].filter(Boolean).join(' · ')}
-              leading={(
-                <View style={[styles.avatar, { backgroundColor: tcTile.indigo }]}>
-                  <Text style={styles.avatarText} maxFontSizeMultiplier={1.2}>{iniciais(userProfile.name)}</Text>
-                </View>
-              )}
+            {/* Cartão do perfil: nome em negrito, como na prancha (o InsetRow não tem título em destaque). */}
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={[userProfile.name || 'Meu perfil', roleLabel, organizationName].filter(Boolean).join(', ')}
               accessibilityHint="Abre o seu perfil"
               onPress={() => router.push('/(panel)/perfil' as any)}
-            />
+              style={({ pressed }) => [styles.profileRow, pressed && { backgroundColor: theme.sunken }]}
+            >
+              <View style={[styles.avatar, { backgroundColor: tcTile.indigo }]}>
+                <Text style={styles.avatarText} maxFontSizeMultiplier={1.2}>{iniciais(userProfile.name)}</Text>
+              </View>
+              <View style={styles.profileCopy}>
+                <Text style={[styles.profileName, { color: theme.text }]} numberOfLines={2}>{userProfile.name || 'Meu perfil'}</Text>
+                <Text style={[TextStyles.subhead, { color: theme.textSecondary }]} numberOfLines={3}>
+                  {[roleLabel, organizationName].filter(Boolean).join(' · ')}
+                </Text>
+              </View>
+              <Feather name="chevron-right" size={20} color={theme.textTertiary} />
+            </Pressable>
           </InsetGroup>
         ) : null}
 
@@ -282,6 +290,9 @@ const styles = StyleSheet.create({
   pillText: { ...TextStyles.footnote, fontWeight: '600' },
   avatar: { width: 60, height: 60, borderRadius: 30, alignItems: 'center', justifyContent: 'center', marginVertical: 4 },
   avatarText: { ...TextStyles.title2, fontWeight: '600', color: '#FFFFFF' },
+  profileRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 10, minHeight: 80 },
+  profileCopy: { flex: 1, gap: 2 },
+  profileName: { ...TextStyles.title3, fontWeight: '600' },
   countBadge: { minWidth: 22, height: 22, borderRadius: 11, paddingHorizontal: 6, alignItems: 'center', justifyContent: 'center' },
   countText: { ...TextStyles.footnote, fontWeight: '600' },
   search: { minHeight: 36, marginHorizontal: 16, borderRadius: SpacingAlias.radiusMd, paddingHorizontal: Spacing[3], flexDirection: 'row', alignItems: 'center', gap: Spacing[2] },

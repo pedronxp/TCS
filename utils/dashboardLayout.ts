@@ -38,11 +38,13 @@ export interface LayoutItem { widget: string; visivel: boolean; ordem: number; }
 
 export const DEFAULT_LAYOUTS: Record<DashboardRole, LayoutItem[]> = {
   agent: [
+    // Ordem da prancha: turno e sincronização, Coleta, Agenda e Recentes; os alertas
+    // repetem o que já está em Recentes, então vêm depois. Layout salvo mantém a própria ordem.
     { widget: 'metricas_turno', visivel: true, ordem: 1 },
-    { widget: 'alertas_risco', visivel: true, ordem: 2 },
-    { widget: 'acao_principal', visivel: true, ordem: 3 },
-    { widget: 'qe_pendencias', visivel: true, ordem: 4 },
-    { widget: 'acesso_rapido', visivel: true, ordem: 5 },
+    { widget: 'acao_principal', visivel: true, ordem: 2 },
+    { widget: 'acesso_rapido', visivel: true, ordem: 3 },
+    { widget: 'alertas_risco', visivel: true, ordem: 4 },
+    { widget: 'qe_pendencias', visivel: true, ordem: 5 },
   ],
   supervisor: [
     { widget: 'kpis_gerais', visivel: true, ordem: 1 },
