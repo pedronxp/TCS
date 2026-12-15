@@ -74,9 +74,11 @@ export function InsetRow({
       {showChevron ? <Feather name="chevron-right" size={20} color={theme.textTertiary} /> : null}
     </>
   );
-  const minHeight = subtitle || leading ? 60 : 44;
+  // Uma linha só com ícone de 30 pt fecha em 44 pt (padding menor); com subtítulo ou selo maior, 60.
+  const compacta = !subtitle && Boolean(leading);
+  const minHeight = subtitle ? 60 : 44;
   if (!onPress) {
-    return <View testID={testID} style={[styles.row, { minHeight }]}>{content}</View>;
+    return <View testID={testID} style={[styles.row, { minHeight, ...(compacta ? { paddingVertical: 7 } : null) }]}>{content}</View>;
   }
   return (
     <Pressable
@@ -89,7 +91,7 @@ export function InsetRow({
       accessibilityState={{ disabled: Boolean(disabled) }}
       style={({ pressed }) => [
         styles.row,
-        { minHeight },
+        { minHeight, ...(compacta ? { paddingVertical: 7 } : null) },
         pressed && { backgroundColor: theme.sunken },
         disabled && { opacity: theme.disabledOpacity },
       ]}

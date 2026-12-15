@@ -40,7 +40,7 @@ export function Segmented<T extends string>({ options, value, onChange, accessib
             accessibilityLabel={o.label}
             style={[
               styles.seg,
-              on && [styles.segOn, { backgroundColor: isDark ? theme.surfaceHighlight : theme.surface }],
+              on && [styles.segOn, { backgroundColor: isDark ? '#636366' : theme.surface }],
             ]}
           >
             <Text
