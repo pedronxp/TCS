@@ -17,31 +17,17 @@ import {
   deleteAgendamentoWithTombstone,
 } from '../../../utils/database';
 import { AgendamentoLocal } from '../../../types/agendamento';
-import { AppHeader, Badge, Button, Card, EmptyState, IconTile, InsetGroup, InsetRow, LoadingState, StateBanner } from '../../../components/ui';
+import { AppHeader, Badge, Button, EmptyState, IconTile, InsetGroup, InsetRow, LoadingState, StateBanner } from '../../../components/ui';
 import { Spacing } from '../../../constants/Spacing';
+import { TextStyles } from '../../../constants/Typography';
+import { tcTile } from '../../../constants/tokens';
 
 const STATUS_LABELS = {
   pendente: 'Pendente',
-  concluido: 'Concluído',
-  cancelado: 'Cancelado',
+  concluido: 'Concluída',
+  cancelado: 'Cancelada',
   deletado: 'Deletado',
 };
-
-function formatDataExtensa(iso: string): string {
-  try {
-    const d = new Date(iso);
-    return d.toLocaleDateString('pt-BR', {
-      weekday: 'long',
-      day: '2-digit',
-      month: 'long',
-      year: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit',
-    });
-  } catch {
-    return iso;
-  }
-}
 
 function formatDataSimples(iso: string): string {
   try {
@@ -222,79 +208,108 @@ export default function AgendamentoDetalheScreen() {
 
   const statusVariant = agendamento.status === 'concluido' ? 'success' : agendamento.status === 'cancelado' ? 'error' : agendamento.status === 'pendente' ? 'warning' : 'neutral';
   const isPendente = agendamento.status === 'pendente';
+  const quando = new Date(agendamento.data_agendada);
+  const hora = quando.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+  const temGps = agendamento.lat != null && agendamento.lng != null;
+  const criadoEm = agendamento.criado_em ? new Date(agendamento.criado_em) : null;
+  const avatar = (nome: string | undefined, cor: string) => (
+    <View style={[styles.avatar, { backgroundColor: cor }]}>
+      <Text style={styles.avatarText} maxFontSizeMultiplier={1.2}>{iniciais(nome)}</Text>
+    </View>
+  );
 
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>
       <AppHeader
-        title="Detalhe da tarefa"
-        subtitle={formatDataSimples(agendamento.data_agendada)}
+        title="Tarefa"
+        subtitle={`${quando.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })} · ${hora}`}
         onBack={() => router.back()}
-        {...(canAct ? { actionIcon: 'trash-2' as const, actionLabel: 'Excluir agendamento', onAction: excluirAgendamento } : {})}
-        style={{ paddingTop: insets.top + Spacing[2], minHeight: insets.top + 72 }}
+        backLabel="Agenda"
+        style={{ paddingTop: insets.top }}
       />
 
       <ScrollView contentContainerStyle={styles.scrollContent}>
-        {/* Título + badge de status */}
-        <View style={styles.titleRow}>
-          <Text style={[styles.titulo, { color: theme.text }]} selectable>
+        <View style={styles.head}>
+          <View style={styles.badges}>
+            <Badge label={STATUS_LABELS[agendamento.status] ?? agendamento.status} variant={statusVariant} size="sm" />
+            {agendamento.origem === 'web' ? <Badge label="Feito na web" variant="neutral" size="sm" /> : null}
+          </View>
+          <Text style={[TextStyles.title2, styles.titulo, { color: theme.text }]} selectable accessibilityRole="header">
             {agendamento.titulo}
           </Text>
-          <Badge label={STATUS_LABELS[agendamento.status] ?? agendamento.status} variant={statusVariant} showDot />
-          {agendamento.origem === 'web' && <Badge label="Feito na web" variant="info" size="sm" />}
+          <Text style={[TextStyles.subhead, { color: theme.textSecondary }]}>
+            {`${capitalizar(quando.toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }))} · ${hora}`}
+          </Text>
         </View>
 
-        <InsetGroup separatorInset={58} style={styles.group}>
-          <InsetRow title="Data e hora agendada" subtitle={formatDataExtensa(agendamento.data_agendada)} leading={<IconTile icon="clock" />} />
-          <InsetRow title="Localização" subtitle={agendamento.endereco || 'Endereço não informado'} leading={<IconTile icon="map-pin" color="green" />} />
-          <InsetRow title="Município" value={agendamento.municipio} leading={<IconTile icon="map" color="teal" />} />
-          <InsetRow title="Agente atribuído" subtitle={agendamento.agente_nome || 'Sem agente atribuído'} leading={<IconTile icon="user" color="indigo" />} />
-        </InsetGroup>
-
-        {/* Observações */}
-        {agendamento.observacoes ? (
-          <Card>
-            <Text style={[styles.infoLabel, { color: theme.textSecondary }]}>Observações</Text>
-            <Text style={[styles.infoValue, { color: theme.text }]} selectable>{agendamento.observacoes}</Text>
-          </Card>
-        ) : null}
-
-        <InsetGroup separatorInset={58} style={styles.group}>
-          <InsetRow
-            title="Criado por"
-            subtitle={[agendamento.criado_por_nome ?? 'Desconhecido', agendamento.criado_em ? formatDataSimples(agendamento.criado_em) : ''].filter(Boolean).join('\n')}
-            leading={<IconTile icon="edit-3" color="gray" />}
-          />
-        </InsetGroup>
-
-        {/* Indicador offline */}
         {!agendamento.sincronizado && (
-          <StateBanner
+          <View style={styles.banner}><StateBanner
             variant="warning"
             title="Pendente de sincronização"
             description="As alterações estão salvas neste aparelho e serão enviadas quando houver conexão."
-          />
+          /></View>
         )}
 
-        {/* Botões de ação — apenas para supervisor/admin/master */}
-        {canAct && isPendente && (
-          <View style={styles.actionsRow}>
-            <Button
-              label="Concluir"
-              onPress={() => executarAcao('concluido')}
-              loading={actionLoading}
-              iconLeft={<Feather name="check-circle" size={18} color={theme.onPrimary} />}
-              style={styles.actionButton}
+        <InsetGroup header="Quando" separatorInset={58} style={styles.group}>
+          <InsetRow
+            title="Data"
+            value={capitalizar(quando.toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit', year: 'numeric' }))}
+            leading={<IconTile icon="calendar" color="red" />}
+          />
+          <InsetRow title="Hora" value={hora} leading={<IconTile icon="clock" />} />
+        </InsetGroup>
+
+        <InsetGroup header="Local" separatorInset={58} style={styles.group}>
+          <InsetRow
+            title={agendamento.endereco || 'Endereço não informado'}
+            subtitle={agendamento.municipio || undefined}
+            leading={<IconTile icon="map-pin" color="green" />}
+          />
+          {temGps ? (
+            <InsetRow
+              title="GPS"
+              value={`${Number(agendamento.lat).toFixed(5)}, ${Number(agendamento.lng).toFixed(5)}`}
+              leading={<IconTile icon="navigation" color="teal" />}
             />
-            <Button
-              label="Cancelar"
-              variant="danger"
-              onPress={() => executarAcao('cancelado')}
-              disabled={actionLoading}
-              iconLeft={<Feather name="x-circle" size={18} color={theme.onPrimary} />}
-              style={styles.actionButton}
-            />
-          </View>
-        )}
+          ) : null}
+        </InsetGroup>
+
+        <InsetGroup header="Pessoas" separatorInset={64} style={styles.group}>
+          {agendamento.agente_nome ? (
+            <InsetRow title={agendamento.agente_nome} subtitle="Agente atribuído" leading={avatar(agendamento.agente_nome, tcTile.indigo)} />
+          ) : (
+            <InsetRow title="Sem agente atribuído" subtitle="A tarefa ainda não tem agente" leading={<IconTile icon="user-x" color="orange" />} />
+          )}
+          <InsetRow
+            title={agendamento.criado_por_nome ?? 'Autor não informado'}
+            subtitle={criadoEm
+              ? `Criou em ${criadoEm.toLocaleDateString('pt-BR')} às ${criadoEm.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`
+              : 'Criou a tarefa'}
+            leading={avatar(agendamento.criado_por_nome, tcTile.teal)}
+          />
+        </InsetGroup>
+
+        {agendamento.observacoes ? (
+          <InsetGroup header="Observações" style={styles.group}>
+            <View style={styles.notes}>
+              <Text style={[TextStyles.body, { color: theme.text }]} selectable>{agendamento.observacoes}</Text>
+            </View>
+          </InsetGroup>
+        ) : null}
+
+        {/* Ações do supervisor: cancelar e excluir em vermelho; concluir é o botão principal. */}
+        {canAct ? (
+          <InsetGroup style={styles.group}>
+            {isPendente ? (
+              <InsetRow title="Cancelar tarefa" tone="danger" chevron={false} disabled={actionLoading} onPress={() => executarAcao('cancelado')} />
+            ) : null}
+            <InsetRow title="Excluir agendamento" tone="danger" chevron={false} disabled={actionLoading} onPress={excluirAgendamento} />
+          </InsetGroup>
+        ) : null}
+
+        {canAct && isPendente ? (
+          <Button label="Concluir tarefa" onPress={() => executarAcao('concluido')} loading={actionLoading} fullWidth style={styles.cta} />
+        ) : null}
 
         {/* Iniciar Vistoria — para o agente atribuído */}
         {profile?.role === 'agent' && agendamento.agente_uid === profile.uid && isPendente && (
@@ -312,37 +327,43 @@ export default function AgendamentoDetalheScreen() {
             })}
             iconLeft={<Feather name="clipboard" size={18} color={theme.onPrimary} />}
             fullWidth
+            style={styles.cta}
           />
         )}
 
         {/* Status final */}
         {!isPendente && (
-          <StateBanner
+          <View style={styles.banner}><StateBanner
             variant={agendamento.status === 'concluido' ? 'success' : 'danger'}
-            title={`Agendamento ${STATUS_LABELS[agendamento.status]?.toLowerCase()}`}
+            title={`Tarefa ${STATUS_LABELS[agendamento.status]?.toLowerCase()}`}
             description="Este status está registrado no histórico operacional."
-          />
+          /></View>
         )}
       </ScrollView>
     </View>
   );
 }
 
+function iniciais(nome?: string): string {
+  const partes = (nome ?? '').trim().split(/\s+/).filter(Boolean);
+  if (!partes.length) return '?';
+  return ((partes[0][0] ?? '') + (partes.length > 1 ? partes[partes.length - 1][0] : '')).toUpperCase();
+}
+
+function capitalizar(t: string): string {
+  return t.charAt(0).toUpperCase() + t.slice(1);
+}
+
 const styles = StyleSheet.create({
-  group: { marginHorizontal: 0 },
+  group: {},
   container: { flex: 1 },
-  scrollContent: { padding: Spacing[4], paddingBottom: Spacing[8], gap: Spacing[3] },
-
-  titleRow: { marginBottom: 20, gap: 10 },
-  titulo: { fontSize: 22, fontWeight: '800', lineHeight: 30 },
-
-  infoLabel: { fontSize: 11, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 4 },
-  infoValue: { fontSize: 15, fontWeight: '600', lineHeight: 22 },
-
-
-  actionsRow: { gap: 10, marginTop: 8 },
-  actionButton: { width: '100%' },
-
-
-
+  scrollContent: { paddingTop: Spacing[3], paddingBottom: Spacing[8], gap: Spacing[5] },
+  head: { paddingHorizontal: 20, gap: 6 },
+  badges: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  titulo: { fontWeight: '700' },
+  banner: { marginHorizontal: 16 },
+  avatar: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
+  avatarText: { ...TextStyles.subhead, fontWeight: '600', color: '#FFFFFF' },
+  notes: { paddingHorizontal: 16, paddingVertical: 12 },
+  cta: { marginHorizontal: 16 },
 });

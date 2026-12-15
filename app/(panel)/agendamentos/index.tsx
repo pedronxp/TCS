@@ -1,6 +1,6 @@
 import React, { useCallback, useState } from 'react';
 import {
-  View, Text, StyleSheet, TouchableOpacity, ScrollView,
+  View, Text, StyleSheet, Pressable, ScrollView, TouchableOpacity,
   ActivityIndicator, RefreshControl, Modal, Alert, KeyboardAvoidingView, Platform, FlatList
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
@@ -22,8 +22,9 @@ import {
 } from '../../../utils/database';
 import { generateUUID } from '../../../utils/uuid';
 import { AgendamentoLocal } from '../../../types/agendamento';
-import { AppHeader, Card, InsetGroup, InsetRow, Badge, Button, EmptyState, FormField, LoadingState, MetricCard, SectionHeader } from '../../../components/ui';
-import { Spacing } from '../../../constants/Spacing';
+import { ActionMenu, AppHeader, InsetGroup, InsetRow, Badge, Button, EmptyState, FormField, LoadingState, Segmented } from '../../../components/ui';
+import { HitSlop, Spacing } from '../../../constants/Spacing';
+import { TextStyles } from '../../../constants/Typography';
 import { useReducedMotion } from '../../../components/ui/useReducedMotion';
 
 interface AgentUser {
@@ -55,6 +56,30 @@ function parseDateInput(input: string): string | null {
   return `${y}-${m}-${d}T${h}:${min}:00`;
 }
 
+const LETRAS = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'];
+
+/** AAAA-MM-DD no fuso do aparelho. */
+function chaveDia(d: Date): string {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+function somarDias(d: Date, n: number): Date {
+  const r = new Date(d);
+  r.setDate(r.getDate() + n);
+  return r;
+}
+
+/** Domingo a sábado da semana do dia. */
+function diasDaSemana(d: Date): Date[] {
+  const inicio = somarDias(d, -d.getDay());
+  return Array.from({ length: 7 }, (_, i) => somarDias(inicio, i));
+}
+
+function mesAno(d: Date): string {
+  const t = d.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
+  return t.charAt(0).toUpperCase() + t.slice(1);
+}
+
 export default function AgendamentosScreen() {
   const { theme } = useTheme();
   const reduzirMovimento = useReducedMotion();
@@ -83,6 +108,12 @@ export default function AgendamentosScreen() {
   const [agenteSelecionado, setAgenteSelecionado] = useState<AgentUser | null>(null);
   const [observacoes, setObservacoes] = useState('');
   const [showAgentePicker, setShowAgentePicker] = useState(false);
+
+  // Apresentação: dia escolhido na semana (ou lista de todas as datas) e filtro de situação.
+  const [dia, setDia] = useState(() => new Date());
+  const [modo, setModo] = useState<'dia' | 'lista'>('dia');
+  const [filtro, setFiltro] = useState<'pendente' | 'concluido' | 'todas'>('pendente');
+  const [menuTarefa, setMenuTarefa] = useState<AgendamentoLocal | null>(null);
 
   const canCreate = profile?.role === 'supervisor' || profile?.role === 'admin' || ['master_admin', 'owner'].includes(profile?.role || '');
   const isAgent = profile?.role === 'agent';
@@ -351,18 +382,101 @@ export default function AgendamentosScreen() {
     );
   }
 
+  const roleLabel = canCreate && !isAgent ? 'supervisão' : null;
+  const contagem = {
+    pendente: agendamentos.filter(a => a.status === 'pendente').length,
+    concluido: agendamentos.filter(a => a.status === 'concluido').length,
+    todas: agendamentos.length,
+  };
+  const filtrados = agendamentos.filter(a => filtro === 'todas' || a.status === filtro);
+  const semana = diasDaSemana(dia);
+  const hojeChave = chaveDia(new Date());
+  const diasComTarefa = new Set(agendamentos.map(a => chaveDia(new Date(a.data_agendada))));
+  const grupos: { chave: string; itens: AgendamentoLocal[] }[] = [];
+  for (const a of filtrados) {
+    const k = chaveDia(new Date(a.data_agendada));
+    if (modo === 'dia' && k !== chaveDia(dia)) continue;
+    const g = grupos.find(x => x.chave === k);
+    if (g) g.itens.push(a); else grupos.push({ chave: k, itens: [a] });
+  }
+  if (modo === 'dia' && grupos.length === 0) grupos.push({ chave: chaveDia(dia), itens: [] });
+  const agora = new Date();
+  const agoraTexto = agora.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+
+  const linhaAgora = (
+    <View key="agora" style={styles.nowRow} accessibilityLabel={`Agora, ${agoraTexto}`}>
+      <Text style={[styles.time, TextStyles.mono, { color: theme.errorText }]}>{agoraTexto}</Text>
+      <View style={[styles.nowDot, { backgroundColor: theme.errorText }]} />
+      <View style={[styles.nowLine, { backgroundColor: theme.errorText }]} />
+    </View>
+  );
+
+  const renderTarefa = (a: AgendamentoLocal) => {
+    const quando = new Date(a.data_agendada);
+    const hora = quando.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+    const status = a.status === 'concluido' ? 'Concluída' : a.status === 'cancelado' ? 'Cancelada' : a.status === 'pendente' ? 'Pendente' : a.status;
+    const statusVariant = a.status === 'concluido' ? 'success' : a.status === 'cancelado' ? 'error' : a.status === 'pendente' ? 'warning' : 'neutral';
+    return (
+      <Pressable
+        key={a.id}
+        accessibilityRole="button"
+        accessibilityLabel={[hora, a.titulo, a.endereco, a.agente_nome || 'Sem agente atribuído', status].filter(Boolean).join(', ')}
+        accessibilityHint="Abre a tarefa"
+        onPress={() => router.push(`/(panel)/agendamentos/${a.id}`)}
+        style={({ pressed }) => [styles.task, pressed && { backgroundColor: theme.sunken }]}
+      >
+        <View style={styles.timeCol}>
+          <Text style={[styles.time, TextStyles.mono, { color: theme.text }]} maxFontSizeMultiplier={1.3}>{hora}</Text>
+          <View style={[styles.statusDot, { backgroundColor: a.status === 'pendente' ? theme.primary : theme.textTertiary }]} />
+        </View>
+        <View style={styles.taskCopy}>
+          <Text style={[TextStyles.body, styles.taskTitle, { color: theme.text }]} numberOfLines={2}>{a.titulo}</Text>
+          {a.endereco ? (
+            <View style={styles.meta}>
+              <Feather name="map-pin" size={14} color={theme.textSecondary} />
+              <Text style={[TextStyles.subhead, styles.metaText, { color: theme.textSecondary }]} numberOfLines={1}>{a.endereco}</Text>
+            </View>
+          ) : null}
+          <View style={styles.meta}>
+            <Feather name="user" size={14} color={a.agente_nome ? theme.textSecondary : theme.warningText} />
+            <Text style={[TextStyles.subhead, styles.metaText, { color: a.agente_nome ? theme.textSecondary : theme.warningText }, !a.agente_nome && styles.metaStrong]} numberOfLines={1}>
+              {a.agente_nome || 'Sem agente atribuído'}
+            </Text>
+          </View>
+          <View style={styles.badges}>
+            <Badge label={status} variant={statusVariant} size="sm" />
+            {a.origem === 'web' ? <Badge label="Feito na web" variant="neutral" size="sm" /> : null}
+          </View>
+        </View>
+        {canCreate ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Ações da tarefa ${a.titulo}`}
+            onPress={() => setMenuTarefa(a)}
+            hitSlop={HitSlop}
+            style={styles.more}
+          >
+            <Feather name="more-horizontal" size={20} color={theme.textSecondary} />
+          </Pressable>
+        ) : null}
+      </Pressable>
+    );
+  };
+
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>
       <AppHeader
         title="Agenda"
-        subtitle={`${agendamentos.length} tarefa${agendamentos.length !== 1 ? 's' : ''}`}
+        subtitle={[profile?.municipio, `${contagem.todas} tarefa${contagem.todas !== 1 ? 's' : ''}`, roleLabel].filter(Boolean).join(' · ')}
         onBack={() => router.back()}
+        backLabel="Início"
+        large
         {...(canCreate ? {
           actionIcon: 'plus' as const,
           actionLabel: 'Novo agendamento',
           onAction: abrirModal,
         } : {})}
-        style={{ paddingTop: insets.top + Spacing[2], minHeight: insets.top + 72 }}
+        style={{ paddingTop: insets.top }}
       />
 
       <ScrollView
@@ -371,21 +485,6 @@ export default function AgendamentosScreen() {
           <RefreshControl refreshing={refreshing} onRefresh={() => carregar(true)} tintColor={theme.primary} />
         }
       >
-        <View style={styles.metrics}>
-          <MetricCard
-            value={agendamentos.filter(item => item.status === 'pendente').length}
-            label="Pendentes"
-            tone="warning"
-            style={styles.metricCard}
-          />
-          <MetricCard
-            value={agendamentos.filter(item => item.status === 'concluido').length}
-            label="Concluídas"
-            tone="success"
-            style={styles.metricCard}
-          />
-        </View>
-        <SectionHeader title="Próximas tarefas" subtitle="Toque em um agendamento para abrir os detalhes" />
         {agendamentos.length === 0 ? (
           <EmptyState
             icon="calendar"
@@ -395,68 +494,120 @@ export default function AgendamentosScreen() {
             onAction={canCreate ? abrirModal : undefined}
           />
         ) : (
-          agendamentos.map(a => {
-            const statusVariant = a.status === 'concluido' ? 'success' : a.status === 'cancelado' ? 'error' : a.status === 'pendente' ? 'warning' : 'neutral';
-            return (
-              <Card
-                key={a.id}
-                style={styles.card}
-                accessibilityLabel={`Abrir agendamento ${a.titulo}`}
-                onPress={() => router.push(`/(panel)/agendamentos/${a.id}`)}
+          <>
+            <View style={styles.monthRow}>
+              <Text style={[TextStyles.headline, styles.monthText, { color: theme.text }]} accessibilityRole="header">
+                {modo === 'dia' ? mesAno(dia) : 'Todas as datas'}
+              </Text>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={modo === 'dia' ? 'Ver em lista' : 'Ver por dia'}
+                onPress={() => setModo(modo === 'dia' ? 'lista' : 'dia')}
+                hitSlop={HitSlop}
+                style={styles.navBtn}
               >
-                <View style={styles.cardTop}>
-                  <Text style={[styles.cardTitulo, { color: theme.text }]} numberOfLines={2}>
-                    {a.titulo}
-                  </Text>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                    {a.origem === 'web' && <Badge label="Feito na web" variant="info" size="sm" />}
-                    <Badge label={a.status === 'concluido' ? 'Concluída' : a.status === 'cancelado' ? 'Cancelada' : a.status === 'pendente' ? 'Pendente' : a.status} variant={statusVariant} size="sm" />
-                    {canCreate && (
-                      <TouchableOpacity
-                        accessibilityRole="button"
-                        accessibilityLabel={`Excluir agendamento ${a.titulo}`}
-                        onPress={() => handleDelete(a)}
-                        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                      >
-                        <Feather name="trash-2" size={15} color={theme.error} />
-                      </TouchableOpacity>
-                    )}
-                  </View>
-                </View>
-                <View style={styles.cardMeta}>
-                  <Feather name="clock" size={13} color={theme.textSecondary} />
-                  <Text style={[styles.cardMetaText, { color: theme.textSecondary }]}>
-                    {formatDataAgendada(a.data_agendada)}
-                  </Text>
-                </View>
-                {a.endereco ? (
-                  <View style={styles.cardMeta}>
-                    <Feather name="map-pin" size={13} color={theme.textSecondary} />
-                    <Text style={[styles.cardMetaText, { color: theme.textSecondary }]} numberOfLines={1}>
-                      {a.endereco}
-                    </Text>
-                  </View>
-                ) : null}
-                {a.agente_nome ? (
-                  <View style={styles.cardMeta}>
-                    <Feather name="user" size={13} color={theme.textSecondary} />
-                    <Text style={[styles.cardMetaText, { color: theme.textSecondary }]}>
-                      {a.agente_nome}
-                    </Text>
-                  </View>
-                ) : (
-                  <View style={styles.cardMeta}>
-                    <Feather name="user" size={13} color={theme.textSecondary} />
-                    <Text style={[styles.cardMetaText, { color: theme.textSecondary }]}>
-                      Sem agente atribuído
-                    </Text>
-                  </View>
-                )}
-              </Card>
-            );
-          })
+                <Feather name={modo === 'dia' ? 'list' : 'calendar'} size={20} color={theme.primaryText} />
+              </Pressable>
+              {modo === 'dia' ? (
+                <>
+                  <Pressable accessibilityRole="button" accessibilityLabel="Ir para hoje" onPress={() => setDia(new Date())} hitSlop={HitSlop} style={styles.navBtn}>
+                    <Text style={[TextStyles.body, { color: theme.primaryText }]}>Hoje</Text>
+                  </Pressable>
+                  <Pressable accessibilityRole="button" accessibilityLabel="Semana anterior" onPress={() => setDia(somarDias(dia, -7))} hitSlop={HitSlop} style={styles.navBtn}>
+                    <Feather name="chevron-left" size={22} color={theme.primaryText} />
+                  </Pressable>
+                  <Pressable accessibilityRole="button" accessibilityLabel="Próxima semana" onPress={() => setDia(somarDias(dia, 7))} hitSlop={HitSlop} style={styles.navBtn}>
+                    <Feather name="chevron-right" size={22} color={theme.primaryText} />
+                  </Pressable>
+                </>
+              ) : null}
+            </View>
+
+            {modo === 'dia' ? (
+              <View style={styles.week} accessibilityRole="tablist">
+                {semana.map(d => {
+                  const k = chaveDia(d);
+                  const sel = k === chaveDia(dia);
+                  const ehHoje = k === hojeChave;
+                  return (
+                    <Pressable
+                      key={k}
+                      accessibilityRole="tab"
+                      accessibilityState={{ selected: sel }}
+                      accessibilityLabel={d.toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' }) + (diasComTarefa.has(k) ? ', com tarefas' : '')}
+                      onPress={() => setDia(d)}
+                      style={styles.day}
+                    >
+                      <Text style={[TextStyles.caption, { color: theme.textSecondary }]}>{LETRAS[d.getDay()]}</Text>
+                      <View style={[styles.dayNum, sel && { backgroundColor: theme.primary }]}>
+                        <Text style={[TextStyles.title3, { color: sel ? theme.onPrimary : ehHoje ? theme.primaryText : theme.text }]} maxFontSizeMultiplier={1.2}>
+                          {d.getDate()}
+                        </Text>
+                      </View>
+                      <View style={[styles.dayDot, { backgroundColor: diasComTarefa.has(k) ? theme.textTertiary : 'transparent' }]} />
+                    </Pressable>
+                  );
+                })}
+              </View>
+            ) : null}
+
+            <Segmented
+              options={[
+                { value: 'pendente', label: `Pendentes ${contagem.pendente}` },
+                { value: 'concluido', label: `Concluídas ${contagem.concluido}` },
+                { value: 'todas', label: `Todas ${contagem.todas}` },
+              ]}
+              value={filtro}
+              onChange={setFiltro}
+              accessibilityLabel="Filtrar tarefas"
+              style={styles.segmented}
+            />
+
+            {modo === 'lista' && grupos.length === 0 ? (
+              <Text style={[TextStyles.subhead, styles.footer, { color: theme.textSecondary }]}>Nenhuma tarefa neste filtro.</Text>
+            ) : null}
+
+            {grupos.map(g => {
+              const data = new Date(`${g.chave}T12:00:00`);
+              const ehHoje = g.chave === hojeChave;
+              const titulo = data.toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
+              const linhas: React.ReactNode[] = [];
+              let agoraPosto = !ehHoje;
+              for (const a of g.itens) {
+                if (!agoraPosto && new Date(a.data_agendada) > agora) { linhas.push(linhaAgora); agoraPosto = true; }
+                linhas.push(renderTarefa(a));
+              }
+              if (!agoraPosto && g.itens.length > 0) linhas.push(linhaAgora);
+              const n = g.itens.length;
+              return (
+                <InsetGroup
+                  key={g.chave}
+                  header={ehHoje ? `Hoje · ${titulo}` : titulo}
+                  footer={`${n === 0 ? 'Nenhuma tarefa' : `${n} tarefa${n !== 1 ? 's' : ''}`}${ehHoje ? ` · agora são ${agoraTexto}` : ''}`}
+                  separatorInset={86}
+                  style={styles.group}
+                >
+                  {n === 0 ? (
+                    <View style={styles.emptyDay}>
+                      <Text style={[TextStyles.body, { color: theme.textSecondary }]}>Nenhuma tarefa neste dia.</Text>
+                    </View>
+                  ) : linhas}
+                </InsetGroup>
+              );
+            })}
+          </>
         )}
       </ScrollView>
+
+      <ActionMenu
+        visible={Boolean(menuTarefa)}
+        title={menuTarefa?.titulo}
+        actions={menuTarefa ? [
+          { key: 'abrir', label: 'Abrir tarefa', icon: 'external-link', onPress: () => { const id = menuTarefa.id; setMenuTarefa(null); router.push(`/(panel)/agendamentos/${id}`); } },
+          { key: 'excluir', label: 'Excluir agendamento', icon: 'trash-2', destructive: true, onPress: () => { const a = menuTarefa; setMenuTarefa(null); handleDelete(a); } },
+        ] : []}
+        onDismiss={() => setMenuTarefa(null)}
+      />
 
       {/* Modal de criação */}
       <Modal
@@ -520,7 +671,7 @@ export default function AgendamentosScreen() {
               </View>
 
               {/* Agente atribuído */}
-              <InsetGroup header="Agente atribuído" style={styles.group}>
+              <InsetGroup header="Agente atribuído" style={styles.modalGroup}>
                 <InsetRow
                   title={agenteSelecionado ? agenteSelecionado.name : 'Selecionar agente (opcional)'}
                   trailing={<Feather name={showAgentePicker ? 'chevron-up' : 'chevron-down'} size={18} color={theme.textSecondary} />}
@@ -575,19 +726,34 @@ export default function AgendamentosScreen() {
 }
 
 const styles = StyleSheet.create({
-  card: { marginBottom: Spacing[3] },
-  group: { marginHorizontal: 0 },
+  group: {},
+  modalGroup: { marginHorizontal: 0 },
   container: { flex: 1 },
-  scrollContent: { padding: Spacing[4], paddingBottom: 100 },
-  metrics: { flexDirection: 'row', gap: Spacing[3], marginBottom: Spacing[5] },
-  metricCard: { flex: 1, minHeight: 112 },
-
-
-  cardTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 8, gap: 8 },
-  cardTitulo: { fontSize: 15, fontWeight: '700', flex: 1 },
-  cardMeta: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 4 },
-  cardMetaText: { fontSize: 12, fontWeight: '500', flex: 1 },
-
+  scrollContent: { paddingTop: Spacing[2], gap: Spacing[4], paddingBottom: 100 },
+  monthRow: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 20, minHeight: 44 },
+  monthText: { flex: 1 },
+  navBtn: { minWidth: 36, minHeight: 44, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 },
+  week: { flexDirection: 'row', paddingHorizontal: 12, marginTop: -Spacing[2] },
+  day: { flex: 1, alignItems: 'center', gap: 4, paddingVertical: 4, minHeight: 44 },
+  dayNum: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
+  dayDot: { width: 5, height: 5, borderRadius: 3 },
+  segmented: { marginHorizontal: 16 },
+  task: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, paddingHorizontal: 16, paddingVertical: 12 },
+  timeCol: { width: 58, alignItems: 'flex-start', gap: 8, paddingTop: 2 },
+  time: { fontSize: 15, fontWeight: '600' },
+  statusDot: { width: 8, height: 8, borderRadius: 4, marginLeft: 2 },
+  taskCopy: { flex: 1, gap: 3 },
+  taskTitle: { fontWeight: '500' },
+  meta: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  metaText: { flex: 1 },
+  metaStrong: { fontWeight: '600' },
+  badges: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 4 },
+  more: { minWidth: 32, minHeight: 32, alignItems: 'center', justifyContent: 'center', marginTop: -4 },
+  nowRow: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, minHeight: 28 },
+  nowDot: { width: 8, height: 8, borderRadius: 4, marginLeft: 12 },
+  nowLine: { flex: 1, height: 1, marginLeft: 6 },
+  emptyDay: { paddingHorizontal: 16, paddingVertical: 14 },
+  footer: { marginHorizontal: 32 },
 
   // Modal
   modalOverlay: {
