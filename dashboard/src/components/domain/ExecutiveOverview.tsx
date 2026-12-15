@@ -1,26 +1,13 @@
 import { useQuery } from '@tanstack/react-query';
 import { ArrowRight, Building2, ClipboardCheck, Headphones, Info, Link2, type LucideIcon } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { Bar, BarChart, Cell, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { MonthlyInspectionsChart, monthLabel, parseInspectionSeries } from '@/components/domain/MonthlyInspectionsChart';
 import { Card, CardContent } from '@/components/ui/Card';
 import { useAccountLinksOverview, COUNTED_SITUATIONS } from '@/hooks/useAccountLinks';
 import { supabase } from '@/lib/supabase';
 import type { InternalPermission } from '@/types/internal';
 
 type Metric = { key: string; label: string; value: number };
-type SeriesPoint = { mes: string; vistorias: number };
-
-const MONTHS = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
-const monthLabel = (value: string) => MONTHS[Number(value.split('-')[1]) - 1] ?? value;
-
-function parseSeries(value: unknown): SeriesPoint[] {
-  const raw = (value as { series_6m?: unknown } | null | undefined)?.series_6m;
-  if (!Array.isArray(raw)) return [];
-  return raw
-    .map((item) => item as { mes?: unknown; vistorias?: unknown })
-    .filter((item): item is SeriesPoint => typeof item.mes === 'string' && typeof item.vistorias === 'number');
-}
-
 const plural = (n: number, one: string, many: string) => `${n.toLocaleString('pt-BR')} ${n === 1 ? one : many}`;
 const isCurrentMonth = (value: string) => value === new Date().toISOString().slice(0, 7);
 const find = (metrics: Metric[], key: string) => metrics.find((metric) => metric.key === key)?.value;
@@ -54,7 +41,7 @@ export function ExecutiveOverview({ metrics, can, billingActive }: {
   const duplicated = [...new Set(accounts.filter((account) => account.duplicate_ids.length > 0).map((account) => account.name))];
   const hasLinks = Array.isArray(links.data?.accounts);
 
-  const series = parseSeries(analytics.data);
+  const series = parseInspectionSeries(analytics.data);
   const current = series[series.length - 1];
   const previous = series[series.length - 2];
 
@@ -112,19 +99,7 @@ export function ExecutiveOverview({ metrics, can, billingActive }: {
                 </div>
                 {canAnalytics && <Link to="/app/negocio/indicadores" className="text-sm font-medium text-primary hover:underline">Indicadores</Link>}
               </div>
-              <div className="mt-4 h-56" role="img" aria-label={`Vistorias por mês: ${series.map((point) => `${monthLabel(point.mes)} ${point.vistorias}`).join(', ')}`}>
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={series.map((point) => ({ mes: monthLabel(point.mes), vistorias: point.vistorias }))}>
-                    <CartesianGrid vertical={false} stroke="hsl(var(--border))" />
-                    <XAxis dataKey="mes" tickLine={false} axisLine={false} tick={{ fontSize: 12 }} />
-                    <YAxis tickLine={false} axisLine={false} width={40} tick={{ fontSize: 12 }} />
-                    <Tooltip cursor={{ fill: 'hsl(var(--muted))' }} />
-                    <Bar dataKey="vistorias" name="Vistorias" radius={[6, 6, 0, 0]}>
-                      {series.map((point, index) => <Cell key={point.mes} fill={index === series.length - 1 ? 'hsl(var(--primary))' : 'hsl(var(--muted-foreground) / 0.35)'} />)}
-                    </Bar>
-                  </BarChart>
-                </ResponsiveContainer>
-              </div>
+              <div className="mt-4"><MonthlyInspectionsChart series={series} /></div>
             </CardContent>
           </Card>
         )}

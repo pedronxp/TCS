@@ -24,7 +24,8 @@ vi.mock('@tanstack/react-query', () => ({
   }),
 }));
 
-vi.mock('@/contexts/AuthContext', () => ({ useAuth: () => ({ profile: { userId: 'owner-1', role: 'owner' } }) }));
+vi.mock('@/contexts/AuthContext', () => ({ useAuth: () => ({ profile: { userId: 'owner-1', role: 'owner' }, can: () => true }) }));
+vi.mock('@/hooks/useBillingActive', () => ({ useBillingActive: () => true }));
 vi.mock('@/lib/supabase', () => ({ supabase: { rpc: vi.fn() } }));
 
 afterEach(cleanup);
