@@ -92,6 +92,11 @@ async function fakeSupabase(req: IncomingMessage, res: ServerResponse) {
   } else if (rpc) {
     const payload = await readJson(req);
     if (rpc === 'get_public_billing_status' || rpc === 'billing_is_active') body = false;
+    // Console: a prévia libera também Tokens, Avisos push e Comunicados (o fixture visual não tem essas permissões).
+    else if (rpc === 'get_internal_staff_profile' && (fixture === 'owner' || fixture === 'developer')) {
+      const base = internal.rpcResponse(rpc, fixture) as { permissions?: string[] };
+      body = { ...base, permissions: [...(base.permissions ?? []), 'token.manage', 'notification.manage', 'communication.manage'] };
+    }
     // A prévia mostra também Comunicados (o fixture dos testes visuais não tem essa permissão).
     else if (rpc === 'get_portal_access_context' && fixture === 'organization') {
       const base = portal.rpcResponse(rpc, payload, fixture, {}) as { permissions: string[] };
