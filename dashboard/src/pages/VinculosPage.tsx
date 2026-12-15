@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { ChevronRight } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { AccountPanel, type Destination } from '@/components/accountLinks/AccountPanel';
 import { AccessSheet, AssignSheet, BackfillSheet, LinkSheet, NativeSelect, PromoteSheet, StatusSheet } from '@/components/accountLinks/sheets';
 import { PageHeader } from '@/components/domain/PageHeader';
@@ -86,9 +87,10 @@ export function VinculosPage() {
   return (
     <section className="space-y-6">
       <PageHeader
-        eyebrow="Administração"
+        eyebrow="Clientes"
         title="Vínculos"
-        description={`Contas e vistorias que ainda não pertencem a uma organização${updatedAt}`}
+        description={`Contas e vistorias fora de uma organização. Escolha o destino de cada uma; toda mudança pede senha e fica na auditoria${updatedAt}.`}
+        actions={permissions.write || can('audit.read') ? <Button asChild variant="outline"><Link to="/app/auditoria">Ver auditoria de vínculos</Link></Button> : undefined}
       />
 
       {overview.isLoading && (
@@ -101,7 +103,7 @@ export function VinculosPage() {
       )}
 
       {overview.error && (
-        <div role="alert" className="rounded-xl border p-6 text-center">
+        <div role="alert" className="rounded-lg border border-border bg-card p-6 text-center">
           <p className="font-semibold">Não foi possível carregar as contas</p>
           <p className="mt-1 text-sm text-muted-foreground">
             {overview.error.message}
@@ -157,7 +159,7 @@ export function VinculosPage() {
           {visible.length === 0 ? (
             filtered
               ? <EmptyState title="Nenhuma conta com esses filtros" description="Ajuste a busca, a cidade ou a situação." action={<Button type="button" variant="outline" onClick={clearFilters}>Limpar filtros</Button>} />
-              : <EmptyState title="Nenhuma conta para distribuir" description="Todas as contas estão em uma organização ou já têm destino." />
+              : <EmptyState title={memberOrphans.length === 0 ? 'Tudo distribuído' : 'Nenhuma conta para distribuir'} description={memberOrphans.length === 0 ? 'Todas as contas têm destino e nenhuma vistoria de membro ativo está fora da organização.' : 'Todas as contas estão em uma organização ou já têm destino.'} />
           ) : (
             <DataTable headers={['Conta', 'Situação', 'Cidade', 'Vistorias', 'Último uso', 'Abrir']} minWidth={880}>
               {visible.map((account) => (

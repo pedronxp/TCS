@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import { axe } from 'vitest-axe';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { VinculosPage } from './VinculosPage';
@@ -122,7 +123,7 @@ afterEach(cleanup);
 
 describe('Vínculos', () => {
   it('mostra seis contadores, esconde membros e filtra por cidade', async () => {
-    const { container } = render(<VinculosPage />);
+    const { container } = render(<MemoryRouter><VinculosPage /></MemoryRouter>);
     const counters = within(screen.getByRole('group', { name: 'Contadores' }));
     expect(counters.getAllByRole('button')).toHaveLength(6);
     expect(counters.getByRole('button', { name: /1\s*Sem vínculo/ })).toBeInTheDocument();
@@ -138,7 +139,7 @@ describe('Vínculos', () => {
   });
 
   it('avisa as possíveis duplicadas vindas do servidor', () => {
-    render(<VinculosPage />);
+    render(<MemoryRouter><VinculosPage /></MemoryRouter>);
     expect(screen.getByText(/2 contas parecem ser de pessoas repetidas/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Ver' }));
     expect(screen.queryByText('ana@x.test')).not.toBeInTheDocument();
@@ -148,7 +149,7 @@ describe('Vínculos', () => {
   });
 
   it('vincula com prévia, resumo, motivo e senha', async () => {
-    render(<VinculosPage />);
+    render(<MemoryRouter><VinculosPage /></MemoryRouter>);
     openAccount('Ana Individual');
     fireEvent.click(destination(/Vincular a organização/));
     fireEvent.click(screen.getByRole('radio', { name: /Prefeitura/ }));
@@ -163,7 +164,7 @@ describe('Vínculos', () => {
 
   it('não grava sem prévia e, com senha errada, avisa e limpa o campo', async () => {
     state.previewError = new Error('falhou');
-    render(<VinculosPage />);
+    render(<MemoryRouter><VinculosPage /></MemoryRouter>);
     openAccount('Ana Individual');
     fireEvent.click(destination(/Vincular a organização/));
     fireEvent.click(screen.getByRole('radio', { name: /Prefeitura/ }));
@@ -174,7 +175,7 @@ describe('Vínculos', () => {
     cleanup();
 
     state.confirm.mockRejectedValue(new Error('Senha incorreta.'));
-    render(<VinculosPage />);
+    render(<MemoryRouter><VinculosPage /></MemoryRouter>);
     openAccount('Ana Individual');
     fireEvent.click(destination(/Bloquear/));
     fireEvent.change(screen.getByLabelText('Motivo'), { target: { value: 'motivo de teste' } });
@@ -186,7 +187,7 @@ describe('Vínculos', () => {
   });
 
   it('atribui vistorias escolhidas do dono sem torná-lo membro', async () => {
-    render(<VinculosPage />);
+    render(<MemoryRouter><VinculosPage /></MemoryRouter>);
     openAccount('Dono');
     expect(screen.queryByRole('button', { name: /Vincular a organização/ })).not.toBeInTheDocument();
     fireEvent.click(destination(/Atribuir vistorias a uma organização/));
@@ -201,7 +202,7 @@ describe('Vínculos', () => {
   });
 
   it('renova o acesso individual sem mexer em organização nem vistorias', async () => {
-    render(<VinculosPage />);
+    render(<MemoryRouter><VinculosPage /></MemoryRouter>);
     openAccount('Lúcia Souza');
     fireEvent.click(destination(/Conceder ou renovar/));
     fireEvent.click(screen.getByRole('radio', { name: '90 dias' }));
@@ -211,7 +212,7 @@ describe('Vínculos', () => {
   });
 
   it('marca como teste, promove e corrige em lote pelas RPCs', async () => {
-    render(<VinculosPage />);
+    render(<MemoryRouter><VinculosPage /></MemoryRouter>);
     openAccount('Ana Individual');
     fireEvent.click(destination(/Marcar como teste ou arquivar/));
     expect(screen.getByText(/3 vistorias saem de qualquer organização/)).toBeInTheDocument();
@@ -236,7 +237,7 @@ describe('Vínculos', () => {
 
   it('sem customer.write só consulta, e erro de carga permite tentar de novo', () => {
     state.permissions = new Set(['customer.read']);
-    const view = render(<VinculosPage />);
+    const view = render(<MemoryRouter><VinculosPage /></MemoryRouter>);
     openAccount('Ana Individual');
     expect(screen.getByText('Sua conta pode ver, mas não alterar vínculos.')).toBeInTheDocument();
     expect(destination(/Vincular a organização/)).toBeDisabled();
@@ -244,7 +245,7 @@ describe('Vínculos', () => {
     view.unmount();
 
     state.error = new Error('Esta função ainda não existe no banco: há migration pendente de aplicação.');
-    render(<VinculosPage />);
+    render(<MemoryRouter><VinculosPage /></MemoryRouter>);
     expect(screen.getByText('Não foi possível carregar as contas')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Tentar de novo' })).toBeInTheDocument();
   });
