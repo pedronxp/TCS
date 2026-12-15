@@ -113,7 +113,6 @@ export function NotificationCampaignsPage() {
 
   return <section className="page-stack">
     <PageHeader
-      eyebrow="Comunicação"
       title="Avisos push"
       description="Notificações para o app e o portal, com central interna sempre disponível."
       actions={<Button onClick={() => setDraft(emptyDraft)}><Plus />Novo aviso</Button>}

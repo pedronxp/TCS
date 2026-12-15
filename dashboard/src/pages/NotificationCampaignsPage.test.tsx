@@ -67,7 +67,7 @@ describe('NotificationCampaignsPage', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Novo aviso push' });
     await user.type(within(dialog).getByLabelText('Título'), 'Chuva forte');
     expect(within(within(dialog).getByRole('complementary', { name: 'Prévia da notificação' })).getByText('Chuva forte')).toBeVisible();
-    await user.click(within(dialog).getByRole('button', { name: 'Agendar' }));
+    await user.click(within(dialog).getByRole('radio', { name: 'Agendar' }));
     expect(within(dialog).getByLabelText('Data e hora')).toBeVisible();
     expect(within(dialog).getByRole('button', { name: 'Revisar envio' })).toBeDisabled();
     expect(mocks.rpc).not.toHaveBeenCalledWith('create_notification_campaign', expect.anything());

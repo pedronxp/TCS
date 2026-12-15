@@ -8,7 +8,6 @@ export function ConsoleComunicadosPage() {
   return (
     <div className="page-stack">
       <PageHeader
-        eyebrow="Comunicação"
         title="Comunicados"
         description="Conteúdo oficial das Defesas Civis, alcance territorial e histórico de entregas."
       />

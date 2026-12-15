@@ -125,7 +125,7 @@ export function InboxPage({ workspace }: { workspace: InboxWorkspace }) {
 
   return (
     <div className="space-y-6">
-      <PageHeader eyebrow="Comunicação" title="Mensagens" />
+      <PageHeader title="Mensagens" />
 
       <div className="flex min-h-[520px] flex-col overflow-hidden rounded-lg border border-border bg-card lg:flex-row">
         <section

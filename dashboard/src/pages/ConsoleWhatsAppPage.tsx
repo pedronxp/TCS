@@ -34,7 +34,6 @@ export function ConsoleWhatsAppPage() {
   return (
     <div className="page-stack">
       <PageHeader
-        eyebrow="Comunicação"
         title="WhatsApp e IA"
         description="Bot das organizações, comunidades de alerta e automação com IA."
         actions={AI_ENABLED ? <Button variant="outline" asChild><Link to="/app/ia"><Bot aria-hidden="true" />IA e automação</Link></Button> : undefined}

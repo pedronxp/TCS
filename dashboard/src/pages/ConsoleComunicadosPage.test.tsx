@@ -121,14 +121,14 @@ describe('comunicados no console interno', () => {
     const user = userEvent.setup();
     renderPage('/app/comunicacoes/org-1');
     await screen.findByRole('heading', { name: 'Nova mensagem' });
-    await user.click(screen.getByRole('button', { name: 'Histórico' }));
-    expect(screen.getByRole('button', { name: 'Histórico' })).toHaveAttribute('aria-pressed', 'true');
+    await user.click(screen.getByRole('radio', { name: 'Histórico' }));
+    expect(screen.getByRole('radio', { name: 'Histórico' })).toHaveAttribute('aria-checked', 'true');
     expect(screen.getByRole('cell', { name: 'Aviso de enchente' })).toBeVisible();
     expect(screen.getByText('Emergência')).toBeVisible();
     expect(screen.queryByRole('heading', { name: 'Nova mensagem' })).not.toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Nova mensagem' }));
+    await user.click(screen.getByRole('radio', { name: 'Nova mensagem' }));
     await user.type(screen.getByLabelText('Título'), 'Comunicado de QA');
-    await user.click(screen.getByRole('button', { name: 'Alerta' }));
+    await user.click(screen.getByRole('radio', { name: 'Alerta' }));
     expect(screen.getByText('Alerta — atenção preventiva.')).toBeVisible();
     await user.click(screen.getByRole('button', { name: 'Publicar' }));
     const dialog = await screen.findByRole('alertdialog');
@@ -292,7 +292,7 @@ describe('comunicados no console interno', () => {
     const { container } = renderPage('/app/comunicacoes/org-1');
     await screen.findByRole('heading', { name: 'Nova mensagem' });
     expect((await axe(container)).violations.map((violacao) => violacao.id)).toEqual([]);
-    await user.click(screen.getByRole('button', { name: 'Histórico' }));
+    await user.click(screen.getByRole('radio', { name: 'Histórico' }));
     await screen.findAllByText('Aviso de enchente');
     const resultado = await axe(container);
     expect(resultado.violations.map((violacao) => violacao.id)).toEqual([]);

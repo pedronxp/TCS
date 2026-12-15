@@ -88,8 +88,8 @@ describe('InboxPage', () => {
     const user = userEvent.setup();
     renderPage();
     await screen.findAllByText('Aviso push concluído');
-    await user.click(screen.getByRole('button', { name: 'Não lidas' }));
-    expect(screen.getByRole('button', { name: 'Não lidas' })).toHaveAttribute('aria-pressed', 'true');
+    await user.click(screen.getByRole('radio', { name: 'Não lidas' }));
+    expect(screen.getByRole('radio', { name: 'Não lidas' })).toHaveAttribute('aria-checked', 'true');
     const list = screen.getByRole('region', { name: 'Lista de mensagens' });
     expect(within(list).queryByText('Aviso push concluído')).not.toBeInTheDocument();
     await user.type(screen.getByRole('textbox', { name: 'Buscar mensagens' }), 'inexistente');
