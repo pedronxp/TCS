@@ -26,7 +26,10 @@ const labels: Record<string, string> = {
 
 export function ptBrLabel(value: string | null | undefined, fallback = 'Não informado') {
   if (!value) return fallback;
-  return labels[value.toLowerCase()] ?? value.replace(/_/g, ' ');
+  const known = labels[value.toLowerCase()];
+  if (known) return known;
+  const text = value.replace(/_/g, ' ');
+  return text.charAt(0).toLocaleUpperCase('pt-BR') + text.slice(1);
 }
 
 

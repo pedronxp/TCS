@@ -169,7 +169,6 @@ export function ProtocolsPage() {
   return (
     <section className="page-stack mx-auto w-full max-w-[1160px]">
       <PageHeader
-        eyebrow="Clientes"
         title="Protocolos"
         description="Encontre uma vistoria e abra seu histórico, resultados, documentos e eventos de emissão."
         actions={canRotate && rows.some((item) => item.active) ? <Button onClick={() => { setSelectedSeries(rows.find((item) => item.active) ?? null); setNextCode(''); }}><Plus aria-hidden="true" />Nova série</Button> : undefined}

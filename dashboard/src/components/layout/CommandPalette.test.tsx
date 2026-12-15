@@ -16,6 +16,10 @@ globalThis.ResizeObserver = class ResizeObserver {
 // jsdom não implementa scrollIntoView (usado pelo cmdk no item selecionado).
 Element.prototype.scrollIntoView = () => {};
 
+vi.mock('@/hooks/useCustomers', () => ({
+  useCustomers: () => ({ data: { items: [] }, isLoading: false }),
+}));
+
 vi.mock('@/contexts/AuthContext', () => ({
   useAuth: () => ({
     profile: {
@@ -65,7 +69,7 @@ describe('CommandPalette', () => {
     const onOpenChange = vi.fn();
     renderPalette({ onOpenChange });
 
-    const input = screen.getByPlaceholderText(/Buscar páginas e ações/);
+    const input = screen.getByPlaceholderText(/Buscar páginas, ações e clientes/);
     await user.type(input, 'clientes');
     const item = await screen.findAllByText('Clientes');
     await user.click(item[0]);

@@ -108,7 +108,7 @@ describe('Chrome do console', () => {
 
     expect(screen.getByLabelText('Navegação do console')).toHaveClass('w-[248px]');
     expect(screen.getAllByRole('link', { name: /Visão geral/ }).some((link) => link.getAttribute('href') === '/app')).toBe(true);
-    expect(screen.getByPlaceholderText('Buscar cliente…')).toBeVisible();
+    expect(screen.queryByPlaceholderText('Buscar cliente…')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Novo cliente/ })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Abrir notificações' })).toBeVisible();
   });
@@ -186,7 +186,7 @@ describe('Chrome do console', () => {
     expect(screen.queryByRole('link', { name: 'Visão geral' })).not.toBeInTheDocument();
   });
 
-  it('não repete no menu lateral a identidade/saída já disponíveis no topo', () => {
+  it('mostra a pessoa no rodapé do menu, sem repetir a saída do topo', () => {
     render(
       <MemoryRouter initialEntries={['/app']}>
         <AppSidebar collapsed={false} onCollapsedChange={vi.fn()} />
@@ -194,6 +194,6 @@ describe('Chrome do console', () => {
     );
 
     expect(screen.queryByRole('button', { name: 'Sair' })).not.toBeInTheDocument();
-    expect(screen.queryByText('Pedro Paulo')).not.toBeInTheDocument();
+    expect(screen.getByText('Pedro Paulo')).toBeVisible();
   });
 });

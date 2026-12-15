@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { Download, KeyRound, LogOut, Menu, Moon, Palette, Pencil, Plus, Rows3, Search, Sun } from 'lucide-react';
 import { useLocation } from 'react-router-dom';
-import { GlobalCustomerSearch } from '@/components/GlobalCustomerSearch';
 import { Button } from '@/components/ui/Button';
 import {
   DropdownMenu,
@@ -59,8 +58,8 @@ const STATIC_PAGE_CONTEXTS: ReadonlyArray<{ prefix: string; context: PageContext
   { prefix: '/app/comunicacoes', context: { eyebrow: 'Comunicação', title: 'Comunicados e comunidades' } },
   { prefix: '/app/avisos', context: { eyebrow: 'Comunicação', title: 'Avisos e notificações' } },
   { prefix: '/app/mensagens', context: { eyebrow: 'Comunicação', title: 'Caixa de mensagens' } },
-  { prefix: '/app/suporte', context: { eyebrow: 'Clientes', title: 'Central de atendimento' } },
-  { prefix: '/app/protocolos', context: { eyebrow: 'Clientes', title: 'Registro de protocolos' } },
+  { prefix: '/app/suporte', context: { eyebrow: '', title: 'Central de atendimento' } },
+  { prefix: '/app/protocolos', context: { eyebrow: '', title: 'Registro de protocolos' } },
   { prefix: '/app/staff', context: { eyebrow: 'Administração', title: 'Equipe e permissões' } },
   { prefix: '/app/auditoria', context: { eyebrow: 'Administração', title: 'Auditoria e eventos' } },
   { prefix: '/app/tokens', context: { eyebrow: 'Administração', title: 'Tokens de convite' } },
@@ -122,12 +121,8 @@ export function AppHeader({ onOpenMobile, density, onDensityChange, theme, onThe
         </Button>
 
         <div className="hidden w-[260px] shrink-0 xl:block">
-          <p className="text-[11px] leading-3 text-muted-foreground">{pageContext.eyebrow}</p>
+          {pageContext.eyebrow && <p className="text-[11px] leading-3 text-muted-foreground">{pageContext.eyebrow}</p>}
           <p className="truncate text-sm font-semibold">{pageContext.title}</p>
-        </div>
-
-        <div className="min-w-0 flex-1 xl:max-w-[300px]">
-          <GlobalCustomerSearch />
         </div>
 
         <nav aria-label="Breadcrumb" className="sr-only">

@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useState } from 'react';
-import { NavLink, useLocation } from 'react-router-dom';
-import { ChevronDown, ChevronsLeft, ChevronsRight, Search, X } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { NavLink } from 'react-router-dom';
+import { ChevronsLeft, ChevronsRight, Search, X } from 'lucide-react';
 import { TcsMark } from '@/components/brand/TcsMark';
 import { useAuth } from '@/contexts/AuthContext';
 import { resolveNavigation } from '@/config/navigation';
@@ -32,9 +32,10 @@ export function AppSidebar({ collapsed, onCollapsedChange, onNavigate, mobile = 
   const visibleGroups = useMemo(() => groups
     .map((group) => ({
       ...group,
-      items: group.items.filter((item) => (billingActive || !item.billingOnly) && normalizeNavigationQuery(item.label).includes(normalizedQuery)),
+      items: group.items.filter((item) => (billingActive || !item.billingOnly) && !item.paletteOnly && normalizeNavigationQuery(item.label).includes(normalizedQuery)),
     }))
     .filter((group) => group.items.length > 0), [groups, normalizedQuery, billingActive]);
+  const initials = profile?.displayName?.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]).join('').toUpperCase() || 'TC';
   const consoleLabel = profile?.role === 'developer' ? 'Equipe técnica' : 'Interno';
 
   return (
@@ -127,11 +128,20 @@ export function AppSidebar({ collapsed, onCollapsedChange, onNavigate, mobile = 
               key={group.label}
               group={group}
               compact={compact}
-              searching={Boolean(normalizedQuery)}
               onNavigate={onNavigate}
             />
           ))}
         </nav>
+
+        <div className={cn('flex items-center gap-2.5 border-t border-border p-3', compact && 'justify-center')}>
+          <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-primary text-xs font-semibold text-primary-foreground" aria-hidden="true">{initials}</span>
+          {!compact && (
+            <span className="min-w-0 leading-tight">
+              <span className="block truncate text-sm font-semibold">{profile?.displayName ?? 'Equipe TCS'}</span>
+              <span className="block truncate text-xs text-muted-foreground">{profile?.role === 'developer' ? 'Desenvolvedor' : 'Proprietário'} · equipe TCS</span>
+            </span>
+          )}
+        </div>
       </aside>
     </TooltipProvider>
   );
@@ -141,68 +151,17 @@ function normalizeNavigationQuery(value: string) {
   return value.normalize('NFD').replace(/[̀-ͯ]/g, '').trim().toLocaleLowerCase('pt-BR');
 }
 
-const SIDEBAR_GROUPS_KEY = 'tcs:sidebar-collapsed-groups';
-
-function readCollapsedGroups(): Set<string> {
-  try {
-    const stored = window.localStorage.getItem(SIDEBAR_GROUPS_KEY);
-    const parsed = stored ? JSON.parse(stored) : [];
-    return new Set(Array.isArray(parsed) ? parsed.filter((v) => typeof v === 'string') : []);
-  } catch {
-    return new Set();
-  }
-}
-
-function SidebarMenuGroup({ group, compact, searching, onNavigate }: {
+function SidebarMenuGroup({ group, compact, onNavigate }: {
   group: ReturnType<typeof resolveNavigation>[number];
   compact: boolean;
-  searching: boolean;
   onNavigate?: () => void;
 }) {
-  const location = useLocation();
-  const hasActiveItem = group.items.some((item) =>
-    item.to === '/app' ? location.pathname === '/app' : location.pathname.startsWith(item.to));
-  const [collapsed, setCollapsed] = useState<boolean>(() => readCollapsedGroups().has(group.label));
-  const [mounted, setMounted] = useState(false);
-
-  // Ao navegar para uma rota dentro de um grupo fechado, abre o grupo.
-  useEffect(() => {
-    setMounted(true);
-    if (hasActiveItem && readCollapsedGroups().has(group.label)) {
-      setCollapsed(false);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [location.pathname]);
-
-  const expanded = compact || searching || !group.label || !collapsed || !mounted;
-
-  const toggle = () => {
-    setCollapsed((prev) => {
-      const next = !prev;
-      const set = readCollapsedGroups();
-      if (next) set.add(group.label); else set.delete(group.label);
-      try { window.localStorage.setItem(SIDEBAR_GROUPS_KEY, JSON.stringify([...set])); } catch { /* storage indisponível */ }
-      return next;
-    });
-  };
-
   return (
     <div className="mb-3">
       {!compact && group.label && (
-        <button
-          type="button"
-          onClick={toggle}
-          aria-expanded={expanded}
-          className="mb-1 flex w-full items-center justify-between rounded-md px-2.5 py-1 text-xs font-semibold text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          <span>{group.label}</span>
-          <ChevronDown
-            className={cn('h-3.5 w-3.5 transition-transform duration-200', expanded ? 'rotate-0' : '-rotate-90')}
-            aria-hidden="true"
-          />
-        </button>
+        <p className="mb-1 px-2.5 py-1 text-xs font-semibold text-muted-foreground">{group.label}</p>
       )}
-      {expanded && (
+      {(
         <div className="space-y-0.5">
           {group.items.map((item) => {
             const link = (
@@ -222,10 +181,10 @@ function SidebarMenuGroup({ group, compact, searching, onNavigate }: {
                   )
                 }
               >
-                {({ isActive }) => (
+                {() => (
                   <>
                     <item.icon
-                      className={cn('h-[18px] w-[18px] shrink-0', isActive ? 'text-primary' : 'text-muted-foreground')}
+                      className="h-[18px] w-[18px] shrink-0 text-primary"
                       aria-hidden="true"
                     />
                     {!compact && <span className="truncate">{item.label}</span>}
