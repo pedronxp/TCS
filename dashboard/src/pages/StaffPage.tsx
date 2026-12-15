@@ -262,12 +262,12 @@ export function StaffPage() {
               <label className="relative sm:w-60">
                 <span className="sr-only">Buscar por nome ou ID</span>
                 <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-                <Input type="search" className="h-9 border-0 bg-fill/[0.12] pl-8" value={memberSearch} onChange={(event) => setMemberSearch(event.target.value)} placeholder="Buscar por nome ou ID" />
+                <Input type="search" className="h-[30px] border-0 bg-fill/[0.12] pl-8" value={memberSearch} onChange={(event) => setMemberSearch(event.target.value)} placeholder="Buscar por nome ou ID" />
               </label>
               <Segmented label="Filtrar por papel" value={memberRole} options={roleFilters} onChange={setMemberRole} />
             </ConsoleSectionHeader>
 
-            <div className="overflow-hidden rounded-lg border border-border bg-card">
+            <div className="overflow-hidden rounded-lg bg-card shadow-card">
               <Table>
                 <TableHeader>
                   <TableRow>
@@ -285,7 +285,7 @@ export function StaffPage() {
                       className="cursor-pointer data-[state=selected]:bg-accent"
                       onClick={() => setSelectedId(member.user_id)}
                     >
-                      <TableCell className="w-full max-w-0 py-2 pl-4">
+                      <TableCell className="w-full max-w-0 py-[6.5px] pl-4">
                         <div className="flex min-w-0 items-center gap-2.5">
                           <PersonAvatar name={member.display_name || '—'} size={32} />
                           <div className="min-w-0">
@@ -298,16 +298,16 @@ export function StaffPage() {
                             >
                               {member.display_name || 'Sem nome cadastrado'}
                             </Button>
-                            <p className="truncate text-[13px] text-muted-foreground">
+                            <p className="truncate text-[13px] leading-[18px] text-muted-foreground">
                               <span className="sm:hidden">{roleLabels[member.role] ?? member.role}</span>
                               <span className="hidden sm:inline">Atualizado em {formatDate(member.updated_at)}</span>
                             </p>
                           </div>
                         </div>
                       </TableCell>
-                      <TableCell className="hidden whitespace-nowrap py-2 sm:table-cell">{roleLabels[member.role] ?? member.role}</TableCell>
-                      <TableCell className="py-2 pr-4 md:pr-2"><ConsoleStatus tone={statusTone(member.status)}>{statusLabels[member.status] ?? member.status}</ConsoleStatus></TableCell>
-                      <TableCell className="hidden whitespace-nowrap py-2 pr-4 text-right tabular-nums md:table-cell">{formatDate(member.created_at)}</TableCell>
+                      <TableCell className="hidden whitespace-nowrap py-[6.5px] sm:table-cell">{roleLabels[member.role] ?? member.role}</TableCell>
+                      <TableCell className="py-[6.5px] pr-4 md:pr-2"><ConsoleStatus tone={statusTone(member.status)}>{statusLabels[member.status] ?? member.status}</ConsoleStatus></TableCell>
+                      <TableCell className="hidden whitespace-nowrap py-[6.5px] pr-4 text-right tabular-nums md:table-cell">{formatDate(member.created_at)}</TableCell>
                     </TableRow>
                   ))}
                   {filteredRows.length === 0 && (
@@ -317,7 +317,7 @@ export function StaffPage() {
                   )}
                 </TableBody>
               </Table>
-              <p className="border-t border-border px-4 py-2.5 text-[13px] text-muted-foreground">
+              <p className="border-t border-hairline px-4 py-2.5 text-[13px] text-muted-foreground">
                 {filteredRows.length} de {rows.length} {rows.length === 1 ? 'pessoa' : 'pessoas'} · mudanças em Owner ou Developer são de alto risco: exigem a sua senha e justificativa auditada.
               </p>
             </div>

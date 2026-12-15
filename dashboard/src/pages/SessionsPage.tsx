@@ -151,12 +151,12 @@ export function SessionsPage() {
             <label className="relative sm:w-60">
               <span className="sr-only">Pesquisar sessões</span>
               <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-              <Input type="search" value={search} onChange={(event) => setSearch(event.target.value)} className="h-9 border-0 bg-fill/[0.12] pl-8" placeholder="Usuário, organização ou dispositivo" />
+              <Input type="search" value={search} onChange={(event) => setSearch(event.target.value)} className="h-[30px] border-0 bg-fill/[0.12] pl-8" placeholder="Usuário, organização ou dispositivo" />
             </label>
             <Segmented label="Filtrar sessões" value={filter} options={sessionFilters} onChange={setFilter} />
           </ConsoleSectionHeader>
 
-          <div className="overflow-hidden rounded-lg border border-border bg-card">
+          <div className="overflow-hidden rounded-lg bg-card shadow-card">
             <AsyncBoundary
               loading={query.isLoading}
               error={query.error}
@@ -188,7 +188,7 @@ export function SessionsPage() {
                           className="cursor-pointer data-[state=selected]:bg-accent"
                           onClick={() => void openReview(session)}
                         >
-                          <TableCell className="w-full max-w-0 py-2 pl-4">
+                          <TableCell className="w-full max-w-0 py-[6.5px] pl-4">
                             <Button
                               type="button"
                               variant="link"
@@ -199,21 +199,21 @@ export function SessionsPage() {
                             >
                               {reviewingId === session.id ? 'Carregando…' : `Conta ${shortId(session.user_id)}`}
                             </Button>
-                            <p className="truncate text-[13px] text-muted-foreground">
+                            <p className="truncate text-[13px] leading-[18px] text-muted-foreground">
                               <span className="lg:hidden">{session.organizations?.display_name || 'Sem organização'}</span>
                               <span className="hidden lg:inline">{platformLabel(session.platform)}</span>
                             </p>
                           </TableCell>
-                          <TableCell className="hidden max-w-[11rem] truncate py-2 lg:table-cell">
+                          <TableCell className="hidden max-w-[11rem] truncate py-[6.5px] lg:table-cell">
                             {session.organizations?.display_name || <span className="text-muted-foreground">Sem organização</span>}
                           </TableCell>
-                          <TableCell className="hidden whitespace-nowrap py-2 md:table-cell">
+                          <TableCell className="hidden whitespace-nowrap py-[6.5px] md:table-cell">
                             <p>{session.device_name || 'Dispositivo genérico'}</p>
                             <p className="text-[13px] text-muted-foreground">{platformLabel(session.platform)}</p>
                           </TableCell>
-                          <TableCell className="hidden whitespace-nowrap py-2 tabular-nums xl:table-cell">{formatShort(session.started_at)}</TableCell>
-                          <TableCell className="hidden whitespace-nowrap py-2 tabular-nums sm:table-cell">{relativeActivity(session.last_heartbeat_at)}</TableCell>
-                          <TableCell className="py-2 pr-4">
+                          <TableCell className="hidden whitespace-nowrap py-[6.5px] tabular-nums xl:table-cell">{formatShort(session.started_at)}</TableCell>
+                          <TableCell className="hidden whitespace-nowrap py-[6.5px] tabular-nums sm:table-cell">{relativeActivity(session.last_heartbeat_at)}</TableCell>
+                          <TableCell className="py-[6.5px] pr-4">
                             <ConsoleStatus tone={risk ? 'red' : session.status === 'active' ? 'green' : 'gray'}>
                               {risk ? 'Alerta' : sessionStatusLabel(session.status)}
                             </ConsoleStatus>
@@ -225,7 +225,7 @@ export function SessionsPage() {
                 </Table>
               ) : null}
             </AsyncBoundary>
-            <p className="border-t border-border px-4 py-2.5 text-[13px] text-muted-foreground">
+            <p className="border-t border-hairline px-4 py-2.5 text-[13px] text-muted-foreground">
               Exibindo {rows.length.toLocaleString('pt-BR')} de {(query.data?.total ?? 0).toLocaleString('pt-BR')} sessões · atualização automática a cada 30 segundos.
             </p>
           </div>

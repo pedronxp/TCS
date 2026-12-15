@@ -72,12 +72,12 @@ export function DevicesPage() {
               <label className="relative sm:w-60">
                 <span className="sr-only">Pesquisar dispositivos</span>
                 <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-                <Input type="search" value={search} onChange={(event) => setSearch(event.target.value)} className="h-9 border-0 bg-fill/[0.12] pl-8" placeholder="Nome ou organização" />
+                <Input type="search" value={search} onChange={(event) => setSearch(event.target.value)} className="h-[30px] border-0 bg-fill/[0.12] pl-8" placeholder="Nome ou organização" />
               </label>
               <Segmented label="Filtrar estado" value={state} options={stateFilters} onChange={setState} />
             </ConsoleSectionHeader>
 
-            <div className="overflow-hidden rounded-lg border border-border bg-card">
+            <div className="overflow-hidden rounded-lg bg-card shadow-card">
               {query.data.items.length ? (
                 <Table>
                   <TableHeader>
@@ -92,7 +92,7 @@ export function DevicesPage() {
                   <TableBody>
                     {query.data.items.map((device) => (
                       <TableRow key={device.deviceKey} className="cursor-pointer" onClick={() => openSessions(device)}>
-                        <TableCell className="w-full max-w-0 py-2 pl-4">
+                        <TableCell className="w-full max-w-0 py-[6.5px] pl-4">
                           <div className="flex min-w-0 items-center gap-2.5">
                             <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-muted text-muted-foreground" aria-hidden="true"><PlatformIcon platform={device.platform} /></span>
                             <div className="min-w-0">
@@ -103,19 +103,19 @@ export function DevicesPage() {
                               >
                                 {device.deviceName}
                               </Link>
-                              <p className="truncate text-[13px] text-muted-foreground">
+                              <p className="truncate text-[13px] leading-[18px] text-muted-foreground">
                                 {platformLabel(device.platform)} · {device.userCount} {device.userCount === 1 ? 'conta' : 'contas'}
                               </p>
                             </div>
                           </div>
                         </TableCell>
-                        <TableCell className="hidden max-w-[14rem] truncate py-2 md:table-cell">{device.organizationName || <span className="text-muted-foreground">Sem organização</span>}</TableCell>
-                        <TableCell className="hidden whitespace-nowrap py-2 lg:table-cell">
+                        <TableCell className="hidden max-w-[14rem] truncate py-[6.5px] md:table-cell">{device.organizationName || <span className="text-muted-foreground">Sem organização</span>}</TableCell>
+                        <TableCell className="hidden whitespace-nowrap py-[6.5px] lg:table-cell">
                           <p className="tabular-nums">{device.activeSessions} {device.activeSessions === 1 ? 'ativa' : 'ativas'}</p>
                           <p className="text-[13px] text-muted-foreground">{device.sessionCount} {device.sessionCount === 1 ? 'sessão' : 'sessões'}</p>
                         </TableCell>
-                        <TableCell className="hidden whitespace-nowrap py-2 tabular-nums sm:table-cell">{relativeActivity(device.lastSeenAt)}</TableCell>
-                        <TableCell className="py-2 pr-4"><DeviceStatus device={device} /></TableCell>
+                        <TableCell className="hidden whitespace-nowrap py-[6.5px] tabular-nums sm:table-cell">{relativeActivity(device.lastSeenAt)}</TableCell>
+                        <TableCell className="py-[6.5px] pr-4"><DeviceStatus device={device} /></TableCell>
                       </TableRow>
                     ))}
                   </TableBody>
@@ -126,7 +126,7 @@ export function DevicesPage() {
                   <p className="mt-1 text-sm text-muted-foreground">Ajuste os filtros ou aguarde um novo acesso registrado.</p>
                 </div>
               )}
-              <p className="border-t border-border px-4 py-2.5 text-[13px] text-muted-foreground">
+              <p className="border-t border-hairline px-4 py-2.5 text-[13px] text-muted-foreground">
                 Clique em um dispositivo para ver as sessões dele. Atualização automática a cada 30 segundos · consultado em {formatDateTime(query.data.generatedAt)}. IPs, MACs e identificadores brutos não são exibidos.
               </p>
             </div>

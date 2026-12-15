@@ -206,12 +206,12 @@ export function TokensConsolePage({ view = 'list' }: { view?: TokensView }) {
               <label className="relative sm:w-60">
                 <span className="sr-only">Pesquisar tokens</span>
                 <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-                <Input type="search" value={filterSearch} onChange={(event) => setFilterSearch(event.target.value)} className="h-9 border-0 bg-fill/[0.12] pl-8" placeholder="Município, perfil ou emissor" />
+                <Input type="search" value={filterSearch} onChange={(event) => setFilterSearch(event.target.value)} className="h-[30px] border-0 bg-fill/[0.12] pl-8" placeholder="Município, perfil ou emissor" />
               </label>
               <Segmented label="Filtrar por situação" value={filterStatus} options={statusFilters} onChange={setFilterStatus} />
             </ConsoleSectionHeader>
 
-            <div className="overflow-hidden rounded-lg border border-border bg-card">
+            <div className="overflow-hidden rounded-lg bg-card shadow-card">
               {rows.length === 0 ? (
                 <div className="px-6 py-10 text-center">
                   <p className="font-semibold">Nenhum token neste filtro</p>
@@ -232,18 +232,18 @@ export function TokensConsolePage({ view = 'list' }: { view?: TokensView }) {
                   <TableBody>
                     {rows.map((token) => (
                       <TableRow key={token.management_id}>
-                        <TableCell className="w-full max-w-0 py-2 pl-4">
+                        <TableCell className="w-full max-w-0 py-[7px] pl-4">
                           <p className="truncate font-medium">{token.municipio}</p>
-                          <p className="truncate text-[13px] text-muted-foreground">
+                          <p className="truncate text-[13px] leading-[18px] text-muted-foreground">
                             <span className="sm:hidden">{roleLabel(token.role)} · </span>
                             Emitido em {formatDate(token.created_at)}
                           </p>
                         </TableCell>
-                        <TableCell className="hidden whitespace-nowrap py-2 sm:table-cell">{roleLabel(token.role)}</TableCell>
-                        <TableCell className="hidden whitespace-nowrap py-2 lg:table-cell">{token.created_by_name}</TableCell>
-                        <TableCell className="hidden whitespace-nowrap py-2 tabular-nums md:table-cell">{token.status === 'active' ? formatDate(token.expires_at) : '—'}</TableCell>
-                        <TableCell className="py-2"><ConsoleStatus tone={statusTones[token.status]}>{statusLabels[token.status]}</ConsoleStatus></TableCell>
-                        <TableCell className="whitespace-nowrap py-2 pr-4 text-right">
+                        <TableCell className="hidden whitespace-nowrap py-[7px] sm:table-cell">{roleLabel(token.role)}</TableCell>
+                        <TableCell className="hidden whitespace-nowrap py-[7px] lg:table-cell">{token.created_by_name}</TableCell>
+                        <TableCell className="hidden whitespace-nowrap py-[7px] tabular-nums md:table-cell">{token.status === 'active' ? formatDate(token.expires_at) : '—'}</TableCell>
+                        <TableCell className="py-[7px]"><ConsoleStatus tone={statusTones[token.status]}>{statusLabels[token.status]}</ConsoleStatus></TableCell>
+                        <TableCell className="whitespace-nowrap py-[7px] pr-4 text-right">
                           {token.status === 'active' && (
                             <>
                               <div className="hidden justify-end gap-1 sm:flex">
@@ -251,7 +251,7 @@ export function TokensConsolePage({ view = 'list' }: { view?: TokensView }) {
                                   <Copy />
                                   {reveal.isPending ? 'Abrindo…' : 'Copiar'}
                                 </Button>
-                                <Button size="sm" variant="ghost" className="h-8 px-2" onClick={() => setTokenToRevoke(token)}>
+                                <Button size="sm" variant="ghost" className="h-8 px-2 text-destructive-ink hover:text-destructive-ink" onClick={() => setTokenToRevoke(token)}>
                                   <Ban />
                                   Revogar
                                 </Button>
@@ -273,7 +273,7 @@ export function TokensConsolePage({ view = 'list' }: { view?: TokensView }) {
                   </TableBody>
                 </Table>
               )}
-              <p className="border-t border-border px-4 py-2.5 text-[13px] text-muted-foreground">
+              <p className="border-t border-hairline px-4 py-2.5 text-[13px] text-muted-foreground">
                 {rows.length.toLocaleString('pt-BR')} de {allRows.length.toLocaleString('pt-BR')} tokens · acompanhe a situação sem listar o segredo do convite. O código de um token ativo só aparece com a sua senha.
               </p>
             </div>

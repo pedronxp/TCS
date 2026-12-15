@@ -83,18 +83,26 @@ export function TechnicalEventsPage({
     queryKey: ['technical-events', user?.id, profile?.role, fixedCategory || 'logs', deferredCustomer, deferredVersion, platform, category, severity, from, to],
     enabled: !invalidDateRange,
     queryFn: async () => {
-      const { data, error } = await supabase.rpc('list_internal_technical_events', {
-        p_customer_id: deferredCustomer || undefined,
-        p_version: deferredVersion || undefined,
-        p_platform: platform === 'all' ? undefined : platform,
-        p_category: category === 'all' ? undefined : category,
-        p_severity: severity === 'all' ? undefined : severity,
-        p_from: from ? new Date(from).toISOString() : undefined,
-        p_to: to ? new Date(`${to}T23:59:59`).toISOString() : undefined,
-        p_limit: 250,
-      });
-      if (error) throw error;
-      return jsonArray(data).map(parseTechnicalEvent).filter((event): event is EventRow => event !== null);
+      const fetchSeverity = async (value: string | undefined) => {
+        const { data, error } = await supabase.rpc('list_internal_technical_events', {
+          p_customer_id: deferredCustomer || undefined,
+          p_version: deferredVersion || undefined,
+          p_platform: platform === 'all' ? undefined : platform,
+          p_category: category === 'all' ? undefined : category,
+          p_severity: value,
+          p_from: from ? new Date(from).toISOString() : undefined,
+          p_to: to ? new Date(`${to}T23:59:59`).toISOString() : undefined,
+          p_limit: 250,
+        });
+        if (error) throw error;
+        return jsonArray(data).map(parseTechnicalEvent).filter((event): event is EventRow => event !== null);
+      };
+      // O servidor filtra uma severidade por vez: "Erros" junta erro e crítico, como o cartão conta.
+      if (severity !== 'errors') return fetchSeverity(severity === 'all' ? undefined : severity);
+      const [errors, critical] = await Promise.all([fetchSeverity('error'), fetchSeverity('critical')]);
+      return [...critical, ...errors]
+        .sort((a, b) => new Date(b.occurredAt).getTime() - new Date(a.occurredAt).getTime())
+        .slice(0, 250);
     },
   });
 
@@ -155,7 +163,12 @@ export function TechnicalEventsPage({
             className="max-w-full sm:flex"
             value={severity}
             onChange={setSeverity}
-            options={[{ value: 'all', label: 'Todas' }, { value: 'error', label: 'Erros' }, { value: 'warning', label: 'Avisos' }]}
+            options={[
+              { value: 'all', label: 'Todas' },
+              { value: 'errors', label: 'Erros' },
+              { value: 'warning', label: 'Avisos' },
+              ...(['all', 'errors', 'warning'].includes(severity) ? [] : [{ value: severity, label: ptBrLabel(severity) }]),
+            ]}
           />
           <Popover>
             <PopoverTrigger asChild>
@@ -166,6 +179,14 @@ export function TechnicalEventsPage({
             </PopoverTrigger>
             <PopoverContent align="end" collisionPadding={8} className="w-[300px] space-y-3">
               <Input value={version} disabled={searchIsVersion} onChange={(event) => setVersion(event.target.value)} placeholder="Versão do app" aria-label="Filtrar versão" />
+              <Select value={severity} onValueChange={setSeverity}>
+                <SelectTrigger aria-label="Severidade"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Todas as severidades</SelectItem>
+                  <SelectItem value="errors">Erros e críticos</SelectItem>
+                  {['critical', 'error', 'warning', 'info', 'debug'].map((item) => <SelectItem key={item} value={item}>{item === 'error' ? 'Só erro (sem crítico)' : ptBrLabel(item)}</SelectItem>)}
+                </SelectContent>
+              </Select>
               <FilterSelect label="Filtrar plataforma" value={platform} onValueChange={setPlatform} values={['android', 'ios', 'web', 'server', 'unknown']} all="Todas as plataformas" />
               <div className="grid grid-cols-2 gap-2">
                 <Input type="date" value={from} onChange={(event) => setFrom(event.target.value)} aria-label="Data inicial" />

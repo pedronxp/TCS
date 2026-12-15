@@ -138,13 +138,13 @@ export function AuditPage() {
             <label className="relative lg:w-60 lg:shrink-0 xl:mr-auto">
               <span className="sr-only">Buscar auditoria</span>
               <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-              <Input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Pessoa, recurso ou identificador" className="h-9 border-0 bg-fill/[0.12] pl-8" />
+              <Input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Pessoa, recurso ou identificador" className="h-[30px] border-0 bg-fill/[0.12] pl-8" />
             </label>
             <Segmented label="Fonte" value={sourceFilter} options={sourceFilters} onChange={setSourceFilter} className="sm:flex" />
             <Segmented label="Resultado" value={resultFilter} options={resultFilters} onChange={setResultFilter} className="sm:flex" />
           </div>
 
-          <div className="overflow-hidden rounded-lg border border-border bg-card">
+          <div className="overflow-hidden rounded-lg bg-card shadow-card">
             <AsyncBoundary
               loading={query.isLoading}
               error={query.error}
@@ -171,10 +171,10 @@ export function AuditPage() {
                           className="cursor-pointer data-[state=selected]:bg-accent"
                           onClick={() => setSelectedKey(auditKey(row))}
                         >
-                          <TableCell className="hidden whitespace-nowrap py-2 pl-4 tabular-nums text-muted-foreground sm:table-cell">
+                          <TableCell className="hidden whitespace-nowrap py-[6.5px] pl-4 tabular-nums text-muted-foreground sm:table-cell">
                             <time dateTime={row.createdAt}>{formatShort(row.createdAt)}</time>
                           </TableCell>
-                          <TableCell className="w-full max-w-0 py-2 pl-4 sm:pl-2">
+                          <TableCell className="w-full max-w-0 py-[6.5px] pl-4 sm:pl-2">
                             <Button
                               type="button"
                               variant="link"
@@ -184,17 +184,17 @@ export function AuditPage() {
                             >
                               {auditActionLabel(row.type)}
                             </Button>
-                            <p className="truncate text-[13px] text-muted-foreground">
+                            <p className="truncate text-[13px] leading-[18px] text-muted-foreground">
                               <span className="sm:hidden">{formatShort(row.createdAt)} · </span>
                               {auditSourceLabel(row.source)}
                               <span className="md:hidden"> · {row.actor}</span>
                             </p>
                           </TableCell>
-                          <TableCell className="hidden max-w-[12rem] truncate py-2 md:table-cell">{row.actor}</TableCell>
-                          <TableCell className="hidden max-w-[14rem] truncate py-2 text-[13px] text-muted-foreground xl:table-cell">
+                          <TableCell className="hidden max-w-[12rem] truncate py-[6.5px] md:table-cell">{row.actor}</TableCell>
+                          <TableCell className="hidden max-w-[14rem] truncate py-[6.5px] text-[13px] text-muted-foreground xl:table-cell">
                             {auditEntityLabel(row.entity)}{row.entityId ? ` · ${shortId(row.entityId)}` : ''}
                           </TableCell>
-                          <TableCell className="py-2 pr-4"><ConsoleStatus tone={resultTone(row.result)}>{auditResultLabel(row.result)}</ConsoleStatus></TableCell>
+                          <TableCell className="py-[6.5px] pr-4"><ConsoleStatus tone={resultTone(row.result)}>{auditResultLabel(row.result)}</ConsoleStatus></TableCell>
                         </TableRow>
                       );
                     })}
@@ -210,7 +210,7 @@ export function AuditPage() {
                 </div>
               )}
             </AsyncBoundary>
-            <p className="border-t border-border px-4 py-2.5 text-[13px] text-muted-foreground">
+            <p className="border-t border-hairline px-4 py-2.5 text-[13px] text-muted-foreground">
               {rows.length.toLocaleString('pt-BR')} {rows.length === 1 ? 'registro exibido' : 'registros exibidos'} no período · eventos técnicos repetidos de uma mesma ação ficam agrupados.
             </p>
           </div>

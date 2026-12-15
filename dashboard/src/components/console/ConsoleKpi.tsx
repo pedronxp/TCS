@@ -45,18 +45,18 @@ export function ConsoleSectionHeader({ title, id, children }: { title: string; i
   );
 }
 
-/** Pílula de situação sem ponto, como na prancha. Pares de fundo suave + texto AA. */
+/** Etiqueta de situação sem ponto, raio 6 como na prancha. Pares de fundo suave + texto AA. */
 export function ConsoleStatus({ tone, children }: { tone: 'green' | 'amber' | 'red' | 'blue' | 'gray'; children: ReactNode }) {
   const tones = {
     green: 'bg-success-soft text-success-foreground',
     amber: 'bg-warning-soft text-warning-foreground',
-    // O vermelho do tema escuro não chega a 4,5:1 sobre o fundo suave: o texto fica na cor principal.
-    red: 'bg-destructive-soft text-foreground',
-    blue: 'bg-info-soft text-info',
-    gray: 'bg-muted text-muted-foreground',
+    // destructive-ink é o vermelho de texto com 4,5:1 sobre o fundo suave nos dois temas (o mesmo do Badge).
+    red: 'bg-destructive-soft text-destructive-ink',
+    blue: 'bg-accent text-accent-foreground',
+    gray: 'bg-fill/[0.12] text-muted-foreground',
   } as const;
   return (
-    <span className={cn('inline-flex h-[22px] items-center whitespace-nowrap rounded-md px-2 text-[13px] font-semibold', tones[tone])}>
+    <span className={cn('inline-flex h-[22px] items-center whitespace-nowrap rounded-[6px] px-2 text-[13px] font-semibold', tones[tone])}>
       {children}
     </span>
   );

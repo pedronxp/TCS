@@ -12,7 +12,7 @@ import { Label } from '@/components/ui/Label';
 import { PageHeader } from '@/components/domain/PageHeader';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { Switch } from '@/components/ui/Switch';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/Tabs';
+import { Segmented } from '@/components/ui/Segmented';
 import { Textarea } from '@/components/ui/Textarea';
 import { useAuth } from '@/contexts/AuthContext';
 import { supabase } from '@/lib/supabase';
@@ -195,7 +195,7 @@ function TermDetail({ term, onSaved }: { term: TermSetting; onSaved: () => Promi
   const saved = stateOf(term);
   const [draft, setDraft] = useState<TermState>(saved);
   const [confirming, setConfirming] = useState(false);
-  const [tab, setTab] = useState('config');
+  const [tab, setTab] = useState<'config' | 'history'>('config');
   const changes = describeChanges(model, saved, draft);
   const changed = (key: string) => changes.some((change) => change.key === key)
     ? <span className="ml-1 text-xs font-semibold text-warning">· alterado</span> : null;
@@ -242,9 +242,10 @@ function TermDetail({ term, onSaved }: { term: TermSetting; onSaved: () => Promi
         {!draft.enabled && <p className="text-sm text-muted-foreground">O app deixa de oferecer "{model.action}". Os documentos já emitidos continuam abrindo.</p>}
         {!draft.enabled && model.warning && <Alert variant="destructive"><AlertDescription>{model.warning}</AlertDescription></Alert>}
 
-        <Tabs value={tab} onValueChange={setTab}>
-          <TabsList><TabsTrigger value="config">Configuração</TabsTrigger><TabsTrigger value="history">Histórico</TabsTrigger></TabsList>
-          <TabsContent value="config" className="space-y-4">
+        <Segmented label="Seção do modelo" value={tab} onChange={setTab} className="w-fit max-w-full sm:flex"
+          options={[{ value: 'config', label: 'Configuração' }, { value: 'history', label: 'Histórico' }]} />
+        {tab === 'config' && (
+          <div className="space-y-4">
             {(term.term_key === 'interdiction_term' || model.toggles.length > 0) && (
               <fieldset>
                 <legend className="mb-2 text-[13px] font-semibold text-muted-foreground">Campos e regras</legend>
@@ -279,9 +280,9 @@ function TermDetail({ term, onSaved }: { term: TermSetting; onSaved: () => Promi
               ))}
               </div>
             </fieldset>
-          </TabsContent>
-          <TabsContent value="history"><History term={term} model={model} /></TabsContent>
-        </Tabs>
+          </div>
+        )}
+        {tab === 'history' && <History term={term} model={model} />}
 
         {changes.length > 0 && (
           <div className="sticky bottom-0 flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-warning-soft p-3">
