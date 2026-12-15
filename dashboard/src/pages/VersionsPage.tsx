@@ -161,9 +161,9 @@ export function VersionsPage() {
       />
 
       <header>
-        <h1 id="versions-title" className="text-[28px] font-bold leading-[34px] tracking-[-0.01em]">Versões do app</h1>
+        <h1 id="versions-title" className="text-[28px] font-bold leading-[34px] tracking-[-0.01em]">Versões e builds</h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          Veja qual versão está disponível, o que mudou e quando é preciso atualizar.
+          Aplicativo TCS · versões publicadas, mudanças em desenvolvimento e builds.
         </p>
         {canPrepare && (
           <Button className="mt-4 sm:hidden" onClick={openEditor}>
