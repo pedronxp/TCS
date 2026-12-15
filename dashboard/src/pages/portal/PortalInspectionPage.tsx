@@ -110,11 +110,17 @@ export function PortalInspectionPage() {
   return (
     <div className="page-stack">
       <header className="space-y-3">
-        <Button asChild variant="ghost" size="sm" className="-ml-2 text-primary"><Link to={returnDestination.path}><ChevronLeft aria-hidden="true" />{returnDestination.label}</Link></Button>
+        <Button asChild variant="ghost" size="sm" className="-ml-2 text-primary lg:hidden"><Link to={returnDestination.path}><ChevronLeft aria-hidden="true" />{returnDestination.label}</Link></Button>
         <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
           <div className="min-w-0">
-            <h1 className="text-[28px] font-bold leading-[34px] tracking-[-0.01em]">{protocol}</h1>
-            <p className="mt-1 text-[15px] font-medium">{inspection.address ?? 'Endereço não informado'}</p>
+            {inspection.address ? (
+              <>
+                <p className="font-mono text-xs text-muted-foreground">{protocol}</p>
+                <h1 className="mt-0.5 text-[28px] font-bold leading-[34px] tracking-[-0.01em]">{inspection.address}</h1>
+              </>
+            ) : (
+              <h1 className="text-[28px] font-bold leading-[34px] tracking-[-0.01em]">{protocol}</h1>
+            )}
             <div className="mt-2 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
               {risk && <RiskTag risk={risk} />}
               {review ? <StatusPill value={review.status === 'pendente' ? 'em_revisao' : review.status} label={QE_STATUS_LABEL[review.status]} /> : <StatusPill value={inspection.status} />}
@@ -235,7 +241,7 @@ function InspectionSkeleton() {
 
 function Info({ label, children }: { label: string; children: ReactNode }) {
   // Prancha: bloco por dado (rótulo 12 e valor 15 semibold) em grade de quatro.
-  return <div className="min-w-0 rounded-[10px] bg-fill/[0.06] px-3 py-2.5"><dt className="text-xs text-muted-foreground">{label}</dt><dd className="mt-0.5 truncate text-[15px] font-semibold">{children}</dd></div>;
+  return <div className="min-w-0 rounded-[10px] bg-fill/[0.06] px-3 py-2.5"><dt className="text-xs text-muted-foreground">{label}</dt><dd className="mt-0.5 flex min-w-0 items-center justify-start truncate text-[15px] font-semibold">{children}</dd></div>;
 }
 
 function isInspectionDetail(value: unknown): value is InspectionDetail {

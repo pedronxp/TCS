@@ -6,6 +6,7 @@ import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { Button } from '@/components/ui/Button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
 import { Input } from '@/components/ui/Input';
+import { FilterSelect as SharedFilterSelect } from '@/components/ui/FilterSelect';
 import { Inspector, InspectorField, InspectorSection } from '@/components/ui/Inspector';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { PageHeader } from '@/components/domain/PageHeader';
@@ -252,7 +253,7 @@ function RecordsModule({ section }: { section: 'vistorias' | 'documentos' }) {
       <div className="flex flex-col items-start gap-4 xl:flex-row">
         <div className="w-full min-w-0 flex-1 space-y-3">
           <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
-            <label className="relative min-w-0 sm:w-[260px]">
+            <label className="relative min-w-0 sm:w-[300px]">
               <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
               <span className="sr-only">Buscar em {moduleCopy[section].title}</span>
               <Input
@@ -370,13 +371,7 @@ function RecordsModule({ section }: { section: 'vistorias' | 'documentos' }) {
 }
 
 function FilterSelect({ label, value, onChange, children }: { label: string; value: string; onChange: (value: string) => void; children: ReactNode }) {
-  return (
-    <label className="min-w-0 flex-1 sm:flex-none">
-      <select aria-label={label} className="h-[30px] w-full rounded-[7px] border-0 bg-fill/[0.12] px-2.5 pr-7 text-[13px] font-medium text-foreground max-lg:h-11 sm:w-auto" value={value} onChange={(event) => onChange(event.target.value)}>
-        {children}
-      </select>
-    </label>
-  );
+  return <SharedFilterSelect label={label} value={value} onChange={onChange}>{children}</SharedFilterSelect>;
 }
 
 function inspectionLink(root: string, id: string, returnTo: string) {

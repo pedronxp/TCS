@@ -4,6 +4,7 @@ import { CalendarPlus, List, MapPin, Search, SlidersHorizontal, X } from 'lucide
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
+import { FilterSelect as SharedFilterSelect } from '@/components/ui/FilterSelect';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { ToolbarActions } from '@/components/layout/Toolbar';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/Popover';
@@ -14,7 +15,7 @@ import { cn } from '@/lib/utils';
 import { useAsyncTimeout } from '@/pages/portal/useAsyncTimeout';
 import { fetchInspectionFacts, isUuid } from '@/pages/portal/portalInspectionReads';
 import { PortalState, RetryButton, RiskTag, StatusPill } from '@/pages/portal/PortalParts';
-import { RISK_CODES, formularioLabel, normalizeRisk, officialProtocol, shortDate, shortTime, statusLabel, type RiskCode } from '@/pages/portal/portalPresentation';
+import { RISK_CODES, RISK_LABELS, formularioLabel, normalizeRisk, officialProtocol, shortDate, shortTime, statusLabel, type RiskCode } from '@/pages/portal/portalPresentation';
 
 function coordinateOrNull(value: unknown, minimum: number, maximum: number) {
   return typeof value === 'number' && Number.isFinite(value) && value >= minimum && value <= maximum ? value : null;
@@ -98,14 +99,14 @@ export function PortalMapPage() {
     : 'Localize os registros autorizados para o seu escopo.';
 
   const filtersPanel = (
-    <div className="space-y-2.5 border-b border-hairline p-3" role="group" aria-label="Filtros do mapa">
+    <div className="space-y-2.5 border-b-[0.5px] border-hairline px-4 pb-3" role="group" aria-label="Filtros do mapa">
       <label className="relative block">
         <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
         <span className="sr-only">Buscar vistoria ou endereço</span>
         <Input type="search" className="border-0 bg-fill/[0.12] pl-8" placeholder="Buscar vistoria ou endereço" value={search} onChange={(event) => updateFilter('busca', event.target.value)} />
       </label>
       <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filtrar mapa por risco">
-        {riskCounts.map(([code, count]) => {
+        {[...riskCounts].reverse().map(([code, count]) => {
           const active = risk === code;
           return (
             <button
@@ -114,12 +115,14 @@ export function PortalMapPage() {
               aria-pressed={active}
               onClick={() => updateFilter('risco', active ? 'all' : code)}
               className={cn(
-                'inline-flex min-h-[30px] items-center gap-1.5 rounded-[7px] px-2 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring max-lg:min-h-11',
-                active ? 'bg-foreground/[0.14] text-foreground' : 'bg-fill/[0.08] hover:bg-fill/[0.14]',
+                'inline-flex min-h-7 items-center gap-1.5 rounded-[7px] px-2 text-xs font-bold tabular-nums transition-shadow focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring max-lg:min-h-11',
+                RISK_COUNT_CHIP[code],
+                active ? 'ring-2 ring-foreground ring-offset-1 ring-offset-card' : risk !== 'all' && 'opacity-60',
               )}
             >
-              <RiskTag risk={code} showLabel={false} />
-              <span className="tabular-nums text-muted-foreground">{count}</span>
+              <span>{code}</span>
+              <span className="sr-only">{RISK_LABELS[code]}</span>
+              <span className="font-semibold">{count}</span>
             </button>
           );
         })}
@@ -140,7 +143,7 @@ export function PortalMapPage() {
             </Button>
           </PopoverTrigger>
           <PopoverContent align="start" collisionPadding={8} className="w-[280px] space-y-3">
-            <MapSelect label="Filtrar mapa por status" value={status} onChange={(value) => updateFilter('status', value)} className="block">
+            <MapSelect label="Filtrar mapa por status" value={status} onChange={(value) => updateFilter('status', value)} className="w-full">
               <option value="all">Todas as situações</option>
               {statusOptions.map((option) => <option key={option} value={option}>{statusLabel(option)}</option>)}
             </MapSelect>
@@ -180,13 +183,13 @@ export function PortalMapPage() {
   ) : null;
 
   return (
-    <div className="grid gap-4 lg:h-[calc(100dvh-124px)] lg:min-h-[560px] lg:grid-cols-[340px_minmax(0,1fr)]">
+    <div className="flex flex-col lg:h-[calc(100dvh-52px)] lg:min-h-[520px] lg:flex-row">
       <ToolbarActions>
         <Button asChild variant="secondary"><Link to={`${root}/vistorias`}><List aria-hidden="true" />Ver em lista</Link></Button>
       </ToolbarActions>
-      <aside className="flex min-h-0 flex-col overflow-hidden rounded-lg bg-card shadow-card">
-        <header className="px-3 pb-2 pt-3">
-          <h1 className="text-[22px] font-bold leading-7 tracking-[-0.01em]">Mapa</h1>
+      <aside className="flex min-h-0 flex-col border-b-[0.5px] border-hairline bg-card lg:w-[340px] lg:shrink-0 lg:border-b-0 lg:border-r-[0.5px]">
+        <header className="px-4 pb-2 pt-5">
+          <h1 className="text-[28px] font-bold leading-[34px] tracking-[-0.01em]">Mapa</h1>
           <p className="text-[13px] text-muted-foreground">{description}</p>
         </header>
         {filtersPanel}
@@ -203,7 +206,7 @@ export function PortalMapPage() {
           />
         ) : (
           <section className="flex min-h-0 flex-1 flex-col" aria-labelledby="map-list-title">
-            <h2 id="map-list-title" className="px-3 pb-1 pt-2.5 text-xs font-semibold text-muted-foreground">Lista das vistorias exibidas</h2>
+            <h2 id="map-list-title" className="sr-only">Lista das vistorias exibidas</h2>
             <ul className="max-h-[420px] min-h-0 flex-1 divide-y divide-hairline overflow-y-auto lg:max-h-none">
               {visiblePoints.map((point) => {
                 const located = point.latitude !== null && point.longitude !== null;
@@ -214,7 +217,7 @@ export function PortalMapPage() {
                       type="button"
                       aria-pressed={active}
                       onClick={() => setSelectedId(active ? null : point.id)}
-                      className={cn('flex w-full items-center gap-3 px-3 py-2 text-left transition-colors hover:bg-fill/[0.07] focus-visible:bg-fill/[0.12] focus-visible:outline-none', active && 'bg-fill/[0.12] hover:bg-fill/[0.12]')}
+                      className={cn('flex min-h-[60px] w-full items-center gap-3 px-4 py-2 text-left transition-colors hover:bg-fill/[0.07] focus-visible:bg-fill/[0.12] focus-visible:outline-none', active && 'bg-fill/[0.12] hover:bg-fill/[0.12]')}
                     >
                       <RiskTag risk={point.risk} showLabel={false} tile />
                       <span className="min-w-0 flex-1">
@@ -231,9 +234,9 @@ export function PortalMapPage() {
           </section>
         )}
       </aside>
-      <div className="relative min-h-[360px] lg:min-h-0">
+      <div className="relative h-[420px] min-w-0 lg:h-auto lg:flex-1">
         {query.isLoading && !timedOut
-          ? <Skeleton className="h-full min-h-[360px] rounded-lg motion-reduce:animate-none" />
+          ? <Skeleton className="h-full rounded-none motion-reduce:animate-none" />
           : <PortalMap points={visiblePoints} selectedId={selected?.id ?? null} onSelect={(id) => setSelectedId(id)} fill />}
         {selectedCard}
       </div>
@@ -241,12 +244,14 @@ export function PortalMapPage() {
   );
 }
 
+// Contagem por faixa com fundo na cor oficial (R2 com texto escuro para AA).
+const RISK_COUNT_CHIP: Record<RiskCode, string> = {
+  R1: 'bg-risk-r1 text-white',
+  R2: 'bg-risk-r2 text-black',
+  R3: 'bg-risk-r3 text-white',
+  R4: 'bg-risk-r4 text-white',
+};
+
 function MapSelect({ label, value, onChange, children, className }: { label: string; value: string; onChange: (value: string) => void; children: ReactNode; className?: string }) {
-  return (
-    <label className={className}>
-      <select aria-label={label} className="h-[30px] w-full max-w-[150px] rounded-[7px] border-0 bg-fill/[0.12] px-2.5 pr-7 text-[13px] font-medium max-lg:h-11 [.block_&]:max-w-none" value={value} onChange={(event) => onChange(event.target.value)}>
-        {children}
-      </select>
-    </label>
-  );
+  return <SharedFilterSelect label={label} value={value} onChange={onChange} className={className}>{children}</SharedFilterSelect>;
 }

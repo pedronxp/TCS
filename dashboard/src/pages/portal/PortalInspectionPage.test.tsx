@@ -55,7 +55,8 @@ describe('detalhe de vistoria do portal', () => {
 
   it('mostra os dados autorizados e preserva o retorno filtrado', () => {
     renderPage('/portal/individual/vistorias/insp-1?returnTo=%2Fportal%2Findividual%2Fvistorias%3Fstatus%3Dconcluida');
-    expect(screen.getByRole('heading', { name: 'TCS-001' })).toBeVisible();
+    expect(screen.getByRole('heading', { name: 'Rua Um, 10' })).toBeVisible();
+    expect(screen.getByText('TCS-001')).toBeVisible();
     expect(screen.getByText('Em andamento')).toBeVisible();
     expect(screen.getByRole('link', { name: 'Vistorias' })).toHaveAttribute('href', '/portal/individual/vistorias?status=concluida');
   });

@@ -139,7 +139,8 @@ describe('estados dos módulos do portal', () => {
 
     expect(screen.getByRole('columnheader', { name: 'Risco' })).toBeInTheDocument();
     expect(screen.getByRole('columnheader', { name: 'Agente' })).toBeInTheDocument();
-    expect(screen.getByRole('combobox', { name: 'Filtrar por agente' })).toHaveTextContent('Ana Souza');
+    expect(screen.getByRole('combobox', { name: 'Filtrar por agente' })).toHaveTextContent('Todos os agentes');
+    expect(screen.getByRole('cell', { name: 'Ana Souza' })).toBeInTheDocument();
     expect(screen.getByText('PROT-2026/0412 · Centro')).toBeVisible();
     fireEvent.click(screen.getByRole('button', { name: /Rua Coronel Vieira/ }));
     expect(screen.getByText('Pontuação')).toBeInTheDocument();

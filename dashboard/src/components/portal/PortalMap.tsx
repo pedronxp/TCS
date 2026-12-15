@@ -61,7 +61,7 @@ export function PortalMap({ points, selectedId = null, onSelect, fill = false }:
   );
 
   if (located.length === 0) {
-    return <div className={cn('grid min-h-80 place-items-center rounded-lg bg-card p-8 text-center text-sm text-muted-foreground shadow-card', fill && 'h-full')}>Nenhuma vistoria com coordenadas neste escopo.</div>;
+    return <div className={cn('grid min-h-80 place-items-center bg-card p-8 text-center text-sm text-muted-foreground', fill ? 'h-full' : 'rounded-lg shadow-card')}>Nenhuma vistoria com coordenadas neste escopo.</div>;
   }
   return <PortalMapCanvas points={located} selectedId={selectedId} onSelect={onSelect} fill={fill} />;
 }
@@ -140,9 +140,9 @@ function PortalMapCanvas({ points, selectedId, onSelect, fill = false }: { point
     fitMapToPoints(map.current, points);
   }
   return (
-    <section className={cn('overflow-hidden rounded-lg bg-card shadow-card', fill && 'h-full')} aria-label="Mapa de vistorias">
+    <section className={cn('overflow-hidden bg-card', fill ? 'h-full' : 'rounded-lg shadow-card')} aria-label="Mapa de vistorias">
       <div className={cn('relative', fill && 'h-full')}>
-        <div ref={container} className={cn('portal-map min-h-[360px] w-full bg-secondary', fill ? 'h-full' : 'h-[520px]')} data-map-ready={ready} />
+        <div ref={container} className={cn('portal-map w-full bg-secondary', fill ? 'h-full' : 'h-[520px] min-h-[360px]')} data-map-ready={ready} />
         {!ready && !failed && <div className="pointer-events-none absolute inset-0 grid place-items-center bg-background/60"><span className="rounded-full border border-border bg-card px-4 py-2 text-xs font-semibold">Carregando mapa…</span></div>}
         {failed && <p className="absolute inset-x-4 top-4 rounded-md border border-warning/30 bg-warning-soft p-3 text-sm text-foreground">O mapa-base não respondeu. Use a lista de vistorias.</p>}
         <Button variant="secondary" size="sm" className="absolute right-[52px] top-3 bg-card shadow-card" onClick={fit}><Maximize2 aria-hidden="true" />Enquadrar</Button>

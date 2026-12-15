@@ -86,11 +86,15 @@ afterEach(() => {
 });
 
 function renderPage() {
-  return render(
+  const view = render(
     <MemoryRouter initialEntries={['/portal/municipal/ciencias']}>
       <PortalAcknowledgementsPage />
     </MemoryRouter>,
   );
+  // A folha lateral abre ao clicar na linha, como na prancha.
+  const firstRow = screen.queryAllByRole('button', { pressed: false })[0];
+  if (firstRow) fireEvent.click(firstRow);
+  return view;
 }
 
 describe('gestão municipal de ciências', () => {

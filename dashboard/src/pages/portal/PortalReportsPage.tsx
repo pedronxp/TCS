@@ -1,10 +1,12 @@
 import { csvCell } from '@/lib/csv';
 import { useMemo, useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { ChartNoAxesCombined, FileSpreadsheet, FileText, LoaderCircle } from 'lucide-react';
+import { CalendarDays, ChartNoAxesCombined, ClipboardCheck, FileCheck2, FileSpreadsheet, FileText, LoaderCircle } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { Button } from '@/components/ui/Button';
-import { MetricCard } from '@/components/domain/MetricCard';
+import { FilterSelect as SharedFilterSelect } from '@/components/ui/FilterSelect';
+import { KpiCard, type KpiTone } from '@/components/ui/KpiCard';
+import type { IconComponent } from '@/components/icons/TcsSymbols';
 import { PageHeader } from '@/components/domain/PageHeader';
 import { RiskBadge } from '@/components/domain/Badges';
 import { ToolbarActions } from '@/components/layout/Toolbar';
@@ -387,7 +389,7 @@ export function PortalReportsPage() {
       {query.data && query.data.indicators.length > 0 && (
         <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4" aria-label="Indicadores do recorte">
           {query.data.indicators.map((indicator) => (
-            <MetricCard key={indicator.key} label={indicator.label} value={formatIndicator(indicator.value)} hint={indicator.detail} />
+            <KpiCard key={indicator.key} label={indicator.label} value={formatIndicator(indicator.value)} foot={indicator.detail} {...(INDICATOR_LOOK[indicator.key] ?? {})} />
           ))}
         </section>
       )}
@@ -434,12 +436,16 @@ export function PortalReportsPage() {
   );
 }
 
+// Prancha: cada indicador com o seu ícone e cor (azul, verde-petróleo, índigo, laranja).
+const INDICATOR_LOOK: Record<string, { icon: IconComponent; tone: KpiTone }> = {
+  inspections: { icon: ClipboardCheck, tone: 'blue' },
+  appointments: { icon: CalendarDays, tone: 'teal' },
+  documents: { icon: FileText, tone: 'indigo' },
+  acknowledgements: { icon: FileCheck2, tone: 'orange' },
+};
+
 function ReportSelect({ label, value, onChange, children }: { label: string; value: string; onChange: (value: string) => void; children: ReactNode }) {
-  return (
-    <select aria-label={label} className="h-[30px] max-w-full rounded-[7px] border-0 bg-fill/[0.12] px-2.5 pr-7 text-[13px] font-medium max-lg:h-11" value={value} onChange={(event) => onChange(event.target.value)}>
-      {children}
-    </select>
-  );
+  return <SharedFilterSelect label={label} value={value} onChange={onChange}>{children}</SharedFilterSelect>;
 }
 
 const RISK_BAR: Record<RiskCode, string> = { R1: 'bg-[#1E7A4A]', R2: 'bg-[#F2C230]', R3: 'bg-[#DF6510]', R4: 'bg-[#C62A21]' };

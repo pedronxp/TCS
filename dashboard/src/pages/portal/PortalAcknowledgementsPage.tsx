@@ -37,7 +37,7 @@ import { KpiCard, KpiGrid } from '@/components/ui/KpiCard';
 import { csvCell } from '@/lib/csv';
 import { cn } from '@/lib/utils';
 import { PortalState, RetryButton, Segmented } from '@/pages/portal/PortalParts';
-import { downloadCsv, longDateTime, officialProtocol, shortDate } from '@/pages/portal/portalPresentation';
+import { downloadCsv, longDateTime, officialProtocol } from '@/pages/portal/portalPresentation';
 import { usePortalAuth } from '@/contexts/PortalAuthContext';
 import { fetchPortalWorkspace, portalRestrictionMessage } from '@/lib/portal';
 import { buildAcknowledgementUrl, parseAcknowledgementLinkResult } from '@/lib/documentAcknowledgementLinks';
@@ -220,7 +220,7 @@ export function PortalAcknowledgementsPage() {
     const haystack = `${item.title ?? ''} ${item.subtitle ?? ''} ${item.recipient_name ?? ''} ${item.inspection_protocol ?? ''}`.toLocaleLowerCase('pt-BR');
     return matchesFilter && haystack.includes(term);
   });
-  const selected = visibleItems.find((item) => item.id === selectedId) ?? visibleItems[0] ?? null;
+  const selected = visibleItems.find((item) => item.id === selectedId) ?? null;
 
   function exportList() {
     downloadCsv(visibleItems.map((item) => ({
@@ -234,7 +234,7 @@ export function PortalAcknowledgementsPage() {
   return (
     <div className="page-stack">
       <ToolbarActions>
-        <Button onClick={exportList} disabled={visibleItems.length === 0}><Download aria-hidden="true" />Exportar</Button>
+        <Button variant="secondary" onClick={exportList} disabled={visibleItems.length === 0}><Download aria-hidden="true" />Exportar</Button>
       </ToolbarActions>
       <PageHeader
         title="Ciências"
@@ -273,7 +273,7 @@ export function PortalAcknowledgementsPage() {
       <div className="flex flex-col items-start gap-4 xl:flex-row">
         <div className="w-full min-w-0 flex-1 space-y-3">
           <div className={cn('flex flex-col gap-2 sm:flex-row sm:items-center', query.data && items.length === 0 && 'hidden')}>
-            <label className="relative min-w-0 sm:w-[260px]">
+            <label className="relative min-w-0 sm:w-[300px]">
               <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
               <span className="sr-only">Buscar ciências</span>
               <Input type="search" className="border-0 bg-fill/[0.12] pl-8" placeholder="Buscar pessoa ou protocolo" value={search} onChange={(event) => setSearch(event.target.value)} />
@@ -298,32 +298,65 @@ export function PortalAcknowledgementsPage() {
             <PortalState icon={Search} title="Nenhuma ciência encontrada" description="Ajuste a busca ou o filtro." action={<Button variant="outline" onClick={() => { setSearch(''); setFilter('todas'); }}>Limpar busca</Button>} />
           )}
           {visibleItems.length > 0 && (
-            <ul className="divide-y divide-hairline">
-              {visibleItems.map((item, index) => {
-                const status = resolveStatus(String(item.status ?? 'pending'));
-                const meta = statusMeta[status];
-                const active = item.id === selected?.id;
-                const name = recipientName(item);
-                return (
-                  <li key={String(item.id ?? index)}>
-                    <button
-                      type="button"
-                      aria-pressed={active}
-                      onClick={() => setSelectedId(item.id)}
-                      className={cn('flex min-h-[52px] w-full items-center gap-3 px-4 py-[7px] text-left transition-colors hover:bg-fill/[0.07] focus-visible:bg-fill/[0.12] focus-visible:outline-none', active && 'bg-fill/[0.12] hover:bg-fill/[0.12]')}
-                    >
-                      <PersonAvatar name={name} size={30} />
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate text-sm font-medium leading-[19px]">{name}</span>
-                        <span className="block truncate text-[13px] leading-[18px] text-muted-foreground">{[officialProtocol(item.inspection_protocol ?? item.title), item.recipient_relationship].filter(Boolean).join(' · ')}</span>
-                      </span>
-                      <Badge variant={meta.tone} className="hidden shrink-0 sm:inline-flex" aria-hidden="true">{item.statusLabel ?? meta.label}</Badge>
-                      <span className="hidden w-12 shrink-0 text-right text-xs tabular-nums text-muted-foreground md:block">{shortDate(item.created_at) ?? ''}</span>
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead className="border-b border-hairline text-left text-xs text-muted-foreground">
+                  <tr>
+                    <th scope="col" className="h-9 px-4 font-semibold">Destinatário</th>
+                    <th scope="col" className="hidden h-9 px-3 font-semibold md:table-cell">Documento</th>
+                    <th scope="col" className="h-9 px-3 font-semibold">Situação</th>
+                    <th scope="col" className="hidden h-9 px-3 font-semibold lg:table-cell">Último registro</th>
+                    <th scope="col" className="h-9 px-4"><span className="sr-only">Ação</span></th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-hairline">
+                  {visibleItems.map((item, index) => {
+                    const status = resolveStatus(String(item.status ?? 'pending'));
+                    const meta = statusMeta[status];
+                    const active = item.id === selected?.id;
+                    const name = recipientName(item);
+                    const sendable = (status === 'pending' || status === 'link_sent') && (item.can_generate ?? true);
+                    return (
+                      <tr key={String(item.id ?? index)} className={cn('h-[52px] cursor-pointer transition-colors hover:bg-fill/[0.07]', active && 'bg-fill/[0.12] hover:bg-fill/[0.12]')} onClick={() => setSelectedId(item.id)}>
+                        <td className="max-w-0 px-4 py-[7px]">
+                          <button
+                            type="button"
+                            aria-pressed={active}
+                            onClick={(event) => { event.stopPropagation(); setSelectedId(item.id); }}
+                            className="flex w-full min-w-0 items-center gap-3 rounded text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                          >
+                            <PersonAvatar name={name} size={30} />
+                            <span className="min-w-0 flex-1">
+                              <span className="block truncate font-medium leading-[19px]">{name}</span>
+                              <span className="block truncate text-[13px] leading-[18px] text-muted-foreground">{[item.recipient_relationship, officialProtocol(item.inspection_protocol ?? item.title)].filter(Boolean).join(' · ')}</span>
+                            </span>
+                          </button>
+                        </td>
+                        <td className="hidden px-3 py-[7px] md:table-cell">
+                          <span className="block whitespace-nowrap">Laudo técnico de vistoria</span>
+                          <span className="block font-mono text-xs text-muted-foreground">{officialProtocol(item.inspection_protocol ?? item.title)}</span>
+                        </td>
+                        <td className="px-3 py-[7px]"><Badge variant={meta.tone} className="shrink-0 whitespace-nowrap">{item.statusLabel ?? meta.label}</Badge></td>
+                        <td className="hidden whitespace-nowrap px-3 py-[7px] text-[13px] tabular-nums text-muted-foreground lg:table-cell">{longDateTime(item.created_at, '—')}</td>
+                        <td className="px-4 py-[7px] text-right">
+                          {sendable && (
+                            <Button
+                              size="sm"
+                              variant="secondary"
+                              className="h-7 text-[13px] text-primary"
+                              disabled={Boolean(busy) || subscriptionBlocks}
+                              onClick={(event) => { event.stopPropagation(); void runLinkAction(item, 'generate'); }}
+                            >
+                              {status === 'link_sent' ? 'Reenviar' : 'Enviar link'}
+                            </Button>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
           )}
           {visibleItems.length > 0 && (
             <p className="border-t border-hairline px-4 py-2.5 text-[13px] text-muted-foreground">{visibleItems.length} de {items.length} · links valem 72 horas</p>
@@ -336,7 +369,7 @@ export function PortalAcknowledgementsPage() {
             item={selected}
             busy={busy}
             creationDisabled={subscriptionBlocks}
-            onClose={() => setSelectedId(visibleItems.find((item) => item.id !== selected.id)?.id ?? null)}
+            onClose={() => setSelectedId(null)}
             onGenerate={() => void runLinkAction(selected, 'generate')}
             onRevoke={() => setConfirmRevoke(selected)}
             onCollect={() => void runLinkAction(selected, 'collect')}

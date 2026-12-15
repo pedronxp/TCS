@@ -19,6 +19,7 @@ import * as portal from './tests/visual/portal-authenticated-fixture.ts';
 import * as internal from './tests/visual/authenticated-fixture.ts';
 import { consoleCommsRpc } from './tests/visual/console-comms-preview-fixture.ts';
 import * as consoleExtra from './tests/visual/console-preview-extra-fixture.ts';
+import { portalExtraRpc } from './tests/visual/portal-preview-extra-fixture.ts';
 
 const PORT = 4180;
 const FAKE_PREFIX = '/__fake-supabase';
@@ -110,6 +111,8 @@ async function fakeSupabase(req: IncomingMessage, res: ServerResponse) {
     }
     // Pessoas, Tokens, Sessões, Dispositivos e Auditoria: dados extras da prévia, em arquivo separado.
     else if ((fixture === 'owner' || fixture === 'developer') && consoleExtra.consoleExtraRpc(rpc, payload) !== undefined) body = consoleExtra.consoleExtraRpc(rpc, payload);
+    // Portal: vistorias, mapa, documentos e ciências com dados para conferir as telas (arquivo separado).
+    else if (isPortal && portalExtraRpc(rpc, payload) !== undefined) body = portalExtraRpc(rpc, payload);
     // Mensagens, Avisos push e Comunicados: dados extras da prévia, em arquivo separado.
     else if (consoleCommsRpc(rpc, payload, fixture) !== undefined) body = consoleCommsRpc(rpc, payload, fixture);
     else body = isPortal
