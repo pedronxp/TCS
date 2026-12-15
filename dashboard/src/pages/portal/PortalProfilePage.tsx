@@ -103,7 +103,7 @@ export function PortalProfilePage() {
     <div className="page-stack">
       {logoutMessage && <p className="rounded-lg border border-destructive/30 bg-destructive-soft p-3 text-sm text-destructive" role="alert">{logoutMessage}</p>}
       <header className="flex items-center gap-4">
-        <PersonAvatar name={access.displayName} size={64} />
+        <PersonAvatar name={access.displayName} size={64} className="bg-tile-indigo" />
         <div className="min-w-0">
           <p className="sr-only">Perfil e segurança</p>
           <h1 className="break-words text-[28px] font-bold leading-[34px] tracking-[-0.01em]">{access.displayName}</h1>
@@ -147,9 +147,10 @@ export function PortalProfilePage() {
         )}
       </ProfileSection>
 
-      <ProfileSection title="Sair" note="A saída global revoga os tokens de atualização. Tokens de acesso já emitidos em outros dispositivos podem permanecer válidos até expirar.">
-        <div className="px-4 py-3">
-          <Button variant="secondary" className="bg-destructive/10 text-destructive-ink hover:bg-destructive/15" disabled={loggingOut} onClick={() => void logoutEverywhere()}><LogOut aria-hidden="true" />{loggingOut ? 'Saindo…' : 'Sair de todos os dispositivos'}</Button>
+      <ProfileSection title="Sair" note="Sair desta conta encerra a sessão neste navegador. O app e outros navegadores continuam conectados até você sair neles.">
+        <div className="flex flex-wrap gap-2 px-4 py-3">
+          <Button variant="secondary" disabled={loggingOut} onClick={() => void logoutEverywhere()}>{loggingOut ? 'Saindo…' : 'Sair de todos os dispositivos'}</Button>
+          <Button variant="secondary" className="bg-destructive/10 text-destructive-ink hover:bg-destructive/15" disabled={loggingOut} onClick={() => void logoutEverywhere()}><LogOut aria-hidden="true" />{loggingOut ? 'Saindo…' : 'Sair desta conta'}</Button>
         </div>
       </ProfileSection>
 
@@ -186,7 +187,7 @@ export function PortalProfilePage() {
             <div className="min-w-0">
               <p className="text-sm font-medium">{session.device_name}</p>
               <p className="text-[13px] text-muted-foreground">{session.platform} · atividade em {new Date(session.last_heartbeat_at).toLocaleString('pt-BR')}</p>
-              <p className="text-[13px] text-muted-foreground">Último IP: {session.last_ip_masked ?? 'Não disponível'} · MAC: {session.mac_masked ?? 'Não disponível'}</p>
+              {session.last_ip_masked && <p className="text-[13px] text-muted-foreground">IP {session.last_ip_masked}</p>}
             </div>
           </div>
         ))}

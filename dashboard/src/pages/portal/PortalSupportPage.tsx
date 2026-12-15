@@ -91,10 +91,13 @@ export function PortalSupportPage() {
   }, {}), [all]);
   const [search, setSearch] = useState('');
   const term = search.trim().toLocaleLowerCase('pt-BR');
-  const tickets = (filter === 'all' ? all : all.filter((ticket) => ticketFilterOf(ticket.status) === filter))
+  // "Em aberto" inclui quem aguarda a sua resposta: lista e cartão contam a mesma coisa.
+  const inFilter = (ticket: SupportTicket) => filter === 'all'
+    || (filter === 'open' ? ticketFilterOf(ticket.status) !== 'resolved' : ticketFilterOf(ticket.status) === filter);
+  const tickets = all.filter(inFilter)
     .filter((ticket) => !term || [ticket.title, ticket.subtitle, categoryLabel(ticket.category)].some((value) => String(value ?? '').toLocaleLowerCase('pt-BR').includes(term)));
   const failed = query.isError || (query.isLoading && timedOut);
-  const summaryOpen = typeof query.data?.summary.open === 'number' ? query.data.summary.open : counts.open ?? 0;
+  const summaryOpen = (counts.open ?? 0) + (counts.waiting ?? 0);
 
   useEffect(() => { if (open) formTitleRef.current?.focus(); }, [open]);
   useEffect(() => {

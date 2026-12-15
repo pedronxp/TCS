@@ -177,6 +177,8 @@ function RecordsModule({ section }: { section: 'vistorias' | 'documentos' }) {
   const hasFilters = Boolean(search || status !== 'all' || risk !== 'all' || agent !== 'all' || period !== 'tudo');
   const showRisk = riskCounts.length > 0;
   const showAgent = agentOptions.length > 0;
+  // No portal individual só existe uma pessoa: coluna e filtro de agente ficam ocultos (a exportação não muda).
+  const showAgentUi = showAgent && access?.accountKind === 'organization';
   const returnTo = `${location.pathname}${location.search}`;
   const scopeName = access?.organizationName ?? null;
   const total = rows.length;
@@ -275,7 +277,7 @@ function RecordsModule({ section }: { section: 'vistorias' | 'documentos' }) {
                 <option value="all">Todas as situações</option>
                 {statusOptions.map((option) => <option key={option} value={option}>{statusLabel(option)}</option>)}
               </FilterSelect>
-              {showAgent && (
+              {showAgentUi && (
                 <FilterSelect label="Filtrar por agente" value={agent} onChange={(value) => updateFilter('agente', value)}>
                   <option value="all">Todos os agentes</option>
                   {agentOptions.map((option) => <option key={option} value={option}>{option}</option>)}
@@ -311,7 +313,7 @@ function RecordsModule({ section }: { section: 'vistorias' | 'documentos' }) {
                     <tr>
                       <th scope="col" className="h-9 w-full px-4 font-semibold">{isInspections ? 'Endereço e protocolo' : 'Nome'}</th>
                       {isInspections && showRisk && <th scope="col" className="hidden h-9 px-3 font-semibold md:table-cell">Risco</th>}
-                      {isInspections && showAgent && <th scope="col" className="hidden h-9 px-3 font-semibold lg:table-cell">Agente</th>}
+                      {isInspections && showAgentUi && <th scope="col" className="hidden h-9 px-3 font-semibold lg:table-cell">Agente</th>}
                       {!isInspections && <th scope="col" className="hidden h-9 px-3 font-semibold md:table-cell">Tipo</th>}
                       <th scope="col" className="h-9 px-3 font-semibold">Situação</th>
                       <th scope="col" className="hidden h-9 px-4 text-right font-semibold sm:table-cell">Data</th>
@@ -339,7 +341,7 @@ function RecordsModule({ section }: { section: 'vistorias' | 'documentos' }) {
                           </span>
                         </td>
                         {isInspections && showRisk && <td className="hidden px-3 py-2 md:table-cell"><RiskTag risk={row.risk} /></td>}
-                        {isInspections && showAgent && <td className="hidden whitespace-nowrap px-3 py-2 lg:table-cell">{row.agent ?? '—'}</td>}
+                        {isInspections && showAgentUi && <td className="hidden whitespace-nowrap px-3 py-2 lg:table-cell">{row.agent ?? '—'}</td>}
                         {!isInspections && <td className="hidden px-3 py-2 md:table-cell">Laudo</td>}
                         <td className="px-3 py-2">{isInspections || row.documentAvailable === null ? <StatusPill value={row.status} /> : <StatusPill value={row.documentAvailable ? 'completed' : 'pending'} label={row.documentAvailable ? 'Disponível' : 'Em preparação'} />}</td>
                         <td className="hidden whitespace-nowrap px-4 py-2 text-right text-xs tabular-nums text-muted-foreground sm:table-cell">

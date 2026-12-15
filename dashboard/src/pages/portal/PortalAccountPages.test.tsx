@@ -377,7 +377,7 @@ describe('conta e administração do portal', () => {
     render(<PortalProfilePage />);
 
     expect(screen.queryByRole('button', { name: 'Encerrar registro' })).not.toBeInTheDocument();
-    expect(screen.getByText(/Último IP:/)).toBeVisible();
+    expect(screen.queryByText(/IP|MAC/)).not.toBeInTheDocument();
     expect(state.refetch).not.toHaveBeenCalled();
   });
 
@@ -417,7 +417,7 @@ describe('conta e administração do portal', () => {
     render(<PortalProfilePage />);
 
     const logout = screen.getByRole('button', { name: 'Sair de todos os dispositivos' });
-    expect(screen.getByText(/Tokens de acesso já emitidos.*podem permanecer válidos até expirar/)).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Sair desta conta' })).toBeVisible();
     await user.click(logout);
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Esta sessão continua aberta');

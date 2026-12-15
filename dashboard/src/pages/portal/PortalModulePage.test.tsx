@@ -131,10 +131,22 @@ describe('estados dos módulos do portal', () => {
     },
   );
 
+  it('esconde coluna e filtro de agente no portal individual', () => {
+    const id = '5f2a0c1e-1111-4222-8333-444455556667';
+    mocks.query.data = { items: [{ id, protocol: 'PROT-2026/0413', status: 'concluida', address: 'Rua B, 2' }], summary: {} };
+    mocks.facts = { data: new Map([[id, { risk: 'R2', agentName: 'Ana Souza', neighborhood: 'Centro', score: 40, formularioId: null }]]) };
+    mocks.access.accountKind = 'individual';
+    renderModule();
+
+    expect(screen.queryByRole('columnheader', { name: 'Agente' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('combobox', { name: 'Filtrar por agente' })).not.toBeInTheDocument();
+  });
+
   it('completa risco, agente, bairro e pontuação pela leitura direta das vistorias', () => {
     const id = '5f2a0c1e-1111-4222-8333-444455556666';
     mocks.query.data = { items: [{ id, protocol: 'PROT-2026/0412', status: 'concluida', address: 'Rua Coronel Vieira, 120' }], summary: {} };
     mocks.facts = { data: new Map([[id, { risk: 'R4', agentName: 'Ana Souza', neighborhood: 'Centro', score: 86, formularioId: null }]]) };
+    mocks.access.accountKind = 'organization';
     renderModule();
 
     expect(screen.getByRole('columnheader', { name: 'Risco' })).toBeInTheDocument();
