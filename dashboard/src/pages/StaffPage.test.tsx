@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { axe } from 'vitest-axe';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { StaffPage } from './StaffPage';
@@ -46,18 +46,30 @@ vi.mock('@/contexts/AuthContext', () => ({
 afterEach(cleanup);
 
 describe('Pessoas e acessos', () => {
-  it('reproduz postura, diretório e cobertura de papéis', () => {
+  it('segue a prancha: indicadores, diretório filtrável e inspetor ao clicar', () => {
     render(<StaffPage />);
 
     expect(screen.getByRole('heading', { level: 1, name: 'Pessoas e acessos' })).toBeVisible();
-    expect(screen.getByText('Postura de acesso')).toBeVisible();
-    expect(screen.getByText('Diretório')).toBeVisible();
-    expect(screen.getByText('Cobertura de papéis')).toBeVisible();
-    expect(screen.getByText('Estado de acesso')).toBeVisible();
+    expect(screen.getByRole('region', { name: 'Resumo da equipe' })).toBeVisible();
+    expect(screen.getByRole('heading', { level: 2, name: 'Diretório' })).toBeVisible();
+    expect(screen.getByRole('radiogroup', { name: 'Filtrar por papel' })).toBeVisible();
+    expect(screen.queryByRole('complementary', { name: /Gerenciar membro/ })).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Ana Lima' }));
+    expect(screen.getByRole('complementary', { name: /Gerenciar membro/ })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Suspender acesso' })).toBeVisible();
+  });
+
+  it('filtra o diretório pelo papel', () => {
+    render(<StaffPage />);
+    fireEvent.click(screen.getByRole('radio', { name: 'Developer' }));
+    expect(screen.queryByRole('button', { name: 'Pedro Paulo' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Ana Lima' })).toBeVisible();
   });
 
   it('não apresenta violações automatizadas de acessibilidade', async () => {
     const { container } = render(<StaffPage />);
+    fireEvent.click(screen.getByRole('button', { name: 'Ana Lima' }));
     const result = await axe(container, { rules: { 'color-contrast': { enabled: false } } });
     expect(result.violations).toEqual([]);
   });
