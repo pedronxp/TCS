@@ -1047,7 +1047,7 @@ function QuestionEditor({
           <div>
             <Label>Formato da pergunta</Label>
             <Segmented
-              className="mt-2 [&>button]:px-1.5 [&>button]:text-[13px]"
+              className="mt-2 [&>button]:px-1 [&>button]:text-[12px]"
               label="Formato da pergunta"
               value={question.tipo}
               onChange={(value) => onChange({ ...question, tipo: value, opcoes: ['cards', 'multipla_escolha'].includes(value) ? question.opcoes.length ? question.opcoes : [newOption(), newOption()] : [] })}
