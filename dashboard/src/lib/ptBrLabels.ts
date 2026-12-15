@@ -7,7 +7,7 @@ const labels: Record<string, string> = {
   rejected: 'Rejeitado', resolved: 'Resolvido', closed: 'Fechado', executed: 'Executado',
   completed: 'Concluído', concluida: 'Concluída', failed: 'Falhou', error: 'Erro',
   published: 'Publicada', candidate: 'Candidata', building: 'Em execução',
-  succeeded: 'Sucesso', queued: 'Na fila', waiting: 'Aguardando',
+  succeeded: 'Sucesso', queued: 'Na fila', waiting: 'Aguardando', waiting_customer: 'Aguardando cliente', high: 'Alta', low: 'Baixa',
   draft: 'Rascunho', retired: 'Substituída', rascunho: 'Rascunho',
   publicado: 'Publicado', arquivado: 'Arquivado',
   warning: 'Atenção', critical: 'Crítico', replaced: 'Encerrada por novo acesso',

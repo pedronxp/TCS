@@ -1,15 +1,19 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { AlertTriangle, Filter, Send, StickyNote } from 'lucide-react';
+import { AlertTriangle, Filter, Send } from 'lucide-react';
 import { StatusBadge } from '@/components/domain/Badges';
+import { PageHeader } from '@/components/domain/PageHeader';
+import { Sym } from '@/components/icons/TcsSymbols';
 import { AsyncBoundary, AsyncError, AsyncLoading } from '@/components/states/AsyncBoundary';
 import { Button } from '@/components/ui/Button';
 import { Card, CardContent } from '@/components/ui/Card';
 import { DataTable } from '@/components/ui/AsyncState';
 import { Inspector, InspectorSection } from '@/components/ui/Inspector';
+import { KpiCard, KpiGrid } from '@/components/ui/KpiCard';
 import { Input } from '@/components/ui/Input';
 import { Label } from '@/components/ui/Label';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/Popover';
+import { Segmented } from '@/components/ui/Segmented';
 import { Textarea } from '@/components/ui/Textarea';
 import { useAuth } from '@/contexts/AuthContext';
 import { useAdministrativeMutation } from '@/hooks/useAdministrativeMutation';
@@ -81,7 +85,8 @@ function parseQueue(value: import('@/types/supabase').Json | null): Queue {
 
 export function SupportPage() {
   const { can, user, profile } = useAuth();
-  const [view, setView] = useState<'board' | 'list' | 'metrics'>('board');
+  const [view, setView] = useState<'board' | 'list' | 'metrics'>('list');
+  const [segment, setSegment] = useState<Segment>('open');
   const [search, setSearch] = useState('');
   const [customer, setCustomer] = useState('');
   const [plan, setPlan] = useState('');
@@ -135,6 +140,10 @@ export function SupportPage() {
   const tickets = useMemo(() => query.data?.items ?? [], [query.data]);
   const summary = useMemo(() => supportSummary(tickets), [tickets]);
   const selected = tickets.find((item) => item.id === selectedId) || null;
+  const listItems = useMemo(() => sortBySla(tickets.filter((ticket) => inSegment(ticket, segment, user?.id))), [tickets, segment, user?.id]);
+  const updatedAt = query.dataUpdatedAt
+    ? new Date(query.dataUpdatedAt).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
+    : null;
 
   async function update(id: string, action: string, value = '', message = '') {
     const result = await mutation.mutateAsync({ id, action, value, message });
@@ -152,38 +161,40 @@ export function SupportPage() {
   }
 
   return (
-    <section className="page-stack max-w-[1094px]">
-      <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
-        <div>
-          <h1 className="mt-1 text-[28px] font-bold leading-[34px] tracking-[-0.01em]">Suporte</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Priorize chamados por risco de SLA e mantenha o contexto do cliente sempre visível. Cada interação é registrada na linha do tempo com horário e responsável.
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-3">
-          <FilterPopover
-            search={search}
-            setSearch={setSearch}
-            customer={customer}
-            setCustomer={setCustomer}
-            plan={plan}
-            setPlan={setPlan}
-            priority={priority}
-            setPriority={setPriority}
-            status={status}
-            setStatus={setStatus}
-            assignee={assignee}
-            setAssignee={setAssignee}
-            sla={sla}
-            setSla={setSla}
-            customers={customers.data?.items ?? []}
-            plans={plans.data ?? []}
-            assignees={query.data?.assignees ?? []}
-            onClear={clearFilters}
-          />
-          <ViewToggle value={view} onChange={setView} />
-        </div>
-      </div>
+    <section className="page-stack">
+      <PageHeader
+        title="Suporte"
+        description={`Fila por prioridade e prazo${updatedAt ? ` · atualizada às ${updatedAt}` : ''}`}
+        actions={(
+          <>
+            <div className="relative">
+              <Sym.search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+              <Input
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+                placeholder="Código ou assunto"
+                aria-label="Buscar chamado"
+                className="w-[220px] pl-8"
+              />
+            </div>
+            <FilterPopover
+              plan={plan}
+              setPlan={setPlan}
+              priority={priority}
+              setPriority={setPriority}
+              status={status}
+              setStatus={setStatus}
+              assignee={assignee}
+              setAssignee={setAssignee}
+              sla={sla}
+              setSla={setSla}
+              plans={plans.data ?? []}
+              assignees={query.data?.assignees ?? []}
+              onClear={clearFilters}
+            />
+          </>
+        )}
+      />
 
       <AsyncBoundary
         loading={query.isLoading || customers.isLoading || plans.isLoading}
@@ -197,13 +208,54 @@ export function SupportPage() {
       >
         <div className="flex flex-col items-start gap-5 xl:flex-row">
         <div className="w-full min-w-0 flex-1 space-y-5">
-        <SupportPulse
-          open={summary.open.length}
-          total={query.data?.total ?? 0}
-          nearSla={summary.nearSla.length}
-          critical={summary.critical.length}
-          escalated={summary.critical.filter((item) => item.escalated).length}
-        />
+        <KpiGrid label="Panorama de suporte" className="lg:grid-cols-3 max-lg:[&>*:last-child]:col-span-2">
+          <KpiCard label="Abertos" icon={Sym.tray} tone="blue" value={summary.open.length} foot={`${query.data?.total ?? 0} na fila`} />
+          <KpiCard label="Próximos do SLA" icon={Sym.clock} tone="orange" value={summary.nearSla.length} foot="Vencem em menos de 4 h" />
+          <KpiCard
+            label="SLA violado"
+            icon={Sym.warn}
+            tone="red"
+            value={summary.open.filter((ticket) => ticket.breached).length}
+            foot={`${summary.open.filter((ticket) => ticket.escalated).length} escalados`}
+          />
+        </KpiGrid>
+
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          {view === 'list' ? (
+            <Segmented
+              label="Situação da fila"
+              value={segment}
+              onChange={setSegment}
+              options={[
+                { value: 'open', label: 'Abertos' },
+                { value: 'mine', label: 'Meus' },
+                { value: 'waiting', label: 'Aguardando' },
+                { value: 'resolved', label: 'Resolvidos' },
+              ]}
+            />
+          ) : <span />}
+          <div className="flex flex-wrap items-center gap-2">
+            <Segmented
+              label="Visualização da fila"
+              value={view}
+              onChange={setView}
+              options={[
+                { value: 'list', label: 'Lista' },
+                { value: 'board', label: 'Quadro' },
+                { value: 'metrics', label: 'Métricas' },
+              ]}
+            />
+            <select
+              aria-label="Cliente"
+              value={customer}
+              onChange={(event) => setCustomer(event.target.value)}
+              className="h-8 rounded-lg border bg-card px-3 text-sm"
+            >
+              <option value="">Todos os clientes</option>
+              {(customers.data?.items ?? []).map((item) => <option key={item.customer_id} value={item.customer_id}>{item.display_name}</option>)}
+            </select>
+          </div>
+        </div>
 
         {view === 'board' && (
           <div className="grid gap-6 2xl:grid-cols-[minmax(0,810px)_260px]">
@@ -223,7 +275,7 @@ export function SupportPage() {
         )}
 
         {view === 'list' && (
-          <TicketList tickets={tickets} onSelect={setSelectedId} canWrite={can('support.write')} />
+          <TicketList tickets={listItems} selectedId={selectedId} onSelect={setSelectedId} canWrite={can('support.write')} />
         )}
 
         {view === 'metrics' && (
@@ -247,6 +299,7 @@ export function SupportPage() {
         <TicketInspector
           ticket={selected}
           assignees={query.data?.assignees || []}
+          currentUserId={user?.id ?? null}
           busy={mutation.isPending}
           canWrite={can('support.write')}
           onClose={() => setSelectedId(null)}
@@ -346,43 +399,73 @@ function SlaTower({ tickets }: { tickets: Ticket[] }) {
   );
 }
 
-function TicketList({ tickets, onSelect, canWrite }: { tickets: Ticket[]; onSelect: (id: string) => void; canWrite: boolean }) {
+type Segment = 'open' | 'mine' | 'waiting' | 'resolved';
+
+const isClosed = (ticket: Ticket) => ['resolved', 'closed'].includes(ticket.status);
+
+function inSegment(ticket: Ticket, segment: Segment, userId: string | undefined) {
+  if (segment === 'resolved') return isClosed(ticket);
+  if (isClosed(ticket)) return false;
+  if (segment === 'mine') return Boolean(userId) && ticket.assignedTo === userId;
+  if (segment === 'waiting') return ticket.status === 'waiting_customer';
+  return true;
+}
+
+/** Fila pelo prazo de resposta: o que vence primeiro vem primeiro; sem prazo vai para o fim. */
+function sortBySla(items: Ticket[]) {
+  const key = (ticket: Ticket) => (ticket.responseDue ? new Date(ticket.responseDue).getTime() : Number.POSITIVE_INFINITY);
+  return [...items].sort((left, right) => key(left) - key(right));
+}
+
+function slaCell(ticket: Ticket): { text: string; className: string } {
+  if (isClosed(ticket)) return { text: '—', className: 'text-muted-foreground' };
+  if (!ticket.responseDue) return { text: 'Sem prazo', className: 'text-muted-foreground' };
+  const remaining = new Date(ticket.responseDue).getTime() - Date.now();
+  if (ticket.breached || remaining <= 0) return { text: `violado há ${formatDuration(Math.abs(remaining))}`, className: 'font-semibold text-destructive' };
+  return { text: `em ${formatDuration(remaining)}`, className: remaining <= 4 * 60 * 60 * 1000 ? 'text-warning' : 'text-muted-foreground' };
+}
+
+function TicketList({ tickets, selectedId, onSelect, canWrite }: { tickets: Ticket[]; selectedId: string | null; onSelect: (id: string) => void; canWrite: boolean }) {
   return (
-    <DataTable headers={['Chamado', 'Cliente/Plano', 'Prioridade', 'Responsável', 'Prazos', 'Status']} minWidth={980}>
-      {tickets.map((ticket) => (
-        <tr
-          key={ticket.id}
-          className={cn('cursor-pointer border-t hover:bg-secondary/60', ticket.breached && 'bg-destructive-soft/50')}
-          onClick={() => onSelect(ticket.id)}
-          tabIndex={0}
-          onKeyDown={(event) => {
-            if (event.key === 'Enter' || event.key === ' ') {
-              event.preventDefault();
-              onSelect(ticket.id);
-            }
-          }}
-        >
-          <td className="p-3">
-            <span className="font-mono text-xs text-muted-foreground">{ticket.code}</span>
-            <p className="font-semibold">{ticket.subject}</p>
-            {ticket.escalated && <span className="text-xs font-bold text-destructive"><AlertTriangle className="mr-1 inline h-3 w-3" />Escalonado</span>}
-          </td>
-          <td className="p-3"><strong>{ticket.customerName}</strong><p className="text-xs text-muted-foreground">{ticket.planName || 'Sem plano'}</p></td>
-          <td className="p-3"><StatusBadge value={ticket.priority} /></td>
-          <td className="p-3">{ticket.assignedName || 'Não atribuído'}</td>
-          <td className={cn('p-3 text-xs', ticket.breached && 'font-bold text-destructive')}>Resposta: {date(ticket.responseDue)}<br />Resolução: {date(ticket.resolutionDue)}</td>
-          <td className="p-3"><StatusBadge value={ticket.status} />{!canWrite && <span className="sr-only">Somente leitura</span>}</td>
-        </tr>
-      ))}
-    </DataTable>
+    <div>
+      <DataTable headers={['Chamado', 'Prioridade', 'Responsável', 'SLA', 'Situação']} minWidth={560}>
+        {tickets.map((ticket) => {
+          const sla = slaCell(ticket);
+          return (
+            <tr
+              key={ticket.id}
+              className={cn('cursor-pointer border-t hover:bg-secondary/60', selectedId === ticket.id && 'bg-accent')}
+              onClick={() => onSelect(ticket.id)}
+              tabIndex={0}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter' || event.key === ' ') {
+                  event.preventDefault();
+                  onSelect(ticket.id);
+                }
+              }}
+            >
+              <td className="p-3">
+                <p className="max-w-[340px] truncate font-medium">{ticket.subject}</p>
+                <p className="mt-0.5 text-xs text-muted-foreground"><span className="font-mono">{ticket.code}</span> · {ticket.customerName}</p>
+                {ticket.escalated && <span className="text-xs font-bold text-destructive"><AlertTriangle className="mr-1 inline h-3 w-3" />Escalonado</span>}
+              </td>
+              <td className="p-3"><StatusBadge value={ticket.priority} /></td>
+              <td className="p-3">{ticket.assignedName || <span className="text-muted-foreground">Não atribuído</span>}</td>
+              <td className={cn('p-3 text-sm', sla.className)}>{sla.text}</td>
+              <td className="p-3"><StatusBadge value={ticket.status} />{!canWrite && <span className="sr-only">Somente leitura</span>}</td>
+            </tr>
+          );
+        })}
+        {!tickets.length && (
+          <tr><td colSpan={5} className="p-8 text-center text-sm text-muted-foreground">Nenhum chamado nesta situação.</td></tr>
+        )}
+      </DataTable>
+      <p className="mt-3 text-[13px] text-muted-foreground">{tickets.length} {tickets.length === 1 ? 'chamado' : 'chamados'} · ordenados pelo prazo do SLA</p>
+    </div>
   );
 }
 
 function FilterPopover({
-  search,
-  setSearch,
-  customer,
-  setCustomer,
   plan,
   setPlan,
   priority,
@@ -393,15 +476,10 @@ function FilterPopover({
   setAssignee,
   sla,
   setSla,
-  customers,
   plans,
   assignees,
   onClear,
 }: {
-  search: string;
-  setSearch: (value: string) => void;
-  customer: string;
-  setCustomer: (value: string) => void;
   plan: string;
   setPlan: (value: string) => void;
   priority: string;
@@ -412,7 +490,6 @@ function FilterPopover({
   setAssignee: (value: string) => void;
   sla: string;
   setSla: (value: string) => void;
-  customers: { customer_id: string; display_name: string }[];
   plans: { id: string; name: string }[];
   assignees: { id: string; name: string }[];
   onClear: () => void;
@@ -425,11 +502,6 @@ function FilterPopover({
       <PopoverContent align="end" className="w-[min(360px,calc(100vw-2rem))]">
         <p className="font-semibold">Filtros da fila</p>
         <div className="mt-4 space-y-3">
-          <Input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Código ou assunto" aria-label="Buscar chamado" />
-          <FilterSelect label="Cliente" value={customer} onChange={setCustomer}>
-            <option value="">Todos os clientes</option>
-            {customers.map((item) => <option key={item.customer_id} value={item.customer_id}>{item.display_name}</option>)}
-          </FilterSelect>
           <FilterSelect label="Plano" value={plan} onChange={setPlan}>
             <option value="">Todos os planos</option>
             {plans.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
@@ -461,58 +533,12 @@ function FilterPopover({
   );
 }
 
-function ViewToggle({ value, onChange }: { value: 'board' | 'list' | 'metrics'; onChange: (value: 'board' | 'list' | 'metrics') => void }) {
-  const views = [['board', 'Quadro'], ['list', 'Lista'], ['metrics', 'Métricas']] as const;
-  return (
-    <div className="inline-flex rounded-full border bg-card p-1" aria-label="Visualização da fila">
-      {views.map(([key, label]) => (
-        <button
-          key={key}
-          className={cn('h-8 rounded-full px-4 text-[11px] font-semibold', value === key ? 'bg-primary text-primary-foreground' : 'text-muted-foreground')}
-          onClick={() => onChange(key)}
-          aria-pressed={value === key}
-        >
-          {label}
-        </button>
-      ))}
-    </div>
-  );
-}
 
-function SupportPulse({ open, total, nearSla, critical, escalated }: { open: number; total: number; nearSla: number; critical: number; escalated: number }) {
-  const tones = {
-    info: 'bg-info-soft text-foreground',
-    warning: 'bg-warning-soft text-foreground',
-    danger: 'bg-destructive-soft text-foreground',
-  };
-  const metrics = [
-    { code: 'A', label: 'Abertos', value: open, detail: `${total} na fila`, tone: 'info' as const },
-    { code: 'P', label: 'Próximos do SLA', value: nearSla, detail: 'ação imediata', tone: 'warning' as const },
-    { code: 'C', label: 'Críticos', value: critical, detail: `${escalated} escalados`, tone: 'danger' as const },
-  ];
-  return (
-    <section className="rounded-lg border border-border/85 bg-muted/45 p-3 sm:p-4" aria-label="Panorama de suporte">
-      <div className="grid divide-y divide-border sm:grid-cols-3 sm:divide-x sm:divide-y-0">
-        {metrics.map((metric) => (
-          <div key={metric.code} className="flex items-center gap-4 px-3 py-3 sm:px-5">
-            <span className={cn('grid h-9 w-9 place-items-center rounded-xl text-xs font-bold', tones[metric.tone])}>{metric.code}</span>
-            <div className="min-w-0">
-              <p className="text-xs text-muted-foreground">{metric.label}</p>
-              <div className="mt-1 flex items-baseline gap-3">
-                <strong className="text-[22px] tabular-nums">{metric.value}</strong>
-                <span className="truncate text-[10px] font-semibold text-foreground">{metric.detail}</span>
-              </div>
-            </div>
-          </div>
-        ))}
-      </div>
-    </section>
-  );
-}
 
 function TicketInspector({
   ticket,
   assignees,
+  currentUserId,
   busy,
   canWrite,
   onClose,
@@ -520,21 +546,23 @@ function TicketInspector({
 }: {
   ticket: Ticket;
   assignees: { id: string; name: string }[];
+  currentUserId: string | null;
   busy: boolean;
   canWrite: boolean;
   onClose: () => void;
   onUpdate: (id: string, action: string, value?: string, message?: string) => Promise<void>;
 }) {
-  const [message, setMessage] = useState('');
-  const [note, setNote] = useState('');
+  const [mode, setMode] = useState<'message' | 'note'>('message');
+  const [text, setText] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const sla = slaCell(ticket);
+  const canAssignToMe = canWrite && currentUserId !== null && ticket.assignedTo !== currentUserId && assignees.some((item) => item.id === currentUserId);
 
-  async function act(action: string, value = '', text = '') {
+  async function act(action: string, value = '', message = '') {
     setError(null);
     try {
-      await onUpdate(ticket.id, action, value, text);
-      if (action === 'message') setMessage('');
-      if (action === 'note') setNote('');
+      await onUpdate(ticket.id, action, value, message);
+      if (action === 'message' || action === 'note') setText('');
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'Operação não concluída.');
     }
@@ -543,7 +571,24 @@ function TicketInspector({
   return (
     <Inspector title={ticket.subject} subtitle={`${ticket.code} · ${ticket.customerName} · ${ticket.planName || 'Sem plano'}`} onClose={onClose}>
       <InspectorSection>
-        <p className="whitespace-pre-wrap text-sm">{ticket.description}</p>
+        <div className="flex flex-wrap items-center gap-2">
+          <StatusBadge value={ticket.status} />
+          <StatusBadge value={ticket.priority} />
+          {sla.text !== '—' && <span className={cn('text-xs', sla.className)}>SLA {sla.text}</span>}
+        </div>
+      </InspectorSection>
+      <InspectorSection title="Cliente">
+        <dl className="space-y-2 text-sm">
+          <div className="flex justify-between gap-3"><dt className="text-muted-foreground">Cliente</dt><dd className="text-right font-medium">{ticket.customerName}</dd></div>
+          <div className="flex justify-between gap-3"><dt className="text-muted-foreground">Plano</dt><dd className="text-right font-medium">{ticket.planName || 'Sem plano'}</dd></div>
+          <div className="flex items-center justify-between gap-3">
+            <dt className="text-muted-foreground">Responsável</dt>
+            <dd className="flex items-center gap-3 text-right font-medium">
+              {ticket.assignedName || 'Não atribuído'}
+              {canAssignToMe && <button type="button" disabled={busy} className="text-sm font-semibold text-accent-foreground hover:underline" onClick={() => void act('assignee', currentUserId ?? '')}>Atribuir a mim</button>}
+            </dd>
+          </div>
+        </dl>
       </InspectorSection>
       <InspectorSection title="Atendimento">
         <div className="grid gap-3">
@@ -562,16 +607,33 @@ function TicketInspector({
           <strong>SLA:</strong> resposta {date(ticket.responseDue)} · resolução {date(ticket.resolutionDue)} · escalonamento {date(ticket.escalateAt)}
         </div>
       </InspectorSection>
-      {canWrite && (
-        <InspectorSection title="Conversa">
-          <div className="grid gap-4">
-            <Composer icon={<Send />} title="Mensagem compartilhada" value={message} onChange={setMessage} onSend={() => void act('message', '', message)} disabled={busy} />
-            <Composer icon={<StickyNote />} title="Nota interna" value={note} onChange={setNote} onSend={() => void act('note', '', note)} disabled={busy} />
+      <InspectorSection title="Conversa">
+        <p className="whitespace-pre-wrap rounded-2xl bg-secondary px-4 py-3 text-sm">{ticket.description}</p>
+        <SupportEvents ticketId={ticket.id} />
+        {canWrite && (
+          <div className="mt-4 space-y-3">
+            <Segmented
+              label="Tipo de resposta"
+              value={mode}
+              onChange={setMode}
+              options={[{ value: 'message', label: 'Mensagem ao cliente' }, { value: 'note', label: 'Nota interna' }]}
+            />
+            <Label className="sr-only" htmlFor="support-reply">{mode === 'message' ? 'Mensagem ao cliente' : 'Nota interna'}</Label>
+            <Textarea
+              id="support-reply"
+              value={text}
+              onChange={(event) => setText(event.target.value)}
+              rows={3}
+              placeholder={mode === 'message' ? `Responder a ${ticket.customerName}` : 'Visível só para a equipe'}
+            />
+            <div className="flex items-center justify-between gap-2">
+              <Button type="button" variant="secondary" disabled={busy || text.trim().length < 2} onClick={() => void act(mode, '', text)}><Send />Enviar</Button>
+              {!isClosed(ticket) && <Button type="button" disabled={busy} onClick={() => void act('status', 'resolved')}><Sym.check />Resolver</Button>}
+            </div>
           </div>
-        </InspectorSection>
-      )}
+        )}
+      </InspectorSection>
       {error && <InspectorSection><p className="rounded-lg bg-destructive-soft p-3 text-sm text-destructive" role="alert">{error}</p></InspectorSection>}
-      <InspectorSection><SupportEvents ticketId={ticket.id} /></InspectorSection>
     </Inspector>
   );
 }
@@ -591,8 +653,8 @@ function SupportEvents({ ticketId }: { ticketId: string }) {
     },
   });
   return (
-    <div className="border-t pt-4">
-      <h3 className="mb-3 font-bold">Histórico</h3>
+    <div className="mt-4">
+      <h3 className="mb-3 text-sm font-bold">Histórico</h3>
       {query.isLoading ? <AsyncLoading label="Carregando histórico…" /> : query.isError ? <AsyncError error={query.error} /> : !query.data?.length ? (
         <p className="text-sm text-muted-foreground">Sem eventos.</p>
       ) : (
@@ -618,15 +680,7 @@ function SupportEvents({ ticketId }: { ticketId: string }) {
   );
 }
 
-function Composer({ icon, title, value, onChange, onSend, disabled }: { icon: ReactNode; title: string; value: string; onChange: (value: string) => void; onSend: () => void; disabled: boolean }) {
-  return (
-    <div className="rounded-xl border p-4">
-      <p className="flex items-center gap-2 text-sm font-bold [&_svg]:h-4 [&_svg]:w-4">{icon}{title}</p>
-      <Textarea value={value} onChange={(event) => onChange(event.target.value)} rows={4} className="mt-2" />
-      <Button size="sm" className="mt-2" disabled={disabled || value.trim().length < 2} onClick={onSend}>Enviar</Button>
-    </div>
-  );
-}
+
 
 function FilterSelect({ value, onChange, label, children, disabled }: { value: string; onChange: (value: string) => void; label: string; children: ReactNode; disabled?: boolean }) {
   return (

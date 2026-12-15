@@ -90,14 +90,45 @@ vi.mock('@/lib/supabase', () => ({ supabase: {} }));
 afterEach(cleanup);
 
 describe('Central de suporte', () => {
-  it('reproduz indicadores, quadro e torre de SLA', () => {
+  it('abre na lista em tabela, com 3 indicadores e o rodapé ordenado pelo prazo', () => {
     render(<SupportPage />);
 
     expect(screen.getByRole('heading', { level: 1, name: 'Suporte' })).toBeVisible();
+    expect(screen.getByText(/Fila por prioridade e prazo/)).toBeVisible();
+    const kpis = screen.getByRole('region', { name: 'Panorama de suporte' });
+    expect(kpis).toHaveTextContent('Abertos');
+    expect(kpis).toHaveTextContent('Próximos do SLA');
+    expect(kpis).toHaveTextContent('SLA violado');
+    expect(screen.getByRole('columnheader', { name: 'SLA' })).toBeVisible();
+    expect(screen.getByText('Sincronização interrompida')).toBeVisible();
+    expect(screen.getByText(/2 chamados · ordenados pelo prazo do SLA/)).toBeVisible();
+    expect(screen.queryByText('Risco de SLA')).not.toBeInTheDocument();
+  });
+
+  it('segmenta a lista em Abertos, Meus, Aguardando e Resolvidos', () => {
+    render(<SupportPage />);
+    fireEvent.click(screen.getByRole('radio', { name: 'Aguardando' }));
+    expect(screen.queryByText('Sincronização interrompida')).not.toBeInTheDocument();
+    expect(screen.getByText('Dúvida sobre relatório')).toBeVisible();
+    fireEvent.click(screen.getByRole('radio', { name: 'Meus' }));
+    expect(screen.getByText('Sincronização interrompida')).toBeVisible();
+    expect(screen.queryByText('Dúvida sobre relatório')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('radio', { name: 'Resolvidos' }));
+    expect(screen.getByText('Nenhum chamado nesta situação.')).toBeVisible();
+  });
+
+  it('mantém o quadro e as métricas como visões secundárias', () => {
+    render(<SupportPage />);
+    fireEvent.click(screen.getByRole('radio', { name: 'Quadro' }));
     expect(screen.getByText('Fila por prioridade')).toBeVisible();
     expect(screen.getByText('Risco de SLA')).toBeVisible();
     expect(screen.getByText('Aguardando cliente')).toBeVisible();
     expect(screen.getByText('Panorama de SLA')).toBeVisible();
+    // a ação honesta por coluna continua
+    expect(screen.getByText('Abrir')).toBeVisible();
+    expect(screen.getByText('Responder')).toBeVisible();
+    fireEvent.click(screen.getByRole('radio', { name: 'Métricas' }));
+    expect(screen.getByText('Distribuição da fila')).toBeVisible();
   });
 
   it('não apresenta violações automatizadas de acessibilidade', async () => {
@@ -106,16 +137,15 @@ describe('Central de suporte', () => {
     expect(result.violations).toEqual([]);
   });
 
-  it('traça linha do tempo e indica a próxima ação honesta por coluna', () => {
+  it('abre o inspetor com cliente, conversa, histórico e alternância mensagem/nota', () => {
     render(<SupportPage />);
-    expect(screen.getByText(/linha do tempo com horário e responsável/)).toBeVisible();
-    // chamado em risco de SLA -> ação "Abrir" (prioridade), sem prometer resolução imediata
-    expect(screen.getByText('Abrir')).toBeVisible();
-    // chamado aguardando cliente -> ação "Responder"
-    expect(screen.getByText('Responder')).toBeVisible();
-
-    fireEvent.click(screen.getByRole('button', { name: /SUP-1042/ }));
+    fireEvent.click(screen.getByRole('row', { name: /SUP-1042/ }));
     expect(screen.getByText('Responsável interno · staff-12…')).toBeVisible();
     expect(screen.getByText('Contexto validado')).toBeVisible();
+    expect(screen.getByRole('heading', { name: 'Conversa' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Resolver' })).toBeVisible();
+    expect(screen.getByPlaceholderText('Responder a Prefeitura de Aurora')).toBeVisible();
+    fireEvent.click(screen.getByRole('radio', { name: 'Nota interna' }));
+    expect(screen.getByPlaceholderText('Visível só para a equipe')).toBeVisible();
   });
 });
