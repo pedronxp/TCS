@@ -306,6 +306,7 @@ function PortalNavigation({ items, home, billingActive, onNavigate, searchRef }:
                     isActive && 'bg-secondary font-semibold',
                   )}
                 >
+                  <item.icon className="h-[18px] w-[18px] shrink-0 text-primary" strokeWidth={1.75} aria-hidden="true" />
                   <span className="min-w-0 flex-1 truncate">{item.label}</span>
                 </NavLink>
               ))}

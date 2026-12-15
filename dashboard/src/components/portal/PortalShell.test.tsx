@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { axe } from 'vitest-axe';
@@ -78,6 +78,8 @@ describe('fundação do portal', () => {
     expect(screen.queryByRole('link', { name: 'Perfil' })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Equipe' })).not.toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Conteúdo municipal' })).toBeVisible();
+    const sidebarLinks = within(screen.getByRole('navigation', { name: 'Módulos do portal' })).getAllByRole('link');
+    sidebarLinks.forEach((link) => expect(link.querySelector('svg[aria-hidden="true"]')).not.toBeNull());
   });
 
   it('esconde Assinatura do menu com a cobrança desligada e mostra ao religar', () => {

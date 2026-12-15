@@ -87,7 +87,8 @@ describe('checklist de ativação', () => {
     render(<MemoryRouter><PortalOnboardingChecklist /></MemoryRouter>);
 
     expect(screen.getByRole('progressbar', { name: 'Progresso da ativação' })).toHaveAttribute('aria-valuenow', '67');
-    expect(screen.getByText('Ativação do portal')).toHaveClass('text-foreground');
+    expect(screen.getByText('Ativação do seu acesso')).toHaveClass('text-foreground');
+    expect(screen.getByRole('button', { name: /Ativação do seu acesso/ })).toHaveAttribute('aria-expanded', 'true');
     expect(screen.getByText('Próximo passo')).toHaveClass('text-foreground');
     expect(screen.getByRole('heading', { name: 'Configuração inicial revisada' })).toBeVisible();
     expect(screen.getByRole('button', { name: 'Confirmar configuração' })).toBeVisible();
@@ -101,6 +102,21 @@ describe('checklist de ativação', () => {
       p_source: 'web',
     }));
     expect(authState.refreshAccess).toHaveBeenCalledOnce();
+  });
+
+  it('recolhe e reabre a lista de etapas pelo cabeçalho', async () => {
+    const user = userEvent.setup();
+    authState.access = access({ accountKind: 'organization', organizationId: 'org-1', role: 'admin', membershipStatus: 'active', permissions: ['dashboard.read', 'settings.manage'] });
+    authState.entryContext = { ...entry('configuration'), accountKind: 'organization' };
+    render(<MemoryRouter><PortalOnboardingChecklist /></MemoryRouter>);
+
+    const header = screen.getByRole('button', { name: /Implantação do portal/ });
+    expect(screen.getByRole('list', { name: 'Etapas da implantação' })).toBeVisible();
+    await user.click(header);
+    expect(header).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByRole('list', { name: 'Etapas da implantação' })).not.toBeInTheDocument();
+    await user.click(header);
+    expect(screen.getByRole('list', { name: 'Etapas da implantação' })).toBeVisible();
   });
 
   it('mostra erro real e mantém a etapa disponível para nova tentativa', async () => {

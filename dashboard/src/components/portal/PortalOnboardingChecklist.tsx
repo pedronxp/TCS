@@ -1,8 +1,7 @@
 import { useState } from 'react';
-import { Check, CheckCircle2, Circle, Loader2 } from 'lucide-react';
+import { Check, ChevronDown, Circle, Loader2, Settings2 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { Button } from '@/components/ui/Button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
 import { usePortalAuth } from '@/contexts/PortalAuthContext';
 import { supabase } from '@/lib/supabase';
 import { portalHome } from '@/lib/portal';
@@ -27,6 +26,7 @@ export function PortalOnboardingChecklist() {
   const { access, entryContext, refreshAccess } = usePortalAuth();
   const [updating, setUpdating] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [open, setOpen] = useState(true);
   const onboarding = entryContext?.onboarding;
   if (!access || !onboarding || onboarding.progressPercent === 100) return null;
 
@@ -52,73 +52,90 @@ export function PortalOnboardingChecklist() {
 
   const nextAction = nextStep ? getNextAction(nextStep.key, access, root) : null;
 
+  const municipal = access.accountKind === 'organization';
+  const title = municipal ? 'Implantação do portal' : 'Ativação do seu acesso';
+  const radius = 17.5;
+  const circumference = 2 * Math.PI * radius;
+
   return (
-    <Card aria-labelledby="onboarding-title">
-      <CardHeader className="gap-4 sm:flex-row sm:items-start sm:justify-between">
-        <div className="max-w-2xl">
-          <p className="text-xs font-bold uppercase tracking-[0.12em] text-foreground">Ativação do portal</p>
-          <CardTitle id="onboarding-title" className="mt-2">Coloque sua operação em andamento</CardTitle>
-          <p className="mt-2 text-sm leading-6 text-muted-foreground">
-            {access.accountKind === 'organization'
-              ? 'Conclua a preparação municipal e avance até a primeira vistoria.'
-              : 'Conclua os dados essenciais e avance até sua primeira vistoria.'}
-          </p>
-        </div>
-        <div className="shrink-0 text-left sm:text-right">
-          <p className="text-2xl font-bold text-primary">{onboarding.progressPercent}%</p>
-          <p className="mt-1 text-xs text-muted-foreground">{onboarding.completedItems} de {onboarding.totalItems} etapas</p>
-        </div>
-      </CardHeader>
-      <CardContent>
-        <div
-          className="h-2 overflow-hidden rounded-full bg-secondary"
+    <section className="overflow-hidden rounded-xl border border-border bg-card" aria-labelledby="onboarding-title">
+      <button
+        type="button"
+        onClick={() => setOpen((value) => !value)}
+        aria-expanded={open}
+        aria-controls="onboarding-steps"
+        className="flex w-full items-center gap-3.5 px-4 py-4 text-left transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:px-5"
+      >
+        <span
           role="progressbar"
           aria-label="Progresso da ativação"
           aria-valuemin={0}
           aria-valuemax={100}
           aria-valuenow={onboarding.progressPercent}
+          className="shrink-0"
         >
-          <div className="h-full rounded-full bg-primary" style={{ width: `${onboarding.progressPercent}%` }} />
-        </div>
+          <svg width="40" height="40" viewBox="0 0 40 40" className="-rotate-90 text-primary" aria-hidden="true">
+            <circle cx="20" cy="20" r={radius} fill="none" stroke="currentColor" strokeOpacity={0.18} strokeWidth="5" />
+            <circle
+              cx="20"
+              cy="20"
+              r={radius}
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="5"
+              strokeLinecap="round"
+              strokeDasharray={circumference}
+              strokeDashoffset={circumference * (1 - onboarding.progressPercent / 100)}
+            />
+          </svg>
+        </span>
+        <span className="min-w-0 flex-1">
+          <span id="onboarding-title" className="block text-[17px] font-semibold leading-[22px] text-foreground">{title}</span>
+          <span className="block text-[13px] leading-[18px] text-muted-foreground">
+            {onboarding.completedItems} de {onboarding.totalItems} etapas{nextStep ? ` · próximo passo: ${nextStep.label.charAt(0).toLocaleLowerCase('pt-BR')}${nextStep.label.slice(1)}` : ''}
+          </span>
+        </span>
+        <ChevronDown className={`h-4 w-4 shrink-0 text-muted-foreground transition-transform motion-reduce:transition-none ${open ? 'rotate-180' : ''}`} aria-hidden="true" />
+      </button>
 
+      <div id="onboarding-steps" hidden={!open} className="px-4 pb-4 sm:px-5 sm:pb-5">
         {nextStep && (
-          <section className="mt-5 rounded-lg border border-primary/25 bg-success-soft p-4" aria-labelledby="next-step-title">
-            <div className="flex items-start gap-3">
-              <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-primary text-primary-foreground" aria-hidden="true">
-                <Check className="h-4 w-4" />
-              </span>
-              <div className="min-w-0 flex-1">
-                <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-foreground">Próximo passo</p>
-                <h2 id="next-step-title" className="mt-1 font-semibold">{nextStep.label}</h2>
-                <p className="mt-1 text-sm leading-6 text-muted-foreground">{nextStep.description}</p>
-                <NextStepAction
-                  action={nextAction}
-                  updating={updating}
-                  onCompleteConfiguration={completeConfiguration}
-                />
-              </div>
+          <section className="mb-3 flex flex-col gap-3 rounded-[10px] bg-info-soft px-4 py-3.5 sm:flex-row sm:items-start" aria-labelledby="next-step-title">
+            <span className="grid h-[30px] w-[30px] shrink-0 place-items-center rounded-[7px] bg-primary text-primary-foreground" aria-hidden="true">
+              <Settings2 className="h-[18px] w-[18px]" />
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="text-xs font-semibold leading-4 text-foreground">Próximo passo</p>
+              <h2 id="next-step-title" className="mt-0.5 text-[15px] font-semibold leading-5">{nextStep.label}</h2>
+              <p className="mt-0.5 text-[13px] leading-[18px] text-muted-foreground">{nextStep.description}</p>
+              {nextAction?.kind === 'unavailable' && <p className="mt-2 text-xs font-medium text-muted-foreground">{nextAction.message}</p>}
             </div>
+            <NextStepAction
+              action={nextAction}
+              updating={updating}
+              onCompleteConfiguration={completeConfiguration}
+            />
           </section>
         )}
 
-        <ul className="mt-5 grid gap-2 sm:grid-cols-2" aria-label="Etapas da ativação">
+        <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3" aria-label="Etapas da implantação">
           {steps.map((step) => {
             const done = onboarding.checklist[step.key] === true;
             const current = step.key === nextStep?.key;
             return (
-              <li key={step.key} className="flex min-h-11 items-center gap-3 rounded-md border border-border px-3 py-2 text-sm">
+              <li key={step.key} className="flex min-h-10 items-center gap-2.5 rounded-lg bg-muted/60 px-3 py-2 text-sm">
                 {done
-                  ? <CheckCircle2 className="h-4 w-4 shrink-0 text-success" aria-hidden="true" />
-                  : <Circle className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />}
-                <span className={done ? 'text-muted-foreground' : 'font-medium'}>{step.label}</span>
+                  ? <span className="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-success text-success-foreground" aria-hidden="true"><Check className="h-3 w-3" strokeWidth={3} /></span>
+                  : <Circle className="h-5 w-5 shrink-0 text-muted-foreground" aria-hidden="true" />}
+                <span className={done ? 'text-muted-foreground' : 'font-semibold'}>{step.label}</span>
                 <span className="sr-only">{done ? 'Concluída' : current ? 'Próxima etapa' : 'Pendente'}</span>
               </li>
             );
           })}
         </ul>
         {error && <p className="mt-3 rounded-md border border-destructive/30 bg-destructive-soft p-3 text-sm text-foreground" role="alert">{error}</p>}
-      </CardContent>
-    </Card>
+      </div>
+    </section>
   );
 }
 
@@ -161,13 +178,12 @@ function NextStepAction({
   updating: boolean;
   onCompleteConfiguration: () => Promise<void>;
 }) {
-  if (!action) return null;
-  if (action.kind === 'unavailable') return <p className="mt-3 text-xs font-medium text-muted-foreground">{action.message}</p>;
+  if (!action || action.kind === 'unavailable') return null;
   if (action.kind === 'link') {
-    return <Button asChild size="sm" className="mt-4 min-h-10"><Link to={action.path}>{action.label}</Link></Button>;
+    return <Button asChild size="sm" className="min-h-10 shrink-0"><Link to={action.path}>{action.label}</Link></Button>;
   }
   return (
-    <Button size="sm" className="mt-4 min-h-10" disabled={updating} onClick={() => void onCompleteConfiguration()}>
+    <Button size="sm" className="min-h-10 shrink-0" disabled={updating} onClick={() => void onCompleteConfiguration()}>
       {updating && <Loader2 className="animate-spin motion-reduce:animate-none" aria-hidden="true" />}
       {updating ? 'Confirmando…' : action.label}
     </Button>
