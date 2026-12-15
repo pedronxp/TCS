@@ -1,21 +1,39 @@
 import { csvCell } from '@/lib/csv';
-import { useMemo } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Download, FileText, Filter, LockKeyhole, Plus, RefreshCw, Search } from 'lucide-react';
+import { AlertTriangle, CalendarPlus, ClipboardCheck, Download, Eye, FileText, LockKeyhole, MapPin, Search, X } from 'lucide-react';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { Button } from '@/components/ui/Button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
 import { Input } from '@/components/ui/Input';
+import { Inspector, InspectorField, InspectorSection } from '@/components/ui/Inspector';
 import { Skeleton } from '@/components/ui/Skeleton';
+import { PageHeader } from '@/components/domain/PageHeader';
 import { usePortalAuth } from '@/contexts/PortalAuthContext';
 import { fetchPortalWorkspace, portalHome } from '@/lib/portal';
+import { cn } from '@/lib/utils';
 import { useAsyncTimeout } from '@/pages/portal/useAsyncTimeout';
+import { useInspectionDocument } from '@/pages/portal/useInspectionDocument';
+import { PortalState, RetryButton, RiskTag, Segmented, StatusPill } from '@/pages/portal/PortalParts';
+import {
+  RISK_CODES,
+  RISK_LABELS,
+  downloadCsv,
+  formularioLabel,
+  longDateTime,
+  normalizeRisk,
+  officialProtocol,
+  shortDate,
+  shortTime,
+  statusLabel,
+  type RiskCode,
+} from '@/pages/portal/portalPresentation';
 
 const moduleCopy: Record<string, { title: string; description: string; action?: string; eyebrow: string }> = {
   vistorias: { title: 'Vistorias', description: 'Consulte os registros técnicos autorizados para o seu escopo.', action: 'Novo agendamento', eyebrow: 'Operação' },
-  documentos: { title: 'Documentos', description: 'Acesse laudos disponíveis por meio de links temporários e auditáveis.', eyebrow: 'Acervo técnico' },
+  documentos: { title: 'Documentos', description: 'Acesse laudos disponíveis por meio de links temporários e auditáveis.', eyebrow: 'Documentos' },
   relatorios: { title: 'Relatórios', description: 'Veja indicadores calculados para seu escopo e exporte o recorte disponível.', eyebrow: 'Análise' },
-  consumo: { title: 'Consumo', description: 'Compare o uso registrado com os limites da versão do seu plano.', eyebrow: 'Plano e uso' },
+  consumo: { title: 'Consumo', description: 'Compare o uso registrado com os limites da versão do seu plano.', eyebrow: 'Conta' },
   equipe: { title: 'Equipe', description: 'Pessoas e papéis que compõem a operação municipal.', eyebrow: 'Gestão municipal' },
   convites: { title: 'Convites', description: 'Acompanhe convites pendentes, aceitos, expirados ou revogados.', action: 'Convidar pessoa', eyebrow: 'Gestão municipal' },
   assinatura: { title: 'Assinatura', description: 'Plano, ciclo financeiro e ações de cobrança disponíveis.', eyebrow: 'Conta' },
@@ -31,251 +49,594 @@ export function hasPortalReports(features: Record<string, boolean> | undefined) 
 }
 
 export function PortalModulePage({ section }: { section: string }) {
+  if (section === 'vistorias' || section === 'documentos') return <RecordsModule section={section} />;
+  if (section === 'consumo') return <ConsumptionModule />;
+  return <GenericModule section={section} />;
+}
+
+function useWorkspace(section: string, enabled = true) {
+  const { access } = usePortalAuth();
+  return useQuery({
+    queryKey: ['portal', 'workspace', section, access?.userId, access?.accountKind, access?.organizationId, access?.role],
+    queryFn: () => fetchPortalWorkspace(section),
+    enabled: Boolean(access && enabled),
+  });
+}
+
+/* ------------------------------------------------------------------ */
+/* Vistorias e Documentos: tabela estilo Finder + inspetor de 380 px   */
+/* ------------------------------------------------------------------ */
+
+type RecordRow = {
+  id: string;
+  protocol: string;
+  address: string;
+  status: string;
+  occurredAt: string | null;
+  risk: RiskCode | null;
+  agent: string | null;
+  formulario: string | null;
+  documentAvailable: boolean | null;
+  latitude: number | null;
+  longitude: number | null;
+  search: string;
+};
+
+type Period = 'tudo' | 'hoje' | '7d' | '30d';
+
+const periodOptions: Array<{ value: Period; label: string }> = [
+  { value: 'hoje', label: 'Hoje' },
+  { value: '7d', label: '7 dias' },
+  { value: '30d', label: '30 dias' },
+  { value: 'tudo', label: 'Tudo' },
+];
+
+function toRecordRow(item: Record<string, unknown>, index: number): RecordRow {
+  const protocol = officialProtocol(item.protocol ?? item.title);
+  const address = typeof item.address === 'string' && item.address
+    ? item.address
+    : typeof item.subtitle === 'string' && item.subtitle ? item.subtitle : 'Endereço não informado';
+  const agent = typeof item.agent_name === 'string' && item.agent_name ? item.agent_name : null;
+  const coordinate = (value: unknown, limit: number) => typeof value === 'number' && Number.isFinite(value) && Math.abs(value) <= limit ? value : null;
+  const row = {
+    id: String(item.id ?? index),
+    protocol,
+    address,
+    status: String(item.status ?? ''),
+    occurredAt: typeof item.occurred_at === 'string' ? item.occurred_at : null,
+    risk: normalizeRisk(item.risk_level),
+    agent,
+    formulario: typeof item.formulario_id === 'string' ? item.formulario_id : null,
+    documentAvailable: typeof item.document_available === 'boolean' ? item.document_available : null,
+    latitude: coordinate(item.latitude, 90),
+    longitude: coordinate(item.longitude, 180),
+  };
+  const haystack = [item.title, item.name, item.protocol, item.subtitle, item.address, agent].filter(Boolean).join(' ');
+  return { ...row, search: haystack.toLocaleLowerCase('pt-BR') };
+}
+
+function withinPeriod(value: string | null, period: Period, now = new Date()) {
+  if (period === 'tudo') return true;
+  if (!value) return false;
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return false;
+  const start = new Date(now);
+  start.setHours(0, 0, 0, 0);
+  if (period === '7d') start.setDate(start.getDate() - 6);
+  if (period === '30d') start.setDate(start.getDate() - 29);
+  return date >= start;
+}
+
+function RecordsModule({ section }: { section: 'vistorias' | 'documentos' }) {
   const { access } = usePortalAuth();
   const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const query = useWorkspace(section);
+  const timedOut = useAsyncTimeout(query.isLoading);
+  const isInspections = section === 'vistorias';
   const search = searchParams.get('busca') ?? '';
   const status = searchParams.get('status') ?? 'all';
-  const copy = moduleCopy[section] ?? { title: section, description: 'Módulo do portal.', eyebrow: 'Portal' };
-  const locked = section === 'relatorios' && !hasPortalReports(access?.features);
-  const query = useQuery({
-    queryKey: ['portal', 'workspace', section, access?.userId, access?.accountKind, access?.organizationId, access?.role],
-    queryFn: () => fetchPortalWorkspace(section),
-    enabled: Boolean(access && !locked),
-  });
+  const risk = searchParams.get('risco') ?? 'all';
+  const agent = searchParams.get('agente') ?? 'all';
+  const periodParam = searchParams.get('periodo');
+  const period: Period = periodOptions.some((option) => option.value === periodParam) ? periodParam as Period : 'tudo';
   const root = portalHome(access?.accountKind ?? 'individual');
   const canOpenInspection = access?.permissions?.includes('inspection.read') !== false;
   const canSchedule = access?.creationAllowed === true && access.permissions?.includes('appointment.read') !== false;
-  const statusOptions = useMemo(
-    () => Array.from(new Set((query.data?.items ?? []).map((item) => String(item.status ?? '')).filter(Boolean))),
-    [query.data?.items],
-  );
-  const visibleItems = (query.data?.items ?? []).filter((item) => {
-    const haystack = `${item.title ?? ''} ${item.name ?? ''} ${item.protocol ?? ''} ${item.subtitle ?? ''}`.toLocaleLowerCase('pt-BR');
-    const matchesSearch = haystack.includes(search.trim().toLocaleLowerCase('pt-BR'));
-    const matchesStatus = status === 'all' || String(item.status ?? '') === status;
-    return matchesSearch && matchesStatus;
-  });
-  const isSummaryOnly = section === 'relatorios';
-  const timedOut = useAsyncTimeout(query.isLoading);
-  const moduleError = (
-    <ModuleState
-      kind="error"
-      title="Não foi possível carregar este módulo"
-      description="Nenhum dado foi estimado ou substituído."
-      action={<Button variant="outline" onClick={() => void query.refetch()}><RefreshCw aria-hidden="true" />Tentar novamente</Button>}
-    />
-  );
+  const rows = useMemo(() => (query.data?.items ?? []).map(toRecordRow), [query.data?.items]);
+  const statusOptions = useMemo(() => Array.from(new Set(rows.map((row) => row.status).filter(Boolean))), [rows]);
+  const riskCounts = useMemo(() => RISK_CODES.map((code) => [code, rows.filter((row) => row.risk === code).length] as const).filter(([, count]) => count > 0), [rows]);
+  const agentOptions = useMemo(() => Array.from(new Set(rows.map((row) => row.agent).filter((value): value is string => Boolean(value)))), [rows]);
+  const term = search.trim().toLocaleLowerCase('pt-BR');
+  const visibleRows = rows.filter((row) => row.search.includes(term)
+    && (status === 'all' || row.status === status)
+    && (risk === 'all' || row.risk === risk)
+    && (agent === 'all' || row.agent === agent)
+    && (!isInspections || withinPeriod(row.occurredAt, period)));
+  const selected = visibleRows.find((row) => row.id === selectedId) ?? null;
+  const hasFilters = Boolean(search || status !== 'all' || risk !== 'all' || agent !== 'all' || period !== 'tudo');
+  const showRisk = riskCounts.length > 0;
+  const showAgent = agentOptions.length > 0;
+  const returnTo = `${location.pathname}${location.search}`;
+  const scopeName = access?.organizationName ?? null;
+  const total = rows.length;
+  const noun = isInspections ? (total === 1 ? 'vistoria' : 'vistorias') : (total === 1 ? 'documento' : 'documentos');
+  const description = query.data
+    ? isInspections
+      ? `${total.toLocaleString('pt-BR')} ${noun} no seu escopo${scopeName ? ` · ${scopeName}` : ''}`
+      : `Laudos das vistorias${scopeName ? ` de ${scopeName}` : ' do seu escopo'} · ${total.toLocaleString('pt-BR')} ${noun}`
+    : moduleCopy[section].description;
 
-  function updateFilter(key: 'busca' | 'status', value: string) {
+  function updateFilter(key: 'busca' | 'status' | 'risco' | 'agente' | 'periodo', value: string) {
     setSearchParams((current) => {
       const next = new URLSearchParams(current);
-      if (!value || (key === 'status' && value === 'all')) next.delete(key);
+      if (!value || value === 'all' || (key === 'periodo' && value === 'tudo')) next.delete(key);
       else next.set(key, value);
       return next;
     }, { replace: true });
   }
 
-  function exportVisibleItems() {
-    const rows: Array<Record<string, unknown>> = visibleItems.length > 0
-      ? visibleItems
-      : Object.entries(query.data?.summary ?? {}).map(([key, value]) => ({ indicador: summaryLabel(key), valor: value }));
-    if (rows.length === 0) return;
-    const columns = Array.from(new Set(rows.flatMap((row) => Object.keys(row))));
-    const csv = [columns.map(csvCell).join(';'), ...rows.map((row) => columns.map((column) => csvCell(row[column])).join(';'))].join('\n');
-    const url = URL.createObjectURL(new Blob([`\uFEFF${csv}`], { type: 'text/csv;charset=utf-8' }));
-    const anchor = document.createElement('a');
-    anchor.href = url;
-    anchor.download = `tcs-${section}-${new Date().toISOString().slice(0, 10)}.csv`;
-    anchor.click();
-    URL.revokeObjectURL(url);
+  function clearFilters() {
+    setSearchParams((current) => {
+      const next = new URLSearchParams(current);
+      ['busca', 'status', 'risco', 'agente', 'periodo'].forEach((key) => next.delete(key));
+      return next;
+    }, { replace: true });
   }
+
+  function select(row: RecordRow) {
+    setSelectedId((current) => current === row.id ? null : row.id);
+    if (typeof window !== 'undefined' && window.matchMedia?.('(max-width: 1279px)').matches) {
+      requestAnimationFrame(() => document.getElementById('portal-record-inspector')?.scrollIntoView({ block: 'start', behavior: 'smooth' }));
+    }
+  }
+
+  function exportRows() {
+    downloadCsv(visibleRows.map((row) => ({
+      protocolo: row.protocol,
+      endereco: row.address,
+      situacao: statusLabel(row.status),
+      ...(showRisk ? { risco: row.risk ? `${row.risk} ${RISK_LABELS[row.risk]}` : '' } : {}),
+      ...(showAgent ? { agente: row.agent ?? '' } : {}),
+      data: longDateTime(row.occurredAt, ''),
+    })), `tcs-${section}-${new Date().toISOString().slice(0, 10)}.csv`, csvCell);
+  }
+
+  const moduleError = (
+    <PortalState
+      kind="error"
+      title="Não foi possível carregar este módulo"
+      description="Nenhum dado foi estimado ou substituído."
+      action={<RetryButton onRetry={() => void query.refetch()} />}
+    />
+  );
 
   return (
     <div className="page-stack">
-      <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div className="max-w-3xl">
-          <p className="text-xs font-bold uppercase tracking-[0.12em] text-primary">{copy.eyebrow}</p>
-          <h1 className="mt-2 text-[28px] font-bold leading-[34px] tracking-[-0.01em]">{copy.title}</h1>
-          <p className="mt-2 text-sm leading-6 text-muted-foreground">{copy.description}</p>
-        </div>
-        {copy.action && (canSchedule
-          ? <Button asChild><Link to={`${root}/agenda?novo=1`}><Plus aria-hidden="true" />{copy.action}</Link></Button>
-          : <Button disabled title="Ação indisponível para este acesso"><Plus aria-hidden="true" />{copy.action}</Button>)}
-      </header>
+      <PageHeader
+        title={moduleCopy[section].title}
+        description={description}
+        actions={(
+          <>
+            <Button variant="outline" onClick={exportRows} disabled={visibleRows.length === 0}>
+              <Download aria-hidden="true" />{isInspections ? 'Exportar' : 'Exportar lista'}
+            </Button>
+            {isInspections && (canSchedule
+              ? <Button asChild><Link to={`${root}/agenda?novo=1`}><CalendarPlus aria-hidden="true" />Novo agendamento</Link></Button>
+              : <Button disabled title="Ação indisponível para este acesso"><CalendarPlus aria-hidden="true" />Novo agendamento</Button>)}
+          </>
+        )}
+      />
 
-      {locked ? (
-        <PlanLockedState root={root} canReadBilling={access?.permissions?.includes('billing.read') === true} />
-      ) : (
-        <>
-          {section === 'consumo' && <ConsumptionOverview
-            showRenewal={access?.billingActive === true}
-            used={access?.usage.inspections ?? 0}
-            limit={access?.limits.inspections ?? null}
-            renewal={access?.periodEnd ?? null}
-          />}
-          {query.data && Object.keys(query.data.summary).length > 0 && (
-            <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-label="Resumo do módulo">
-              {Object.entries(query.data.summary).map(([key, value]) => (
-                <Card key={key}>
-                  <CardContent className="p-5">
-                    <p className="text-xs font-medium uppercase tracking-[0.08em] text-muted-foreground">{summaryLabel(key)}</p>
-                    <p className="mt-3 text-2xl font-bold tabular-nums">{formatSummary(value)}</p>
-                  </CardContent>
-                </Card>
-              ))}
-            </section>
-          )}
-
-          <Card aria-busy={query.isLoading}>
-            <CardHeader className="min-h-[89px] gap-4 border-b border-border sm:flex-row sm:items-center sm:justify-between">
-              <div>
-                <CardTitle className="text-lg">{isSummaryOnly ? 'Recorte disponível' : 'Itens disponíveis'}</CardTitle>
-                <p className="mt-1 min-h-4 text-xs text-muted-foreground" aria-live="polite">
-                  {query.isFetching && !query.isLoading ? 'Atualizando dados sem alterar sua posição…' : ''}
-                </p>
-              </div>
-              <div className="flex flex-col gap-2 sm:flex-row">
-                {!isSummaryOnly && (
-                  <>
-                    <label className="relative">
-                      <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-                      <span className="sr-only">Buscar em {copy.title}</span>
-                      <Input className="pl-9 sm:w-64" placeholder={`Buscar em ${copy.title.toLocaleLowerCase('pt-BR')}`} value={search} onChange={(event) => updateFilter('busca', event.target.value)} />
-                    </label>
-                    <label className="relative">
-                      <Filter className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-                      <span className="sr-only">Filtrar por status</span>
-                      <select className="h-11 min-w-44 rounded-md border border-border bg-card pl-9 pr-8 text-sm" value={status} onChange={(event) => updateFilter('status', event.target.value)}>
-                        <option value="all">Todos os status</option>
-                        {statusOptions.map((option) => <option key={option} value={option}>{humanize(option)}</option>)}
-                      </select>
-                    </label>
-                  </>
-                )}
-                {['documentos', 'relatorios'].includes(section) && (
-                  <Button variant="outline" onClick={exportVisibleItems} disabled={!query.data || (visibleItems.length === 0 && Object.keys(query.data.summary).length === 0)}>
-                    <Download aria-hidden="true" />Exportar {section === 'documentos' ? 'lista' : 'recorte'}
-                  </Button>
-                )}
-              </div>
-            </CardHeader>
-            <CardContent className="p-0">
-              {query.isLoading && (timedOut ? moduleError : <ModuleSkeleton />)}
-              {query.isError && moduleError}
-              {query.data && isSummaryOnly && (
-                <ModuleState
-                  title={Object.keys(query.data.summary).length > 0 ? 'Relatório pronto para exportação' : 'Nenhum indicador disponível'}
-                  description={Object.keys(query.data.summary).length > 0 ? 'O arquivo usa exatamente os indicadores mostrados acima.' : 'Seu plano permite relatórios, mas este escopo ainda não possui indicadores.'}
-                  icon={<FileText className="h-5 w-5" aria-hidden="true" />}
-                />
-              )}
-              {query.data && !isSummaryOnly && visibleItems.length === 0 && (
-                <ModuleState title="Nenhum item encontrado" description={query.data.items.length > 0 ? 'Ajuste a busca ou o filtro sem perder sua posição na lista.' : emptyDescription(section)} />
-              )}
-              {query.data && !isSummaryOnly && visibleItems.length > 0 && (
-                <ul className="divide-y divide-border">
-                  {visibleItems.map((item, index) => (
-                    <ModuleRow key={String(item.id ?? index)} item={item} index={index} section={section} root={root} returnTo={`${location.pathname}${location.search}`} canOpenInspection={canOpenInspection} />
-                  ))}
-                </ul>
-              )}
-            </CardContent>
-          </Card>
-        </>
+      {isInspections && (
+        <Segmented label="Período" value={period} options={periodOptions} onChange={(value) => updateFilter('periodo', value)} className="w-full sm:w-auto" />
       )}
+
+      <div className="flex flex-col items-start gap-4 xl:flex-row">
+        <section className="w-full min-w-0 flex-1 overflow-hidden rounded-xl border border-border bg-card" aria-busy={query.isLoading} aria-label={`Lista de ${moduleCopy[section].title.toLocaleLowerCase('pt-BR')}`}>
+          <div className="flex flex-col gap-2 border-b border-border p-3 lg:flex-row lg:flex-wrap lg:items-center">
+            <label className="relative min-w-0 flex-1 lg:min-w-[220px]">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+              <span className="sr-only">Buscar em {moduleCopy[section].title}</span>
+              <Input
+                className="h-10 pl-9"
+                placeholder={isInspections ? 'Buscar endereço, protocolo ou agente' : 'Buscar por nome, protocolo ou endereço'}
+                value={search}
+                onChange={(event) => updateFilter('busca', event.target.value)}
+              />
+            </label>
+            <div className="flex flex-wrap gap-2">
+              {showRisk && (
+                <FilterSelect label="Filtrar por risco" value={risk} onChange={(value) => updateFilter('risco', value)}>
+                  <option value="all">Todos os riscos</option>
+                  {riskCounts.map(([code, count]) => <option key={code} value={code}>{code} · {RISK_LABELS[code]} ({count})</option>)}
+                </FilterSelect>
+              )}
+              <FilterSelect label="Filtrar por situação" value={status} onChange={(value) => updateFilter('status', value)}>
+                <option value="all">Todas as situações</option>
+                {statusOptions.map((option) => <option key={option} value={option}>{statusLabel(option)}</option>)}
+              </FilterSelect>
+              {showAgent && (
+                <FilterSelect label="Filtrar por agente" value={agent} onChange={(value) => updateFilter('agente', value)}>
+                  <option value="all">Todos os agentes</option>
+                  {agentOptions.map((option) => <option key={option} value={option}>{option}</option>)}
+                </FilterSelect>
+              )}
+              {hasFilters && <Button type="button" variant="ghost" className="h-10" onClick={clearFilters}><X aria-hidden="true" />Limpar</Button>}
+            </div>
+          </div>
+          <p className="sr-only" aria-live="polite">{query.isFetching && !query.isLoading ? 'Atualizando dados sem alterar sua posição…' : ''}</p>
+
+          {query.isLoading && (timedOut ? moduleError : <ModuleSkeleton />)}
+          {query.isError && moduleError}
+          {query.data && visibleRows.length === 0 && (
+            rows.length > 0
+              ? <PortalState
+                  icon={Search}
+                  title={isInspections ? 'Nenhuma vistoria com esses filtros' : 'Nenhum documento encontrado'}
+                  description="Ajuste a busca ou o filtro sem perder sua posição na lista."
+                  action={hasFilters ? <Button variant="outline" onClick={clearFilters}>Limpar filtros</Button> : undefined}
+                />
+              : <PortalState
+                  icon={isInspections ? ClipboardCheck : FileText}
+                  title={isInspections ? 'Nenhuma vistoria no escopo' : 'Nenhum documento disponível'}
+                  description={isInspections ? 'Nenhuma vistoria foi registrada neste escopo.' : 'Nenhum laudo está disponível para as vistorias deste escopo. Laudos aparecem aqui assim que a vistoria é enviada.'}
+                />
+          )}
+          {query.data && visibleRows.length > 0 && (
+            <>
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead className="border-b border-border text-left text-xs text-muted-foreground">
+                    <tr>
+                      <th scope="col" className="h-9 w-full px-4 font-semibold">{isInspections ? 'Endereço e protocolo' : 'Nome'}</th>
+                      {isInspections && showRisk && <th scope="col" className="hidden h-9 px-3 font-semibold md:table-cell">Risco</th>}
+                      {isInspections && showAgent && <th scope="col" className="hidden h-9 px-3 font-semibold lg:table-cell">Agente</th>}
+                      {!isInspections && <th scope="col" className="hidden h-9 px-3 font-semibold md:table-cell">Tipo</th>}
+                      <th scope="col" className="h-9 px-3 font-semibold">Situação</th>
+                      <th scope="col" className="hidden h-9 px-4 text-right font-semibold sm:table-cell">Data</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-border">
+                    {visibleRows.map((row) => (
+                      <tr key={row.id} className={cn('cursor-pointer transition-colors hover:bg-muted/60', row.id === selected?.id && 'bg-primary/10 hover:bg-primary/10')} onClick={() => select(row)}>
+                        <td className="max-w-0 px-4 py-2">
+                          <button
+                            type="button"
+                            className="block w-full min-w-0 rounded text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                            aria-pressed={row.id === selected?.id}
+                            onClick={(event) => { event.stopPropagation(); select(row); }}
+                          >
+                            <span className="block truncate font-semibold">{isInspections ? row.address : 'Laudo técnico de vistoria'}</span>
+                            <span className="block truncate text-xs text-muted-foreground">
+                              {isInspections
+                                ? [row.protocol, row.formulario ? formularioLabel(row.formulario) : null].filter(Boolean).join(' · ')
+                                : `${row.protocol} · ${row.address}`}
+                            </span>
+                          </button>
+                        </td>
+                        {isInspections && showRisk && <td className="hidden px-3 py-2 md:table-cell"><RiskTag risk={row.risk} /></td>}
+                        {isInspections && showAgent && <td className="hidden whitespace-nowrap px-3 py-2 lg:table-cell">{row.agent ?? '—'}</td>}
+                        {!isInspections && <td className="hidden px-3 py-2 md:table-cell">Laudo</td>}
+                        <td className="px-3 py-2">{isInspections || row.documentAvailable === null ? <StatusPill value={row.status} /> : <StatusPill value={row.documentAvailable ? 'completed' : 'pending'} label={row.documentAvailable ? 'Disponível' : 'Em preparação'} />}</td>
+                        <td className="hidden whitespace-nowrap px-4 py-2 text-right text-xs tabular-nums text-muted-foreground sm:table-cell">
+                          {shortDate(row.occurredAt) ?? '—'}<span className="block">{shortTime(row.occurredAt) ?? ''}</span>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <p className="border-t border-border px-4 py-2 text-xs text-muted-foreground">
+                {visibleRows.length.toLocaleString('pt-BR')} de {rows.length.toLocaleString('pt-BR')} {isInspections ? 'vistorias' : 'documentos'} · selecione uma linha para ver o resumo
+              </p>
+            </>
+          )}
+        </section>
+
+        {selected && (
+          <div id="portal-record-inspector" className="w-full scroll-mt-20 xl:sticky xl:top-20 xl:w-auto">
+            {isInspections
+              ? <InspectionInspector row={selected} root={root} returnTo={returnTo} canOpen={canOpenInspection} onClose={() => setSelectedId(null)} />
+              : <DocumentInspector row={selected} root={root} returnTo={returnTo} canOpen={canOpenInspection} canReadDocument={access?.permissions?.includes('document.read') !== false} onClose={() => setSelectedId(null)} />}
+          </div>
+        )}
+      </div>
     </div>
   );
 }
 
-function ConsumptionOverview({ used, limit, renewal, showRenewal }: { used: number; limit: number | null; renewal: string | null; showRenewal: boolean }) {
-  const available = limit === null ? 'Sem limite' : Math.max(limit - used, 0).toLocaleString('pt-BR');
-  const renewalDate = renewal && !Number.isNaN(Date.parse(renewal)) ? new Date(renewal).toLocaleDateString('pt-BR') : 'Não informado';
+function FilterSelect({ label, value, onChange, children }: { label: string; value: string; onChange: (value: string) => void; children: ReactNode }) {
   return (
-    <section className="grid gap-4 sm:grid-cols-3" aria-label="Consumo disponível">
-      <Card><CardContent className="p-5"><p className="text-xs font-medium uppercase tracking-[0.08em] text-muted-foreground">Vistorias usadas</p><p className="mt-3 text-2xl font-bold tabular-nums">{used.toLocaleString('pt-BR')}</p></CardContent></Card>
-      <Card><CardContent className="p-5"><p className="text-xs font-medium uppercase tracking-[0.08em] text-muted-foreground">Disponível no ciclo</p><p className="mt-3 text-2xl font-bold tabular-nums">{available}</p></CardContent></Card>
-      {showRenewal && <Card><CardContent className="p-5"><p className="text-xs font-medium uppercase tracking-[0.08em] text-muted-foreground">Renovação</p><p className="mt-3 text-2xl font-bold">{renewalDate}</p></CardContent></Card>}
-    </section>
+    <label className="min-w-0 flex-1 sm:flex-none">
+      <select aria-label={label} className="h-10 w-full rounded-md border border-border bg-card px-3 pr-8 text-sm sm:w-auto sm:min-w-40" value={value} onChange={(event) => onChange(event.target.value)}>
+        {children}
+      </select>
+    </label>
   );
 }
 
-function ModuleRow({ item, index, section, root, returnTo, canOpenInspection }: { item: Record<string, unknown>; index: number; section: string; root: string; returnTo: string; canOpenInspection: boolean }) {
-  const title = String(item.title ?? item.name ?? item.protocol ?? `Registro ${index + 1}`);
-  const subtitle = String(item.subtitle ?? item.email ?? 'Disponível');
-  const status = item.status ? humanize(String(item.status)) : null;
-  const inspectionLink = `${root}/vistorias/${encodeURIComponent(String(item.id))}?returnTo=${encodeURIComponent(returnTo)}`;
-  return (
-    <li className="grid min-h-[76px] gap-3 px-6 py-4 text-sm sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
-      <div className="min-w-0">
-        <p className="truncate font-semibold">{title}</p>
-        <p className="mt-1 text-xs leading-5 text-muted-foreground">{subtitle}{status ? ` · ${status}` : ''}</p>
-      </div>
-      {canOpenInspection && section === 'vistorias' && <Button asChild variant="ghost" size="sm" className="min-h-11"><Link to={inspectionLink}>Ver detalhes</Link></Button>}
-      {canOpenInspection && section === 'documentos' && <Button asChild variant="ghost" size="sm" className="min-h-11"><Link to={inspectionLink}>Abrir laudo</Link></Button>}
-    </li>
-  );
+function inspectionLink(root: string, id: string, returnTo: string) {
+  return `${root}/vistorias/${encodeURIComponent(id)}?returnTo=${encodeURIComponent(returnTo)}`;
 }
 
-function PlanLockedState({ root, canReadBilling }: { root: string; canReadBilling: boolean }) {
+function InspectionInspector({ row, root, returnTo, canOpen, onClose }: { row: RecordRow; root: string; returnTo: string; canOpen: boolean; onClose: () => void }) {
+  const located = row.latitude !== null && row.longitude !== null;
   return (
-    <Card>
-      <CardContent className="grid min-h-72 place-items-center p-8 text-center">
-        <div>
-          <span className="mx-auto grid h-12 w-12 place-items-center rounded-full bg-secondary text-primary"><LockKeyhole aria-hidden="true" /></span>
-          <h2 className="mt-5 text-xl font-semibold">Relatórios não incluídos neste plano</h2>
-          <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-muted-foreground">Os demais módulos e dados já produzidos continuam disponíveis conforme suas permissões.</p>
-          <Button asChild className="mt-5"><Link to={canReadBilling ? `${root}/assinatura` : '/planos'}>{canReadBilling ? 'Consultar assinatura' : 'Comparar planos'}</Link></Button>
+    <Inspector
+      title={row.address}
+      subtitle={row.protocol}
+      onClose={onClose}
+      footer={(
+        <>
+          {canOpen && <Button asChild size="sm"><Link to={inspectionLink(root, row.id, returnTo)}>Abrir vistoria</Link></Button>}
+          {located && <Button asChild size="sm" variant="outline"><Link to={`${root}/mapa?busca=${encodeURIComponent(row.protocol)}`}><MapPin aria-hidden="true" />Ver no mapa</Link></Button>}
+        </>
+      )}
+    >
+      <InspectorSection>
+        <div className="flex flex-wrap items-center gap-2">
+          {row.risk && <RiskTag risk={row.risk} />}
+          <StatusPill value={row.status} />
         </div>
+        {!located && <p className="text-xs leading-5 text-muted-foreground">Sem coordenadas: o aparelho não registrou GPS nesta vistoria.</p>}
+      </InspectorSection>
+      <InspectorSection title="Registro">
+        <dl className="space-y-2">
+          <InspectorField label="Protocolo">{row.protocol}</InspectorField>
+          {row.formulario && <InspectorField label="Formulário">{formularioLabel(row.formulario)}</InspectorField>}
+          {row.agent && <InspectorField label="Agente">{row.agent}</InspectorField>}
+          <InspectorField label="Data">{longDateTime(row.occurredAt)}</InspectorField>
+          <InspectorField label="GPS">{located ? `${row.latitude!.toFixed(5)}, ${row.longitude!.toFixed(5)}` : 'Não registrado'}</InspectorField>
+          {row.documentAvailable !== null && <InspectorField label="Laudo">{row.documentAvailable ? 'Disponível' : 'Ainda não emitido'}</InspectorField>}
+        </dl>
+      </InspectorSection>
+    </Inspector>
+  );
+}
+
+function DocumentInspector({ row, root, returnTo, canOpen, canReadDocument, onClose }: { row: RecordRow; root: string; returnTo: string; canOpen: boolean; canReadDocument: boolean; onClose: () => void }) {
+  const doc = useInspectionDocument();
+  const available = row.documentAvailable !== false;
+  const authorized = doc.authorizedDocument?.inspectionId === row.id ? doc.authorizedDocument : null;
+  return (
+    <Inspector
+      title="Laudo técnico de vistoria"
+      subtitle={row.protocol}
+      onClose={onClose}
+      footer={(
+        <>
+          {canReadDocument && available && (
+            <>
+              <Button size="sm" onClick={() => void doc.openDocument(row.id, 'view')} disabled={doc.documentMode !== null}><Eye aria-hidden="true" />{doc.documentMode === 'view' ? 'Autorizando…' : 'Visualizar'}</Button>
+              <Button size="sm" variant="outline" onClick={() => void doc.openDocument(row.id, 'download')} disabled={doc.documentMode !== null}><Download aria-hidden="true" />{doc.documentMode === 'download' ? 'Autorizando…' : 'Baixar'}</Button>
+            </>
+          )}
+          {canOpen && <Button asChild size="sm" variant="ghost"><Link to={inspectionLink(root, row.id, returnTo)}>Abrir vistoria</Link></Button>}
+        </>
+      )}
+    >
+      <InspectorSection>
+        <p className="text-sm">{row.address}</p>
+        <div className="flex flex-wrap items-center gap-2">
+          {row.risk && <RiskTag risk={row.risk} />}
+          <StatusPill value={available ? 'completed' : 'pending'} label={available ? 'Disponível' : 'Em preparação'} />
+        </div>
+      </InspectorSection>
+      <InspectorSection title="Arquivo">
+        <dl className="space-y-2">
+          <InspectorField label="Tipo">Laudo</InspectorField>
+          <InspectorField label="Vistoria">{row.protocol}</InspectorField>
+          <InspectorField label="Formato">PDF</InspectorField>
+          <InspectorField label="Data da vistoria">{longDateTime(row.occurredAt)}</InspectorField>
+        </dl>
+      </InspectorSection>
+      <InspectorSection>
+        {authorized && (
+          <div className="rounded-md border border-success/30 bg-success-soft p-3" role="status">
+            <p className="text-sm">Link temporário autorizado.</p>
+            <Button asChild className="mt-2" size="sm">
+              <a href={authorized.url} target="_blank" rel="noopener noreferrer">{authorized.mode === 'download' ? 'Baixar arquivo autorizado' : 'Abrir laudo autorizado'}</a>
+            </Button>
+          </div>
+        )}
+        {doc.documentError && <p className="text-sm text-destructive" role="alert">{doc.documentError}</p>}
+        <p className="text-xs leading-5 text-muted-foreground">
+          {canReadDocument ? 'Os arquivos abrem por link temporário e auditável. Cada acesso fica registrado.' : 'Seu perfil pode consultar a vistoria, mas não possui permissão para acessar o laudo.'}
+        </p>
+      </InspectorSection>
+    </Inspector>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Consumo                                                             */
+/* ------------------------------------------------------------------ */
+
+const resourceLabels: Record<string, string> = {
+  inspections: 'Vistorias',
+  users: 'Usuários ativos',
+  storage: 'Armazenamento',
+  documents: 'Documentos',
+};
+
+function ConsumptionModule() {
+  const { access } = usePortalAuth();
+  const query = useWorkspace('consumo');
+  const timedOut = useAsyncTimeout(query.isLoading);
+  const root = portalHome(access?.accountKind ?? 'individual');
+  const canAskSupport = access?.permissions?.includes('support.read') === true;
+  const renewal = access?.billingActive === true && access.periodEnd && !Number.isNaN(Date.parse(access.periodEnd))
+    ? new Date(access.periodEnd).toLocaleDateString('pt-BR')
+    : null;
+  const meters = [
+    { key: 'inspections', label: 'Vistorias no ciclo', noun: 'vistorias', used: access?.usage.inspections ?? 0, limit: access?.limits.inspections ?? null },
+    ...(access?.limits.users !== undefined || access?.usage.users !== undefined
+      ? [{ key: 'users', label: 'Usuários ativos', noun: 'vagas', used: access?.usage.users ?? 0, limit: access?.limits.users ?? null }]
+      : []),
+  ];
+  const nearLimit = meters.find((meter) => meter.limit !== null && meter.limit > 0 && meter.used / meter.limit >= 0.8);
+  const items = query.data?.items ?? [];
+
+  return (
+    <div className="page-stack">
+      <PageHeader
+        title="Consumo"
+        description={[access?.planName ? `Plano ${access.planName}` : 'Plano não definido', renewal ? `renova em ${renewal}` : null].filter(Boolean).join(' · ')}
+        actions={canAskSupport ? <Button asChild variant="outline"><Link to={`${root}/suporte`}>Falar com a equipe</Link></Button> : undefined}
+      />
+
+      {nearLimit && nearLimit.limit !== null && (
+        <div className="flex gap-3 rounded-xl border border-warning/30 bg-warning-soft p-4 text-sm" role="status">
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warning-foreground" aria-hidden="true" />
+          <p>
+            <span className="font-semibold">{nearLimit.used >= nearLimit.limit ? `${nearLimit.label} atingiu o limite do plano. ` : `${nearLimit.label} passou de 80% do limite. `}</span>
+            {nearLimit.used < nearLimit.limit && `Restam ${(nearLimit.limit - nearLimit.used).toLocaleString('pt-BR')} ${nearLimit.noun}. `}
+            Para ampliar os limites, fale com a equipe TCS.
+          </p>
+        </div>
+      )}
+
+      <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3" aria-label="Consumo disponível">
+        {meters.map(({ key, ...meter }) => <UsageMeter key={key} {...meter} />)}
+      </section>
+
+      <section className="overflow-hidden rounded-xl border border-border bg-card" aria-labelledby="consumption-resources" aria-busy={query.isLoading}>
+        <header className="px-4 pb-2 pt-4 sm:px-5">
+          <h2 id="consumption-resources" className="text-[17px] font-semibold leading-[22px]">Recursos medidos no ciclo</h2>
+          <p className="mt-0.5 text-[13px] text-muted-foreground">Contadores registrados pelo servidor para o seu plano</p>
+        </header>
+        {query.isLoading && (timedOut
+          ? <PortalState kind="error" title="Não foi possível carregar este módulo" description="Nenhum dado foi estimado ou substituído." action={<RetryButton onRetry={() => void query.refetch()} />} />
+          : <ModuleSkeleton />)}
+        {query.isError && <PortalState kind="error" title="Não foi possível carregar este módulo" description="Nenhum dado foi estimado ou substituído." action={<RetryButton onRetry={() => void query.refetch()} />} />}
+        {query.data && items.length === 0 && <PortalState title="Nenhum consumo registrado" description="Nenhum consumo foi registrado para o período atual." headingLevel={3} className="min-h-40" />}
+        {query.data && items.length > 0 && (
+          <ul className="divide-y divide-border border-t border-border">
+            {items.map((item, index) => {
+              const title = String(item.title ?? `Recurso ${index + 1}`);
+              return (
+                <li key={String(item.id ?? index)} className="flex min-h-12 items-center justify-between gap-3 px-4 py-2.5 text-sm sm:px-5">
+                  <span className="font-medium">{resourceLabels[title] ?? statusLabel(title, title)}</span>
+                  <span className="text-right tabular-nums text-muted-foreground">{String(item.subtitle ?? '—')}</span>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </section>
+    </div>
+  );
+}
+
+function UsageMeter({ label, noun, used, limit }: { label: string; noun: string; used: number; limit: number | null }) {
+  const percent = limit && limit > 0 ? Math.min(100, Math.round((used / limit) * 100)) : null;
+  const state = percent === null ? null : percent >= 100 ? 'Limite atingido' : percent >= 80 ? 'Passou de 80%' : 'Dentro do limite';
+  const tone = percent === null ? '' : percent >= 100 ? 'bg-destructive' : percent >= 80 ? 'bg-warning' : 'bg-primary';
+  return (
+    <Card className="rounded-xl">
+      <CardContent className="p-5">
+        <div className="flex items-start justify-between gap-3">
+          <p className="text-xs font-semibold text-muted-foreground">{label}</p>
+          {state && <StatusPill value={percent! >= 100 ? 'failed' : percent! >= 80 ? 'pending' : 'completed'} label={state} />}
+        </div>
+        <p className="mt-3 text-3xl font-bold tabular-nums">{percent === null ? used.toLocaleString('pt-BR') : `${percent}%`}</p>
+        <p className="mt-1 text-sm tabular-nums">{limit === null ? 'Sem limite no plano' : `${used.toLocaleString('pt-BR')} de ${limit.toLocaleString('pt-BR')}`}</p>
+        {percent !== null && (
+          <>
+            <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-muted" role="progressbar" aria-label={`${label}: ${percent}% usado`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent}>
+              <div className={cn('h-full rounded-full', tone)} style={{ width: `${percent}%` }} />
+            </div>
+            <p className="mt-2 text-xs text-muted-foreground">{Math.max((limit ?? 0) - used, 0).toLocaleString('pt-BR')} {noun} disponíveis</p>
+          </>
+        )}
       </CardContent>
     </Card>
   );
 }
 
+/* ------------------------------------------------------------------ */
+/* Demais seções (sem rota própria hoje)                               */
+/* ------------------------------------------------------------------ */
+
+function GenericModule({ section }: { section: string }) {
+  const { access } = usePortalAuth();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const search = searchParams.get('busca') ?? '';
+  const copy = moduleCopy[section] ?? { title: section, description: 'Módulo do portal.', eyebrow: 'Portal' };
+  const locked = section === 'relatorios' && !hasPortalReports(access?.features);
+  const query = useWorkspace(section, !locked);
+  const root = portalHome(access?.accountKind ?? 'individual');
+  const timedOut = useAsyncTimeout(query.isLoading);
+  const isSummaryOnly = section === 'relatorios';
+  const visibleItems = (query.data?.items ?? []).filter((item) => `${item.title ?? ''} ${item.name ?? ''} ${item.subtitle ?? ''}`.toLocaleLowerCase('pt-BR').includes(search.trim().toLocaleLowerCase('pt-BR')));
+  const moduleError = <PortalState kind="error" title="Não foi possível carregar este módulo" description="Nenhum dado foi estimado ou substituído." action={<RetryButton onRetry={() => void query.refetch()} />} />;
+
+  return (
+    <div className="page-stack">
+      <PageHeader eyebrow={copy.eyebrow} title={copy.title} description={copy.description} />
+      {locked ? (
+        <PlanLockedState root={root} canReadBilling={access?.permissions?.includes('billing.read') === true} />
+      ) : (
+        <Card aria-busy={query.isLoading}>
+          <CardHeader className="gap-3 border-b border-border sm:flex-row sm:items-center sm:justify-between">
+            <CardTitle className="text-[17px]">{isSummaryOnly ? 'Recorte disponível' : 'Itens disponíveis'}</CardTitle>
+            {!isSummaryOnly && (
+              <label className="relative">
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+                <span className="sr-only">Buscar em {copy.title}</span>
+                <Input className="pl-9 sm:w-64" placeholder={`Buscar em ${copy.title.toLocaleLowerCase('pt-BR')}`} value={search} onChange={(event) => setSearchParams(event.target.value ? { busca: event.target.value } : {}, { replace: true })} />
+              </label>
+            )}
+          </CardHeader>
+          <CardContent className="p-0">
+            {query.isLoading && (timedOut ? moduleError : <ModuleSkeleton />)}
+            {query.isError && moduleError}
+            {query.data && isSummaryOnly && (
+              <PortalState
+                icon={FileText}
+                title={Object.keys(query.data.summary).length > 0 ? 'Relatório pronto para exportação' : 'Nenhum indicador disponível'}
+                description={Object.keys(query.data.summary).length > 0 ? 'O arquivo usa exatamente os indicadores mostrados acima.' : 'Seu plano permite relatórios, mas este escopo ainda não possui indicadores.'}
+              />
+            )}
+            {query.data && !isSummaryOnly && visibleItems.length === 0 && <PortalState title="Nenhum item encontrado" description="Quando houver registros neste escopo, eles aparecerão aqui." />}
+            {query.data && !isSummaryOnly && visibleItems.length > 0 && (
+              <ul className="divide-y divide-border">
+                {visibleItems.map((item, index) => (
+                  <li key={String(item.id ?? index)} className="px-5 py-3 text-sm">
+                    <p className="truncate font-semibold">{String(item.title ?? item.name ?? `Registro ${index + 1}`)}</p>
+                    <p className="mt-0.5 text-xs text-muted-foreground">{String(item.subtitle ?? '')}{item.status ? ` · ${statusLabel(item.status)}` : ''}</p>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </CardContent>
+        </Card>
+      )}
+    </div>
+  );
+}
+
+function PlanLockedState({ root, canReadBilling }: { root: string; canReadBilling: boolean }) {
+  return (
+    <div className="rounded-xl border border-border bg-card">
+      <PortalState
+        kind="locked"
+        icon={LockKeyhole}
+        title="Relatórios não incluídos neste plano"
+        description="Os demais módulos e dados já produzidos continuam disponíveis conforme suas permissões."
+        action={<Button asChild><Link to={canReadBilling ? `${root}/assinatura` : '/planos'}>{canReadBilling ? 'Consultar assinatura' : 'Comparar planos'}</Link></Button>}
+      />
+    </div>
+  );
+}
+
 function ModuleSkeleton() {
   return (
-    <div className="space-y-3 p-6" role="status" aria-label="Carregando itens">
+    <div className="space-y-2 p-4" role="status" aria-label="Carregando itens">
       <span className="sr-only">Carregando itens…</span>
-      {Array.from({ length: 4 }, (_, index) => <Skeleton key={index} className="h-[76px] motion-reduce:animate-none" />)}
+      {Array.from({ length: 4 }, (_, index) => <Skeleton key={index} className="h-12 motion-reduce:animate-none" />)}
     </div>
   );
-}
-
-function ModuleState({ title, description, action, icon, kind }: { title: string; description?: string; action?: React.ReactNode; icon?: React.ReactNode; kind?: 'error' }) {
-  return (
-    <div className="grid min-h-64 place-items-center p-8 text-center" role={kind === 'error' ? 'alert' : undefined}>
-      <div>
-        {icon && <span className="mx-auto grid h-10 w-10 place-items-center rounded-full bg-secondary text-primary">{icon}</span>}
-        <h2 className={icon ? 'mt-4 font-semibold' : 'font-semibold'}>{title}</h2>
-        {description && <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-muted-foreground">{description}</p>}
-        {action && <div className="mt-4">{action}</div>}
-      </div>
-    </div>
-  );
-}
-
-function summaryLabel(key: string) {
-  const labels: Record<string, string> = { inspections: 'Vistorias no escopo', generated_at: 'Atualizado em' };
-  return labels[key] ?? humanize(key);
-}
-
-function formatSummary(value: number | string | boolean | null) {
-  if (typeof value === 'number') return value.toLocaleString('pt-BR');
-  if (typeof value === 'string' && !Number.isNaN(Date.parse(value))) return new Date(value).toLocaleString('pt-BR');
-  if (typeof value === 'boolean') return value ? 'Sim' : 'Não';
-  return value ?? '—';
-}
-
-function humanize(value: string) {
-  const normalized = value.replace(/_/g, ' ');
-  return normalized.charAt(0).toLocaleUpperCase('pt-BR') + normalized.slice(1);
-}
-
-function emptyDescription(section: string) {
-  const descriptions: Record<string, string> = {
-    vistorias: 'Nenhuma vistoria foi registrada neste escopo.',
-    documentos: 'Nenhum laudo está disponível para as vistorias deste escopo.',
-    consumo: 'Nenhum consumo foi registrado para o período atual.',
-  };
-  return descriptions[section] ?? 'Quando houver registros neste escopo, eles aparecerão aqui.';
 }

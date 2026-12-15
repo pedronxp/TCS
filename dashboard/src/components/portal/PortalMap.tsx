@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Layers3, MapPin, Maximize2 } from 'lucide-react';
+import { Maximize2 } from 'lucide-react';
 import * as maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { Button } from '@/components/ui/Button';
@@ -12,7 +12,21 @@ export interface PortalMapPoint {
   formularioId: string | null;
   latitude: number | null;
   longitude: number | null;
+  /** R1–R4 já normalizado; define a cor do marcador. */
+  risk?: 'R1' | 'R2' | 'R3' | 'R4' | null;
 }
+
+// Preenchimento oficial da escala R1–R4 (00-fonte-de-verdade §3).
+const RISK_FILL = { R1: '#1E7A4A', R2: '#F2C230', R3: '#DF6510', R4: '#C62A21' } as const;
+const RISK_ON = { R1: '#FFFFFF', R2: '#2B2000', R3: '#1F0E00', R4: '#FFFFFF' } as const;
+const RISK_LEGEND = [
+  ['R4', 'Risco alto'],
+  ['R3', 'Risco médio'],
+  ['R2', 'Risco baixo'],
+  ['R1', 'Sem risco'],
+] as const;
+
+type SelectionProps = { selectedId?: string | null; onSelect?: (id: string) => void };
 
 type LocatedPortalMapPoint = PortalMapPoint & { latitude: number; longitude: number };
 type MarkerEntry = { marker: maplibregl.Marker; signature: string };
@@ -31,7 +45,7 @@ const rasterStyle: maplibregl.StyleSpecification = {
   layers: [{ id: 'openstreetmap', type: 'raster', source: 'openstreetmap' }],
 };
 
-export function PortalMap({ points }: { points: PortalMapPoint[] }) {
+export function PortalMap({ points, selectedId = null, onSelect }: { points: PortalMapPoint[] } & SelectionProps) {
   const located = useMemo(
     () => points.filter((point): point is LocatedPortalMapPoint =>
       typeof point.latitude === 'number'
@@ -46,12 +60,16 @@ export function PortalMap({ points }: { points: PortalMapPoint[] }) {
   );
 
   if (located.length === 0) {
-    return <div className="grid min-h-80 place-items-center rounded-lg border border-dashed bg-card p-8 text-center text-sm text-muted-foreground">Nenhuma vistoria com coordenadas neste escopo.</div>;
+    return <div className="grid min-h-80 place-items-center rounded-xl border border-dashed border-border bg-card p-8 text-center text-sm text-muted-foreground">Nenhuma vistoria com coordenadas neste escopo.</div>;
   }
-  return <PortalMapCanvas points={located} />;
+  return <PortalMapCanvas points={located} selectedId={selectedId} onSelect={onSelect} />;
 }
 
-function PortalMapCanvas({ points }: { points: LocatedPortalMapPoint[] }) {
+function PortalMapCanvas({ points, selectedId, onSelect }: { points: LocatedPortalMapPoint[] } & SelectionProps) {
+  const latestSelect = useRef(onSelect);
+  useEffect(() => {
+    latestSelect.current = onSelect;
+  }, [onSelect]);
   const container = useRef<HTMLDivElement>(null);
   const map = useRef<maplibregl.Map | null>(null);
   const markers = useRef(new Map<string, MarkerEntry>());
@@ -104,53 +122,85 @@ function PortalMapCanvas({ points }: { points: LocatedPortalMapPoint[] }) {
       markers.current.delete(id);
     });
     points.forEach((point) => {
-      const signature = markerSignature(point);
+      const selected = point.id === selectedId;
+      const signature = `${markerSignature(point)}|${selected}|${latestSelect.current ? 'select' : 'popup'}`;
       const current = markers.current.get(point.id);
       if (current?.signature === signature) return;
       current?.marker.remove();
       markers.current.set(point.id, {
-        marker: createMarker(point).addTo(instance),
+        marker: createMarker(point, selected, latestSelect.current ? (id) => latestSelect.current?.(id) : undefined).addTo(instance),
         signature,
       });
     });
-  }, [points]);
+  }, [points, selectedId]);
 
   function fit() {
     if (!map.current) return;
     fitMapToPoints(map.current, points);
   }
   return (
-    <section className="overflow-hidden rounded-lg border border-border bg-card" aria-label="Mapa de vistorias">
-      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border p-4">
-        <div className="flex items-center gap-3"><span className="grid h-9 w-9 place-items-center rounded-md bg-success-soft text-primary"><Layers3 className="h-4 w-4" aria-hidden="true" /></span><div><p className="text-sm font-semibold">Cobertura territorial</p><p className="text-xs text-muted-foreground">{points.length} pontos autorizados</p></div></div>
-        <Button variant="outline" size="sm" className="min-h-11" onClick={fit}><Maximize2 />Enquadrar</Button>
-      </header>
+    <section className="overflow-hidden rounded-xl border border-border bg-card" aria-label="Mapa de vistorias">
       <div className="relative">
         <div ref={container} className="portal-map h-[520px] min-h-[360px] w-full bg-secondary" data-map-ready={ready} />
         {!ready && !failed && <div className="pointer-events-none absolute inset-0 grid place-items-center bg-background/60"><span className="rounded-full border border-border bg-card px-4 py-2 text-xs font-semibold">Carregando mapa…</span></div>}
-        {failed && <p className="absolute inset-x-4 top-4 rounded-md border border-warning/30 bg-warning-soft p-3 text-sm text-warning">O mapa-base não respondeu. Use a lista textual abaixo.</p>}
-        <p className="pointer-events-none absolute bottom-4 left-4 flex items-center gap-2 rounded-md border border-border bg-card px-3 py-2 text-xs"><MapPin className="h-4 w-4 text-primary" />Selecione um marcador para detalhes</p>
+        {failed && <p className="absolute inset-x-4 top-4 rounded-md border border-warning/30 bg-warning-soft p-3 text-sm text-foreground">O mapa-base não respondeu. Use a lista de vistorias.</p>}
+        <Button variant="outline" size="sm" className="absolute left-3 top-3 min-h-9 bg-card shadow-sm" onClick={fit}><Maximize2 aria-hidden="true" />Enquadrar</Button>
+        <div className="pointer-events-none absolute bottom-3 left-3 rounded-lg border border-border bg-card/95 px-3 py-2 text-xs shadow-sm">
+          <p className="mb-1 font-semibold">Risco</p>
+          <ul className="space-y-1">
+            {RISK_LEGEND.map(([code, label]) => (
+              <li key={code} className="flex items-center gap-2">
+                <span className="h-2.5 w-2.5 rounded-full" style={{ background: RISK_FILL[code] }} aria-hidden="true" />
+                {code} · {label}
+              </li>
+            ))}
+          </ul>
+        </div>
       </div>
     </section>
   );
 }
 
-function createMarker(point: LocatedPortalMapPoint) {
+function createMarker(point: LocatedPortalMapPoint, selected = false, onSelect?: (id: string) => void) {
+  const symbol = getPortalFormMarkerSymbol(point.formularioId);
+  const risk = point.risk ?? null;
+  const element = risk || symbol || onSelect ? createRiskMarkerElement(point, risk, symbol, selected, onSelect) : undefined;
+  const marker = new maplibregl.Marker(element ? { element } : { color: '#2F708E', scale: 0.85 })
+    .setLngLat([point.longitude, point.latitude]);
+  if (onSelect) return marker;
   const popup = document.createElement('div');
   const title = document.createElement('strong');
   const detail = document.createElement('p');
   title.textContent = point.protocol;
   detail.textContent = `${point.status} · ${point.address}`;
   popup.append(title, detail);
-  const symbol = getPortalFormMarkerSymbol(point.formularioId);
-  const element = symbol ? createFormMarkerElement(symbol) : undefined;
-  return new maplibregl.Marker(element ? { element } : { color: '#2F708E', scale: 0.85 })
-    .setLngLat([point.longitude, point.latitude])
-    .setPopup(new maplibregl.Popup({ offset: 18 }).setDOMContent(popup));
+  return marker.setPopup(new maplibregl.Popup({ offset: 18 }).setDOMContent(popup));
+}
+
+function createRiskMarkerElement(point: LocatedPortalMapPoint, risk: LocatedPortalMapPoint['risk'], symbol: string | null, selected: boolean, onSelect?: (id: string) => void) {
+  const element = document.createElement(onSelect ? 'button' : 'span');
+  const size = selected ? 'h-9 min-w-9' : 'h-7 min-w-7';
+  element.className = `grid ${size} place-items-center rounded-full border-2 px-1 text-[11px] font-bold shadow-md`;
+  element.style.background = risk ? RISK_FILL[risk] : 'hsl(var(--card))';
+  element.style.color = risk ? RISK_ON[risk] : 'hsl(var(--foreground))';
+  element.style.borderColor = selected ? 'hsl(var(--foreground))' : '#FFFFFF';
+  element.textContent = risk ?? symbol ?? '•';
+  if (onSelect && element instanceof HTMLButtonElement) {
+    element.type = 'button';
+    element.setAttribute('aria-label', `Marcador ${point.protocol}${risk ? `, ${risk}` : ''}`);
+    element.setAttribute('aria-pressed', String(selected));
+    element.addEventListener('click', (event) => {
+      event.stopPropagation();
+      onSelect(point.id);
+    });
+  } else {
+    element.setAttribute('aria-hidden', 'true');
+  }
+  return element;
 }
 
 function markerSignature(point: LocatedPortalMapPoint) {
-  return [point.latitude, point.longitude, point.protocol, point.status, point.address, point.formularioId].join('|');
+  return [point.latitude, point.longitude, point.protocol, point.status, point.address, point.formularioId, point.risk ?? ''].join('|');
 }
 
 export function getPortalFormMarkerSymbol(formularioId: string | null | undefined) {
@@ -161,14 +211,6 @@ export function getPortalFormMarkerSymbol(formularioId: string | null | undefine
     case 'avaliacao_arvore_cbmmg_v1': return '♣';
     default: return null;
   }
-}
-
-function createFormMarkerElement(symbol: string) {
-  const element = document.createElement('span');
-  element.className = 'grid h-9 w-9 place-items-center rounded-full border-2 border-primary bg-card text-lg shadow-md';
-  element.textContent = symbol;
-  element.setAttribute('aria-hidden', 'true');
-  return element;
 }
 
 function fitMapToPoints(instance: maplibregl.Map, points: LocatedPortalMapPoint[]) {

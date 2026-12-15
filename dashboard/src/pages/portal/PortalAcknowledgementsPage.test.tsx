@@ -117,7 +117,7 @@ describe('gestão municipal de ciências', () => {
       id: 'ack-1', title: 'TCS-001', subtitle: 'Morador da rua Um', status: 'pending', link_url: 'https://portal.tcs.test/ciencia/token-1',
     }];
     renderPage();
-    expect(screen.getByText('Pendente')).toBeVisible();
+    expect(screen.getAllByText('Pendente').length).toBeGreaterThan(0);
     expect(screen.getByRole('button', { name: /Coletar pela web/i })).toBeEnabled();
     expect(screen.getByRole('button', { name: /Gerar link externo/i })).toBeEnabled();
   });
@@ -127,7 +127,7 @@ describe('gestão municipal de ciências', () => {
       id: 'ack-2', title: 'TCS-002', subtitle: 'Responsável pelo imóvel', status: 'link_sent', link_url: 'https://portal.tcs.test/ciencia/token-2', can_revoke: true,
     }];
     renderPage();
-    expect(screen.getByText('Link enviado')).toBeVisible();
+    expect(screen.getAllByText('Link enviado').length).toBeGreaterThan(0);
     const revokeButton = screen.getByRole('button', { name: /Revogar link/i });
     expect(revokeButton).toBeEnabled();
     fireEvent.click(screen.getByRole('button', { name: /Copiar link/i }));
@@ -139,7 +139,7 @@ describe('gestão municipal de ciências', () => {
       id: 'ack-3', acknowledgement_id: '00000000-0000-0000-0000-000000000003', title: 'TCS-003', subtitle: 'Ciência concluída', status: 'acknowledged', document_available: true, signature_available: true,
     }];
     renderPage();
-    expect(screen.getByText('Concluída')).toBeVisible();
+    expect(screen.getAllByText('Concluída').length).toBeGreaterThan(0);
     expect(screen.queryByRole('button', { name: /Gerar link externo/i })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Visualizar documento/i })).toBeEnabled();
     expect(screen.getByRole('button', { name: /Baixar assinatura/i })).toBeEnabled();
@@ -150,7 +150,7 @@ describe('gestão municipal de ciências', () => {
       id: 'ack-4', title: 'TCS-004', subtitle: 'Recusa registrada', status: 'refused', reason: 'Documento não corresponde ao imóvel.',
     }];
     renderPage();
-    expect(screen.getByText('Recusada')).toBeVisible();
+    expect(screen.getAllByText('Recusada').length).toBeGreaterThan(0);
     expect(screen.getByText(/Documento não corresponde ao imóvel/i)).toBeVisible();
     expect(screen.queryByRole('button', { name: /Emitir novo link/i })).not.toBeInTheDocument();
   });
@@ -160,7 +160,7 @@ describe('gestão municipal de ciências', () => {
       id: 'ack-5', title: 'TCS-005', subtitle: 'Impossibilidade registrada', status: 'unable_to_sign', reason: 'Destinatário não alfabetizado.',
     }];
     renderPage();
-    expect(screen.getByText('Impossível assinar')).toBeVisible();
+    expect(screen.getAllByText('Impossível assinar').length).toBeGreaterThan(0);
     expect(screen.queryByRole('button', { name: /Emitir novo link/i })).not.toBeInTheDocument();
   });
 
@@ -213,6 +213,8 @@ describe('gestão municipal de ciências', () => {
     }];
     renderPage();
     fireEvent.click(screen.getByRole('button', { name: /Revogar link/i }));
+    expect(state.rpc).not.toHaveBeenCalled();
+    fireEvent.click(await screen.findByRole('button', { name: 'Revogar link' }));
     await waitFor(() => expect(state.rpc).toHaveBeenCalledWith('portal_revoke_document_acknowledgement_link', {
       p_document_id: 'ack-revoke',
     }));

@@ -89,9 +89,9 @@ function renderPage() {
 }
 
 describe('relatórios e estatísticas municipais', () => {
-  it('apresenta o risco legado como muito alto na distribuição', () => {
+  it('apresenta o risco legado na escala oficial R1–R4', () => {
     const result = reportsModule.parseReportingResult({ volume: 1, risk: { breakdown: [{ risk: 'crítico', count: 1 }] } });
-    expect(result.charts[0].series).toEqual([{ label: 'Muito alto', value: 1 }]);
+    expect(result.charts[0].series).toEqual([{ label: 'R4 · Risco alto', value: 1 }]);
   });
 
   it('resolve o início do ano pelo calendário local de São Paulo', () => {
@@ -133,7 +133,7 @@ describe('relatórios e estatísticas municipais', () => {
     ]));
     expect(result.rows).toEqual([{ protocol: 'TCS-001', location: 'Centro' }]);
     expect(result.charts).toEqual(expect.arrayContaining([
-      expect.objectContaining({ key: 'risk', series: [{ label: 'alto', value: 2 }] }),
+      expect.objectContaining({ key: 'risk', series: [{ label: 'R3 · Risco médio', value: 2 }] }),
       expect.objectContaining({ key: 'team', series: [{ label: 'Ana', value: 3 }] }),
     ]));
   });
@@ -164,11 +164,11 @@ describe('relatórios e estatísticas municipais', () => {
     expect(screen.getByRole('status', { name: 'Carregando relatório' })).toBeInTheDocument();
   });
 
-  it('apresenta estado em integração quando o contrato portal_get_reporting não está disponível', () => {
+  it('apresenta erro recuperável quando o contrato portal_get_reporting não está disponível', () => {
     state.isError = true;
     renderPage();
-    expect(screen.getByRole('heading', { name: 'Relatórios em integração' })).toBeVisible();
-    expect(screen.getByText('portal_get_reporting')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Não foi possível carregar os relatórios' })).toBeVisible();
+    expect(screen.queryByText('portal_get_reporting')).not.toBeInTheDocument();
     screen.getByRole('button', { name: /Tentar novamente/i });
   });
 
@@ -176,7 +176,7 @@ describe('relatórios e estatísticas municipais', () => {
     state.access.features = { reports: false };
     renderPage();
     expect(screen.getByRole('heading', { name: 'Relatórios não incluídos neste plano' })).toBeVisible();
-    expect(screen.getByRole('link', { name: 'Consultar assinatura' })).toHaveAttribute('href', '/portal/municipal/assinatura');
+    expect(screen.getByRole('link', { name: 'Falar com a equipe' })).toHaveAttribute('href', '/portal/municipal/suporte');
   });
 
   it('mostra estado vazio quando o contrato retorna sem indicadores nem linhas', () => {
@@ -235,7 +235,7 @@ describe('relatórios e estatísticas municipais', () => {
     expect(printable.querySelector('h1')?.textContent).toBe('Relatório de indicadores');
     expect(printable.body.textContent).toContain('Vistorias 1');
     expect(printable.querySelector('img')).toBeNull();
-    expect(printable.body.textContent).toContain('Muito alto');
+    expect(printable.body.textContent).toContain('R4 · Risco alto');
     expect(printable.querySelector('td')?.textContent).toContain('<img');
   });
 

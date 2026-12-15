@@ -44,14 +44,17 @@ describe('mapa operacional do portal', () => {
     expect(screen.getByLabelText('Mapa de vistorias')).toHaveTextContent('TCS-001, TCS-002');
     expect(screen.getByText('1 de 2 vistorias possuem coordenadas disponíveis.')).toBeVisible();
     expect(screen.getByRole('heading', { name: 'Lista das vistorias exibidas' })).toBeVisible();
-    expect(screen.getAllByRole('link', { name: 'Ver vistoria' })[0]).toHaveAttribute('href', expect.stringContaining('/portal/municipal/vistorias/1'));
+    fireEvent.click(screen.getByRole('button', { name: /Rua A/ }));
+    expect(screen.getByRole('link', { name: 'Abrir vistoria' })).toHaveAttribute('href', expect.stringContaining('/portal/municipal/vistorias/1'));
   });
 
-  it.each(['r4', 'crítico'])('apresenta %s como Muito alto e mantém o filtro funcional', (risk) => {
+  it.each(['r4', 'crítico'])('apresenta %s como R4 Risco alto e mantém o filtro funcional', (risk) => {
     mocks.query.data!.items[0].risk_level = risk;
     renderPage();
-    expect(screen.getByRole('option', { name: 'Muito alto' })).toHaveValue(risk);
-    fireEvent.change(screen.getByLabelText('Filtrar mapa por risco'), { target: { value: risk } });
+    const riskFilter = screen.getByRole('button', { name: /R4\s*Risco alto\s*1/ });
+    fireEvent.click(riskFilter);
+    expect(riskFilter).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByTestId('location')).toHaveTextContent('risco=R4');
     expect(screen.getByLabelText('Mapa de vistorias')).toHaveTextContent('TCS-001');
     expect(screen.queryByText('TCS-002')).not.toBeInTheDocument();
   });

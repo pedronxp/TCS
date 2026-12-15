@@ -11,14 +11,31 @@ import {
   Link2,
   LoaderCircle,
   MonitorUp,
-  RefreshCw,
   Send,
+  Search,
   X,
   XCircle,
 } from 'lucide-react';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
+import { Card, CardContent } from '@/components/ui/Card';
+import { Input } from '@/components/ui/Input';
+import { Inspector, InspectorField, InspectorSection } from '@/components/ui/Inspector';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/AlertDialog';
+import { PageHeader } from '@/components/domain/PageHeader';
+import { csvCell } from '@/lib/csv';
+import { cn } from '@/lib/utils';
+import { PortalState, RetryButton, Segmented } from '@/pages/portal/PortalParts';
+import { downloadCsv, initials, longDateTime, officialProtocol, shortDate } from '@/pages/portal/portalPresentation';
 import { usePortalAuth } from '@/contexts/PortalAuthContext';
 import { fetchPortalWorkspace, portalRestrictionMessage } from '@/lib/portal';
 import { buildAcknowledgementUrl, parseAcknowledgementLinkResult } from '@/lib/documentAcknowledgementLinks';
@@ -86,20 +103,13 @@ export function PortalAcknowledgementsPage() {
   const [evidenceBusy, setEvidenceBusy] = useState<string | null>(null);
   const [authorizedEvidence, setAuthorizedEvidence] = useState<AuthorizedEvidence | null>(null);
   const [issuedLinks, setIssuedLinks] = useState<Record<string, { url: string; expiresAt: string }>>({});
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [filter, setFilter] = useState<'todas' | 'abertas' | 'encerradas'>('todas');
+  const [search, setSearch] = useState('');
+  const [confirmRevoke, setConfirmRevoke] = useState<AcknowledgementItem | null>(null);
   const subscriptionBlocks = access ? !access.creationAllowed : false;
   const items = (query.data?.items ?? []) as AcknowledgementItem[];
   const timedOut = useAsyncTimeout(query.isLoading);
-  const listError = (
-    <div className="grid min-h-64 place-items-center p-8 text-center" role="alert">
-      <div>
-        <span className="mx-auto grid h-10 w-10 place-items-center rounded-full bg-secondary text-primary"><AlertCircle aria-hidden="true" /></span>
-        <h2 className="mt-4 font-semibold">Não foi possível carregar as ciências</h2>
-        <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-muted-foreground">Nenhum dado foi estimado ou substituído. Tente novamente.</p>
-        <Button className="mt-4" variant="outline" onClick={() => void query.refetch()}><RefreshCw aria-hidden="true" />Tentar novamente</Button>
-      </div>
-    </div>
-  );
-
   function setActionError(message: string) {
     setError(message);
     setNotice(null);
@@ -195,96 +205,193 @@ export function PortalAcknowledgementsPage() {
     }
   }
 
+  const displayItems = items.map((item) => {
+    const issued = issuedLinks[item.id];
+    return issued ? { ...item, status: 'link_sent', link_url: issued.url, expires_at: issued.expiresAt, can_revoke: true } : item;
+  });
+  const counts = countByStatus(displayItems);
+  const term = search.trim().toLocaleLowerCase('pt-BR');
+  const visibleItems = displayItems.filter((item) => {
+    const status = resolveStatus(String(item.status ?? 'pending'));
+    const open = status === 'pending' || status === 'link_sent';
+    const matchesFilter = filter === 'todas' || (filter === 'abertas' ? open : !open);
+    const haystack = `${item.title ?? ''} ${item.subtitle ?? ''} ${item.recipient_name ?? ''} ${item.inspection_protocol ?? ''}`.toLocaleLowerCase('pt-BR');
+    return matchesFilter && haystack.includes(term);
+  });
+  const selected = visibleItems.find((item) => item.id === selectedId) ?? visibleItems[0] ?? null;
+
+  function exportList() {
+    downloadCsv(visibleItems.map((item) => ({
+      destinatario: recipientName(item),
+      documento: officialProtocol(item.inspection_protocol ?? item.title),
+      situacao: item.statusLabel ?? statusMeta[resolveStatus(String(item.status ?? 'pending'))].label,
+      ultimo_registro: longDateTime(item.created_at, ''),
+    })), `tcs-ciencias-${new Date().toISOString().slice(0, 10)}.csv`, csvCell);
+  }
+
   return (
     <div className="page-stack">
+      <PageHeader
+        title="Ciências"
+        description={`Recebimento de laudos e termos pela população${access?.organizationName ? ` · ${access.organizationName}` : ''}`}
+        actions={<Button variant="outline" onClick={exportList} disabled={visibleItems.length === 0}><Download aria-hidden="true" />Exportar</Button>}
+      />
       {subscriptionBlocks && (
-        <p className="rounded-md border border-warning/30 bg-warning-soft p-3 text-sm text-foreground" role="status">
+        <p className="rounded-xl border border-warning/30 bg-warning-soft p-3 text-sm text-foreground" role="status">
           A gestão de ciências está em consulta: {portalRestrictionMessage(access?.restrictionCause ?? null)} Novas emissões de link voltam após a regularização da assinatura.
         </p>
       )}
-      <p className="rounded-md border border-border bg-secondary p-3 text-sm text-muted-foreground" role="status">
-        Acompanhe o recebimento de documentos pela população. Cada ciência registra Pendente, Link enviado, Concluída, Recusada ou impossibilidade de assinar.
-      </p>
-      <header>
-        <p className="text-xs font-bold uppercase tracking-[0.12em] text-primary">Operação</p>
-        <h1 className="mt-2 text-[28px] font-bold leading-[34px] tracking-[-0.01em]">Ciências</h1>
-        <p className="mt-2 max-w-2xl text-sm text-muted-foreground">
-          Emita links externos de recebimento, copie e revogue links abertos e retome ciências interrompidas. Documentos já concluídos não recebem novo link.
-        </p>
-      </header>
 
-      {notice && <p className="rounded-md border border-success/30 bg-success-soft p-3 text-sm text-foreground" role="status">{notice}</p>}
-      {error && <p className="rounded-md border border-warning/30 bg-warning-soft p-3 text-sm text-foreground" role="alert">{error}</p>}
+      {notice && <p className="rounded-xl border border-success/30 bg-success-soft p-3 text-sm text-foreground" role="status">{notice}</p>}
+      {error && <p className="rounded-xl border border-warning/30 bg-warning-soft p-3 text-sm text-foreground" role="alert">{error}</p>}
 
-      <Card aria-busy={query.isLoading}>
-        <CardHeader className="min-h-[72px] gap-3 border-b sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <CardTitle className="text-lg">Ciências do escopo</CardTitle>
-            <p className="mt-1 min-h-4 text-xs text-muted-foreground" aria-live="polite">
-              {query.isFetching && !query.isLoading ? 'Atualizando dados sem alterar sua posição…' : ''}
-            </p>
+      {query.data && items.length > 0 && (
+        <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4" aria-label="Situação das ciências">
+          <CountCard label="Aguardando envio" value={counts.pending} hint="sem link ativo" />
+          <CountCard label="Link enviado" value={counts.link_sent} hint="aguardando o destinatário" />
+          <CountCard label="Concluídas" value={counts.acknowledged} hint="assinadas pelo destinatário" />
+          <CountCard label="Recusadas" value={counts.refused + counts.unable_to_sign} hint="ou impossível assinar" />
+        </section>
+      )}
+
+      <div className="flex flex-col items-start gap-4 xl:flex-row">
+        <section className="w-full min-w-0 flex-1 overflow-hidden rounded-xl border border-border bg-card" aria-busy={query.isLoading} aria-label="Ciências do escopo">
+          <div className={cn('flex flex-col gap-2 border-b border-border p-3 sm:flex-row sm:items-center', query.data && items.length === 0 && 'hidden')}>
+            <Segmented
+              label="Filtrar ciências"
+              value={filter}
+              onChange={setFilter}
+              options={[
+                { value: 'todas', label: 'Todas' },
+                { value: 'abertas', label: `Pendentes · ${counts.pending + counts.link_sent}` },
+                { value: 'encerradas', label: `Encerradas · ${counts.acknowledged + counts.refused + counts.unable_to_sign}` },
+              ]}
+            />
+            <label className="relative min-w-0 flex-1">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+              <span className="sr-only">Buscar ciências</span>
+              <Input className="h-10 pl-9" placeholder="Buscar pessoa ou protocolo" value={search} onChange={(event) => setSearch(event.target.value)} />
+            </label>
+            {query.isError && <RetryButton onRetry={() => void query.refetch()} />}
           </div>
-          {query.isError && (
-            <Button variant="outline" size="sm" onClick={() => void query.refetch()}><RefreshCw aria-hidden="true" />Tentar novamente</Button>
-          )}
-        </CardHeader>
-        <CardContent className="p-0">
           {query.isLoading && !timedOut && (
-            <div className="space-y-3 p-6" role="status" aria-label="Carregando ciências">
+            <div className="space-y-2 p-4" role="status" aria-label="Carregando ciências">
               <span className="sr-only">Carregando ciências…</span>
-              <div className="h-20 animate-pulse rounded-md bg-secondary motion-reduce:animate-none" />
-              <div className="h-20 animate-pulse rounded-md bg-secondary motion-reduce:animate-none" />
+              <div className="h-12 animate-pulse rounded-md bg-muted motion-reduce:animate-none" />
+              <div className="h-12 animate-pulse rounded-md bg-muted motion-reduce:animate-none" />
             </div>
           )}
-          {(query.isError || (query.isLoading && timedOut)) && listError}
+          {(query.isError || (query.isLoading && timedOut)) && (
+            <PortalState kind="error" title="Não foi possível carregar as ciências" description="Nenhum dado foi estimado ou substituído. Tente novamente." action={<RetryButton onRetry={() => void query.refetch()} />} />
+          )}
           {query.data && items.length === 0 && (
-            <div className="grid min-h-64 place-items-center p-8 text-center">
-              <div>
-                <span className="mx-auto grid h-10 w-10 place-items-center rounded-full bg-secondary text-primary"><FileCheck2 className="h-5 w-5" aria-hidden="true" /></span>
-                <h2 className="mt-4 font-semibold">Nenhuma ciência registrada</h2>
-                <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-muted-foreground">Quando houver documentos para recebimento pela população, eles aparecerão aqui.</p>
-              </div>
-            </div>
+            <PortalState icon={FileCheck2} title="Nenhuma ciência registrada" description="Quando houver documentos para recebimento pela população, eles aparecerão aqui." />
           )}
-          {query.data && items.length > 0 && (
+          {query.data && items.length > 0 && visibleItems.length === 0 && (
+            <PortalState icon={Search} title="Nenhuma ciência encontrada" description="Ajuste a busca ou o filtro." action={<Button variant="outline" onClick={() => { setSearch(''); setFilter('todas'); }}>Limpar busca</Button>} />
+          )}
+          {visibleItems.length > 0 && (
             <ul className="divide-y divide-border">
-              {items.map((item, index) => {
-                const issued = issuedLinks[item.id];
-                const displayItem = issued ? {
-                  ...item,
-                  status: 'link_sent',
-                  link_url: issued.url,
-                  expires_at: issued.expiresAt,
-                  can_revoke: true,
-                } : item;
+              {visibleItems.map((item, index) => {
+                const status = resolveStatus(String(item.status ?? 'pending'));
+                const meta = statusMeta[status];
+                const active = item.id === selected?.id;
+                const name = recipientName(item);
                 return (
-                <AcknowledgementRow
-                  key={String(item.id ?? index)}
-                  item={displayItem}
-                  busy={busy}
-                  creationDisabled={subscriptionBlocks}
-                  onGenerate={() => void runLinkAction(item, 'generate')}
-                  onRevoke={() => void runLinkAction(item, 'revoke')}
-                  onCollect={() => void runLinkAction(item, 'collect')}
-                  onCopy={() => void copyLink(displayItem)}
-                  evidenceBusy={evidenceBusy}
-                  authorizedEvidence={authorizedEvidence}
-                  onEvidence={(asset, mode) => void openEvidence(item, asset, mode)}
-                />
+                  <li key={String(item.id ?? index)}>
+                    <button
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => setSelectedId(item.id)}
+                      className={cn('flex w-full items-center gap-3 px-4 py-2.5 text-left transition-colors hover:bg-muted/60 focus-visible:bg-muted focus-visible:outline-none', active && 'bg-primary/10 hover:bg-primary/10')}
+                    >
+                      <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-muted text-xs font-semibold text-muted-foreground" aria-hidden="true">{initials(name)}</span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-sm font-semibold">{name}</span>
+                        <span className="block truncate text-xs text-muted-foreground">{[officialProtocol(item.inspection_protocol ?? item.title), item.recipient_relationship].filter(Boolean).join(' · ')}</span>
+                      </span>
+                      <Badge variant={meta.tone} className="hidden shrink-0 sm:inline-flex" aria-hidden="true">{item.statusLabel ?? meta.label}</Badge>
+                      <span className="hidden w-12 shrink-0 text-right text-xs tabular-nums text-muted-foreground md:block">{shortDate(item.created_at) ?? ''}</span>
+                    </button>
+                  </li>
                 );
               })}
             </ul>
           )}
-        </CardContent>
-      </Card>
+          {visibleItems.length > 0 && (
+            <p className="border-t border-border px-4 py-2 text-xs text-muted-foreground">{visibleItems.length} de {items.length} · links valem 72 horas</p>
+          )}
+        </section>
+
+        {selected && (
+          <AcknowledgementInspector
+            item={selected}
+            busy={busy}
+            creationDisabled={subscriptionBlocks}
+            onClose={() => setSelectedId(visibleItems.find((item) => item.id !== selected.id)?.id ?? null)}
+            onGenerate={() => void runLinkAction(selected, 'generate')}
+            onRevoke={() => setConfirmRevoke(selected)}
+            onCollect={() => void runLinkAction(selected, 'collect')}
+            onCopy={() => void copyLink(selected)}
+            evidenceBusy={evidenceBusy}
+            authorizedEvidence={authorizedEvidence}
+            onEvidence={(asset, mode) => void openEvidence(selected, asset, mode)}
+          />
+        )}
+      </div>
+
+      <AlertDialog open={confirmRevoke !== null} onOpenChange={(open) => { if (!open) setConfirmRevoke(null); }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Revogar link de ciência?</AlertDialogTitle>
+            <AlertDialogDescription>O link deixa de abrir o documento e não registra mais resultado. Você pode gerar outro link depois.</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancelar</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              onClick={() => {
+                const target = confirmRevoke;
+                setConfirmRevoke(null);
+                if (target) void runLinkAction(target, 'revoke');
+              }}
+            >
+              Revogar link
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
 
-function AcknowledgementRow({
+function recipientName(item: AcknowledgementItem) {
+  return String(item.recipient_name ?? item.subtitle ?? 'Destinatário não informado');
+}
+
+function countByStatus(items: AcknowledgementItem[]) {
+  const counts: Record<AcknowledgementStatus, number> = { pending: 0, link_sent: 0, acknowledged: 0, refused: 0, unable_to_sign: 0 };
+  items.forEach((item) => { counts[resolveStatus(String(item.status ?? 'pending'))] += 1; });
+  return counts;
+}
+
+function CountCard({ label, value, hint }: { label: string; value: number; hint: string }) {
+  return (
+    <Card className="rounded-xl">
+      <CardContent className="p-4">
+        <p className="text-xs font-semibold text-muted-foreground">{label}</p>
+        <p className="mt-2 text-2xl font-bold tabular-nums">{value.toLocaleString('pt-BR')}</p>
+        <p className="mt-0.5 text-xs text-muted-foreground">{hint}</p>
+      </CardContent>
+    </Card>
+  );
+}
+
+function AcknowledgementInspector({
   item,
   busy,
   creationDisabled,
+  onClose,
   onGenerate,
   onRevoke,
   onCollect,
@@ -296,6 +403,7 @@ function AcknowledgementRow({
   item: AcknowledgementItem;
   busy: string | null;
   creationDisabled: boolean;
+  onClose: () => void;
   onGenerate: () => void;
   onRevoke: () => void;
   onCollect: () => void;
@@ -307,70 +415,79 @@ function AcknowledgementRow({
   const status = resolveStatus(String(item.status ?? 'pending'));
   const meta = statusMeta[status];
   const Icon = meta.icon;
-  const title = String(item.title ?? item.inspection_protocol ?? `Ciência ${item.id}`);
-  const subtitle = String(item.subtitle ?? item.recipient_name ?? item.recipient_relationship ?? 'Destinatário não informado');
   const concluded = status === 'acknowledged';
   const finalOutcome = status === 'refused' || status === 'unable_to_sign';
   const id = String(item.id);
   const eventId = item.acknowledgement_id;
   const evidenceAction = (asset: EvidenceAsset, mode: 'view' | 'download') => `${eventId}-${asset}-${mode}`;
+  const protocol = officialProtocol(item.inspection_protocol ?? item.title);
+  const canAct = !concluded && !finalOutcome;
 
   return (
-    <li className="grid gap-3 px-6 py-5 text-sm sm:grid-cols-[minmax(0,1fr)_auto] sm:items-start">
-      <div className="min-w-0">
-        <div className="flex flex-wrap items-center gap-2">
-          <p className="truncate font-semibold">{title}</p>
-          <Badge variant={meta.tone} className="gap-1"><Icon className="h-3.5 w-3.5" aria-hidden="true" />{item.statusLabel ?? meta.label}</Badge>
-        </div>
-        <p className="mt-1 text-xs leading-5 text-muted-foreground">{subtitle}</p>
-        {item.link_url && (
-          <p className="mt-2 break-all text-xs text-muted-foreground">Link: <span className="font-mono">{item.link_url}</span></p>
-        )}
-        {item.reason && (
-          <p className="mt-2 rounded-md border bg-secondary p-2 text-xs leading-5 text-muted-foreground">Motivo: {item.reason}</p>
-        )}
-        {eventId && item.document_available && (
-          <div className="mt-3 rounded-lg border bg-secondary/50 p-3">
-            <p className="text-xs font-bold">Evidências da ciência</p>
-            <p className="mt-1 text-xs leading-5 text-muted-foreground">Os arquivos são liberados por link temporário, somente para usuários autorizados.</p>
-            <div className="mt-3 flex flex-wrap gap-2">
-              <Button variant="outline" size="sm" onClick={() => onEvidence('document', 'view')} disabled={Boolean(evidenceBusy)}>{evidenceBusy === evidenceAction('document', 'view') ? 'Autorizando…' : <><Eye aria-hidden="true" />Visualizar documento</>}</Button>
-              <Button variant="ghost" size="sm" onClick={() => onEvidence('document', 'download')} disabled={Boolean(evidenceBusy)}>{evidenceBusy === evidenceAction('document', 'download') ? 'Autorizando…' : <><Download aria-hidden="true" />Baixar documento</>}</Button>
-              {item.signature_available && <Button variant="outline" size="sm" onClick={() => onEvidence('signature', 'view')} disabled={Boolean(evidenceBusy)}>{evidenceBusy === evidenceAction('signature', 'view') ? 'Autorizando…' : <><Eye aria-hidden="true" />Visualizar assinatura</>}</Button>}
-              {item.signature_available && <Button variant="ghost" size="sm" onClick={() => onEvidence('signature', 'download')} disabled={Boolean(evidenceBusy)}>{evidenceBusy === evidenceAction('signature', 'download') ? 'Autorizando…' : <><Download aria-hidden="true" />Baixar assinatura</>}</Button>}
-            </div>
-            {authorizedEvidence?.eventId === eventId && authorizedEvidence.asset === 'signature' && authorizedEvidence.mode === 'view' && <SignaturePreview url={authorizedEvidence.url} />}
-            {authorizedEvidence?.eventId === eventId && (
-              <Button asChild size="sm" className="mt-3"><a href={authorizedEvidence.url} target="_blank" rel="noopener noreferrer">{authorizedEvidence.mode === 'download' ? 'Baixar arquivo autorizado' : 'Abrir arquivo autorizado'}</a></Button>
-            )}
+    <Inspector
+      title={recipientName(item)}
+      subtitle={[protocol, item.recipient_relationship].filter(Boolean).join(' · ')}
+      onClose={onClose}
+      className="xl:sticky xl:top-20"
+      footer={canAct ? (
+        <>
+          {(item.can_generate ?? true) && (
+            <Button size="sm" onClick={onGenerate} disabled={Boolean(busy) || creationDisabled} title={creationDisabled ? portalRestrictionCause(creationDisabled) : 'Gerar link externo de recebimento'}>
+              {busy === `generate-${id}` ? <LoaderCircle className="animate-spin motion-reduce:animate-none" aria-hidden="true" /> : <Link2 aria-hidden="true" />}Gerar link externo
+            </Button>
+          )}
+          {(item.can_resume ?? true) && (
+            <Button variant="outline" size="sm" onClick={onCollect} disabled={Boolean(busy) || creationDisabled} title={creationDisabled ? portalRestrictionCause(creationDisabled) : 'Abrir coleta presencial em uma nova aba'}>
+              {busy === `collect-${id}` ? <LoaderCircle className="animate-spin motion-reduce:animate-none" aria-hidden="true" /> : <MonitorUp aria-hidden="true" />}Coletar pela web
+            </Button>
+          )}
+          {item.can_revoke === true && (
+            <Button variant="ghost" size="sm" className="text-destructive hover:text-destructive" onClick={onRevoke} disabled={Boolean(busy)} title="Revogar link aberto">
+              {busy === `revoke-${id}` ? <LoaderCircle className="animate-spin motion-reduce:animate-none" aria-hidden="true" /> : <X aria-hidden="true" />}Revogar link
+            </Button>
+          )}
+        </>
+      ) : undefined}
+    >
+      <InspectorSection>
+        <Badge variant={meta.tone} className="gap-1"><Icon className="h-3.5 w-3.5" aria-hidden="true" />{item.statusLabel ?? meta.label}</Badge>
+        {item.reason && <p className="rounded-md border border-border bg-muted p-2 text-xs leading-5 text-muted-foreground">Motivo: {item.reason}</p>}
+        {finalOutcome && <p className="text-xs leading-5 text-muted-foreground">Para outra apresentação, gere uma nova versão do documento.</p>}
+      </InspectorSection>
+      <InspectorSection title="Documento">
+        <dl className="space-y-2">
+          <InspectorField label="Vistoria">{protocol}</InspectorField>
+          {item.created_at && <InspectorField label="Último registro">{longDateTime(item.created_at)}</InspectorField>}
+          {item.acknowledged_at && <InspectorField label="Assinada em">{longDateTime(item.acknowledged_at)}</InspectorField>}
+        </dl>
+      </InspectorSection>
+      {item.link_url && (
+        <InspectorSection title="Link de recebimento">
+          <p className="break-all rounded-md bg-muted p-2 font-mono text-xs">{item.link_url}</p>
+          {item.expires_at && <p className="text-xs text-muted-foreground">Válido até {formatExpiry(item.expires_at)} · uso único</p>}
+          {(item.can_copy ?? true) && (
+            <Button variant="outline" size="sm" onClick={onCopy} disabled={Boolean(busy)}>
+              {busy === `copy-${id}` ? <LoaderCircle className="animate-spin motion-reduce:animate-none" aria-hidden="true" /> : <Copy aria-hidden="true" />}Copiar link
+            </Button>
+          )}
+        </InspectorSection>
+      )}
+      {eventId && item.document_available && (
+        <InspectorSection title="Evidências da ciência">
+          <p className="text-xs leading-5 text-muted-foreground">Os arquivos são liberados por link temporário, somente para usuários autorizados.</p>
+          <div className="flex flex-wrap gap-2">
+            <Button variant="outline" size="sm" onClick={() => onEvidence('document', 'view')} disabled={Boolean(evidenceBusy)}>{evidenceBusy === evidenceAction('document', 'view') ? 'Autorizando…' : <><Eye aria-hidden="true" />Visualizar documento</>}</Button>
+            <Button variant="ghost" size="sm" onClick={() => onEvidence('document', 'download')} disabled={Boolean(evidenceBusy)}>{evidenceBusy === evidenceAction('document', 'download') ? 'Autorizando…' : <><Download aria-hidden="true" />Baixar documento</>}</Button>
+            {item.signature_available && <Button variant="outline" size="sm" onClick={() => onEvidence('signature', 'view')} disabled={Boolean(evidenceBusy)}>{evidenceBusy === evidenceAction('signature', 'view') ? 'Autorizando…' : <><Eye aria-hidden="true" />Visualizar assinatura</>}</Button>}
+            {item.signature_available && <Button variant="ghost" size="sm" onClick={() => onEvidence('signature', 'download')} disabled={Boolean(evidenceBusy)}>{evidenceBusy === evidenceAction('signature', 'download') ? 'Autorizando…' : <><Download aria-hidden="true" />Baixar assinatura</>}</Button>}
           </div>
-        )}
-      </div>
-      <div className="flex flex-wrap gap-2 sm:justify-end">
-        {!concluded && !finalOutcome && (item.can_resume ?? true) && (
-          <Button variant="outline" size="sm" onClick={onCollect} disabled={Boolean(busy) || creationDisabled} title={creationDisabled ? portalRestrictionCause(creationDisabled) : 'Abrir coleta presencial em uma nova aba'}>
-            {busy === `collect-${id}` ? <LoaderCircle className="animate-spin motion-reduce:animate-none" aria-hidden="true" /> : <MonitorUp aria-hidden="true" />}Coletar pela web
-          </Button>
-        )}
-        {!concluded && !finalOutcome && (item.can_generate ?? true) && (
-          <Button variant="outline" size="sm" onClick={onGenerate} disabled={Boolean(busy) || creationDisabled} title={creationDisabled ? portalRestrictionCause(creationDisabled) : 'Gerar link externo de recebimento'}>
-            {busy === `generate-${id}` ? <LoaderCircle className="animate-spin motion-reduce:animate-none" aria-hidden="true" /> : <Link2 aria-hidden="true" />}Gerar link externo
-          </Button>
-        )}
-        {item.link_url && (item.can_copy ?? true) && (
-          <Button variant="ghost" size="sm" onClick={onCopy} disabled={Boolean(busy)}>
-            {busy === `copy-${id}` ? <LoaderCircle className="animate-spin motion-reduce:animate-none" aria-hidden="true" /> : <Copy aria-hidden="true" />}Copiar link
-          </Button>
-        )}
-        {!concluded && !finalOutcome && item.can_revoke === true && (
-          <Button variant="outline" size="sm" onClick={onRevoke} disabled={Boolean(busy)} title="Revogar link aberto">
-            {busy === `revoke-${id}` ? <LoaderCircle className="animate-spin motion-reduce:animate-none" aria-hidden="true" /> : <X aria-hidden="true" />}Revogar link
-          </Button>
-        )}
-        {concluded && null}
-        {finalOutcome && <span className="max-w-56 text-xs leading-5 text-muted-foreground">Para outra apresentação, gere uma nova versão do documento.</span>}
-      </div>
-    </li>
+          {authorizedEvidence?.eventId === eventId && authorizedEvidence.asset === 'signature' && authorizedEvidence.mode === 'view' && <SignaturePreview url={authorizedEvidence.url} />}
+          {authorizedEvidence?.eventId === eventId && (
+            <Button asChild size="sm"><a href={authorizedEvidence.url} target="_blank" rel="noopener noreferrer">{authorizedEvidence.mode === 'download' ? 'Baixar arquivo autorizado' : 'Abrir arquivo autorizado'}</a></Button>
+          )}
+        </InspectorSection>
+      )}
+    </Inspector>
   );
 }
 

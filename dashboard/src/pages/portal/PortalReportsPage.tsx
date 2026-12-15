@@ -1,9 +1,13 @@
 import { csvCell } from '@/lib/csv';
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { AlertCircle, ChartNoAxesCombined, Download, FileText, Filter, LoaderCircle, RefreshCw } from 'lucide-react';
+import { ChartNoAxesCombined, FileSpreadsheet, FileText, LoaderCircle } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { Button } from '@/components/ui/Button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
+import { MetricCard } from '@/components/domain/MetricCard';
+import { PageHeader } from '@/components/domain/PageHeader';
+import { PortalState, RetryButton, Segmented } from '@/pages/portal/PortalParts';
+import { normalizeRisk, riskOptionLabel, type RiskCode } from '@/pages/portal/portalPresentation';
 import { usePortalAuth } from '@/contexts/PortalAuthContext';
 import { portalHome, portalRestrictionMessage } from '@/lib/portal';
 import { supabase } from '@/lib/supabase';
@@ -31,18 +35,16 @@ const DEFAULT_FILTERS: Filters = {
 };
 
 const periodOptions: Array<{ value: string; label: string }> = [
-  { value: 'last_7_days', label: 'Últimos 7 dias' },
-  { value: 'last_30_days', label: 'Últimos 30 dias' },
-  { value: 'last_90_days', label: 'Últimos 90 dias' },
+  { value: 'last_7_days', label: '7 dias' },
+  { value: 'last_30_days', label: '30 dias' },
+  { value: 'last_90_days', label: '90 dias' },
   { value: 'this_year', label: 'Este ano' },
 ];
 
+// Os valores seguem o contrato da RPC; os rótulos usam a escala oficial R1–R4.
 const riskOptions: Array<{ value: string; label: string }> = [
   { value: 'all', label: 'Todos os riscos' },
-  { value: 'baixo', label: 'Baixo' },
-  { value: 'médio', label: 'Médio' },
-  { value: 'alto', label: 'Alto' },
-  { value: 'crítico', label: 'Muito alto' },
+  ...['baixo', 'médio', 'alto', 'crítico'].map((value) => ({ value, label: riskOptionLabel(value) ?? value })),
 ];
 
 type ReportingResult = {
@@ -76,9 +78,7 @@ function chart(key: string, label: string, entries: Array<Record<string, unknown
     series: entries.flatMap((entry) => {
       const value = Number(entry[valueKey]);
       const itemLabel = typeof entry[labelKey] === 'string' ? entry[labelKey] : null;
-      const displayLabel = key === 'risk' && itemLabel && ['r4', 'critico', 'risco critico', 'muito alto', 'muito_alto'].includes(itemLabel.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase())
-        ? 'Muito alto'
-        : itemLabel;
+      const displayLabel = key === 'risk' && itemLabel ? riskOptionLabel(itemLabel) ?? itemLabel : itemLabel;
       return displayLabel && Number.isFinite(value) ? [{ label: displayLabel, value }] : [];
     }),
   };
@@ -207,7 +207,7 @@ export function PortalReportsPage() {
         ).join('');
         const headers = columns.map((column) => `<th>${escape(humanize(column))}</th>`).join('');
         const body = rows.map((row) =>
-          `<tr>${columns.map((column) => `<td>${escape(formatCell(row[column]))}</td>`).join('')}</tr>`,
+          `<tr>${columns.map((column) => `<td>${escape(formatCell(row[column], column))}</td>`).join('')}</tr>`,
         ).join('');
         popup.document.write(`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">
           <title>TCS - Relatório de indicadores</title>
@@ -227,23 +227,24 @@ export function PortalReportsPage() {
     }
   }
 
+  const scope = access.organizationName ? `de ${access.organizationName}` : 'do seu trabalho';
+  const hasRows = Boolean(query.data && query.data.rows.length > 0);
+  const exportDisabled = !hasRows || exporting !== null || subscriptionBlocks;
+  const exportTitle = subscriptionBlocks ? 'A assinatura não permite exportar agora.' : undefined;
+
   if (!reportsIncluded) {
     return (
       <div className="page-stack">
-        <header>
-          <p className="text-xs font-bold uppercase tracking-[0.12em] text-primary">Análise</p>
-          <h1 className="mt-2 text-[28px] font-bold leading-[34px] tracking-[-0.01em]">Relatórios e estatísticas</h1>
-        </header>
-        <Card>
-          <CardContent className="grid min-h-64 place-items-center p-8 text-center">
-            <div>
-              <span className="mx-auto grid h-12 w-12 place-items-center rounded-full bg-secondary text-primary"><ChartNoAxesCombined aria-hidden="true" /></span>
-              <h2 className="mt-5 text-xl font-semibold">Relatórios não incluídos neste plano</h2>
-              <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-muted-foreground">Atualize a assinatura para liberar indicadores, filtros e exportações autorizadas.</p>
-              <Button asChild className="mt-5"><a href={`${root}/assinatura`}>Consultar assinatura</a></Button>
-            </div>
-          </CardContent>
-        </Card>
+        <PageHeader title="Relatórios" description={`Indicadores ${scope} no recorte autorizado para o seu papel`} />
+        <div className="rounded-xl border border-border bg-card">
+          <PortalState
+            kind="locked"
+            icon={ChartNoAxesCombined}
+            title="Relatórios não incluídos neste plano"
+            description="Os demais módulos e os dados já produzidos continuam disponíveis. Para incluir indicadores e exportações, fale com a equipe TCS."
+            action={<Button asChild><Link to={`${root}/suporte`}>Falar com a equipe</Link></Button>}
+          />
+        </div>
       </div>
     );
   }
@@ -251,103 +252,81 @@ export function PortalReportsPage() {
   return (
     <div className="page-stack">
       {subscriptionBlocks && (
-        <p className="rounded-md border border-warning/30 bg-warning-soft p-3 text-sm text-foreground" role="status">
+        <p className="rounded-xl border border-warning/30 bg-warning-soft p-3 text-sm text-foreground" role="status">
           Relatórios em consulta: {portalRestrictionMessage(access.restrictionCause ?? null)} A exportação de recortes volta após a regularização da assinatura.
         </p>
       )}
-      <header>
-        <p className="text-xs font-bold uppercase tracking-[0.12em] text-primary">Análise</p>
-        <h1 className="mt-2 text-[28px] font-bold leading-[34px] tracking-[-0.01em]">Relatórios e estatísticas</h1>
-        <p className="mt-2 max-w-2xl text-sm text-muted-foreground">
-          Filtre por período, formulário, risco, bairro e equipe. Os indicadores e a tabela usam exatamente o recorte autorizado pelo servidor e exibido na exportação.
-        </p>
-      </header>
+      <PageHeader
+        title="Relatórios"
+        description={`Indicadores ${scope} no recorte autorizado para o seu papel`}
+        actions={(
+          <>
+            <Button variant="outline" onClick={() => exportRecorte('csv')} disabled={exportDisabled} title={exportTitle}>
+              {exporting === 'csv' ? <LoaderCircle className="animate-spin motion-reduce:animate-none" aria-hidden="true" /> : <FileSpreadsheet aria-hidden="true" />}Exportar CSV
+            </Button>
+            <Button onClick={() => exportRecorte('pdf')} disabled={exportDisabled} title={exportTitle}>
+              {exporting === 'pdf' ? <LoaderCircle className="animate-spin motion-reduce:animate-none" aria-hidden="true" /> : <FileText aria-hidden="true" />}Exportar PDF
+            </Button>
+          </>
+        )}
+      />
 
-      <Card>
-        <CardHeader><CardTitle className="flex items-center gap-2"><Filter aria-hidden="true" />Filtros do recorte</CardTitle></CardHeader>
-        <CardContent className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          <label className="text-sm font-medium">Período
-            <select className="mt-2 h-11 w-full rounded-md border bg-card px-3 text-sm" value={filters.period} onChange={(event) => updateFilter('period', event.target.value)}>
-              {periodOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
-            </select>
-          </label>
-          <label className="text-sm font-medium">Formulário
-            <select className="mt-2 h-11 w-full rounded-md border bg-card px-3 text-sm" value={filters.form} onChange={(event) => updateFilter('form', event.target.value)}>
-              <option value="all">Todos os formulários</option>
-              {forms.map((form) => <option key={form} value={form}>{form}</option>)}
-            </select>
-          </label>
-          <label className="text-sm font-medium">Risco
-            <select className="mt-2 h-11 w-full rounded-md border bg-card px-3 text-sm" value={filters.risk} onChange={(event) => updateFilter('risk', event.target.value)}>
-              {riskOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
-            </select>
-          </label>
-          <label className="text-sm font-medium">Bairro
-            <select className="mt-2 h-11 w-full rounded-md border bg-card px-3 text-sm" value={filters.neighborhood} onChange={(event) => updateFilter('neighborhood', event.target.value)}>
-              <option value="all">Todos os bairros</option>
-              {neighborhoods.map((neighborhood) => <option key={neighborhood} value={neighborhood}>{neighborhood}</option>)}
-            </select>
-          </label>
-          <label className="text-sm font-medium">Equipe
-            <select className="mt-2 h-11 w-full rounded-md border bg-card px-3 text-sm" value={filters.team} onChange={(event) => updateFilter('team', event.target.value)}>
-              <option value="all">Toda a equipe</option>
-              {teams.map((team) => <option key={team.id} value={team.id}>{team.label}</option>)}
-            </select>
-          </label>
-        </CardContent>
-      </Card>
+      <div className="flex flex-col gap-2 rounded-xl border border-border bg-card p-3 lg:flex-row lg:flex-wrap lg:items-center" role="group" aria-label="Filtros do recorte">
+        <Segmented label="Período" value={filters.period} options={periodOptions} onChange={(value) => updateFilter('period', value)} />
+        <div className="grid flex-1 gap-2 sm:grid-cols-2 xl:grid-cols-4">
+          <ReportSelect label="Formulário" value={filters.form} onChange={(value) => updateFilter('form', value)}>
+            <option value="all">Todos os formulários</option>
+            {forms.map((form) => <option key={form} value={form}>{form}</option>)}
+          </ReportSelect>
+          <ReportSelect label="Risco" value={filters.risk} onChange={(value) => updateFilter('risk', value)}>
+            {riskOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+          </ReportSelect>
+          <ReportSelect label="Bairro" value={filters.neighborhood} onChange={(value) => updateFilter('neighborhood', value)}>
+            <option value="all">Todos os bairros</option>
+            {neighborhoods.map((neighborhood) => <option key={neighborhood} value={neighborhood}>{neighborhood}</option>)}
+          </ReportSelect>
+          <ReportSelect label="Equipe" value={filters.team} onChange={(value) => updateFilter('team', value)}>
+            <option value="all">Toda a equipe</option>
+            {teams.map((team) => <option key={team.id} value={team.id}>{team.label}</option>)}
+          </ReportSelect>
+        </div>
+      </div>
 
-      {exportError && <p className="rounded-md border border-warning/30 bg-warning-soft p-3 text-sm text-foreground" role="alert">{exportError}</p>}
+      {exportError && <p className="rounded-xl border border-warning/30 bg-warning-soft p-3 text-sm text-foreground" role="alert">{exportError}</p>}
 
       {query.isLoading && !timedOut && (
-        <Card aria-busy="true">
-          <CardContent className="flex min-h-64 flex-col items-center justify-center gap-3 p-8 text-center" role="status" aria-label="Carregando relatório">
-            <LoaderCircle className="h-6 w-6 animate-spin text-primary motion-reduce:animate-none" aria-hidden="true" />
-            <p className="text-sm text-muted-foreground">Carregando indicadores do escopo…</p>
-          </CardContent>
-        </Card>
+        <div className="flex min-h-64 flex-col items-center justify-center gap-3 rounded-xl border border-border bg-card p-8 text-center" role="status" aria-label="Carregando relatório" aria-busy="true">
+          <LoaderCircle className="h-6 w-6 animate-spin text-primary motion-reduce:animate-none" aria-hidden="true" />
+          <p className="text-sm text-muted-foreground">Carregando indicadores do escopo…</p>
+        </div>
       )}
 
       {(query.isError || (query.isLoading && timedOut)) && (
-        <Card>
-          <CardContent className="grid min-h-72 place-items-center p-8 text-center">
-            <div>
-              <span className="mx-auto grid h-12 w-12 place-items-center rounded-full bg-secondary text-primary"><AlertCircle aria-hidden="true" /></span>
-              <h2 className="mt-5 text-xl font-semibold">Relatórios em integração</h2>
-              <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-muted-foreground">
-                Não foi possível carregar o contrato <code className="rounded bg-secondary px-1 py-0.5 text-xs">portal_get_reporting</code>. Nenhum indicador foi estimado; tente novamente em instantes.
-              </p>
-              <div className="mt-5 flex flex-wrap justify-center gap-2">
-                <Button variant="outline" onClick={() => void query.refetch()}><RefreshCw aria-hidden="true" />Tentar novamente</Button>
-                <Button asChild><a href={root}>Voltar para o início</a></Button>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
+        <div className="rounded-xl border border-border bg-card">
+          <PortalState
+            kind="error"
+            title="Não foi possível carregar os relatórios"
+            description="Nenhum indicador foi estimado. Tente novamente em instantes."
+            action={(
+              <>
+                <RetryButton onRetry={() => void query.refetch()} />
+                <Button asChild variant="ghost"><Link to={root}>Voltar para o início</Link></Button>
+              </>
+            )}
+          />
+        </div>
       )}
 
       {query.data && query.data.indicators.length === 0 && query.data.rows.length === 0 && (
-        <Card>
-          <CardContent className="grid min-h-64 place-items-center p-8 text-center">
-            <div>
-              <span className="mx-auto grid h-10 w-10 place-items-center rounded-full bg-secondary text-primary"><FileText className="h-5 w-5" aria-hidden="true" /></span>
-              <h2 className="mt-4 font-semibold">Nenhum dado para este recorte</h2>
-              <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-muted-foreground">Ajuste os filtros ou amplie o período. Nenhum valor foi estimado ou substituído.</p>
-            </div>
-          </CardContent>
-        </Card>
+        <div className="rounded-xl border border-border bg-card">
+          <PortalState icon={FileText} title="Nenhum dado para este recorte" description="Ajuste os filtros ou amplie o período. Nenhum valor foi estimado ou substituído." />
+        </div>
       )}
 
       {query.data && query.data.indicators.length > 0 && (
-        <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-label="Indicadores do recorte">
+        <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4" aria-label="Indicadores do recorte">
           {query.data.indicators.map((indicator) => (
-            <Card key={indicator.key}>
-              <CardContent className="p-5">
-                <p className="text-xs font-medium uppercase tracking-[0.08em] text-muted-foreground">{indicator.label}</p>
-                <p className="mt-3 text-2xl font-bold tabular-nums">{formatIndicator(indicator.value)}</p>
-                {indicator.detail && <p className="mt-1 text-xs text-muted-foreground">{indicator.detail}</p>}
-              </CardContent>
-            </Card>
+            <MetricCard key={indicator.key} label={indicator.label} value={formatIndicator(indicator.value)} hint={indicator.detail} />
           ))}
         </section>
       )}
@@ -361,72 +340,74 @@ export function PortalReportsPage() {
       )}
 
       {query.data && query.data.rows.length > 0 && (
-        <Card>
-          <CardHeader className="min-h-[72px] gap-3 border-b sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <CardTitle className="text-lg">Tabela do recorte</CardTitle>
-              <p className="mt-1 text-xs text-muted-foreground">{query.data.rows.length} registros no filtro atual.</p>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              <Button variant="outline" size="sm" onClick={() => exportRecorte('csv')} disabled={exporting !== null || subscriptionBlocks} title={subscriptionBlocks ? 'A assinatura não permite exportar agora.' : 'Exportar recorte atual em CSV'}>
-                {exporting === 'csv' ? <LoaderCircle className="animate-spin motion-reduce:animate-none" aria-hidden="true" /> : <Download aria-hidden="true" />}Exportar CSV
-              </Button>
-              <Button variant="outline" size="sm" onClick={() => exportRecorte('pdf')} disabled={exporting !== null || subscriptionBlocks} title={subscriptionBlocks ? 'A assinatura não permite exportar agora.' : 'Exportar recorte atual em PDF'}>
-                {exporting === 'pdf' ? <LoaderCircle className="animate-spin motion-reduce:animate-none" aria-hidden="true" /> : <Download aria-hidden="true" />}Exportar PDF
-              </Button>
-            </div>
-          </CardHeader>
-          <CardContent className="p-0">
-            <div className="overflow-x-auto" role="region" aria-label="Tabela de resultados do recorte" tabIndex={0}>
-              <table className="w-full text-sm">
-                <thead className="border-b bg-secondary/50 text-left">
-                  <tr>{Object.keys(query.data.rows[0] ?? {}).map((column) => (
-                    <th key={column} scope="col" className="whitespace-nowrap px-4 py-3 text-xs font-semibold uppercase tracking-[0.08em] text-muted-foreground">{humanize(column)}</th>
-                  ))}</tr>
-                </thead>
-                <tbody className="divide-y">
-                  {query.data.rows.map((row, index) => (
-                    <tr key={String(row.id ?? index)}>
-                      {Object.keys(query.data.rows[0] ?? {}).map((column) => (
-                        <td key={column} className="whitespace-nowrap px-4 py-3">{formatCell(row[column])}</td>
-                      ))}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </CardContent>
-        </Card>
+        <section className="overflow-hidden rounded-xl border border-border bg-card" aria-labelledby="report-table-title">
+          <header className="px-4 pb-2 pt-4 sm:px-5">
+            <h2 id="report-table-title" className="text-[17px] font-semibold leading-[22px]">Tabela do recorte</h2>
+            <p className="mt-0.5 text-[13px] text-muted-foreground">{query.data.rows.length} registros no filtro atual</p>
+          </header>
+          <div className="overflow-x-auto border-t border-border" role="region" aria-label="Tabela de resultados do recorte" tabIndex={0}>
+            <table className="w-full text-sm">
+              <thead className="border-b border-border text-left">
+                <tr>{Object.keys(query.data.rows[0] ?? {}).map((column) => (
+                  <th key={column} scope="col" className="h-9 whitespace-nowrap px-4 text-xs font-semibold text-muted-foreground">{humanize(column)}</th>
+                ))}</tr>
+              </thead>
+              <tbody className="divide-y divide-border">
+                {query.data.rows.map((row, index) => (
+                  <tr key={String(row.id ?? index)} className="hover:bg-muted/60">
+                    {Object.keys(query.data.rows[0] ?? {}).map((column) => (
+                      <td key={column} className="h-12 whitespace-nowrap px-4">{formatCell(row[column], column)}</td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
+
+      {query.data && (query.data.indicators.length > 0 || query.data.rows.length > 0) && (
+        <p className="text-xs leading-5 text-muted-foreground">Nenhum valor é estimado: os números vêm do mesmo recorte que vai para o PDF e para a planilha. Risco segue a escala R1–R4 do formulário.</p>
       )}
     </div>
   );
 }
 
+function ReportSelect({ label, value, onChange, children }: { label: string; value: string; onChange: (value: string) => void; children: ReactNode }) {
+  return (
+    <select aria-label={label} className="h-10 w-full rounded-md border border-border bg-card px-3 pr-8 text-sm" value={value} onChange={(event) => onChange(event.target.value)}>
+      {children}
+    </select>
+  );
+}
+
+const RISK_BAR: Record<RiskCode, string> = { R1: 'bg-[#1E7A4A]', R2: 'bg-[#F2C230]', R3: 'bg-[#DF6510]', R4: 'bg-[#C62A21]' };
+
 function BarChartCard({ chart }: { chart: ReportingResult['charts'][number] }) {
   const maxValue = Math.max(1, ...chart.series.map((point) => point.value));
+  const total = chart.series.reduce((sum, point) => sum + point.value, 0);
   return (
-    <Card>
-      <CardHeader><CardTitle className="flex items-center gap-2 text-base"><ChartNoAxesCombined className="h-4 w-4 text-primary" aria-hidden="true" />{chart.label}</CardTitle></CardHeader>
-      <CardContent>
-        <ul className="space-y-3" role="list" aria-label={chart.label}>
-          {chart.series.map((point) => {
-            const percent = Math.round((point.value / maxValue) * 100);
-            return (
-              <li key={point.label} className="space-y-1">
-                <div className="flex items-center justify-between text-xs">
-                  <span className="text-foreground">{point.label}</span>
-                  <span className="tabular-nums font-semibold text-muted-foreground">{point.value.toLocaleString('pt-BR')}</span>
-                </div>
-                <div className="h-2 w-full overflow-hidden rounded-full bg-secondary" role="presentation">
-                  <div className="h-full rounded-full bg-primary" style={{ width: `${percent}%` }} />
-                </div>
-              </li>
-            );
-          })}
-        </ul>
-        <p className="sr-only">Gráfico de barras acessível por teclado; cada barra representa {chart.label}.</p>
-      </CardContent>
-    </Card>
+    <section className="rounded-xl border border-border bg-card p-4 sm:p-5" aria-label={chart.label}>
+      <h2 className="text-[17px] font-semibold leading-[22px]">{chart.label}</h2>
+      <p className="mt-0.5 text-[13px] text-muted-foreground">{total.toLocaleString('pt-BR')} no recorte</p>
+      <ul className="mt-4 space-y-3" role="list">
+        {chart.series.map((point) => {
+          const percent = Math.round((point.value / maxValue) * 100);
+          const risk = chart.key === 'risk' ? normalizeRisk(point.label.split(' ')[0]) : null;
+          return (
+            <li key={point.label} className="space-y-1">
+              <div className="flex items-center justify-between gap-3 text-xs">
+                <span className="text-foreground">{point.label}</span>
+                <span className="font-semibold tabular-nums">{point.value.toLocaleString('pt-BR')}</span>
+              </div>
+              <div className="h-2 w-full overflow-hidden rounded-full bg-muted" role="presentation">
+                <div className={`h-full rounded-full ${risk ? RISK_BAR[risk] : 'bg-primary'}`} style={{ width: `${percent}%` }} />
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
   );
 }
 
@@ -435,9 +416,10 @@ function formatIndicator(value: number | string) {
   return value;
 }
 
-function formatCell(value: unknown) {
+function formatCell(value: unknown, column = '') {
   if (value === null || value === undefined) return '—';
   if (typeof value === 'number') return value.toLocaleString('pt-BR');
+  if (typeof value === 'string' && /risc|risk/i.test(column)) return riskOptionLabel(value) ?? humanize(value);
   if (typeof value === 'string') {
     if (!Number.isNaN(Date.parse(value)) && value.length > 10) return new Date(value).toLocaleDateString('pt-BR');
     return humanize(value);
@@ -450,8 +432,6 @@ function suffixFromFilters(filters: Filters) {
 }
 
 function humanize(value: string) {
-  const riskKey = value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-  if (['r4', 'critico', 'risco critico', 'muito alto', 'muito_alto', 'risco muito alto'].includes(riskKey)) return 'Muito alto';
   const normalized = value.replace(/_/g, ' ');
   return normalized.charAt(0).toLocaleUpperCase('pt-BR') + normalized.slice(1);
 }

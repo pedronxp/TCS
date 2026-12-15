@@ -95,12 +95,13 @@ describe('dashboard do portal', () => {
     const { container } = render(<MemoryRouter><PortalDashboardPage /></MemoryRouter>);
     document.documentElement.dataset.theme = theme;
 
-    expect(screen.getByRole('heading', { level: 1, name: 'Olá, Ana' })).toBeVisible();
-    expect(screen.getByText('Seu trabalho')).toHaveClass('text-foreground');
+    expect(screen.getByRole('heading', { level: 1, name: 'Início' })).toBeVisible();
+    expect(screen.queryByText(/Olá, /)).not.toBeInTheDocument();
+    expect(screen.getByText(/Plano Profissional · uso individual/)).toBeVisible();
     expect(screen.getByText('12')).toBeVisible();
     expect(screen.getByText('VIS-1042')).toBeVisible();
     expect(screen.getByText('Visita ao lote 12')).toBeVisible();
-    expect(screen.getByRole('link', { name: /Ver vistorias/ })).toHaveAttribute('href', '/portal/individual/vistorias');
+    expect(screen.getByRole('link', { name: /Novo agendamento/ })).toHaveAttribute('href', '/portal/individual/agenda?novo=1');
     const result = await axe(container);
     expect(result.violations).toEqual([]);
   });
@@ -119,11 +120,11 @@ describe('dashboard do portal', () => {
     queryState.data = dashboardData;
     render(<MemoryRouter><PortalDashboardPage /></MemoryRouter>);
 
-    expect(screen.getByText('Plano não definido')).toBeVisible();
+    expect(screen.getByText(/Plano não definido/)).toBeVisible();
     expect(screen.getByText('Vistorias fora do seu acesso')).toBeVisible();
     expect(screen.getByText('Agenda fora do seu acesso')).toBeVisible();
     expect(screen.queryByText('VIS-1042')).not.toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: /Ver vistorias/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /Novo agendamento/ })).not.toBeInTheDocument();
   });
 
   it('mantém um skeleton estável e respeita reduced-motion', () => {
@@ -132,7 +133,7 @@ describe('dashboard do portal', () => {
     const { container } = render(<MemoryRouter><PortalDashboardPage /></MemoryRouter>);
 
     expect(screen.getByRole('status', { name: 'Carregando panorama' })).toBeVisible();
-    expect(container.querySelectorAll('.h-\\[172px\\]')).toHaveLength(4);
+    expect(container.querySelectorAll('.h-\\[124px\\]')).toHaveLength(4);
     container.querySelectorAll('.animate-pulse').forEach((skeleton) => expect(skeleton).toHaveClass('motion-reduce:animate-none'));
   });
 

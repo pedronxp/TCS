@@ -50,7 +50,6 @@ describe('agenda operacional do portal', () => {
   it('abre e fecha o formulário pela URL sem animar a troca', () => {
     renderPage('/portal/individual/agenda?novo=1');
     expect(screen.getByRole('heading', { name: 'Novo agendamento' })).toBeVisible();
-    expect(screen.getByRole('button', { name: 'Fechar formulário' })).toHaveAttribute('aria-expanded', 'true');
     fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
     expect(screen.queryByRole('heading', { name: 'Novo agendamento' })).not.toBeInTheDocument();
     expect(screen.getByTestId('location')).toHaveTextContent('/portal/individual/agenda');

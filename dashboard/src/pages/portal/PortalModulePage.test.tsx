@@ -79,7 +79,7 @@ describe('estados dos módulos do portal', () => {
 
     mocks.query.data = { items: [{ id: '1', title: 'TCS-001', status: 'pendente' }], summary: {} };
     rerender(<MemoryRouter initialEntries={['/portal/individual/vistorias']}><PortalModulePage section="vistorias" /><LocationProbe /></MemoryRouter>);
-    fireEvent.change(screen.getByPlaceholderText('Buscar em vistorias'), { target: { value: 'sem resultado' } });
+    fireEvent.change(screen.getByPlaceholderText('Buscar endereço, protocolo ou agente'), { target: { value: 'sem resultado' } });
     expect(screen.getByText('Ajuste a busca ou o filtro sem perder sua posição na lista.')).toBeVisible();
     expect(screen.getByTestId('location')).toHaveTextContent('/portal/individual/vistorias?busca=sem+resultado');
   });
@@ -87,7 +87,8 @@ describe('estados dos módulos do portal', () => {
   it('preserva filtros ao abrir o detalhe da vistoria', () => {
     mocks.query.data = { items: [{ id: 'inspection 1', title: 'TCS-001', status: 'concluida' }], summary: {} };
     renderModule('vistorias', '/portal/individual/vistorias?status=concluida');
-    expect(screen.getByRole('link', { name: 'Ver detalhes' })).toHaveAttribute(
+    fireEvent.click(screen.getByRole('button', { name: /TCS-001/ }));
+    expect(screen.getByRole('link', { name: 'Abrir vistoria' })).toHaveAttribute(
       'href',
       '/portal/individual/vistorias/inspection%201?returnTo=%2Fportal%2Findividual%2Fvistorias%3Fstatus%3Dconcluida',
     );
