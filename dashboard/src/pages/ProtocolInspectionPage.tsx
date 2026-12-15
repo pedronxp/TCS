@@ -115,6 +115,9 @@ function InspectionWorkspace({ inspection, onUpdated }: { inspection: Inspection
     }
   }
 
+  const media = parseInspectionMediaStatus(inspection.mediaStatus, inspection.photoCount);
+  // A quantidade esperada só entra quando existe; sem ela, o total já está na primeira parte.
+  const mediaDetail = media.expected_count === null ? null : inspectionMediaLabel(media);
   const authorizedLaudo = resource?.kind === 'laudo' ? resource.resources[0] : null;
   const authorizedPhotos = resource?.kind === 'photo' ? resource.resources : [];
   return (
@@ -157,7 +160,7 @@ function InspectionWorkspace({ inspection, onUpdated }: { inspection: Inspection
           <Card className="shadow-card">
             <CardHeader>
               <CardTitle className="text-[17px]">Fotos registradas</CardTitle>
-              <p className="text-[13px] text-muted-foreground">{inspection.photoCount} {inspection.photoCount === 1 ? 'foto' : 'fotos'} · {inspectionMediaLabel(parseInspectionMediaStatus(inspection.mediaStatus, inspection.photoCount))} · links temporários, não ficam públicos no Console</p>
+              <p className="text-[13px] text-muted-foreground">{inspection.photoCount} {inspection.photoCount === 1 ? 'foto' : 'fotos'}{mediaDetail ? ` · ${mediaDetail}` : ''} · links temporários, não ficam públicos no Console</p>
             </CardHeader>
             <CardContent className="space-y-3">
               <div className="flex flex-wrap items-center gap-2">

@@ -1,5 +1,6 @@
 import { Building2 } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
+import { useHideGlobalSearch } from '@/components/layout/Toolbar';
 import { Navigate } from 'react-router-dom';
 import { fetchOrgsComunicadosConsole } from '@/lib/comunicados';
 import { ComunicadosOrgRail } from '@/components/console-comms/ComunicadosOrgRail';
@@ -7,6 +8,7 @@ import { PageHeader } from '@/components/domain/PageHeader';
 
 // Abre direto na primeira prefeitura (/app/comunicacoes/:orgId); sem nenhuma, mostra o estado vazio.
 export function ConsoleComunicadosPage() {
+  useHideGlobalSearch();
   const orgsQuery = useQuery({ queryKey: ['console', 'comunicados', 'orgs'], queryFn: fetchOrgsComunicadosConsole });
   const first = orgsQuery.data?.[0];
   // A primeira prefeitura já vem selecionada; a lista continua à esquerda para trocar.

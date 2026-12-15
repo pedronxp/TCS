@@ -2,9 +2,10 @@ import { WHATSAPP_ENABLED } from '@/config/modules';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, CheckCircle2, ChevronDown, ChevronRight, ChevronUp, Clock, LogOut, Megaphone, MoreHorizontal, Power, QrCode, RefreshCw, ShieldCheck, Smartphone, Trash2, Unplug, Users, Wifi, WifiOff, XCircle } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, ChevronDown, ChevronRight, ChevronUp, LogOut, Megaphone, MoreHorizontal, Power, QrCode, RefreshCw, ShieldCheck, Smartphone, Trash2, Unplug, Users, Wifi, WifiOff, XCircle } from 'lucide-react';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/AlertDialog';
 import { Badge } from '@/components/ui/Badge';
+import { useHideGlobalSearch } from '@/components/layout/Toolbar';
 import { PageHeader } from '@/components/domain/PageHeader';
 import { Button } from '@/components/ui/Button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
@@ -111,6 +112,7 @@ export function ConsoleComunicadoOrgPage({
   mode?: 'communications' | 'whatsapp';
 } = {}) {
   const { orgId } = useParams();
+  useHideGlobalSearch();
   const isWhatsAppMode = mode === 'whatsapp';
   const queryClient = useQueryClient();
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
@@ -737,7 +739,7 @@ export function ConsoleComunicadoOrgPage({
           <div className={isWhatsAppMode ? 'min-w-0 space-y-6' : 'grid min-w-0 items-start gap-5 xl:grid-cols-[minmax(0,1fr)_320px]'}>
             {!isWhatsAppMode && aba === 'msg' && <Card data-tutorial="console-communication-composer">
               <CardHeader>
-                <CardTitle className="flex items-center gap-2"><Megaphone /> Nova mensagem</CardTitle>
+                <CardTitle>Nova mensagem</CardTitle>
                 <p className="text-sm text-muted-foreground">Crie o conteúdo, defina a severidade e revise os destinos.</p>
               </CardHeader>
               <CardContent>
@@ -815,7 +817,7 @@ export function ConsoleComunicadoOrgPage({
             {!isWhatsAppMode && aba === 'msg' && (
                 <Card data-tutorial="console-communication-scheduled">
                 <CardHeader>
-                  <CardTitle className="flex items-center gap-2"><Clock /> Agendadas ({programados.length})</CardTitle>
+                  <CardTitle>Agendadas ({programados.length})</CardTitle>
                   <p className="text-sm text-muted-foreground">Mensagens antes da publicação.</p>
                 </CardHeader>
                 <CardContent>

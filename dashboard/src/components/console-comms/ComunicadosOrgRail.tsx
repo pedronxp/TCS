@@ -13,7 +13,7 @@ export function ComunicadosOrgRail({ activeId, className }: { activeId?: string;
   const orgsQuery = useQuery({ queryKey: ['console', 'comunicados', 'orgs'], queryFn: fetchOrgsComunicadosConsole });
   const orgs = orgsQuery.data ?? [];
   return (
-    <nav aria-label="Prefeituras" className={cn('rounded-lg border border-border bg-card p-2', className)}>
+    <nav aria-label="Prefeituras" className={cn('rounded-lg bg-card p-2 shadow-card', className)}>
       <h2 className="px-2 pb-1 pt-1 text-xs font-semibold text-muted-foreground">Prefeituras</h2>
       {orgsQuery.isLoading && <p className="px-2 py-3 text-sm text-muted-foreground">Carregando…</p>}
       {orgsQuery.isError && (
