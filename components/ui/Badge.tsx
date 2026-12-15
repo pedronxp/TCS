@@ -1,7 +1,7 @@
 import React from 'react';
 import { StyleSheet, Text, View, ViewStyle } from 'react-native';
 import { useTheme } from '../../context/ThemeContext';
-import { FontScale, FontSize, FontWeight } from '../../constants/Typography';
+import { FontScale, FontWeight, TextStyles } from '../../constants/Typography';
 import { Spacing, SpacingAlias } from '../../constants/Spacing';
 
 export type RiscoLevel = 'R1' | 'R2' | 'R3' | 'R4';
@@ -124,15 +124,16 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: Spacing[1],
   },
+  // Selo da prancha: 22 pt, raio 6, texto 13/600, sem ícone (o ponto é opcional e só para estado).
   md: {
-    paddingHorizontal: Spacing[3],
-    paddingVertical: Spacing[1],
-    minHeight: 28,
-  },
-  sm: {
     paddingHorizontal: Spacing[2],
     paddingVertical: 2,
     minHeight: 22,
+  },
+  sm: {
+    paddingHorizontal: Spacing[2],
+    paddingVertical: 1,
+    minHeight: 20,
   },
   dot: {
     width: 6,
@@ -143,9 +144,11 @@ const styles = StyleSheet.create({
     fontWeight: FontWeight.semibold,
   },
   labelMd: {
-    fontSize: FontSize.xs,
+    fontSize: TextStyles.footnote.fontSize,
+    lineHeight: TextStyles.footnote.lineHeight,
   },
   labelSm: {
-    fontSize: FontSize.xs,
+    fontSize: 12,
+    lineHeight: 16,
   },
 });

@@ -49,7 +49,7 @@ export const TouchTarget = {
   android: tcSize.touch, // 48
   compact: tcSize.touchMin,
   default: tcSize.touch,
-  large: tcSize.touchField, // 56 · CTA de campo
+  large: tcSize.touchField, // 50 · CTA de campo (prancha: 50 pt, raio 12)
   wizardOption: tcSize.wizardOption, // 64
 } as const;
 

@@ -5,6 +5,7 @@ import { Motion, SpacingAlias } from '../../constants/Spacing';
 import { useReducedMotion } from './useReducedMotion';
 
 export type CardVariant = 'default' | 'variant' | 'flat' | 'outlined';
+// `default` e `variant`: cartão sem contorno sobre o fundo cinza (prancha). `outlined` mantém o contorno de 1 px.
 
 export interface CardProps {
   children: React.ReactNode;
@@ -38,7 +39,7 @@ export const Card = React.memo(function Card({
     {
       backgroundColor,
       borderColor: theme.border,
-      borderWidth: variant === 'flat' ? 0 : 1,
+      borderWidth: variant === 'outlined' ? 1 : 0,
     },
     !noPadding ? styles.padding : {},
     style ?? {},
@@ -64,13 +65,13 @@ export const Card = React.memo(function Card({
 
 const styles = StyleSheet.create({
   base: {
-    borderRadius: SpacingAlias.radiusMd,
+    borderRadius: SpacingAlias.radiusLg,
     overflow: 'hidden',
   },
   padding: {
     padding: SpacingAlias.cardPaddingHorizontal,
   },
-  // Linguagem "ficha técnica": sem sombra; a separação vem do contorno 1px.
+  // Sem sombra: a separação vem do contraste do cartão com o fundo (#F2F2F7 / preto).
   pressed: {
     opacity: 0.92,
     transform: [{ scale: Motion.pressScale }],

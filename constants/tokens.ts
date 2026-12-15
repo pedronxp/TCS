@@ -7,7 +7,7 @@
  */
 
 export const TOKENS_VERSION = "5.1.0";
-export const TOKENS_SOURCE_SHA256 = "27f91e96e453b575ec1496622cc94df39874e7217f6a5ccbec2fc86b51f1e8c9";
+export const TOKENS_SOURCE_SHA256 = "b60d3e08d928e0ee9d003ad9f25b46b5fc13f990595de570b84f7d67a7a4ebce";
 
 export const tcLight = {
   "canvas": "#F2F2F7",
@@ -274,7 +274,7 @@ export const tcRadius = {
 export const tcSize = {
   "touchMin": 44,
   "touch": 48,
-  "touchField": 56,
+  "touchField": 50,
   "wizardOption": 64,
   "input": 52,
   "iconSm": 16,

@@ -10,9 +10,10 @@
  */
 import { Platform } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { TAB_BAR_HEIGHT } from '../components/ui/TabBar';
 
-/** Altura visual dos tabs (topBar + iconPill + label + paddingTop) */
-const NAVBAR_VISUAL_HEIGHT = 68;
+/** Altura da barra de abas (TabBar: 49 pt; a área segura vem à parte). */
+const NAVBAR_VISUAL_HEIGHT = TAB_BAR_HEIGHT;
 
 /**
  * Retorna o inset inferior efetivo do sistema para posicionar/espaçar
@@ -29,5 +30,6 @@ export function navSystemBottom(insets: { bottom: number }): number {
 
 export function useBottomTabPadding(extraPad = 16): number {
   const insets = useSafeAreaInsets();
-  return NAVBAR_VISUAL_HEIGHT + navSystemBottom(insets) + extraPad;
+  // A barra usa só o inset real (TabBar.paddingBottom), então a reserva é 49 + inset + folga.
+  return NAVBAR_VISUAL_HEIGHT + insets.bottom + extraPad;
 }

@@ -102,6 +102,16 @@ const normalize = (pathname: string) => pathname.replace(/\/+$/, '');
 const matches = (pathname: string, paths: string[]) => paths.some(path => pathname === path || pathname.endsWith(path));
 export const isNavBarVisible = (pathname: string) => matches(normalize(pathname), NAVBAR_VISIBLE_PATHS);
 
+/**
+ * Aba ativa. Telas que a barra mostra mas que não são uma aba (Perfil, Relatórios, Estatísticas, Modelos…)
+ * são abertas a partir de "Mais", então é ele que fica marcado.
+ */
+export function activeTabKey(tabs: NavTab[], pathname: string): string {
+  const direct = tabs.find(item => matches(pathname, item.matchPaths));
+  if (direct) return direct.key;
+  return tabs.find(item => item.key === MAIS.key)?.key ?? '';
+}
+
 interface BottomNavBarInnerProps extends NavTabsInput {
   pathname: string;
   /** Vistorias aguardando revisão (selo da aba Qualidade). */
@@ -125,10 +135,13 @@ export const BottomNavBarInner = React.memo(function BottomNavBarInner({ pathnam
     <View style={styles.wrapper}>
       <TabBar
         items={items}
-        activeKey={tabs.find(item => matches(normalizedPath, item.matchPaths))?.key ?? ''}
+        activeKey={activeTabKey(tabs, normalizedPath)}
         onSelect={key => {
           const target = tabs.find(item => item.key === key);
-          if (target) router.push(target.route as any);
+          if (!target) return;
+          // Trocar de aba não empilha telas: o "voltar" do sistema não passa por todas as abas visitadas.
+          if (activeTabKey(tabs, normalizedPath) === key && matches(normalizedPath, target.matchPaths)) return;
+          router.replace(target.route as any);
         }}
       />
     </View>

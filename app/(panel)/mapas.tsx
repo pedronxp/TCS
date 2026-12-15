@@ -17,7 +17,7 @@ import { logger } from '../../utils/logger';
 import { tracarRota } from '../../utils/routingUtils';
 import { hasValidCoordinates, normalizeCoordinatePair } from '../../utils/coordinateUtils';
 import type { ValidCoordinates } from '../../utils/coordinateUtils';
-import { navSystemBottom } from '../../utils/useBottomTabPadding';
+import { TAB_BAR_HEIGHT } from '../../components/ui/TabBar';
 import { safeBack } from '../../utils/navigationUtils';
 import { normalizarNivelRisco as normalizeNivel, resolverApresentacaoRisco } from '../../utils/riscoUtils';
 import { matchesInspectionForm } from '../../utils/inspectionFormFilter';
@@ -282,7 +282,7 @@ function MapasContent() {
   const { profile } = useAuth();
   const insets = useSafeAreaInsets();
   // Altura real da BottomNavBar + barra de navegação do sistema
-  const bottomNavH = 68 + navSystemBottom(insets);
+  const bottomNavH = TAB_BAR_HEIGHT + insets.bottom;
   const mapRef = useRef<MapView>(null);
   const currentRegionRef = useRef<any>(null); // região atual do mapa (atualizada pelo onRegionChangeComplete)
   const isInitialLoadRef = useRef(true);

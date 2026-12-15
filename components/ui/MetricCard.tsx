@@ -1,34 +1,72 @@
 import React from 'react';
-import { StyleSheet, Text, View, ViewStyle } from 'react-native';
+import { Pressable, StyleSheet, Text, View, ViewStyle } from 'react-native';
+import { Feather } from '@expo/vector-icons';
 import { useTheme } from '../../context/ThemeContext';
-import { FontSize, FontWeight } from '../../constants/Typography';
+import { TabularNums, TextStyles } from '../../constants/Typography';
 import { Spacing, SpacingAlias } from '../../constants/Spacing';
+
+type FeatherName = React.ComponentProps<typeof Feather>['name'];
 
 export interface MetricCardProps {
   value: string | number;
   label: string;
   detail?: string;
   tone?: 'primary' | 'success' | 'warning' | 'danger';
+  /** Ícone ao lado do rótulo (prancha: rótulo colorido com ícone). */
+  icon?: FeatherName;
+  /** Unidade pequena ao lado do número ("de 30", "min"). */
+  unit?: string;
+  /** Torna o cartão tocável (abre a lista do número). */
+  onPress?: () => void;
   style?: ViewStyle;
+  testID?: string;
 }
 
-export function MetricCard({ value, label, detail, tone = 'primary', style }: MetricCardProps) {
+/**
+ * Cartão de métrica da prancha: sem borda, raio 12, rótulo colorido com ícone em cima,
+ * número de 30 arredondado e nota embaixo. A cor do texto usa a tinta AA do tema, nunca a cor cheia.
+ */
+export function MetricCard({ value, label, detail, tone = 'primary', icon, unit, onPress, style, testID }: MetricCardProps) {
   const { theme } = useTheme();
-  const color = tone === 'success' ? theme.success : tone === 'warning' ? theme.warning : tone === 'danger' ? theme.error : theme.primary;
+  const color =
+    tone === 'success' ? theme.successText : tone === 'warning' ? theme.warningText : tone === 'danger' ? theme.errorText : theme.primaryText;
 
-  return (
-    <View style={[styles.container, { backgroundColor: theme.surface, borderColor: theme.border }, style]}>
-      <Text style={[styles.value, { color: theme.text }]}>{value}</Text>
-      <Text style={[styles.label, { color: theme.textSecondary }]}>{label}</Text>
-      {detail ? <Text style={[styles.detail, { color }]}>{detail}</Text> : <View style={[styles.rule, { backgroundColor: color }]} />}
-    </View>
+  const body = (
+    <>
+      <View style={styles.labelRow}>
+        {icon ? <Feather name={icon} size={16} color={color} /> : null}
+        <Text style={[TextStyles.subhead, styles.label, { color }]} numberOfLines={2} maxFontSizeMultiplier={1.3}>{label}</Text>
+      </View>
+      <View style={styles.valueRow}>
+        <Text style={[styles.value, TabularNums, { color: theme.text }]} maxFontSizeMultiplier={1.2}>{value}</Text>
+        {unit ? <Text style={[TextStyles.subhead, { color: theme.textSecondary }]}>{unit}</Text> : null}
+      </View>
+      {detail ? <Text style={[TextStyles.footnote, { color: theme.textSecondary }]}>{detail}</Text> : null}
+    </>
   );
+
+  const container = [styles.container, { backgroundColor: theme.surface }, style];
+  if (onPress) {
+    return (
+      <Pressable
+        onPress={onPress}
+        testID={testID}
+        style={({ pressed }) => [container, pressed && { opacity: 0.85 }]}
+        accessibilityRole="button"
+        accessibilityLabel={`${label}: ${value}${unit ? ` ${unit}` : ''}${detail ? `. ${detail}` : ''}`}
+      >
+        {body}
+      </Pressable>
+    );
+  }
+  return <View style={container} testID={testID}>{body}</View>;
 }
 
 const styles = StyleSheet.create({
-  container: { minWidth: 104, borderWidth: 1, borderRadius: SpacingAlias.radiusMd, padding: Spacing[3] },
-  value: { fontSize: FontSize['2xl'], fontWeight: FontWeight.bold },
-  label: { marginTop: Spacing[1], fontSize: FontSize.xs },
-  detail: { marginTop: Spacing[2], fontSize: FontSize.xs, fontWeight: FontWeight.semibold },
-  rule: { width: 36, height: 3, borderRadius: 2, marginTop: Spacing[2] },
+  container: { minWidth: 104, borderRadius: SpacingAlias.radiusLg, paddingVertical: Spacing[3], paddingHorizontal: Spacing[3] + 2, gap: Spacing[1] },
+  labelRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing[1] + 2 },
+  label: { fontWeight: '600', flexShrink: 1 },
+  valueRow: { flexDirection: 'row', alignItems: 'baseline', gap: Spacing[1] },
+  // Número grande da prancha (30); algarismos tabulares vêm de TabularNums.
+  value: { fontSize: 30, lineHeight: 36, fontWeight: '700' },
 });

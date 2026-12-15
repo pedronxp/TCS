@@ -14,7 +14,7 @@ import { FontScale, FontSize, FontWeight } from '../../constants/Typography';
 import { ComponentSize, Motion, Spacing, SpacingAlias } from '../../constants/Spacing';
 import { useReducedMotion } from './useReducedMotion';
 
-export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger';
+export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'tinted';
 export type ButtonSize = 'sm' | 'md' | 'lg';
 
 export interface ButtonProps {
@@ -128,6 +128,12 @@ function getVariantStyles(
         },
         label: { color: theme.primaryInk },
       };
+    case 'tinted':
+      // Botão "tinted" da prancha: fundo azul suave e texto na tinta AA.
+      return {
+        container: { backgroundColor: theme.primaryLight },
+        label: { color: theme.primaryText },
+      };
     case 'ghost':
       return {
         container: {
@@ -165,7 +171,7 @@ function getSizeStyles(size: ButtonSize): {
         container: {
           paddingHorizontal: SpacingAlias.buttonPaddingH,
           paddingVertical: SpacingAlias.buttonPaddingV,
-          borderRadius: SpacingAlias.radiusMd,
+          borderRadius: SpacingAlias.radiusLg,
           minHeight: ComponentSize.buttonMd,
         },
         label: { fontSize: FontSize.base },
@@ -174,8 +180,8 @@ function getSizeStyles(size: ButtonSize): {
       return {
         container: {
           paddingHorizontal: Spacing[6],
-          paddingVertical: Spacing[4],
-          borderRadius: SpacingAlias.radiusMd,
+          paddingVertical: Spacing[3],
+          borderRadius: SpacingAlias.radiusLg,
           minHeight: ComponentSize.buttonLg,
         },
         label: { fontSize: FontSize.md },

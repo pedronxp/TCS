@@ -2,7 +2,7 @@ import React from 'react';
 import { Pressable, StyleSheet, Text, View, ViewStyle } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useTheme } from '../../context/ThemeContext';
-import { FontSize, FontWeight } from '../../constants/Typography';
+import { TextStyles } from '../../constants/Typography';
 import { ComponentSize, Spacing } from '../../constants/Spacing';
 
 type FeatherName = React.ComponentProps<typeof Feather>['name'];
@@ -10,71 +10,119 @@ type FeatherName = React.ComponentProps<typeof Feather>['name'];
 export interface AppHeaderProps {
   title: string;
   subtitle?: string;
+  /** Com `onBack` a barra é a de detalhe (voltar + título central de 17); sem ele, é o título grande de 34 das listas. */
   onBack?: () => void;
+  /** Nome da tela anterior ao lado da seta ("‹ Vistorias"). Sem ele, só a seta. */
+  backLabel?: string;
   actionIcon?: FeatherName;
   actionLabel?: string;
   onAction?: () => void;
+  /** X para sair de um fluxo (vistoria, assinatura); aparece à direita quando não há ação. */
+  onClose?: () => void;
+  /** Força o título grande mesmo com `onBack` (raiz aberta a partir de Mais). */
+  large?: boolean;
   style?: ViewStyle;
 }
 
+/**
+ * Cabeçalho das telas, no padrão da prancha: barra de 44 pt com "‹ Rótulo" e título de 17/600 centralizado
+ * nos detalhes; título grande de 34/41 nas listas. As props antigas continuam valendo.
+ */
 export function AppHeader({
   title,
   subtitle,
   onBack,
+  backLabel,
   actionIcon,
   actionLabel,
   onAction,
+  onClose,
+  large,
   style,
 }: AppHeaderProps) {
   const { theme } = useTheme();
+  const showLarge = large ?? !onBack;
+  const hasAction = Boolean(onAction && actionIcon);
+  const pressedStyle = ({ pressed }: { pressed: boolean }) => [styles.touch, pressed && { backgroundColor: theme.secondary }];
+
+  const back = onBack ? (
+    <Pressable
+      onPress={onBack}
+      style={({ pressed }) => [styles.back, pressed && { opacity: 0.6 }]}
+      accessibilityRole="button"
+      accessibilityLabel={backLabel ? `Voltar para ${backLabel}` : 'Voltar'}
+    >
+      <Feather name="chevron-left" size={28} color={theme.primary} />
+      {backLabel ? (
+        <Text style={[styles.backLabel, { color: theme.primary }]} numberOfLines={1} maxFontSizeMultiplier={1.3}>{backLabel}</Text>
+      ) : null}
+    </Pressable>
+  ) : null;
+
+  const trailing = hasAction ? (
+    <Pressable
+      onPress={onAction}
+      style={pressedStyle}
+      accessibilityRole="button"
+      accessibilityLabel={actionLabel ?? 'Ação'}
+    >
+      <Feather name={actionIcon as FeatherName} size={22} color={theme.primary} />
+    </Pressable>
+  ) : onClose ? (
+    <Pressable onPress={onClose} style={pressedStyle} accessibilityRole="button" accessibilityLabel="Fechar">
+      <Feather name="x" size={22} color={theme.primary} />
+    </Pressable>
+  ) : null;
+
+  if (showLarge) {
+    return (
+      <View style={[styles.largeContainer, style]}>
+        {onBack || trailing ? (
+          <View style={styles.bar}>
+            <View style={styles.side}>{back}</View>
+            <View style={[styles.side, styles.sideEnd]}>{trailing}</View>
+          </View>
+        ) : null}
+        <View style={styles.largeRow}>
+          <View style={styles.copy}>
+            <Text style={[TextStyles.largeTitle, { color: theme.text }]} accessibilityRole="header" numberOfLines={2}>{title}</Text>
+            {subtitle ? <Text style={[TextStyles.subhead, styles.largeSubtitle, { color: theme.textSecondary }]}>{subtitle}</Text> : null}
+          </View>
+          {!onBack && trailing ? <View style={styles.largeAction}>{trailing}</View> : null}
+        </View>
+      </View>
+    );
+  }
 
   return (
-    <View style={[styles.container, { borderBottomColor: theme.border }, style]}>
-      {onBack ? (
-        <Pressable
-          onPress={onBack}
-          style={({ pressed }) => [styles.iconButton, pressed && { backgroundColor: theme.secondary }]}
-          accessibilityRole="button"
-          accessibilityLabel="Voltar"
-        >
-          <Feather name="arrow-left" size={22} color={theme.text} />
-        </Pressable>
-      ) : null}
-      <View style={styles.copy}>
-        <Text style={[styles.title, { color: theme.text }]} numberOfLines={1}>{title}</Text>
-        {subtitle ? <Text style={[styles.subtitle, { color: theme.textSecondary }]} numberOfLines={1}>{subtitle}</Text> : null}
+    <View style={[styles.container, style]}>
+      <View style={styles.bar}>
+        <View style={styles.side}>{back}</View>
+        <View style={[styles.center, backLabel ? styles.centerWithLabel : null]} pointerEvents="none">
+          <Text style={[TextStyles.headline, styles.centerTitle, { color: theme.text }]} accessibilityRole="header" numberOfLines={1}>{title}</Text>
+          {subtitle ? <Text style={[TextStyles.footnote, styles.centerTitle, { color: theme.textSecondary }]} numberOfLines={1}>{subtitle}</Text> : null}
+        </View>
+        <View style={[styles.side, styles.sideEnd]}>{trailing}</View>
       </View>
-      {onAction && actionIcon ? (
-        <Pressable
-          onPress={onAction}
-          style={({ pressed }) => [styles.iconButton, pressed && { backgroundColor: theme.secondary }]}
-          accessibilityRole="button"
-          accessibilityLabel={actionLabel ?? 'Ação'}
-        >
-          <Feather name={actionIcon} size={21} color={theme.primary} />
-        </Pressable>
-      ) : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    minHeight: 64,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing[2],
-    borderBottomWidth: 1,
-    paddingHorizontal: Spacing[2],
-  },
-  iconButton: {
-    width: ComponentSize.buttonMd,
-    height: ComponentSize.buttonMd,
-    borderRadius: 14,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  copy: { flex: 1 },
-  title: { fontSize: FontSize.xl, fontWeight: FontWeight.bold },
-  subtitle: { marginTop: 2, fontSize: FontSize.xs },
+  container: { paddingHorizontal: Spacing[1] },
+  largeContainer: { paddingHorizontal: Spacing[1], paddingBottom: Spacing[2] },
+  bar: { minHeight: ComponentSize.buttonSm, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  side: { minWidth: ComponentSize.buttonSm, flexDirection: 'row', alignItems: 'center' },
+  sideEnd: { justifyContent: 'flex-end' },
+  // Toque mínimo de 44 pt; o rótulo longo corta com reticências antes de empurrar o título.
+  back: { minHeight: ComponentSize.buttonSm, minWidth: ComponentSize.buttonSm, flexDirection: 'row', alignItems: 'center', maxWidth: 140 },
+  backLabel: { ...TextStyles.body, flexShrink: 1 },
+  touch: { width: ComponentSize.buttonSm, height: ComponentSize.buttonSm, borderRadius: ComponentSize.buttonSm / 2, alignItems: 'center', justifyContent: 'center' },
+  center: { position: 'absolute', left: 64, right: 64, alignItems: 'center' },
+  centerWithLabel: { left: 112, right: 112 },
+  centerTitle: { textAlign: 'center' },
+  copy: { flex: 1, minWidth: 0 },
+  largeRow: { flexDirection: 'row', alignItems: 'flex-start', paddingHorizontal: Spacing[4], gap: Spacing[3] },
+  largeSubtitle: { marginTop: Spacing[1] },
+  largeAction: { paddingTop: Spacing[1] },
 });

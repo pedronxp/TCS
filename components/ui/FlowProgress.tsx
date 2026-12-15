@@ -1,7 +1,7 @@
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useTheme } from '../../context/ThemeContext';
-import { FontSize, FontWeight } from '../../constants/Typography';
+import { TextStyles } from '../../constants/Typography';
 import { Spacing } from '../../constants/Spacing';
 
 export interface FlowProgressProps {
@@ -10,6 +10,7 @@ export interface FlowProgressProps {
   label?: string;
 }
 
+/** Progresso do fluxo: "Etapa N de M" à esquerda, rótulo à direita e uma barra fina única (prancha Wizard). */
 export function FlowProgress({ currentStep, totalSteps, label }: FlowProgressProps) {
   const { theme } = useTheme();
   const safeTotal = Math.max(1, totalSteps);
@@ -24,16 +25,11 @@ export function FlowProgress({ currentStep, totalSteps, label }: FlowProgressPro
       accessibilityValue={{ min: 1, max: safeTotal, now: safeCurrent }}
     >
       <View style={styles.copy}>
-        <Text style={[styles.step, { color: theme.primary }]}>Etapa {safeCurrent} de {safeTotal}</Text>
-        {label ? <Text style={[styles.label, { color: theme.textSecondary }]}>{label}</Text> : null}
+        <Text style={[TextStyles.footnote, styles.step, { color: theme.primaryText }]}>Etapa {safeCurrent} de {safeTotal}</Text>
+        {label ? <Text style={[TextStyles.footnote, styles.label, { color: theme.textSecondary }]}>{label}</Text> : null}
       </View>
-      <View style={styles.trackRow}>
-        {Array.from({ length: safeTotal }).map((_, index) => (
-          <View
-            key={index}
-            style={[styles.track, { backgroundColor: index < safeCurrent ? theme.primary : theme.border }]}
-          />
-        ))}
+      <View style={[styles.track, { backgroundColor: theme.divider }]}>
+        <View style={[styles.fill, { backgroundColor: theme.primary, width: `${(safeCurrent / safeTotal) * 100}%` }]} />
       </View>
     </View>
   );
@@ -42,8 +38,8 @@ export function FlowProgress({ currentStep, totalSteps, label }: FlowProgressPro
 const styles = StyleSheet.create({
   container: { gap: Spacing[2] },
   copy: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing[3] },
-  step: { fontSize: FontSize.xs, fontWeight: FontWeight.bold, textTransform: 'uppercase', letterSpacing: 0.6 },
-  label: { flex: 1, fontSize: FontSize.xs, textAlign: 'right' },
-  trackRow: { flexDirection: 'row', gap: Spacing[1] },
-  track: { flex: 1, height: 4, borderRadius: 2 },
+  step: { fontWeight: '600' },
+  label: { flex: 1, textAlign: 'right' },
+  track: { height: 4, borderRadius: 2, overflow: 'hidden' },
+  fill: { height: 4, borderRadius: 2 },
 });

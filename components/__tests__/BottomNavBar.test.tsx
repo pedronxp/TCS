@@ -1,10 +1,10 @@
 import React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { router } from 'expo-router';
-import { BottomNavBarInner, getNavTabs, isNavBarVisible, type NavTabsInput } from '../BottomNavBar';
+import { BottomNavBarInner, activeTabKey, getNavTabs, isNavBarVisible, type NavTabsInput } from '../BottomNavBar';
 
 let mockBadge = 0;
-jest.mock('expo-router', () => ({ router: { push: jest.fn() }, usePathname: () => '/dashboard' }));
+jest.mock('expo-router', () => ({ router: { push: jest.fn(), replace: jest.fn() }, usePathname: () => '/dashboard' }));
 jest.mock('../../context/AuthContext', () => ({ useAuth: () => ({ profile: null }) }));
 jest.mock('../../context/SubscriptionContext', () => ({ useSubscription: () => ({ context: null, hasFeature: () => true }) }));
 jest.mock('../../context/OwnerExperienceContext', () => ({ useOwnerExperience: () => ({ mode: null }) }));
@@ -52,10 +52,31 @@ describe('barra', () => {
     render(<BottomNavBarInner role="agent" pathname="/dashboard" />);
     expect(screen.getByLabelText('Avisos, 3 não lidos')).toBeTruthy();
     fireEvent.press(screen.getByLabelText('Mapa'));
-    expect(router.push).toHaveBeenCalledWith('/(panel)/mapas');
+    expect(router.replace).toHaveBeenCalledWith('/(panel)/mapas');
 
     render(<BottomNavBarInner role="supervisor" pathname="/supervisor" qualityCount={4} />);
     expect(screen.getByLabelText('Qualidade, 4 não lidos')).toBeTruthy();
+  });
+
+  it('troca de aba sem empilhar telas e não repete a aba aberta', () => {
+    (router.replace as jest.Mock).mockClear();
+    (router.push as jest.Mock).mockClear();
+    render(<BottomNavBarInner role="agent" pathname="/dashboard" />);
+    fireEvent.press(screen.getByLabelText('Início'));
+    expect(router.replace).not.toHaveBeenCalled();
+    fireEvent.press(screen.getByLabelText('Vistorias'));
+    expect(router.replace).toHaveBeenCalledWith('/(panel)/inspecoes');
+    expect(router.push).not.toHaveBeenCalled();
+  });
+
+  it('marca "Mais" nas telas abertas a partir dele (Perfil, Relatórios, Estatísticas)', () => {
+    const tabs = getNavTabs({ role: 'admin' });
+    expect(activeTabKey(tabs, '/perfil')).toBe('modulos');
+    expect(activeTabKey(tabs, '/admin/relatorios')).toBe('modulos');
+    expect(activeTabKey(tabs, '/admin/estatisticas')).toBe('modulos');
+    expect(activeTabKey(tabs, '/mapas')).toBe('mapas');
+    render(<BottomNavBarInner role="admin" pathname="/admin/relatorios" />);
+    expect(screen.getByLabelText('Mais').props.accessibilityState).toEqual({ selected: true });
   });
 
   it('some nas telas de fluxo e marca a aba atual', () => {
