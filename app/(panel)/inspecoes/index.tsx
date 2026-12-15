@@ -16,10 +16,10 @@ import {
   EmptyState,
   ErrorState,
   IconTile,
-  InsetGroup,
-  InsetRow,
   LargeTitle,
   LoadingState,
+  OptionSheet,
+  RISK_LABELS,
   RiskBadge,
   Segmented,
   StateBanner,
@@ -43,6 +43,21 @@ import { useReducedMotion } from '../../../components/ui/useReducedMotion';
 import { getNavTabs, useNavTabsInput } from '../../../components/BottomNavBar';
 
 type ListFilter = 'todas' | 'pendentes' | 'alto_risco' | 'arquivadas';
+type RiscoFiltro = 'todos' | 'r1' | 'r2' | 'r3' | 'r4';
+type Ordem = 'recentes' | 'antigas' | 'risco';
+type Linha = { tipo: 'secao'; id: string; titulo: string } | { tipo: 'vistoria'; id: string; item: VistoriaLocal; primeira: boolean; ultima: boolean };
+const ORDEM_LABEL: Record<Ordem, string> = { recentes: 'Mais recentes', antigas: 'Mais antigas', risco: 'Maior risco' };
+
+function tituloDia(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return 'Sem data';
+  const hoje = new Date(); hoje.setHours(0, 0, 0, 0);
+  const dia = new Date(d); dia.setHours(0, 0, 0, 0);
+  const diff = Math.round((hoje.getTime() - dia.getTime()) / 86400000);
+  if (diff === 0) return 'Hoje';
+  if (diff === 1) return 'Ontem';
+  return d.toLocaleDateString('pt-BR', { day: 'numeric', month: 'long', ...(d.getFullYear() !== hoje.getFullYear() ? { year: 'numeric' } : {}) });
+}
 
 // ─── Card memoizado ────────────────────────────────────────────────────────
 interface InspecaoCardProps {
@@ -159,6 +174,9 @@ export default function InspecoesListScreen() {
   const [syncing, setSyncing] = useState(false);
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<ListFilter>('todas');
+  const [risco, setRisco] = useState<RiscoFiltro>('todos');
+  const [ordem, setOrdem] = useState<Ordem>('recentes');
+  const [filtrosAbertos, setFiltrosAbertos] = useState(false);
   const [deleteCandidate, setDeleteCandidate] = useState<VistoriaLocal | null>(null);
 
   // Recarregar ao voltar para esta tela (ex: após criar nova vistoria)
@@ -325,6 +343,7 @@ export default function InspecoesListScreen() {
         || (filter === 'pendentes' && item.sincronizado === 0)
         || (filter === 'alto_risco' && ['r3', 'r4'].includes(apresentacao.nivelCompatibilidade));
       if (!matchesFilter) return false;
+      if (risco !== 'todos' && apresentacao.nivelCompatibilidade.toLowerCase() !== risco) return false;
       if (!normalizedQuery) return true;
 
       return [
@@ -335,26 +354,78 @@ export default function InspecoesListScreen() {
         item.agente_nome,
         item.responsavel_nome,
       ].some((value) => value?.toLocaleLowerCase('pt-BR').includes(normalizedQuery));
+    }).sort((a, b) => {
+      if (ordem === 'risco') {
+        const na = Number(String(a.nivel_risco ?? '').replace(/\D/g, '')) || 0;
+        const nb = Number(String(b.nivel_risco ?? '').replace(/\D/g, '')) || 0;
+        if (nb !== na) return nb - na;
+      }
+      const da = Date.parse(a.data_vistoria) || 0;
+      const db = Date.parse(b.data_vistoria) || 0;
+      return ordem === 'antigas' ? da - db : db - da;
     });
-  }, [filter, query, vistorias]);
+  }, [filter, query, vistorias, risco, ordem]);
+
+  const contagemRisco = useMemo(() => {
+    const contagem: Record<'r1' | 'r2' | 'r3' | 'r4', number> = { r1: 0, r2: 0, r3: 0, r4: 0 };
+    for (const item of vistorias) {
+      if (item.owner_archived_at || item.formulario_id === 'avaliacao_arvore_cbmmg_v1') continue;
+      const nivel = resolverApresentacaoRisco({ formularioId: item.formulario_id, pontuacao: item.pontuacao_total, nivelRisco: item.nivel_risco, calculoRisco: item.calculo_json })
+        .nivelCompatibilidade.toLowerCase() as keyof typeof contagem;
+      if (nivel in contagem) contagem[nivel] += 1;
+    }
+    return contagem;
+  }, [vistorias]);
+
+  // Seções por dia (ordem por data); por risco, uma lista só.
+  const linhas = useMemo<Linha[]>(() => {
+    const out: Linha[] = [];
+    let atual = '';
+    let bloco: Linha[] = [];
+    const fecha = () => {
+      bloco.forEach((linha, i) => {
+        if (linha.tipo === 'vistoria') { linha.primeira = i === 0; linha.ultima = i === bloco.length - 1; }
+      });
+      out.push(...bloco);
+      bloco = [];
+    };
+    for (const item of filteredVistorias) {
+      const titulo = ordem === 'risco' ? '' : tituloDia(item.data_vistoria);
+      if (titulo !== atual || (out.length === 0 && bloco.length === 0)) {
+        fecha();
+        atual = titulo;
+        if (titulo) out.push({ tipo: 'secao', id: `secao-${titulo}`, titulo });
+      }
+      bloco.push({ tipo: 'vistoria', id: item.id, item, primeira: false, ultima: false });
+    }
+    fecha();
+    return out;
+  }, [filteredVistorias, ordem]);
+  const filtrosAtivos = (risco !== 'todos' ? 1 : 0) + (ordem !== 'recentes' ? 1 : 0);
 
   // Lista agrupada inset: cada célula desenha sua parte do grupo para manter a virtualização.
-  const renderItem = useCallback(({ item, index }: { item: VistoriaLocal; index: number }) => (
-    <View
-      style={[
-        styles.cell,
-        { backgroundColor: theme.surface },
-        index === 0 && styles.cellFirst,
-        index === filteredVistorias.length - 1 && styles.cellLast,
-      ]}
-    >
-      {index > 0 ? <View style={[styles.separator, { backgroundColor: theme.divider }]} /> : null}
-      <InspecaoCard item={item} theme={theme} onDeleteLocal={handleDeleteLocal} trainingMode={isolatedMode} />
-      {profile?.role === 'owner' && !isolatedMode && (item.sincronizado === 1 || Boolean(item.protocolo)) ? (
-        <OwnerInspectionArchiveAction inspectionId={item.id} archived={Boolean(item.owner_archived_at)} onUpdated={async () => { if (activeProfile) await fetchVistorias(activeProfile); }} />
-      ) : null}
-    </View>
-  ), [theme, handleDeleteLocal, isolatedMode, profile?.role, activeProfile, isConnected, filteredVistorias.length]);
+  const renderItem = useCallback(({ item: linha }: { item: Linha }) => {
+    if (linha.tipo === 'secao') {
+      return <Text accessibilityRole="header" style={[styles.sectionHeader, { color: theme.textSecondary }]}>{linha.titulo}</Text>;
+    }
+    const { item } = linha;
+    return (
+      <View
+        style={[
+          styles.cell,
+          { backgroundColor: theme.surface },
+          linha.primeira && styles.cellFirst,
+          linha.ultima && styles.cellLast,
+        ]}
+      >
+        {!linha.primeira ? <View style={[styles.separator, { backgroundColor: theme.divider }]} /> : null}
+        <InspecaoCard item={item} theme={theme} onDeleteLocal={handleDeleteLocal} trainingMode={isolatedMode} />
+        {profile?.role === 'owner' && !isolatedMode && (item.sincronizado === 1 || Boolean(item.protocolo)) ? (
+          <OwnerInspectionArchiveAction inspectionId={item.id} archived={Boolean(item.owner_archived_at)} onUpdated={async () => { if (activeProfile) await fetchVistorias(activeProfile); }} />
+        ) : null}
+      </View>
+    );
+  }, [theme, handleDeleteLocal, isolatedMode, profile?.role, activeProfile, isConnected]);
 
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>
@@ -400,8 +471,8 @@ export default function InspecoesListScreen() {
 
       {!loading && fetchError === null && (
         <FlatList
-          data={filteredVistorias}
-          keyExtractor={(item) => item.id}
+          data={linhas}
+          keyExtractor={(linha) => linha.id}
           renderItem={renderItem}
           contentContainerStyle={[styles.listContent, { paddingBottom: bottomPad }]}
           showsVerticalScrollIndicator={false}
@@ -415,18 +486,6 @@ export default function InspecoesListScreen() {
                 />
               ) : null}
 
-              <InsetGroup separatorInset={58} style={styles.group}>
-                <InsetRow
-                  leading={<IconTile icon="clipboard" color="blue" />}
-                  title="Total"
-                  value={String(vistorias.length)}
-                />
-                <InsetRow
-                  leading={<IconTile icon={pendentesCount > 0 ? 'upload-cloud' : 'check'} color={pendentesCount > 0 ? 'orange' : 'green'} />}
-                  title="Pendentes"
-                  value={String(pendentesCount)}
-                />
-              </InsetGroup>
 
               {pendentesCount > 0 && isConnected && !isolatedMode ? (
                 <Button
@@ -455,6 +514,15 @@ export default function InspecoesListScreen() {
                     <Feather name="x-circle" size={18} color={theme.textSecondary} />
                   </Pressable>
                 ) : null}
+                <Pressable
+                  onPress={() => setFiltrosAbertos(true)}
+                  hitSlop={12}
+                  style={styles.filterButton}
+                  accessibilityRole="button"
+                  accessibilityLabel={filtrosAtivos ? `Filtros, ${filtrosAtivos} ativo${filtrosAtivos === 1 ? '' : 's'}` : 'Filtros'}
+                >
+                  <Feather name="sliders" size={20} color={filtrosAtivos ? theme.primaryText : theme.textSecondary} />
+                </Pressable>
               </View>
 
               <Segmented<ListFilter>
@@ -471,6 +539,8 @@ export default function InspecoesListScreen() {
 
               <Text style={[styles.resultsLabel, { color: theme.textSecondary }]}>
                 {filteredVistorias.length} {filteredVistorias.length === 1 ? 'resultado' : 'resultados'}
+                {risco !== 'todos' ? ` · ${risco.toUpperCase()}` : ''}
+                {ordem !== 'recentes' ? ` · ${ORDEM_LABEL[ordem].toLocaleLowerCase('pt-BR')}` : ''}
               </Text>
             </View>
           }
@@ -480,16 +550,17 @@ export default function InspecoesListScreen() {
           initialNumToRender={10}
           ListEmptyComponent={
             <EmptyState
-              icon={query || filter !== 'todas' ? 'search' : 'clipboard'}
-              title={query || filter !== 'todas' ? 'Nenhum resultado' : 'Nenhuma vistoria registrada'}
-              description={query || filter !== 'todas'
+              icon={query || filter !== 'todas' || risco !== 'todos' ? 'search' : 'clipboard'}
+              title={query || filter !== 'todas' || risco !== 'todos' ? 'Nenhum resultado' : 'Nenhuma vistoria registrada'}
+              description={query || filter !== 'todas' || risco !== 'todos'
                 ? 'Tente ajustar a busca ou selecionar outro filtro.'
                 : 'Registre a primeira vistoria para iniciar o histórico técnico.'}
-              actionLabel={query || filter !== 'todas' ? 'Limpar filtros' : 'Nova vistoria'}
+              actionLabel={query || filter !== 'todas' || risco !== 'todos' ? 'Limpar filtros' : 'Nova vistoria'}
               onAction={() => {
-                if (query || filter !== 'todas') {
+                if (query || filter !== 'todas' || risco !== 'todos') {
                   setQuery('');
                   setFilter('todas');
+                  setRisco('todos');
                 } else {
                   router.push('/(panel)/inspecoes/dados-iniciais');
                 }
@@ -498,6 +569,34 @@ export default function InspecoesListScreen() {
           }
         />
       )}
+
+      <OptionSheet
+        visible={filtrosAbertos}
+        title="Filtros"
+        description="Risco e ordem da lista"
+        options={[
+          { key: 'risco:todos', title: 'Todos os níveis', selected: risco === 'todos', icon: 'layers' },
+          ...(['r1', 'r2', 'r3', 'r4'] as const).map(nivel => ({
+            key: `risco:${nivel}`,
+            title: RISK_LABELS[nivel.toUpperCase() as RiskCode],
+            subtitle: `${contagemRisco[nivel]} ${contagemRisco[nivel] === 1 ? 'vistoria' : 'vistorias'}`,
+            selected: risco === nivel,
+          })),
+          ...(['recentes', 'antigas', 'risco'] as Ordem[]).map(valor => ({
+            key: `ordem:${valor}`,
+            title: `Ordenar: ${ORDEM_LABEL[valor].toLocaleLowerCase('pt-BR')}`,
+            selected: ordem === valor,
+            icon: 'bar-chart' as const,
+          })),
+        ]}
+        onSelect={(key: string) => {
+          const [tipo, valor] = key.split(':');
+          if (tipo === 'risco') setRisco(valor as RiscoFiltro);
+          else setOrdem(valor as Ordem);
+          setFiltrosAbertos(false);
+        }}
+        onDismiss={() => setFiltrosAbertos(false)}
+      />
 
       <ConfirmSheet
         visible={Boolean(deleteCandidate)}
@@ -529,7 +628,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing[3],
   },
   searchInput: { flex: 1, minHeight: ComponentSize.input, fontSize: FontSize.md },
-  resultsLabel: { ...TextStyles.footnote, textTransform: 'uppercase', marginLeft: Spacing[4] },
+  resultsLabel: { ...TextStyles.footnote, marginLeft: Spacing[4] },
+  sectionHeader: { ...TextStyles.footnote, textTransform: 'uppercase', marginLeft: Spacing[4], marginTop: Spacing[4], marginBottom: 6 },
+  filterButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', marginRight: -8 },
   cell: { overflow: 'hidden' },
   cellFirst: { borderTopLeftRadius: SpacingAlias.radiusLg, borderTopRightRadius: SpacingAlias.radiusLg },
   cellLast: { borderBottomLeftRadius: SpacingAlias.radiusLg, borderBottomRightRadius: SpacingAlias.radiusLg },

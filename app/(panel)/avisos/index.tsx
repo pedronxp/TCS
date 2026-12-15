@@ -25,7 +25,8 @@ import { resolveMobileOrganizationAccess } from '../../../services/MobileAccessS
 import { logger } from '../../../utils/logger';
 import { supabase } from '../../../utils/supabase';
 import { useBottomTabPadding } from '../../../utils/useBottomTabPadding';
-import { Card, LargeTitle, Badge, Button, EmptyState, LoadingState, StateBanner } from '../../../components/ui';
+import { Button, EmptyState, IconTile, InsetGroup, InsetRow, LargeTitle, LoadingState, Segmented, StateBanner } from '../../../components/ui';
+import type { TcTileColor } from '../../../constants/tokens';
 import { FontSize, FontWeight, TextStyles } from '../../../constants/Typography';
 import { Spacing } from '../../../constants/Spacing';
 import { getNavTabs, useNavTabsInput } from '../../../components/BottomNavBar';
@@ -97,6 +98,7 @@ function destinoLabel(destinos: ComunicadoApp['destinos']): string {
 
 export default function AvisosScreen() {
   const { theme } = useTheme();
+  const [filtroLidos, setFiltroLidos] = useState<'todos' | 'nao_lidos'>('todos');
   // Para quem não tem Avisos na barra (owner e programador), a tela vem do sino: é empurrada e mostra "‹ Início".
   const navInput = useNavTabsInput();
   const avisosEhAba = navInput ? getNavTabs(navInput).some((t) => t.key === 'avisos') : true;
@@ -400,6 +402,30 @@ export default function AvisosScreen() {
   );
 
   const naoLidos = comunicados.filter((item) => !item.lido).length;
+  const visiveis = filtroLidos === 'nao_lidos' ? comunicados.filter((item) => !item.lido) : comunicados;
+  const secoes = filtroLidos === 'nao_lidos'
+    ? [{ titulo: 'Não lidos', itens: visiveis }]
+    : [{ titulo: 'Não lidos', itens: visiveis.filter((item) => !item.lido) }, { titulo: 'Lidos', itens: visiveis.filter((item) => item.lido) }];
+
+  // Mesmo registro de leitura de "abrir", aplicado a todos os não lidos.
+  async function marcarTodosComoLidos() {
+    const pendentes = comunicados.filter((item) => !item.lido);
+    if (!pendentes.length) return;
+    const atualizados = comunicados.map((item) => ({ ...item, lido: true }));
+    setComunicados(atualizados);
+    await persistirComunicados(atualizados);
+    await atualizarBadge(0).catch(() => null);
+    for (const comunicado of pendentes) {
+      if (!isOnlineReal) { await enfileirarLeitura(comunicado.id).catch(() => null); continue; }
+      try {
+        const { error: leituraError } = await supabase.rpc('portal_register_comunicado_leitura', { p_comunicado_id: comunicado.id });
+        if (leituraError) throw leituraError;
+      } catch (excecao) {
+        logger.warn('notifications', 'Falha ao registrar leitura', excecao);
+        await enfileirarLeitura(comunicado.id).catch(() => null);
+      }
+    }
+  }
 
   async function abrir(comunicado: ComunicadoApp) {
     setSelecionado(comunicado);
@@ -424,6 +450,9 @@ export default function AvisosScreen() {
       await enfileirarLeitura(comunicado.id).catch(() => null);
     }
   }
+
+  const severidadeTile: Record<Severidade, TcTileColor> = { informacao: 'blue', alerta: 'orange', emergencia: 'red' };
+  const severidadeIcone: Record<Severidade, React.ComponentProps<typeof Feather>['name']> = { informacao: 'info', alerta: 'alert-triangle', emergencia: 'alert-octagon' };
 
   const severidadeCor: Record<Severidade, string> = {
     informacao: theme.primary,
@@ -541,33 +570,37 @@ export default function AvisosScreen() {
             description="Quando a prefeitura publicar um comunicado, ele aparece aqui."
           />
         )}
-        {!carregando && !erro && comunicados.map((comunicado) => (
-          <Card
-            key={comunicado.id}
-            style={{ ...styles.card, borderColor: theme.border }}
-            accessibilityLabel={`Aviso: ${comunicado.titulo}`}
-            onPress={() => void abrir(comunicado)}
-          >
-            <View style={styles.cardTopo}>
-              <View style={[styles.severidadeIndicador, { backgroundColor: severidadeCor[comunicado.severidade] }]} />
-              <View style={styles.cardTitulos}>
-                <Text style={[styles.cardTitulo, { color: theme.text }]} numberOfLines={2}>
-                  {comunicado.titulo}
-                </Text>
-                <Text style={[styles.cardMeta, { color: theme.textSecondary }]}>
-                  {SEVERIDADE_LABEL[comunicado.severidade]} · {destinoLabel(comunicado.destinos)}
-                </Text>
-              </View>
-              {!comunicado.lido && <Badge label="Novo" variant="success" />}
-            </View>
-            <Text style={[styles.cardResumo, { color: theme.textSecondary }]} numberOfLines={2}>
-              {comunicado.conteudo}
-            </Text>
-            <Text style={[styles.cardData, { color: theme.textSecondary }]}>
-              {formatarData(comunicado.publicado_em ?? comunicado.criado_em)}
-              {comunicado.expira_em ? ` · expira em ${formatarData(comunicado.expira_em)}` : ''}
-            </Text>
-          </Card>
+        {!carregando && !erro && comunicados.length > 0 ? (
+          <Segmented<'todos' | 'nao_lidos'>
+            accessibilityLabel="Filtrar avisos"
+            value={filtroLidos}
+            onChange={setFiltroLidos}
+            options={[{ value: 'todos', label: 'Todos' }, { value: 'nao_lidos', label: naoLidos ? `Não lidos (${naoLidos})` : 'Não lidos' }]}
+            style={styles.segmented}
+          />
+        ) : null}
+        {!carregando && !erro && comunicados.length > 0 && filtroLidos === 'nao_lidos' && naoLidos === 0 ? (
+          <EmptyState icon="check-circle" title="Tudo lido" description="Nenhum aviso esperando leitura." />
+        ) : null}
+        {!carregando && !erro && secoes.filter((secao) => secao.itens.length).map((secao) => (
+          <InsetGroup key={secao.titulo} header={secao.titulo} separatorInset={58} style={styles.group}>
+            {[
+              ...secao.itens.map((comunicado) => (
+                <InsetRow
+                  key={comunicado.id}
+                  title={comunicado.titulo}
+                  subtitle={`${SEVERIDADE_LABEL[comunicado.severidade]} · ${destinoLabel(comunicado.destinos)} · ${formatarData(comunicado.publicado_em ?? comunicado.criado_em)}`}
+                  leading={<IconTile icon={severidadeIcone[comunicado.severidade]} color={severidadeTile[comunicado.severidade]} />}
+                  trailing={!comunicado.lido ? <View accessibilityLabel="Não lido" style={[styles.naoLido, { backgroundColor: theme.primary }]} /> : undefined}
+                  accessibilityHint="Abre o aviso"
+                  onPress={() => void abrir(comunicado)}
+                />
+              )),
+              ...(secao.titulo === 'Não lidos' && secao.itens.length > 1
+                ? [<InsetRow key="marcar" title="Marcar todos como lidos" tone="action" onPress={() => void marcarTodosComoLidos()} />]
+                : []),
+            ]}
+          </InsetGroup>
         ))}
       </ScrollView>
 
@@ -633,6 +666,9 @@ export default function AvisosScreen() {
 }
 
 const styles = StyleSheet.create({
+  segmented: {},
+  group: { marginHorizontal: 0 },
+  naoLido: { width: 10, height: 10, borderRadius: 5 },
   voltar: { flexDirection: 'row', alignItems: 'center', minHeight: 44, marginRight: 'auto', marginLeft: -8 },
   card: { gap: Spacing[2] },
   safeArea: { flex: 1 },

@@ -74,6 +74,14 @@ function iniciais(nome?: string | null): string {
 }
 
 /** Seções fixas da tela "Mais": Operação · Qualidade · Equipe · Gestão municipal · Conta. */
+const SECTION_FOOTER: Record<string, string> = {
+  operacao: 'O trabalho de campo do dia.',
+  qualidade: 'Revisão técnica das vistorias.',
+  equipe: 'Pessoas e grupos da operação.',
+  gestao: 'Indicadores e ajustes do município.',
+  conta: 'Seus dados, treinamento e suporte.',
+};
+
 function sectionsForRole(role: string | undefined, permissions: readonly string[] | undefined, ownerMode?: string | null): ModuleSection[] {
   const section = (operacao: ModuleItem[], qualidade: ModuleItem[], equipe: ModuleItem[], gestao: ModuleItem[], conta: ModuleItem[]): ModuleSection[] => [
     { key: 'operacao', title: 'Operação', items: operacao },
@@ -210,7 +218,7 @@ export default function ModulosScreen() {
           </View>
         ) : null}
         {visibleSections.length ? visibleSections.map(section => (
-          <InsetGroup key={section.key} header={section.title} separatorInset={58}>
+          <InsetGroup key={section.key} header={section.title} footer={normalizedQuery ? undefined : SECTION_FOOTER[section.key]} separatorInset={58}>
             {section.items.map(entry => (
               <InsetRow
                 key={entry.route}
@@ -218,6 +226,11 @@ export default function ModulosScreen() {
                 subtitle={entry.description}
                 leading={<IconTile icon={entry.icon} color={entry.color} />}
                 value={entry.title === 'Avisos' && badgeCount > 0 ? badgeText(badgeCount) : undefined}
+                trailing={entry.route === NOVA.route ? (
+                  <View style={[styles.pill, { backgroundColor: theme.primarySubtle }]}>
+                    <Text style={[styles.pillText, { color: theme.primaryText }]}>Principal</Text>
+                  </View>
+                ) : undefined}
                 onPress={() => router.push(entry.route as any)}
               />
             ))}
@@ -241,6 +254,8 @@ export default function ModulosScreen() {
 const styles = StyleSheet.create({
   safeArea: { flex: 1 },
   content: { gap: Spacing[5] },
+  pill: { borderRadius: 999, paddingHorizontal: 10, minHeight: 24, justifyContent: 'center' },
+  pillText: { ...TextStyles.footnote, fontWeight: '600' },
   avatar: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   avatarText: { ...TextStyles.headline },
   search: { minHeight: 36, marginHorizontal: 16, borderRadius: SpacingAlias.radiusMd, paddingHorizontal: Spacing[3], flexDirection: 'row', alignItems: 'center', gap: Spacing[2] },

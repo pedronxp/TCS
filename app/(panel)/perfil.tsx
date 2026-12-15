@@ -22,6 +22,8 @@ import { resolveMobileOrganizationAccess } from '../../services/MobileAccessServ
 import { supabase } from '../../utils/supabase';
 import { AppHeader, Card, IconTile, InsetGroup, InsetRow, Badge, OptionSheet, StateBanner } from '../../components/ui';
 import { useBottomTabPadding } from '../../utils/useBottomTabPadding';
+import { getVistoriasNaoSincronizadas } from '../../utils/database';
+import { TabularNums, TextStyles } from '../../constants/Typography';
 import {
   linkCustomerGoogleIdentity,
   requestCustomerPasswordRecovery,
@@ -103,6 +105,37 @@ export default function PerfilScreen() {
   const [googleLinkedLocally, setGoogleLinkedLocally] = useState(false);
   const [notificationUpdating, setNotificationUpdating] = useState(false);
   const [themeSheetVisible, setThemeSheetVisible] = useState(false);
+
+  // Números do perfil (agente e supervisor): vistorias no servidor, média da nota do QE na revisão mais recente
+  // de cada vistoria e vistorias deste aparelho ainda não enviadas. Sem dado confiável, o número não aparece.
+  const [numeros, setNumeros] = useState<{ vistorias: number | null; nota: number | null; naoEnviadas: number } | null>(null);
+  useEffect(() => {
+    const uid = authProfile?.uid;
+    if (!uid || !['agent', 'supervisor'].includes(authProfile?.role ?? '')) { setNumeros(null); return; }
+    let ativo = true;
+    let naoEnviadas = 0;
+    try { naoEnviadas = getVistoriasNaoSincronizadas().filter(v => v.agente_uid === uid).length; } catch { naoEnviadas = 0; }
+    setNumeros({ vistorias: null, nota: null, naoEnviadas });
+    if (!isOnlineReal) return () => { ativo = false; };
+    Promise.all([
+      supabase.from('vistorias').select('id', { count: 'exact', head: true }).eq('agenteUid', uid),
+      supabase.from('revisoes_qe').select('vistoria_id, ciclo, status, nota, vistorias!inner("agenteUid")').eq('vistorias.agenteUid', uid),
+    ]).then(([total, revisoes]) => {
+      if (!ativo) return;
+      let nota: number | null = null;
+      if (!revisoes.error && Array.isArray(revisoes.data)) {
+        const ultima = new Map<string, { ciclo: number; status: string; nota: number | null }>();
+        for (const row of revisoes.data as { vistoria_id: string; ciclo: number; status: string; nota: number | null }[]) {
+          const atual = ultima.get(row.vistoria_id);
+          if (!atual || row.ciclo > atual.ciclo) ultima.set(row.vistoria_id, row);
+        }
+        const notas = [...ultima.values()].filter(r => r.status !== 'pendente' && typeof r.nota === 'number').map(r => r.nota as number);
+        nota = notas.length ? notas.reduce((soma, n) => soma + n, 0) / notas.length : null;
+      }
+      setNumeros({ vistorias: total.error ? null : total.count ?? null, nota, naoEnviadas });
+    }).catch(() => null);
+    return () => { ativo = false; };
+  }, [authProfile?.uid, authProfile?.role, isOnlineReal]);
 
   useEffect(() => {
     setNewName(authProfile?.name || '');
@@ -326,7 +359,26 @@ export default function PerfilScreen() {
           />
         </Card>
 
-        <InsetGroup header="Segurança e dados" separatorInset={58} style={styles.group}>
+        {numeros ? (
+          <View style={styles.numeros} accessibilityRole="summary">
+            <View style={[styles.numero, { backgroundColor: theme.surface }]}>
+              <Text style={[styles.numeroValor, { color: theme.text }]}>{numeros.vistorias ?? '—'}</Text>
+              <Text style={[styles.numeroRotulo, { color: theme.textSecondary }]}>Vistorias</Text>
+            </View>
+            {numeros.nota !== null ? (
+              <View style={[styles.numero, { backgroundColor: theme.surface }]}>
+                <Text style={[styles.numeroValor, { color: theme.text }]}>{numeros.nota.toLocaleString('pt-BR', { maximumFractionDigits: 1 })}</Text>
+                <Text style={[styles.numeroRotulo, { color: theme.textSecondary }]}>Nota do QE</Text>
+              </View>
+            ) : null}
+            <View style={[styles.numero, { backgroundColor: theme.surface }]}>
+              <Text style={[styles.numeroValor, { color: numeros.naoEnviadas ? theme.warningText : theme.text }]}>{numeros.naoEnviadas}</Text>
+              <Text style={[styles.numeroRotulo, { color: theme.textSecondary }]}>Não enviadas</Text>
+            </View>
+          </View>
+        ) : null}
+
+        <InsetGroup header="Conta" separatorInset={58} style={styles.group}>
           {editingPhone ? (
             <View style={styles.phoneEditor}>
               <Text style={[styles.editorLabel, { color: theme.text }]}>WhatsApp</Text>
@@ -378,6 +430,29 @@ export default function PerfilScreen() {
               theme={theme}
             />
           )}
+          {authProfile?.role === 'owner' ? (
+            <SettingsRow
+              icon="sliders"
+              title="Modo do proprietário"
+              description="Escolher entre acompanhar e administrar pelo aplicativo"
+              onPress={() => router.push('/(panel)/internal/modo')}
+              theme={theme}
+            />
+          ) : null}
+        </InsetGroup>
+
+        <InsetGroup header="Aparência" separatorInset={58} style={styles.group}>
+          <SettingsRow
+            icon="sun"
+            title="Aparência"
+            description={`Tema atual: ${THEME_OPTIONS.find(o => o.value === themeMode)?.label ?? 'Sistema'}`}
+            onPress={() => setThemeSheetVisible(true)}
+            trailingIcon="chevron-down"
+            theme={theme}
+          />
+        </InsetGroup>
+
+        <InsetGroup header="Notificações" separatorInset={58} style={styles.group}>
           <SettingsRow
             icon="bell"
             title="Notificações do aplicativo"
@@ -394,6 +469,9 @@ export default function PerfilScreen() {
             success={hasPermission && pushSupported}
             theme={theme}
           />
+        </InsetGroup>
+
+        <InsetGroup header="Segurança e dados" separatorInset={58} style={styles.group}>
           <SettingsRow
             icon="lock"
             title="Senha"
@@ -420,7 +498,26 @@ export default function PerfilScreen() {
             success={googleLinked}
             theme={theme}
           />
+          <SettingsRow
+            icon="shield"
+            title="Privacidade e LGPD"
+            description="Como seus dados são protegidos"
+            onPress={() => setLgpdExpanded(value => !value)}
+            trailingIcon={lgpdExpanded ? 'chevron-up' : 'chevron-down'}
+            theme={theme}
+          />
         </InsetGroup>
+
+        <InsetGroup header="Suporte" separatorInset={58} style={styles.group}>
+          <SettingsRow
+            icon="help-circle"
+            title="Ajuda e suporte"
+            description="Fale com a equipe TCS"
+            onPress={() => router.push('/(panel)/suporte')}
+            theme={theme}
+          />
+        </InsetGroup>
+
 
         {resetSent ? (
           <StateBanner
@@ -430,40 +527,6 @@ export default function PerfilScreen() {
           />
         ) : null}
 
-        <InsetGroup header="Preferências" separatorInset={58} style={styles.group}>
-          {authProfile?.role === 'owner' ? (
-            <SettingsRow
-              icon="sliders"
-              title="Modo do proprietário"
-              description="Escolher entre acompanhar e administrar pelo aplicativo"
-              onPress={() => router.push('/(panel)/internal/modo')}
-              theme={theme}
-            />
-          ) : null}
-          <SettingsRow
-            icon="sun"
-            title="Aparência"
-            description={`Tema atual: ${THEME_OPTIONS.find(o => o.value === themeMode)?.label ?? 'Sistema'}`}
-            onPress={() => setThemeSheetVisible(true)}
-            trailingIcon="chevron-down"
-            theme={theme}
-          />
-          <SettingsRow
-            icon="shield"
-            title="Privacidade e LGPD"
-            description="Como seus dados são protegidos"
-            onPress={() => setLgpdExpanded(value => !value)}
-            trailingIcon={lgpdExpanded ? 'chevron-up' : 'chevron-down'}
-            theme={theme}
-          />
-          <SettingsRow
-            icon="help-circle"
-            title="Ajuda e suporte"
-            description="Fale com a equipe TCS"
-            onPress={() => router.push('/(panel)/suporte')}
-            theme={theme}
-          />
-        </InsetGroup>
 
         {lgpdExpanded ? (
           <Card style={styles.privacyCard}>
@@ -549,6 +612,10 @@ function SettingsRow({
 }
 
 const styles = StyleSheet.create({
+  numeros: { flexDirection: 'row', gap: 10, marginBottom: 20 },
+  numero: { flex: 1, borderRadius: 12, paddingVertical: 12, alignItems: 'center' },
+  numeroValor: { ...TextStyles.title2, ...TabularNums },
+  numeroRotulo: { ...TextStyles.footnote, marginTop: 2 },
   profileCard: { flexDirection: 'row', alignItems: 'center', marginBottom: 20 },
   group: { marginHorizontal: 0, marginBottom: 20 },
   rowIcon: { width: 30, height: 30, borderRadius: 7, alignItems: 'center', justifyContent: 'center' },
