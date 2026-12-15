@@ -23,6 +23,12 @@ const mocks = vi.hoisted(() => ({
   dispararBotConsole: vi.fn(),
 }));
 
+// Preferência "mostrar tutorial": sem supressão, o tutorial abriria sozinho se `autoOpen` não fosse desligado.
+vi.mock('@/lib/tutorials', () => ({
+  getTutorialPreference: vi.fn().mockResolvedValue({ suppressed: false, completed: false }),
+  saveTutorialPreference: vi.fn().mockResolvedValue(undefined),
+}));
+
 vi.mock('@/lib/comunicados', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/comunicados')>()),
   fetchOrgsComunicadosConsole: mocks.fetchOrgsComunicadosConsole,
@@ -93,6 +99,7 @@ function renderPage(entry: string) {
 
 describe('comunicados no console interno', () => {
   beforeEach(() => {
+    Element.prototype.scrollIntoView = vi.fn();
     moduleState.WHATSAPP_ENABLED = true;
     mocks.fetchOrgsComunicadosConsole.mockReset().mockResolvedValue([orgResumo]);
     mocks.fetchComunicadosOrgConsole.mockReset().mockResolvedValue(orgDetalhe);
@@ -112,7 +119,7 @@ describe('comunicados no console interno', () => {
     expect(link).toBeVisible();
     await user.click(link);
     // A navegação leva ao espaço da prefeitura com o título dela em destaque e a mesma lista ao lado.
-    expect(await screen.findByRole('heading', { name: 'Prefeitura de Cataguases', level: 1 })).toBeVisible();
+    expect(await screen.findByRole('heading', { name: 'Prefeitura de Cataguases', level: 2 })).toBeVisible();
     expect(screen.getByRole('link', { name: 'Abrir operação de Prefeitura de Cataguases' })).toHaveAttribute('aria-current', 'page');
   });
 
@@ -285,6 +292,17 @@ describe('comunicados no console interno', () => {
     await user.click(screen.getByRole('button', { name: 'Adicionar contexto' }));
     await user.click(screen.getByRole('button', { name: 'Local e horário' }));
     expect(screen.getByLabelText('Mensagem')).toHaveValue('🚨\n\n📍 Local: \n🕒 Horário: ');
+  });
+
+  it('o tutorial não abre sozinho: só pelo botão Ajuda', async () => {
+    moduleState.WHATSAPP_ENABLED = false;
+    const user = userEvent.setup();
+    renderPage('/app/comunicacoes/org-1');
+    await screen.findByRole('heading', { name: 'Nova mensagem' });
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(screen.queryByRole('complementary', { name: /Tutorial/ })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /Ajuda/ }));
+    expect(await screen.findByRole('complementary', { name: /Tutorial: Comunicados da Defesa Civil/ })).toBeVisible();
   });
 
   it('mantém a estrutura acessível', async () => {

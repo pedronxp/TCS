@@ -5,6 +5,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, CheckCircle2, ChevronDown, ChevronRight, ChevronUp, Clock, LogOut, Megaphone, MoreHorizontal, Power, QrCode, RefreshCw, ShieldCheck, Smartphone, Trash2, Unplug, Users, Wifi, WifiOff, XCircle } from 'lucide-react';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/AlertDialog';
 import { Badge } from '@/components/ui/Badge';
+import { PageHeader } from '@/components/domain/PageHeader';
 import { Button } from '@/components/ui/Button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
 import { ComunicadoMessageField, WhatsAppDestinationPicker } from '@/components/domain/ComunicadoComposerFields';
@@ -408,23 +409,9 @@ export function ConsoleComunicadoOrgPage({
     },
     onError: (error: Error) => setErrorMessage(error.message),
   });
-  const page = (
-    <div className={isWhatsAppMode ? 'communications-compact page-stack mx-auto max-w-[1220px]' : 'communications-compact page-stack min-w-0'}>
-      <header className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <p className="text-xs font-semibold text-muted-foreground">
-            <Link to={backTo} className="inline-flex items-center gap-1 outline-none focus-visible:ring-2 focus-visible:ring-ring">
-              <ArrowLeft className="h-3.5 w-3.5" aria-hidden /> {backLabel}
-            </Link>
-          </p>
-          <h1 className="mt-1 text-[28px] font-bold leading-[34px] tracking-[-0.01em]">{org?.organization.name ?? 'Prefeitura'}</h1>
-          <p className="mt-2 text-sm text-muted-foreground">
-            {isWhatsAppMode
-              ? `${org?.organization.municipality ?? ''} · Números conectados, comunidades, grupos por bairro e entregas.`
-              : [org?.organization.municipality, resumo ? orgMeta(resumo) : null].filter(Boolean).join(' · ') || 'Conteúdo oficial, alcance territorial, agendamentos e histórico.'}
-          </p>
-        </div>
-        <GuidedTutorial
+  const tutorial = (
+    <GuidedTutorial
+          autoOpen={isWhatsAppMode}
           workspace="internal"
           organizationId={orgId ?? null}
           tutorialKey={isWhatsAppMode ? 'console-whatsapp-operations' : 'console-defesa-civil-comunicados'}
@@ -440,7 +427,38 @@ export function ConsoleComunicadoOrgPage({
             { title: 'Histórico', description: 'Revise comunicados publicados e mantenha a trilha editorial da organização.', target: 'console-communication-history' },
           ]}
         />
-      </header>
+  );
+  const page = (
+    <div className={isWhatsAppMode ? 'communications-compact page-stack mx-auto max-w-[1220px]' : 'communications-compact page-stack min-w-0'}>
+      {isWhatsAppMode ? (
+        <header className="flex flex-wrap items-start justify-between gap-4">
+          <div>
+            <p className="text-xs font-semibold text-muted-foreground">
+              <Link to={backTo} className="inline-flex items-center gap-1 outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                <ArrowLeft className="h-3.5 w-3.5" aria-hidden /> {backLabel}
+              </Link>
+            </p>
+            <h1 className="mt-1 text-[28px] font-bold leading-[34px] tracking-[-0.01em]">{org?.organization.name ?? 'Prefeitura'}</h1>
+            <p className="mt-2 text-sm text-muted-foreground">
+              {isWhatsAppMode
+                ? `${org?.organization.municipality ?? ''} · Números conectados, comunidades, grupos por bairro e entregas.`
+                : [org?.organization.municipality, resumo ? orgMeta(resumo) : null].filter(Boolean).join(' · ') || 'Conteúdo oficial, alcance territorial, agendamentos e histórico.'}
+            </p>
+          </div>
+          {isWhatsAppMode && tutorial}
+        </header>
+      ) : (
+        <div className="flex flex-wrap items-center gap-3">
+          <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-tile-orange text-white" aria-hidden="true"><Megaphone className="h-5 w-5" /></span>
+          <div className="min-w-0 flex-1">
+            <h2 className="text-xl font-bold leading-7">{org?.organization.name ?? 'Prefeitura'}</h2>
+            <p className="text-sm text-muted-foreground">
+              {[org?.organization.municipality, resumo ? orgMeta(resumo) : null].filter(Boolean).join(' · ') || 'Conteúdo oficial, alcance territorial, agendamentos e histórico.'}
+            </p>
+          </div>
+          <SegmentedFilter label="Seção da prefeitura" value={aba} options={[['msg', 'Nova mensagem'], ['hist', 'Histórico']]} onChange={setAba} />
+        </div>
+      )}
 
       {statusMessage && <p className="rounded-md border border-success/25 bg-success-soft p-3 text-sm text-foreground" role="status">{statusMessage}</p>}
       {errorMessage && <p className="rounded-md border border-destructive/30 bg-destructive-soft p-3 text-sm text-destructive" role="alert">{errorMessage}</p>}
@@ -716,9 +734,7 @@ export function ConsoleComunicadoOrgPage({
             </Card>
           </div>}
 
-          <div className="min-w-0 space-y-6">
-            {!isWhatsAppMode && <SegmentedFilter label="Seção da prefeitura" value={aba} options={[['msg', 'Nova mensagem'], ['hist', 'Histórico']]} onChange={setAba} className="sm:w-80" />}
-
+          <div className={isWhatsAppMode ? 'min-w-0 space-y-6' : 'grid min-w-0 items-start gap-5 xl:grid-cols-[minmax(0,1fr)_320px]'}>
             {!isWhatsAppMode && aba === 'msg' && <Card data-tutorial="console-communication-composer">
               <CardHeader>
                 <CardTitle className="flex items-center gap-2"><Megaphone /> Nova mensagem</CardTitle>
@@ -796,13 +812,14 @@ export function ConsoleComunicadoOrgPage({
               </CardContent>
             </Card>}
 
-            {!isWhatsAppMode && aba === 'msg' && programados.length > 0 && (
+            {!isWhatsAppMode && aba === 'msg' && (
                 <Card data-tutorial="console-communication-scheduled">
                 <CardHeader>
                   <CardTitle className="flex items-center gap-2"><Clock /> Agendadas ({programados.length})</CardTitle>
                   <p className="text-sm text-muted-foreground">Mensagens antes da publicação.</p>
                 </CardHeader>
                 <CardContent>
+                  {programados.length === 0 && <p className="text-sm text-muted-foreground">Nenhuma mensagem agendada.</p>}
                   <ul className="divide-y">
                     {programados.map((comunicado) => (
                       <li key={comunicado.id} className="flex min-w-0 flex-wrap items-center justify-between gap-2 py-2.5">
@@ -883,7 +900,7 @@ export function ConsoleComunicadoOrgPage({
               </CardContent>}
             </Card>}
 
-            {!isWhatsAppMode && aba === 'hist' && <Card data-tutorial="console-communication-history">
+            {!isWhatsAppMode && aba === 'hist' && <Card data-tutorial="console-communication-history" className="xl:col-span-2">
               <CardHeader>
                 <CardTitle>Histórico</CardTitle>
                 <p className="text-sm text-muted-foreground">Comunicados desta prefeitura, do mais recente ao mais antigo.</p>
@@ -967,9 +984,16 @@ export function ConsoleComunicadoOrgPage({
 
   if (isWhatsAppMode) return page;
   return (
-    <div className="grid items-start gap-6 xl:grid-cols-[260px_minmax(0,1fr)]">
-      <ComunicadosOrgRail activeId={orgId} className="hidden xl:block" />
-      {page}
+    <div className="page-stack">
+      <PageHeader
+        title="Comunicados"
+        description="Conteúdo oficial das Defesas Civis, alcance territorial e histórico de entregas."
+        actions={tutorial}
+      />
+      <div className="grid items-start gap-6 xl:grid-cols-[260px_minmax(0,1fr)]">
+        <ComunicadosOrgRail activeId={orgId} className="hidden xl:block" />
+        {page}
+      </div>
     </div>
   );
 }

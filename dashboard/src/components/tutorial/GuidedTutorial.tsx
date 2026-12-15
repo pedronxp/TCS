@@ -20,6 +20,8 @@ interface GuidedTutorialProps {
   title: string;
   description: string;
   steps: TutorialStep[];
+  /** Abre sozinho na primeira visita (padrão). Com `false`, só o botão Ajuda abre o tutorial. */
+  autoOpen?: boolean;
 }
 
 export function GuidedTutorial({
@@ -30,6 +32,7 @@ export function GuidedTutorial({
   title,
   description,
   steps,
+  autoOpen = true,
 }: GuidedTutorialProps) {
   const [open, setOpen] = useState(false);
   const [step, setStep] = useState(0);
@@ -41,8 +44,8 @@ export function GuidedTutorial({
   const save = useMutation({ mutationFn: saveTutorialPreference });
 
   useEffect(() => {
-    if (preference.isSuccess && !preference.data.suppressed) setOpen(true);
-  }, [preference.data?.suppressed, preference.isSuccess]);
+    if (autoOpen && preference.isSuccess && !preference.data.suppressed) setOpen(true);
+  }, [autoOpen, preference.data?.suppressed, preference.isSuccess]);
 
   useEffect(() => {
     const target = open ? steps[step]?.target : undefined;
