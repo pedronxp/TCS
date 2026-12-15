@@ -150,25 +150,22 @@ export function DashboardHome() {
   const metrics = (data?.metrics ?? []).filter((metric) => billingActive || !isBillingSignal(metric.key));
   const attention = (data?.attention ?? []).filter((item) => billingActive || !isBillingSignal(item.type));
   const actions = (technical ? technicalActions : executiveActions).filter((action) => can(action.permission));
-  const firstName = profile.displayName.split(/\s+/).filter(Boolean)[0] || 'equipe';
-  const greeting = timeGreeting();
   const todayLabel = new Intl.DateTimeFormat('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date());
 
   return (
     <div className="mx-auto max-w-[1240px] space-y-7 pb-8">
-      <header className="flex flex-col gap-5 border-b border-border pb-7 sm:flex-row sm:items-end sm:justify-between">
+      <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div className="max-w-3xl">
-          <p className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.1em] text-success">
-            <span aria-hidden="true" className="h-px w-4 rounded-full bg-success" />
-            {technical ? 'Saúde técnica' : 'Visão executiva'}
+          <p className="text-xs font-semibold text-muted-foreground">
+            {technical ? 'Saúde técnica' : 'Visão geral'}
           </p>
-          <h1 className="mt-2 text-3xl font-semibold tracking-[-0.025em] sm:text-4xl">
+          <h1 className="mt-1 text-[28px] font-bold leading-[34px] tracking-[-0.01em]">
             {technical ? 'O que exige investigação agora' : 'O que exige decisão agora'}
           </h1>
-          <p className="mt-3 text-sm leading-6 text-muted-foreground">
+          <p className="mt-1 text-sm leading-5 text-muted-foreground">
             {technical
-              ? `${greeting}, ${firstName}. ${capitalize(todayLabel)}. Acompanhe builds, falhas recentes e versões ativas sem misturar indicadores comerciais.`
-              : `${greeting}, ${firstName}. ${capitalize(todayLabel)}. Acompanhe carteira, assinaturas e filas operacionais sem substituir dados por estimativas.`}
+              ? `${capitalize(todayLabel)}. Acompanhe builds, falhas recentes e versões ativas sem misturar indicadores comerciais.`
+              : `${capitalize(todayLabel)}. Acompanhe carteira, assinaturas e filas operacionais sem substituir dados por estimativas.`}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -304,10 +301,7 @@ function ExecutiveBrief({ metrics, attention, can, billingActive }: { metrics: D
         <CardContent className="p-6">
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div className="max-w-xl">
-              <p className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.1em] text-success">
-                <span aria-hidden="true" className="h-px w-4 rounded-full bg-success" />
-                Leitura do momento
-              </p>
+              <p className="text-xs font-semibold text-muted-foreground">Leitura do momento</p>
               <h2 className="mt-2 text-xl font-semibold tracking-[-0.025em]">
                 {hasCritical ? 'Há itens que exigem ação antes da próxima rotina.' : 'Atenção direcionada às próximas decisões operacionais.'}
               </h2>
@@ -556,14 +550,6 @@ function EmptyPanel({ icon: Icon, title, description }: { icon: LucideIcon; titl
 
 function isUrgentMetric(metric: DashboardMetric) {
   return metric.value > 0 && ['past_due', 'sla', 'builds_failed', 'sync', 'storage', 'errors'].includes(metric.key);
-}
-
-function timeGreeting() {
-  const hour = new Date().getHours();
-  if (hour < 6) return 'Boa noite';
-  if (hour < 12) return 'Bom dia';
-  if (hour < 18) return 'Boa tarde';
-  return 'Boa noite';
 }
 
 function capitalize(value: string) {

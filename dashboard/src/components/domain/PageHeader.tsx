@@ -1,11 +1,11 @@
 import type { ReactNode } from 'react';
 import { cn } from '@/lib/utils';
 
-// Cabeçalho de página 2.0:
-// - marcador esmeralda + eyebrow em verde (retorno ao design aprovado)
-// - título maior, bold e tracking apertado
-// - descrição em cinza muted
-// - ações à direita
+// Cabeçalho de página V4 (macOS/iCloud):
+// - eyebrow discreto em cinza
+// - título 28/34 bold
+// - descrição 14/20 em cinza
+// - ações à direita (uma principal em azul)
 export function PageHeader({
   eyebrow,
   title,
@@ -28,14 +28,11 @@ export function PageHeader({
     >
       <div className="min-w-0">
         {eyebrow && (
-          <p className="mb-2.5 flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.1em] text-success">
-            <span aria-hidden="true" className="h-px w-4 rounded-full bg-success" />
-            {eyebrow}
-          </p>
+          <p className="mb-1 text-xs font-semibold text-muted-foreground">{eyebrow}</p>
         )}
-        <h1 className="text-2xl font-bold tracking-[-0.03em] sm:text-[2rem] sm:leading-[1.15]">{title}</h1>
+        <h1 className="text-[28px] font-bold leading-[34px] tracking-[-0.01em]">{title}</h1>
         {description && (
-          <p className="mt-2.5 max-w-3xl text-sm leading-6 text-muted-foreground">
+          <p className="mt-1 max-w-3xl text-sm leading-5 text-muted-foreground">
             {description}
           </p>
         )}
