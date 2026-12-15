@@ -3,8 +3,6 @@ import {
   AlertTriangle,
   BadgeDollarSign,
   Boxes,
-  CalendarDays,
-  Check,
   Edit3,
   Gauge,
   Loader2,
@@ -27,6 +25,7 @@ import { Card, CardContent } from '@/components/ui/Card';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/Dialog';
 import { AsyncBoundary } from '@/components/states/AsyncBoundary';
 import { PageHeader } from '@/components/domain/PageHeader';
+import { ToolbarActions, ToolbarSearch } from '@/components/layout/Toolbar';
 import { cn } from '@/lib/utils';
 import type { Json } from '@/types/supabase';
 
@@ -152,7 +151,8 @@ export function PlansPage({ demo = false }: { demo?: boolean }) {
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [pendingSave, setPendingSave] = useState<{ plan: PlanRow; draft: PlanDraft } | null>(null);
-  const [audienceFilter, setAudienceFilter] = useState<'organization' | 'individual' | 'all'>('organization');
+  const [audienceFilter, setAudienceFilter] = useState<'organization' | 'individual' | 'all'>('all');
+  const [search, setSearch] = useState('');
   const planMutation = usePlanMutation();
 
   const load = useCallback(async () => {
@@ -187,8 +187,12 @@ export function PlansPage({ demo = false }: { demo?: boolean }) {
   const commercialPlans = useMemo(() => plans.filter(plan => plan.audience !== 'compatibility'), [plans]);
   const compatibility = plans.find(plan => plan.audience === 'compatibility');
   const visiblePlans = useMemo(
-    () => commercialPlans.filter((plan) => audienceFilter === 'all' || plan.audience === audienceFilter),
-    [audienceFilter, commercialPlans],
+    () => {
+      const term = search.trim().toLocaleLowerCase('pt-BR');
+      return commercialPlans.filter((plan) => (audienceFilter === 'all' || plan.audience === audienceFilter)
+        && (!term || `${plan.name} ${plan.description ?? ''}`.toLocaleLowerCase('pt-BR').includes(term)));
+    },
+    [audienceFilter, commercialPlans, search],
   );
   const publishedVersions = useMemo(
     () => commercialPlans
@@ -231,24 +235,26 @@ export function PlansPage({ demo = false }: { demo?: boolean }) {
   };
 
   return (
-    <div className="page-stack space-y-6 max-w-7xl mx-auto" aria-labelledby="plans-title">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <PageHeader
-          title="Planos"
-          description="Versões, limites de recursos, SLA e condições comerciais do catálogo."
-        />
-      </div>
-
-      <Segmented
-        label="Filtrar planos por público"
-        value={audienceFilter}
-        onChange={setAudienceFilter}
-        className="w-full sm:max-w-[420px]"
-        options={[
-          { value: 'organization', label: 'Municipais' },
-          { value: 'individual', label: 'Individuais' },
-          { value: 'all', label: 'Todos' },
-        ]}
+    <div className="page-stack" aria-labelledby="plans-title">
+      <ToolbarActions>
+        <ToolbarSearch value={search} onChange={setSearch} label="Buscar plano" />
+      </ToolbarActions>
+      <PageHeader
+        title="Planos"
+        description="Versões, limites de recursos, SLA e condições comerciais do catálogo"
+        segments={(
+          <Segmented
+            label="Filtrar planos por público"
+            value={audienceFilter}
+            onChange={setAudienceFilter}
+            className="w-full sm:w-[300px]"
+            options={[
+              { value: 'all', label: 'Todos' },
+              { value: 'organization', label: 'Municipais' },
+              { value: 'individual', label: 'Individuais' },
+            ]}
+          />
+        )}
       />
 
       {demo && <DemoBadge />}
@@ -262,7 +268,7 @@ export function PlansPage({ demo = false }: { demo?: boolean }) {
         emptyTitle="Nenhum plano comercial"
         emptyDescription="Os planos cadastrados aparecerão aqui."
       >
-        <div className="flex items-start gap-3 rounded-lg border border-border bg-card p-4 text-sm">
+        <div className="flex items-start gap-3 rounded-lg bg-card px-4 py-3 text-sm shadow-card">
           <Info className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
           <p className="text-muted-foreground">
             Toda alteração pede a sua senha e gera uma nova versão. Versões anteriores ficam disponíveis na auditoria.
@@ -271,92 +277,58 @@ export function PlansPage({ demo = false }: { demo?: boolean }) {
         </div>
 
         {notice && (
-          <div role="status" className="flex items-center gap-2.5 rounded-xl border border-success/30 bg-success-soft px-4 py-3 text-xs font-medium text-success-foreground">
+          <div role="status" className="flex items-center gap-2.5 rounded-lg bg-success-soft px-4 py-3 text-sm font-medium text-success-foreground">
             <CheckCircle2 className="h-4 w-4 text-success shrink-0" aria-hidden="true" />
             <span>{notice}</span>
           </div>
         )}
 
         {/* Grid de Planos e Histórico */}
-        <div className="space-y-6">
-          <div className="grid gap-5 [grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr))]">
+        <div className="space-y-4">
+          {visiblePlans.length === 0 && (
+            <p className="rounded-lg bg-card p-6 text-center text-sm text-muted-foreground shadow-card">Nenhum plano corresponde à busca.</p>
+          )}
+          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
             {visiblePlans.map((plan) => (
               <PlanCard
                 key={plan.id}
                 plan={plan}
-                features={features}
-                featured={false}
                 onEdit={canWrite ? () => { setError(null); setEditing(plan); } : undefined}
               />
             ))}
           </div>
 
           {/* Painel Lateral: Histórico de Versões */}
-          <Card className="rounded-lg border-border/80 bg-card shadow-xs">
+          <Card>
             <CardContent className="p-5">
-              <div className="flex items-center justify-between gap-3 border-b border-border/60 pb-4">
-                <div>
-                  <h2 className="text-base font-bold text-foreground">Versões publicadas</h2>
-                </div>
-                <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-primary/10 text-primary">
-                  <CalendarDays className="h-4 w-4" />
-                </div>
+              <div className="flex items-center justify-between gap-3 border-b border-hairline pb-3">
+                <h2 className="text-[17px] font-semibold leading-[22px]">Versões publicadas</h2>
+                <span className="text-[13px] text-muted-foreground">{commercialPlans.length} {commercialPlans.length === 1 ? 'plano cadastrado' : 'planos cadastrados'}</span>
               </div>
 
               <div className="mt-4 grid gap-2.5 sm:grid-cols-2 xl:grid-cols-3">
                 {publishedVersions.map(({ plan, version }) => (
-                  <div key={`${plan.id}-${version.version}`} className="rounded-xl border border-border/60 bg-muted/30 p-3 hover:bg-muted/50 transition-colors">
+                  <div key={`${plan.id}-${version.version}`} className="rounded-[10px] bg-fill/[0.07] px-3 py-2.5">
                     <div className="flex items-center justify-between gap-2">
-                      <p className="truncate text-xs font-bold text-foreground">{plan.name}</p>
-                      <Badge variant="success" className="px-1.5 py-0.2 text-[9px] font-bold">
-                        v{version.version}
-                      </Badge>
+                      <p className="truncate text-sm font-semibold text-foreground">{plan.name}</p>
+                      <span className="font-mono text-xs text-muted-foreground">v{version.version}</span>
                     </div>
-                    <p className="mt-1 text-[11px] text-muted-foreground">
+                    <p className="mt-0.5 text-[13px] text-muted-foreground">
                       Publicado em {formatDate(version.published_at)}
                     </p>
                   </div>
                 ))}
                 {publishedVersions.length === 0 && (
-                  <p className="rounded-xl bg-muted/40 p-4 text-center text-xs text-muted-foreground sm:col-span-full">Ainda não há edições publicadas.</p>
+                  <p className="rounded-[10px] bg-fill/[0.07] p-4 text-center text-sm text-muted-foreground sm:col-span-full">Ainda não há edições publicadas.</p>
                 )}
               </div>
 
-              <div className="mt-5 border-t border-border/60 pt-4 flex items-center justify-between text-xs">
-                <span className="text-muted-foreground">Total de planos</span>
-                <span className="font-bold text-foreground">{commercialPlans.length} cadastrados</span>
-              </div>
             </CardContent>
           </Card>
         </div>
 
-        {/* Quadro Comparativo */}
-        <Card className="rounded-lg border-border/80 bg-card shadow-xs p-6">
-          <div className="mb-5 flex items-center justify-between gap-4 border-b border-border/60 pb-4">
-            <div>
-              <h2 className="text-lg font-bold text-foreground">{billingActive ? 'Resumo de recursos e preços' : 'Resumo de recursos'}</h2>
-            </div>
-            <Badge variant="secondary" className="rounded-lg">{visiblePlans.length} exibidos</Badge>
-          </div>
-
-          <div className="grid gap-4 md:grid-cols-3">
-            {visiblePlans.slice(0, 3).map((plan) => {
-              const commercial = getCommercial(plan);
-              return (
-                <div key={plan.id} className="rounded-xl border border-border/60 bg-muted/30 p-4 hover:border-primary/40 transition-all">
-                  <span className="text-xs font-bold text-foreground">{plan.name}</span>
-                  {billingActive && <p className="mt-2 text-xl font-extrabold text-primary">{formatPrice(commercial.monthly_price_cents)}</p>}
-                  <p className="mt-1 text-xs text-muted-foreground">
-                    {formatLimit(plan, 'users', 'usuários')} · Suporte {SUPPORT_LABEL[commercial.support_tier]}
-                  </p>
-                </div>
-              );
-            })}
-          </div>
-        </Card>
-
         {compatibility && (
-          <div className="flex items-center gap-3 rounded-lg border border-dashed border-border/80 bg-muted/40 p-4 text-xs text-muted-foreground">
+          <div className="flex items-center gap-3 rounded-lg bg-fill/[0.07] px-4 py-3 text-[13px] text-muted-foreground">
             <LockKeyhole className="h-4 w-4 text-muted-foreground shrink-0" aria-hidden="true" />
             <div>
               <b className="text-foreground">{compatibility.name}</b>: plano técnico reservado para migração de clientes legados.
@@ -393,81 +365,64 @@ export function PlansPage({ demo = false }: { demo?: boolean }) {
   );
 }
 
-function PlanCard({ plan, features, featured, onEdit }: { plan: PlanRow; features: FeatureRow[]; featured?: boolean; onEdit?: () => void }) {
+function PlanCard({ plan, onEdit }: { plan: PlanRow; onEdit?: () => void }) {
   const billingActive = useBillingActive();
   const commercial = getCommercial(plan);
-  const enabledFeatures = plan.plan_features.filter(item => item.enabled);
-  const normalSla = plan.support_sla_policies.find(item => item.priority === 'normal');
+  const inspections = plan.plan_limits.find((item) => item.resource_code === 'inspections');
+  const audience = plan.audience === 'organization' ? 'Municipal' : plan.audience === 'individual' ? 'Individual' : 'Técnico';
+  const rows: Array<[string, string]> = [
+    ['Usuários e agentes', limitCell(plan, 'users')],
+    ['Vistorias por mês', limitCell(plan, 'inspections')],
+    ['Armazenamento', limitCell(plan, 'storage_bytes')],
+    ['Suporte', SUPPORT_LABEL[commercial.support_tier]],
+  ];
 
   return (
-    <Card className={cn(
-      'flex flex-col rounded-lg transition-all duration-200 overflow-hidden shadow-xs border',
-      featured ? 'border-primary bg-primary text-primary-foreground shadow-md' : 'border-border/80 bg-card text-card-foreground hover:border-primary/40'
-    )}>
-      <CardContent className="p-6 flex flex-col h-full">
+    <Card className="flex flex-col">
+      <CardContent className="flex h-full flex-col p-5">
         <div className="flex items-start justify-between gap-3">
-          <div>
-            <div className="mb-2 flex items-center gap-2">
-              <Badge variant={featured ? 'secondary' : plan.status === 'active' ? 'success' : 'warning'} className="rounded-lg text-[10px]">
-                {STATUS_LABEL[plan.status]}
-              </Badge>
-              <span className={cn('text-xs font-mono', featured ? 'text-primary-foreground/70' : 'text-muted-foreground')}>
-                v{plan.current_version}
-              </span>
-            </div>
-            <h2 className="text-lg font-bold leading-6 tracking-tight [text-wrap:balance]">{plan.name}</h2>
+          <div className="min-w-0">
+            <h2 className="text-[17px] font-semibold leading-[22px] [text-wrap:balance]">{plan.name}</h2>
+            <p className="mt-0.5 text-[13px] leading-[18px] text-muted-foreground">{audience} · versão {plan.current_version}</p>
           </div>
-          {featured && (
-            <span className="rounded-full bg-primary-foreground px-2.5 py-0.5 text-[9px] font-extrabold uppercase text-primary tracking-wider">
-              Popular
-            </span>
-          )}
+          <Badge variant={plan.status === 'active' ? 'success' : plan.status === 'draft' ? 'warning' : 'secondary'} className="shrink-0">
+            {STATUS_LABEL[plan.status]}
+          </Badge>
         </div>
 
-        <p className={cn('mt-2 text-xs leading-relaxed line-clamp-2', featured ? 'text-primary-foreground/80' : 'text-muted-foreground')}>
+        <p className="mt-3 line-clamp-2 text-sm leading-5 text-muted-foreground">
           {plan.description || 'Sem descrição comercial.'}
         </p>
 
-        {billingActive && <div className="mt-5 pt-4 border-t border-border/40">
-          <div className="flex items-baseline gap-1">
-            <span className={cn('text-3xl font-extrabold tracking-tight', featured ? 'text-primary-foreground' : 'text-foreground')}>
-              {formatPrice(commercial.monthly_price_cents)}
+        <div className="mt-4">
+          <p className="flex items-baseline gap-1.5">
+            <span className="font-rounded text-[28px] font-bold leading-[34px] tabular-nums">
+              {inspections?.hard_limit == null ? 'Ilimitado' : formatLimitValue('inspections', inspections.hard_limit)}
             </span>
-            <span className={cn('text-xs font-medium', featured ? 'text-primary-foreground/70' : 'text-muted-foreground')}>/ mês</span>
-          </div>
-        </div>}
-
-        <div className="mt-5 space-y-2.5 flex-1">
-          {[
-            formatLimit(plan, 'users', 'usuários'),
-            formatLimit(plan, 'inspections', 'vistorias'),
-            `Suporte ${SUPPORT_LABEL[commercial.support_tier]} (${normalSla ? formatHours(normalSla.response_minutes) : 'SLA padronizado'})`,
-            enabledFeatures[0] ? (features.find((item) => item.code === enabledFeatures[0].feature_code)?.name || enabledFeatures[0].feature_code) : 'Recursos sob medida',
-          ].map((line, idx) => (
-            <div key={idx} className={cn('flex items-center gap-2.5 text-xs font-medium', featured ? 'text-primary-foreground/90' : 'text-foreground/90')}>
-              <Check className={cn('h-4 w-4 shrink-0', featured ? 'text-primary-foreground' : 'text-primary')} />
-              <span className="truncate">{line}</span>
-            </div>
-          ))}
+            <span className="text-[15px] text-muted-foreground">vistorias por mês</span>
+          </p>
+          <p className="text-[13px] text-muted-foreground">
+            {billingActive ? `${formatPrice(commercial.monthly_price_cents)} / mês` : 'Sem preço · cobrança desativada'}
+          </p>
         </div>
 
-        <div className="mt-6 pt-4 border-t border-border/40">
-          {onEdit ? (
-            <Button
-              variant={featured ? 'secondary' : 'outline'}
-              className={cn('w-full rounded-xl gap-2 font-semibold', featured && 'bg-primary-foreground text-primary hover:bg-primary-foreground/90')}
-              onClick={onEdit}
-            >
-              <Edit3 className="h-4 w-4" /> Editar limites
-            </Button>
-          ) : (
-            <p className={cn('text-center text-xs', featured ? 'text-primary-foreground/70' : 'text-muted-foreground')}>
-              {OVERAGE_LABEL[commercial.overage_policy]}
-            </p>
-          )}
+        <dl className="mt-4 flex-1 border-t border-hairline">
+          {rows.map(([label, value]) => (
+            <div key={label} className="flex min-h-[35px] items-center justify-between gap-3 border-b border-hairline text-sm">
+              <dt className="text-muted-foreground">{label}</dt>
+              <dd className="font-medium tabular-nums">{value}</dd>
+            </div>
+          ))}
+        </dl>
 
+        <div className="mt-4 space-y-3">
+          {onEdit ? (
+            <Button variant="tinted" className="w-full" onClick={onEdit}>Editar limites</Button>
+          ) : (
+            <p className="text-center text-[13px] text-muted-foreground">{OVERAGE_LABEL[commercial.overage_policy]}</p>
+          )}
           {plan.status === 'retired' && (
-            <p className={cn('rounded-lg border px-3 py-2 text-xs leading-5', featured ? 'border-primary-foreground/30 bg-primary-foreground/10 text-primary-foreground/80' : 'border-border bg-muted/30 text-muted-foreground')} role="status">
+            <p className="rounded-lg bg-fill/[0.07] px-3 py-2 text-[13px] leading-[18px] text-muted-foreground" role="status">
               Plano arquivado: assinaturas ativas continuam válidas, mas novas ativações não são permitidas. Reative ou publique uma nova versão para retomar a venda.
             </p>
           )}
@@ -475,6 +430,12 @@ function PlanCard({ plan, features, featured, onEdit }: { plan: PlanRow; feature
       </CardContent>
     </Card>
   );
+}
+
+function limitCell(plan: PlanRow, resource: ResourceCode) {
+  const limit = plan.plan_limits.find((item) => item.resource_code === resource);
+  if (!limit) return '—';
+  return limit.hard_limit == null ? 'Ilimitado' : formatLimitValue(resource, limit.hard_limit);
 }
 
 function PlanEditor({ plan, featureCatalog, saving, error, onClose, onSave }: {
@@ -859,14 +820,8 @@ function centsToInput(value: number | null | undefined) { return value == null ?
 function hoursToMinutes(value: string) { return value.trim() === '' ? null : Math.round(Number(value) * 60); }
 function minutesToInput(value: number | null | undefined) { return value == null ? '' : String(value / 60); }
 function formatPrice(value: number | null) { return value == null ? 'Sob consulta' : new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(value / 100); }
-function formatHours(minutes: number) { return minutes % 1440 === 0 ? `${minutes / 1440} dia(s)` : `${minutes / 60}h`; }
 function formatDate(value: string | null) {
   return value ? new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: 'short', year: 'numeric' }).format(new Date(value)) : 'não publicada';
-}
-function formatLimit(plan: PlanRow, resource: ResourceCode, label: string) {
-  const limit = plan.plan_limits.find((item) => item.resource_code === resource);
-  if (!limit || limit.hard_limit == null) return `${label} sem limite`;
-  return `${formatLimitValue(resource, limit.hard_limit)} ${label}`;
 }
 
 const DEMO_FEATURES: FeatureRow[] = [

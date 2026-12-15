@@ -1,9 +1,11 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Plus, RefreshCw, Search } from 'lucide-react';
+import { Plus } from 'lucide-react';
 import { toDateTimeInput } from '@/lib/dateInput';
 import { SegmentedFilter } from '@/components/console-comms/SegmentedFilter';
-import { MetricCard } from '@/components/domain/MetricCard';
+import { KpiCard, KpiGrid } from '@/components/ui/KpiCard';
+import { Sym } from '@/components/icons/TcsSymbols';
+import { ToolbarActions, ToolbarSearch } from '@/components/layout/Toolbar';
 import { PageHeader } from '@/components/domain/PageHeader';
 import { Alert, AlertDescription } from '@/components/ui/Alert';
 import { AsyncBoundary } from '@/components/states/AsyncBoundary';
@@ -11,10 +13,9 @@ import { Badge } from '@/components/ui/Badge';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/Table';
 import { Button } from '@/components/ui/Button';
 import { BrazilMunicipalityPicker, BrazilStateSelect } from '@/components/BrazilMunicipalityPicker';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/Dialog';
 import { HighRiskDialog } from '@/components/ui/HighRiskDialog';
-import { Inspector, InspectorField, InspectorSection } from '@/components/ui/Inspector';
+import { Inspector, InspectorSection } from '@/components/ui/Inspector';
 import { Input } from '@/components/ui/Input';
 import { Label } from '@/components/ui/Label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/Select';
@@ -72,7 +73,7 @@ export function NotificationCampaignsPage() {
   const [statusFilter, setStatusFilter] = useState<'all' | CampaignStatus>('all');
   const [search, setSearch] = useState('');
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [inspectorOpen, setInspectorOpen] = useState(true);
+  const [inspectorOpen, setInspectorOpen] = useState(false);
   const campaigns = useQuery({
     queryKey: ['notification-campaigns'],
     queryFn: async () => {
@@ -108,61 +109,71 @@ export function NotificationCampaignsPage() {
     return all.filter((campaign) => (statusFilter === 'all' || campaign.status === statusFilter)
       && (!term || `${campaign.title} ${campaign.municipio ?? ''}`.toLocaleLowerCase('pt-BR').includes(term)));
   }, [all, statusFilter, search]);
-  const selected = inspectorOpen ? rows.find((campaign) => campaign.id === selectedId) ?? rows[0] ?? null : null;
+  const selected = inspectorOpen ? rows.find((campaign) => campaign.id === selectedId) ?? null : null;
+  const open = (id: string) => { setSelectedId(id); setInspectorOpen(true); };
+  useEffect(() => {
+    if (!selected) return undefined;
+    const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape') setInspectorOpen(false); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [selected]);
   const summary = useMemo(() => summarize(all), [all]);
 
   return <section className="page-stack">
+    <ToolbarActions>
+      <ToolbarSearch value={search} onChange={setSearch} label="Buscar aviso" />
+      <Button onClick={() => setDraft(emptyDraft)}><Plus />Novo aviso</Button>
+    </ToolbarActions>
     <PageHeader
       title="Avisos push"
-      description="Notificações para o app e o portal, com central interna sempre disponível."
-      actions={<Button onClick={() => setDraft(emptyDraft)}><Plus />Novo aviso</Button>}
+      description="Notificações para o app e o portal, com central interna sempre disponível"
     />
-    {campaigns.data && <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-      <MetricCard label="Enviados" value={summary.sentThisMonth} hint="no mês" />
-      <MetricCard label="Taxa de entrega" value={summary.rate === null ? '—' : `${summary.rate}%`} hint={summary.recipients ? `${summary.sent.toLocaleString('pt-BR')} de ${summary.recipients.toLocaleString('pt-BR')} destinatários` : 'Sem entregas ainda'} />
-      <MetricCard label="Agendados" value={summary.scheduled} hint={summary.nextScheduled ? formatDate(summary.nextScheduled) : 'Nenhum agendado'} />
-      <MetricCard label="Com falha" value={summary.failed} hint={summary.failed ? 'Consulte o motivo' : 'Nenhuma falha'} />
-    </div>}
-    {readiness.data && <p className="text-xs text-muted-foreground">Prontidão de entrega: {readiness.data.total_active_endpoints ?? 0} dispositivos ativos · {readiness.data.eligible_users ?? 0} usuários elegíveis (Android {readiness.data.platforms?.android ?? 0} · iOS {readiness.data.platforms?.ios ?? 0} · Web {readiness.data.platforms?.web ?? 0}).</p>}
+    {campaigns.data && <KpiGrid label="Resumo dos avisos">
+      <KpiCard icon={Sym.send} tone="blue" label="Enviados" value={summary.sentThisMonth} unit="no mês" />
+      <KpiCard icon={Sym.check_circle} tone="green" label="Taxa de entrega" value={summary.rate === null ? '—' : `${summary.rate}%`} foot={summary.recipients ? `${summary.sent.toLocaleString('pt-BR')} de ${summary.recipients.toLocaleString('pt-BR')} destinatários` : 'Sem entregas ainda'} />
+      <KpiCard icon={Sym.calendar} tone="indigo" label="Agendados" value={summary.scheduled} foot={summary.nextScheduled ? formatDate(summary.nextScheduled) : 'Nenhum agendado'} />
+      <KpiCard icon={Sym.warn} tone="red" label="Com falha" value={summary.failed} foot={summary.failed ? 'Consulte o motivo' : 'Nenhuma falha'} />
+    </KpiGrid>}
+    {readiness.data && <p className="text-[13px] text-muted-foreground">Prontidão de entrega: {readiness.data.total_active_endpoints ?? 0} dispositivos ativos · {readiness.data.eligible_users ?? 0} usuários elegíveis (Android {readiness.data.platforms?.android ?? 0} · iOS {readiness.data.platforms?.ios ?? 0} · Web {readiness.data.platforms?.web ?? 0}).</p>}
     {dispatchError && <Alert variant="destructive"><AlertDescription>{dispatchError}</AlertDescription></Alert>}
-    <div className="flex flex-col gap-4 xl:flex-row xl:items-start">
-      <Card className="min-w-0 flex-1">
-        <CardHeader className="flex-row flex-wrap items-end justify-between gap-4 space-y-0">
-          <div><CardTitle>Campanhas</CardTitle><p className="mt-1 text-sm text-muted-foreground">Clique para ver o público e a linha do tempo de entrega.</p></div>
-          <div className="flex flex-wrap gap-2">
-            <div className="relative w-full sm:w-48">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-              <Input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Buscar aviso" aria-label="Buscar aviso" className="pl-9" />
-            </div>
-            <Select value={statusFilter} onValueChange={(value) => setStatusFilter(value as 'all' | CampaignStatus)}><SelectTrigger className="w-36" aria-label="Filtrar por situação"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">Todas</SelectItem>{Object.entries(statusLabels).map(([value, label]) => <SelectItem key={value} value={value}>{label}</SelectItem>)}</SelectContent></Select>
-            <Button variant="outline" size="icon" aria-label="Atualizar campanhas" onClick={() => void campaigns.refetch()}><RefreshCw className={campaigns.isFetching ? 'animate-spin motion-reduce:animate-none' : ''} /></Button>
-          </div>
-        </CardHeader>
-        <CardContent className="p-0">
-          <AsyncBoundary loading={campaigns.isLoading} error={campaigns.error} onRetry={() => void campaigns.refetch()} loadingLabel="Carregando campanhas…">
-            {rows.length === 0 ? <p className="px-6 pb-6 text-sm text-muted-foreground">Nenhuma campanha encontrada.</p> : <>
-              <Table className="min-w-[680px]">
-                <TableHeader><TableRow className="hover:bg-transparent"><TableHead className="pl-6">Aviso</TableHead><TableHead>Público</TableHead><TableHead>Entrega</TableHead><TableHead className="pr-6">Situação</TableHead></TableRow></TableHeader>
+    <div>
+      <div className="mb-2.5 flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h2 className="text-[17px] font-semibold leading-[22px]">Campanhas</h2>
+          <p className="mt-0.5 text-[13px] text-muted-foreground">Clique para ver o público e a linha do tempo de entrega.</p>
+        </div>
+        <div className="flex items-center gap-2">
+          <Select value={statusFilter} onValueChange={(value) => setStatusFilter(value as 'all' | CampaignStatus)}><SelectTrigger className="w-40" aria-label="Filtrar por situação"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">Todas as situações</SelectItem>{Object.entries(statusLabels).map(([value, label]) => <SelectItem key={value} value={value}>{label}</SelectItem>)}</SelectContent></Select>
+          <Button variant="secondary" size="icon" aria-label="Atualizar campanhas" onClick={() => void campaigns.refetch()}><Sym.sync className={cn('!size-[17px]', campaigns.isFetching && 'animate-spin motion-reduce:animate-none')} strokeWidth={2} aria-hidden="true" /></Button>
+        </div>
+      </div>
+      <div className="overflow-hidden rounded-lg bg-card shadow-card">
+        <AsyncBoundary loading={campaigns.isLoading} error={campaigns.error} onRetry={() => void campaigns.refetch()} loadingLabel="Carregando campanhas…">
+          {rows.length === 0 ? <p className="p-6 text-sm text-muted-foreground">Nenhuma campanha encontrada.</p> : <>
+            <div className="overflow-x-auto">
+              <Table className="min-w-[680px] table-fixed">
+                <colgroup><col /><col className="w-[30%]" /><col className="w-[120px]" /><col className="w-[156px]" /></colgroup>
+                <TableHeader><TableRow className="hover:bg-transparent"><TableHead className="pl-4">Aviso</TableHead><TableHead>Público</TableHead><TableHead className="text-right">Entrega</TableHead><TableHead className="pr-4">Situação</TableHead></TableRow></TableHeader>
                 <TableBody>{rows.map((campaign) => {
                   const active = selected?.id === campaign.id;
-                  return <TableRow key={campaign.id} className={cn('cursor-pointer', active && 'bg-primary/10 hover:bg-primary/10')} onClick={() => { setSelectedId(campaign.id); setInspectorOpen(true); }}>
-                    <TableCell className="pl-6">
-                      <button type="button" aria-pressed={active} className="text-left font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring" onClick={(event) => { event.stopPropagation(); setSelectedId(campaign.id); setInspectorOpen(true); }}>{campaign.title}</button>
-                      <p className="mt-1 text-xs text-muted-foreground">{formatDate(isScheduled(campaign) ? campaign.scheduled_at as string : campaign.created_at)} · {categoryLabels[campaign.category as Category] ?? campaign.category} · {platforms(campaign)}</p>
+                  return <TableRow key={campaign.id} className={cn('cursor-pointer', active && 'bg-primary/10 hover:bg-primary/10')} onClick={() => open(campaign.id)}>
+                    <TableCell className="py-2 pl-4">
+                      <button type="button" aria-pressed={active} className="block max-w-full truncate text-left font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring" onClick={(event) => { event.stopPropagation(); open(campaign.id); }}>{campaign.title}</button>
+                      <p className="truncate text-[13px] text-muted-foreground">{formatShort(isScheduled(campaign) ? campaign.scheduled_at as string : campaign.created_at)} · {categoryLabels[campaign.category as Category] ?? campaign.category} · {platforms(campaign)}</p>
                     </TableCell>
-                    <TableCell className="max-w-[220px]">{audience(campaign)}</TableCell>
-                    <TableCell className="whitespace-nowrap">{campaign.recipient_count === 0 && !isScheduled(campaign) ? 'Sem destinatários' : delivery(campaign)}</TableCell>
-                    <TableCell className="pr-6"><Badge variant={statusTone[campaign.status]} className="whitespace-nowrap">{statusLabels[campaign.status]}</Badge></TableCell>
+                    <TableCell className="truncate text-muted-foreground" title={audience(campaign)}>{audience(campaign)}</TableCell>
+                    <TableCell className="whitespace-nowrap text-right tabular-nums">{campaign.recipient_count === 0 && !isScheduled(campaign) ? '0 de 0' : delivery(campaign)}</TableCell>
+                    <TableCell className="pr-4"><Badge variant={statusTone[campaign.status]} className="whitespace-nowrap">{statusLabels[campaign.status]}</Badge></TableCell>
                   </TableRow>;
                 })}</TableBody>
               </Table>
-              <p className="border-t border-border px-6 py-3 text-xs text-muted-foreground">{rows.length} campanha{rows.length === 1 ? '' : 's'} recente{rows.length === 1 ? '' : 's'}</p>
-            </>}
-          </AsyncBoundary>
-        </CardContent>
-      </Card>
-      {selected && <CampaignInspector campaign={selected} onClose={() => setInspectorOpen(false)} />}
+            </div>
+            <p className="border-t border-hairline px-4 py-2.5 text-[13px] text-muted-foreground">{rows.length} campanha{rows.length === 1 ? '' : 's'} recente{rows.length === 1 ? '' : 's'}</p>
+          </>}
+        </AsyncBoundary>
+      </div>
     </div>
+    {selected && <CampaignInspector campaign={selected} onClose={() => setInspectorOpen(false)} />}
     <CampaignDialog draft={draft} onChange={setDraft} onClose={() => setDraft(null)} onContinue={() => setConfirming(true)} />
     {draft && <HighRiskDialog open={confirming} title="Confirmar envio de aviso" description={`“${draft.title.trim()}” ${draft.sendMode === 'scheduled' ? 'será enviado automaticamente na data e hora escolhidas' : 'começa a ser enviado assim que você confirmar'}. A audiência é calculada no servidor por município, perfis e plataforma. O envio e cada tentativa de entrega ficam registrados. Não é possível retirar a notificação dos aparelhos depois de entregue.`} confirmLabel={draft.sendMode === 'scheduled' ? 'Agendar envio' : 'Enviar agora'} onClose={() => setConfirming(false)} onConfirm={async (reason) => { const result = await create.mutateAsync({ draft, reason }) as { ok?: boolean; error?: string; recipient_count?: number }; if (!result.ok) throw new Error(result.error); if (result.recipient_count === 0) setDispatchError('Não há usuários aprovados no público selecionado. Revise o município, os perfis e as plataformas.'); else if (draft.sendMode === 'scheduled') setDispatchError(null); else { const { error } = await supabase.functions.invoke('dispatch-notification-campaigns', { body: {} }); setDispatchError(error ? 'O aviso foi criado, mas a entrega complementar por Push não pôde iniciar. A central interna continua disponível.' : null); } await campaigns.refetch(); setConfirming(false); setDraft(null); }} />}
   </section>;
@@ -197,24 +208,33 @@ function CampaignInspector({ campaign, onClose }: { campaign: Campaign; onClose:
     ...(campaign.scheduled_at ? [{ label: 'Agendada para', when: formatDate(campaign.scheduled_at), tone: 'bg-primary' }] : []),
     ...(campaign.completed_at ? [{ label: statusLabels[campaign.status], when: formatDate(campaign.completed_at), tone: campaign.status === 'failed' ? 'bg-destructive' : campaign.status === 'partial' ? 'bg-warning' : 'bg-success' }] : [{ label: statusLabels[campaign.status], when: 'Em andamento', tone: 'bg-primary' }]),
   ];
-  return <Inspector title={campaign.title} subtitle="Campanha" onClose={onClose}>
+  const warn = ['partial', 'failed', 'no_recipients'].includes(campaign.status) || Boolean(campaign.failure_reason);
+  const fields: Array<[string, string | number]> = [
+    ['Categoria', categoryLabels[campaign.category as Category] ?? campaign.category],
+    ['Prioridade', campaign.priority === 'high' ? 'Alta' : 'Normal'],
+    ['Público', audience(campaign)],
+    ['Plataformas', platforms(campaign)],
+    ['Entregues', delivery(campaign)],
+    ...(campaign.failed_count ? [['Falharam', campaign.failed_count] as [string, number]] : []),
+    ...(campaign.skipped_count ? [['Não entregues', campaign.skipped_count] as [string, number]] : []),
+  ];
+  return <Inspector
+    title="Campanha"
+    onClose={onClose}
+    aria-label={`Detalhe: ${campaign.title}`}
+    className="fixed inset-y-0 right-0 z-40 !w-full rounded-none shadow-[0_0_0_0.5px_rgba(0,0,0,0.08),-12px_0_40px_rgba(0,0,0,0.12)] sm:!w-[380px]"
+  >
     <InspectorSection>
       <Badge variant={statusTone[campaign.status]} className="w-fit">{statusLabels[campaign.status]}</Badge>
-      <p className="text-sm text-muted-foreground">{reason}</p>
-    </InspectorSection>
-    <InspectorSection>
-      <dl className="space-y-2">
-        <InspectorField label="Categoria">{categoryLabels[campaign.category as Category] ?? campaign.category}</InspectorField>
-        <InspectorField label="Prioridade">{campaign.priority === 'high' ? 'Alta' : 'Normal'}</InspectorField>
-        <InspectorField label="Público">{audience(campaign)}</InspectorField>
-        <InspectorField label="Plataformas">{platforms(campaign)}</InspectorField>
-        <InspectorField label="Entregues">{delivery(campaign)}</InspectorField>
-        {Boolean(campaign.failed_count) && <InspectorField label="Falharam">{campaign.failed_count}</InspectorField>}
-        {Boolean(campaign.skipped_count) && <InspectorField label="Não entregues">{campaign.skipped_count}</InspectorField>}
+      <h3 className="text-[17px] font-semibold leading-[22px]">{campaign.title}</h3>
+      {!warn && <p className="text-sm text-muted-foreground">{reason}</p>}
+      <dl className="!mt-3 border-t border-hairline">
+        {fields.map(([label, value]) => <div key={label} className="flex min-h-[41px] items-center justify-between gap-4 border-b border-hairline py-2 text-sm"><dt className="shrink-0 text-muted-foreground">{label}</dt><dd className="min-w-0 text-right font-medium">{value}</dd></div>)}
       </dl>
+      {warn && <p role="note" className="!mt-4 rounded-[10px] bg-fill/[0.1] px-3.5 py-3 text-[13px] leading-[18px]">{reason}</p>}
     </InspectorSection>
     <InspectorSection title="Linha do tempo">
-      <ol className="space-y-2">{timeline.map((step) => <li key={step.label} className="flex items-start gap-3 text-sm"><span aria-hidden="true" className={cn('mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full', step.tone)} /><span className="min-w-0 flex-1">{step.label}</span><span className="shrink-0 text-xs text-muted-foreground">{step.when}</span></li>)}</ol>
+      <ol className="space-y-3">{timeline.map((step) => <li key={step.label} className="flex items-start gap-3"><span aria-hidden="true" className={cn('mt-[5px] h-2.5 w-2.5 shrink-0 rounded-full', step.tone)} /><span className="min-w-0"><span className="block text-sm font-semibold">{step.label}</span><span className="block text-[13px] text-muted-foreground">{step.when}</span></span></li>)}</ol>
     </InspectorSection>
   </Inspector>;
 }
@@ -259,4 +279,5 @@ function CampaignDialog({ draft, onChange, onClose, onContinue }: { draft: Draft
     <DialogFooter><Button variant="outline" onClick={onClose}>Cancelar</Button><Button disabled={!draft.title.trim() || !draft.body.trim() || (Boolean(draft.uf) && !draft.municipio) || !draft.platforms.length || (draft.sendMode === 'scheduled' && !draft.scheduledFor)} onClick={onContinue}>Revisar envio</Button></DialogFooter></DialogContent></Dialog>;
 }
 
+function formatShort(value: string) { return new Date(value).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).replace(',', ''); }
 function formatDate(value: string) { return new Date(value).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }); }

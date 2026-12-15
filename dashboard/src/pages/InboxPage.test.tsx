@@ -92,7 +92,7 @@ describe('InboxPage', () => {
     expect(screen.getByRole('radio', { name: 'Não lidas' })).toHaveAttribute('aria-checked', 'true');
     const list = screen.getByRole('region', { name: 'Lista de mensagens' });
     expect(within(list).queryByText('Aviso push concluído')).not.toBeInTheDocument();
-    await user.type(screen.getByRole('textbox', { name: 'Buscar mensagens' }), 'inexistente');
+    await user.type(screen.getByRole('searchbox', { name: 'Buscar mensagens' }), 'inexistente');
     expect(screen.getByText('Nenhuma mensagem neste filtro')).toBeVisible();
   });
 
@@ -110,7 +110,7 @@ describe('InboxPage', () => {
     const user = userEvent.setup();
     renderPage('organization');
     await screen.findAllByText('Cliente com cadastro incompleto');
-    await user.click(screen.getByRole('button', { name: /Marcar lidas/ }));
+    await user.click(screen.getByRole('button', { name: 'Marcar todas como lidas' }));
     await waitFor(() => expect(mocks.markAllInboxMessagesRead).toHaveBeenCalledWith('organization'));
     expect(screen.getByText(/Mensagem do sistema/)).toBeVisible();
   });

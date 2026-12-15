@@ -22,7 +22,7 @@ describe('Catálogo de planos', () => {
   it('com a cobrança desligada não mostra valores em reais', () => {
     billing.active = false;
     const { container } = render(<PlansPage demo />);
-    expect(screen.getByRole('heading', { name: 'Resumo de recursos' })).toBeVisible();
+    expect(screen.getAllByText('Sem preço · cobrança desativada').length).toBeGreaterThan(0);
     expect(container.textContent).not.toMatch(/R\$|\/ mês/);
   });
 
@@ -33,7 +33,7 @@ describe('Catálogo de planos', () => {
     expect(screen.getByText(/Toda alteração pede a sua senha e gera uma nova versão/)).toBeVisible();
     expect(screen.getByRole('heading', { name: 'Municipal Básico' })).toBeVisible();
     expect(screen.getByRole('heading', { name: 'Versões publicadas' })).toBeVisible();
-    expect(screen.getByRole('heading', { name: 'Resumo de recursos e preços' })).toBeVisible();
+    expect(screen.getAllByText(/R\$ .* \/ mês/).length).toBeGreaterThan(0);
   });
 
   it('não apresenta violações automatizadas de acessibilidade', async () => {

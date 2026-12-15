@@ -43,6 +43,8 @@ describe('NotificationCampaignsPage', () => {
     expect(await screen.findByText('Taxa de entrega')).toBeVisible();
     expect(screen.getByText('412 de 429 destinatários')).toBeVisible();
     expect(screen.getByText('96%')).toBeVisible();
+    expect(screen.queryByRole('complementary')).not.toBeInTheDocument();
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Atualize o app' }));
     const inspector = screen.getByRole('complementary', { name: 'Detalhe: Atualize o app' });
     expect(within(inspector).getByText('Todas as tentativas elegíveis foram concluídas.')).toBeVisible();
     expect(within(inspector).getByText('Linha do tempo')).toBeVisible();
@@ -56,7 +58,7 @@ describe('NotificationCampaignsPage', () => {
     expect(screen.getByRole('complementary', { name: 'Detalhe: Lembrete de sincronização' })).toBeVisible();
     await user.click(screen.getByRole('button', { name: 'Fechar detalhe' }));
     expect(screen.queryByRole('complementary')).not.toBeInTheDocument();
-    await user.type(screen.getByRole('textbox', { name: 'Buscar aviso' }), 'inexistente');
+    await user.type(screen.getByRole('searchbox', { name: 'Buscar aviso' }), 'inexistente');
     expect(screen.getByText('Nenhuma campanha encontrada.')).toBeVisible();
   });
 

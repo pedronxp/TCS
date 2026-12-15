@@ -1,14 +1,13 @@
 import { useQuery } from '@tanstack/react-query';
-import { ArrowRight, Building2, CircleAlert, CreditCard, Headphones, Link2, Sparkles, UsersRound, type LucideIcon } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { AsyncBoundary } from '@/components/states/AsyncBoundary';
-import { Badge } from '@/components/ui/Badge';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
+import { Card, CardContent } from '@/components/ui/Card';
+import { KpiCard, KpiGrid, type KpiTone } from '@/components/ui/KpiCard';
+import { Sym, type IconComponent } from '@/components/icons/TcsSymbols';
 import { PageHeader } from '@/components/domain/PageHeader';
 import { MonthlyInspectionsChart, parseInspectionSeries } from '@/components/domain/MonthlyInspectionsChart';
 import { useAuth } from '@/contexts/AuthContext';
 import { useBillingActive } from '@/hooks/useBillingActive';
-import { cn } from '@/lib/utils';
 import { useAccountLinksOverview, COUNTED_SITUATIONS } from '@/hooks/useAccountLinks';
 import { jsonArray, jsonNumber, jsonObject, jsonString } from '@/lib/json';
 import { supabase } from '@/lib/supabase';
@@ -70,13 +69,36 @@ export function CommercialMetricsPage() {
   ));
   const support = metrics.find((metric) => metric.key === 'support')?.value ?? 0;
   const breachedSla = metrics.find((metric) => metric.key === 'sla')?.value ?? 0;
-  const kpiCount = businessMetrics.length + (unlinked ? 1 : 0) + 1;
+  const orphanInspections = unlinked?.reduce((sum, account) => sum + (account.orphan_count ?? 0), 0) ?? 0;
+  const updatedAt = Math.max(query.dataUpdatedAt ?? 0, analytics.dataUpdatedAt ?? 0);
+  const portfolio: PortfolioRow[] = [
+    ...(unlinked && unlinked.length > 0 ? [{
+      key: 'unlinked', icon: Sym.person_badge, tone: 'orange' as const, title: 'Contas sem organização',
+      detail: `${orphanInspections.toLocaleString('pt-BR')} ${orphanInspections === 1 ? 'vistoria fora' : 'vistorias fora'} de organização`,
+      count: unlinked.length, to: '/app/vinculos', action: 'Abrir Vínculos',
+    }] : []),
+    ...(breachedSla > 0 ? [{
+      key: 'sla', icon: Sym.clock, tone: 'red' as const, title: 'SLAs violados',
+      detail: `${support.toLocaleString('pt-BR')} ${support === 1 ? 'chamado aberto' : 'chamados abertos'} no suporte`,
+      count: breachedSla, to: '/app/suporte', action: 'Atender suporte',
+    }] : []),
+    ...(billingActive && (metrics.find((metric) => metric.key === 'past_due')?.value ?? 0) > 0 ? [{
+      key: 'past_due', icon: Sym.card, tone: 'indigo' as const, title: 'Assinaturas em risco',
+      detail: 'Contas com pagamento vencido', count: metrics.find((metric) => metric.key === 'past_due')?.value ?? 0,
+      to: '/app/assinaturas', action: 'Revisar assinaturas',
+    }] : []),
+    ...priorities.map((item, index) => ({
+      key: `${item.type}-${item.customerId ?? item.label}-${index}`, icon: item.type === 'support' ? Sym.help : Sym.building, tone: (item.status === 'past_due' || item.status === 'critical' ? 'red' : 'blue') as KpiTone,
+      title: item.label, detail: [item.detail, item.dueAt ? `prazo ${formatDate(item.dueAt)}` : null].filter(Boolean).join(' · ') || null,
+      count: null, to: item.customerId ? (item.type === 'support' ? '/app/suporte' : customerDetailPath(item.customerId)) : null, action: 'Abrir',
+    })),
+  ];
 
   return (
     <div className="page-stack">
       <PageHeader
         title="Indicadores"
-        description={billingActive ? 'Acompanhe carteira, renovações e suporte usando os dados operacionais do console.' : 'Acompanhe carteira e suporte usando os dados operacionais do console.'}
+        description={updatedAt > 0 ? `Carteira e operação · atualizado ${formatUpdated(updatedAt)}` : 'Carteira e operação'}
       />
 
       <AsyncBoundary
@@ -85,28 +107,28 @@ export function CommercialMetricsPage() {
         onRetry={() => void query.refetch()}
         empty={false}
       >
-        <section className={cn('grid grid-cols-2 gap-3', kpiCount >= 4 ? 'xl:grid-cols-4' : 'xl:grid-cols-3')} aria-label="Panorama comercial">
+        <KpiGrid label="Panorama comercial" className={businessMetrics.length + (unlinked ? 1 : 0) + 1 === 3 ? 'lg:grid-cols-3' : undefined}>
           {businessMetrics.map((metric) => (
-            <KpiCard key={metric.key} icon={metric.key === 'customers' ? UsersRound : CreditCard} label={metric.key === 'customers' ? 'Clientes cadastrados' : metric.label} value={metric.value} hint={metric.key === 'customers' ? 'Base cadastrada no painel' : undefined} />
+            <KpiCard key={metric.key} icon={metric.key === 'customers' ? Sym.building : Sym.card} tone={metric.key === 'customers' ? 'blue' : 'indigo'} label={metric.key === 'customers' ? 'Clientes cadastrados' : metric.label} value={metric.value} foot={metric.key === 'customers' ? 'Base cadastrada no painel' : undefined} />
           ))}
-          {unlinked && <KpiCard icon={Link2} label="Sem organização" value={unlinked.length} unit={unlinked.length === 1 ? 'conta' : 'contas'} hint={(() => { const total = unlinked.reduce((sum, account) => sum + (account.orphan_count ?? 0), 0); return `${total.toLocaleString('pt-BR')} ${total === 1 ? 'vistoria' : 'vistorias'} para distribuir`; })()} to="/app/vinculos" />}
-          <KpiCard icon={Headphones} label="Chamados abertos" value={support} hint={breachedSla > 0 ? `${breachedSla} com SLA violado` : 'Nenhum SLA violado retornado'} to="/app/suporte" />
-        </section>
+          {unlinked && <KpiCard icon={Sym.person_badge} tone="orange" label="Sem organização" value={unlinked.length} unit={unlinked.length === 1 ? 'conta' : 'contas'} foot={`${orphanInspections.toLocaleString('pt-BR')} ${orphanInspections === 1 ? 'vistoria' : 'vistorias'} para distribuir`} to="/app/vinculos" />}
+          <KpiCard icon={Sym.help} tone="red" label="Chamados abertos" value={support} foot={breachedSla > 0 ? `${breachedSla} com SLA violado` : 'Nenhum SLA violado'} to="/app/suporte" />
+        </KpiGrid>
 
         {(series.length > 0 || quality) && (
-          <div className="grid gap-4 xl:grid-cols-[minmax(0,1.35fr)_minmax(320px,0.65fr)]">
+          <div className="grid gap-4 xl:grid-cols-[minmax(0,1.48fr)_minmax(320px,1fr)]">
             {series.length > 0 && (
-              <Card className="shadow-none"><CardContent className="p-5">
-                <h2 className="text-[17px] font-semibold">Vistorias por mês</h2>
-                <p className="mb-4 mt-0.5 text-xs text-muted-foreground">Todas as organizações · últimos {series.length} meses</p>
+              <Card><CardContent className="p-5">
+                <h2 className="text-[17px] font-semibold leading-[22px]">Vistorias por mês</h2>
+                <p className="mb-4 mt-0.5 text-[13px] text-muted-foreground">Todas as organizações · últimos {series.length} meses</p>
                 <MonthlyInspectionsChart series={series} />
               </CardContent></Card>
             )}
             {quality && (
-              <Card className="shadow-none"><CardContent className="p-5">
-                <h2 className="text-[17px] font-semibold">Qualidade (QE)</h2>
-                <p className="mb-3 mt-0.5 text-xs text-muted-foreground">Últimos 30 dias</p>
-                <dl className="divide-y divide-border text-sm">
+              <Card><CardContent className="p-5">
+                <h2 className="text-[17px] font-semibold leading-[22px]">Qualidade (QE)</h2>
+                <p className="mb-3 mt-0.5 text-[13px] text-muted-foreground">Últimos 30 dias</p>
+                <dl className="divide-y divide-hairline text-sm">
                   {quality.map(([label, value]) => <div key={label} className="flex items-center justify-between py-2.5"><dt className="text-muted-foreground">{label}</dt><dd className="font-semibold tabular-nums">{value}</dd></div>)}
                 </dl>
               </CardContent></Card>
@@ -114,52 +136,51 @@ export function CommercialMetricsPage() {
           </div>
         )}
 
-        <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_320px]">
-          <Card className="border-warning/15 bg-muted/30 shadow-none">
-            <CardHeader className="flex-row items-start justify-between gap-4 space-y-0">
-              <div>
-                <CardTitle>Prioridades da carteira</CardTitle>
-                <p className="mt-1 text-sm text-muted-foreground">{billingActive ? 'Renovações, pendências e SLAs que pedem decisão.' : 'Pendências e SLAs que pedem decisão.'}</p>
-              </div>
-              <Badge variant="secondary">{priorities.length}</Badge>
-            </CardHeader>
-            <CardContent>
-              {priorities.length ? (
-                <ul className="divide-y divide-border">
-                  {priorities.map((item, index) => (
-                    <li key={`${item.type}-${item.customerId ?? item.label}-${index}`} className="flex flex-col gap-3 py-4 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between">
-                      <div className="min-w-0">
-                        <div className="flex flex-wrap items-center gap-2"><p className="font-semibold">{item.label}</p>{item.status && <Badge variant={item.status === 'past_due' || item.status === 'critical' ? 'destructive' : 'secondary'}>{item.status}</Badge>}</div>
-                        {item.detail && <p className="mt-1 text-sm text-muted-foreground">{item.detail}</p>}
-                        {item.dueAt && <p className="mt-2 text-xs text-muted-foreground">Prazo: {formatDate(item.dueAt)}</p>}
-                      </div>
-                      {item.customerId ? <Link className="inline-flex shrink-0 items-center gap-1 text-sm font-semibold text-primary hover:underline" to={item.type === 'support' ? '/app/suporte' : customerDetailPath(item.customerId)}>Abrir <ArrowRight className="h-4 w-4" /></Link> : null}
-                    </li>
-                  ))}
-                </ul>
-              ) : <EmptyPriorities />}
-            </CardContent>
+        <section aria-labelledby="portfolio-title">
+          <h2 id="portfolio-title" className="text-[17px] font-semibold leading-[22px]">Prioridades da carteira</h2>
+          <p className="mb-2.5 mt-0.5 text-[13px] text-muted-foreground">{billingActive ? 'Vínculos, renovações e SLAs que pedem decisão.' : 'Vínculos e SLAs que pedem decisão.'}</p>
+          <Card>
+            {portfolio.length ? (
+              <ul className="divide-y divide-hairline">
+                {portfolio.map((row) => (
+                  <li key={row.key} className="flex items-center gap-3 px-4 py-3">
+                    <Tile icon={row.icon} tone={row.tone} />
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-semibold">{row.title}</p>
+                      {row.detail && <p className="truncate text-[13px] text-muted-foreground">{row.detail}</p>}
+                    </div>
+                    {row.count !== null && <span className="w-12 shrink-0 text-right font-rounded text-xl font-bold tabular-nums">{row.count.toLocaleString('pt-BR')}</span>}
+                    {row.to && <Link to={row.to} className="flex min-h-11 w-32 shrink-0 items-center justify-end text-right text-sm font-medium text-accent-foreground outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring max-sm:w-auto">{row.action}</Link>}
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="px-4 py-6 text-center text-sm text-muted-foreground">Nenhuma prioridade na carteira agora.</p>
+            )}
           </Card>
-
-          <Card className="bg-card shadow-sm">
-            <CardContent className="p-6">
-              <p className="text-xs font-semibold text-muted-foreground">Operação conectada</p>
-              <p className="mt-3 text-sm leading-6 text-muted-foreground">O indicador não substitui o trabalho da equipe: ele aponta a próxima área para agir.</p>
-              <dl className="mt-6 space-y-4 border-t border-border/80 pt-5">
-                <MetricLine icon={Headphones} label="Chamados abertos" value={support} />
-                <MetricLine icon={CircleAlert} label="SLAs violados" value={breachedSla} danger={breachedSla > 0} />
-              </dl>
-              <div className="mt-6 space-y-2">
-                <QuickLink to="/app/clientes" icon={Building2} label="Abrir clientes" />
-                {billingActive && <QuickLink to="/app/assinaturas" icon={CreditCard} label="Revisar assinaturas" />}
-                <QuickLink to="/app/suporte" icon={Headphones} label="Atender suporte" />
-              </div>
-            </CardContent>
-          </Card>
-        </div>
+        </section>
       </AsyncBoundary>
     </div>
   );
+}
+
+type PortfolioRow = { key: string; icon: IconComponent; tone: KpiTone; title: string; detail: string | null; count: number | null; to: string | null; action: string };
+
+const TILE_BG: Record<KpiTone, string> = {
+  blue: 'bg-tile-blue', indigo: 'bg-tile-indigo', purple: 'bg-tile-purple', teal: 'bg-tile-teal', green: 'bg-tile-green',
+  orange: 'bg-tile-orange', red: 'bg-tile-red', pink: 'bg-tile-pink', gray: 'bg-tile-gray',
+};
+
+function Tile({ icon: Icon, tone }: { icon: IconComponent; tone: KpiTone }) {
+  return (
+    <span className={`grid h-8 w-8 shrink-0 place-items-center rounded-[8px] text-white dark:text-black ${TILE_BG[tone]}`} aria-hidden="true">
+      <Icon className="!size-[18px]" strokeWidth={2} />
+    </span>
+  );
+}
+
+function formatUpdated(value: number) {
+  return new Intl.DateTimeFormat('pt-BR', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }).format(new Date(value)).replace(' às ', ', ');
 }
 
 function parseQuality(value: unknown): Array<[string, string]> | null {
@@ -176,30 +197,9 @@ function parseQuality(value: unknown): Array<[string, string]> | null {
   return rows.length ? rows : null;
 }
 
-function KpiCard({ icon: Icon, label, value, unit, hint, to }: { icon: LucideIcon; label: string; value: number; unit?: string; hint?: string; to?: string }) {
-  const body = (
-    <>
-      <span className="grid h-9 w-9 place-items-center rounded-lg bg-primary/10 text-primary"><Icon className="h-[18px] w-[18px]" aria-hidden="true" /></span>
-      <p className="mt-4 text-xs font-semibold text-muted-foreground">{label}</p>
-      <p className="mt-1 flex items-baseline gap-1.5"><span className="text-3xl font-bold tabular-nums tracking-[-0.02em]">{value.toLocaleString('pt-BR')}</span>{unit && <span className="text-sm text-muted-foreground">{unit}</span>}</p>
-      {hint && <p className="mt-1 text-xs text-muted-foreground">{hint}</p>}
-    </>
-  );
-  const classes = 'rounded-lg border border-border bg-card p-5 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring';
-  return to ? <Link to={to} className={`${classes} hover:border-foreground/20`}>{body}</Link> : <div className={classes}>{body}</div>;
-}
 
-function MetricLine({ icon: Icon, label, value, danger = false }: { icon: typeof Sparkles; label: string; value: number; danger?: boolean }) {
-  return <div className="flex items-center justify-between gap-3"><dt className="flex items-center gap-2 text-sm text-muted-foreground"><Icon className="h-4 w-4 text-primary" />{label}</dt><dd className={danger ? 'font-semibold tabular-nums text-destructive' : 'font-semibold tabular-nums'}>{value}</dd></div>;
-}
 
-function QuickLink({ to, icon: Icon, label }: { to: string; icon: typeof Sparkles; label: string }) {
-  return <Link to={to} className="flex items-center justify-between rounded-xl border border-primary/10 bg-card px-3 py-2.5 text-sm font-semibold transition-colors hover:bg-secondary"><span className="flex items-center gap-2"><Icon className="h-4 w-4 text-primary" />{label}</span><ArrowRight className="h-4 w-4 text-muted-foreground" /></Link>;
-}
 
-function EmptyPriorities() {
-  return <div className="rounded-lg border border-dashed border-border p-8 text-center"><Sparkles className="mx-auto h-6 w-6 text-primary" /><p className="mt-3 font-semibold">Nenhuma prioridade retornada</p><p className="mt-1 text-sm text-muted-foreground">Acompanhe as rotas operacionais para confirmar a situação.</p></div>;
-}
 
 function labelFor(key: string) {
   return ({ customers: 'Clientes', subscriptions: 'Assinaturas vigentes', renewals: 'Renovações em 30 dias', past_due: 'Assinaturas em risco' } as Record<string, string>)[key] ?? 'Indicador';
