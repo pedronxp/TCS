@@ -2,7 +2,6 @@ import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { CheckCircle2, KeyRound, Lock, Plus, Search, ShieldCheck, SlidersHorizontal, SquareTerminal } from 'lucide-react';
 import { ConsoleKpi, ConsoleKpiGrid, ConsoleSectionHeader, ConsoleStatus } from '@/components/console/ConsoleKpi';
-import { ConsoleSegmented } from '@/components/console/ConsoleSegmented';
 import { PageHeader } from '@/components/domain/PageHeader';
 import { AsyncBoundary } from '@/components/states/AsyncBoundary';
 import { Button } from '@/components/ui/Button';
@@ -19,6 +18,7 @@ import { Inspector, InspectorField, InspectorSection } from '@/components/ui/Ins
 import { Label } from '@/components/ui/Label';
 import { HighRiskDialog } from '@/components/ui/HighRiskDialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/Select';
+import { Segmented } from '@/components/ui/Segmented';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/Table';
 import { useAuth } from '@/contexts/AuthContext';
 import { useAdministrativeMutation } from '@/hooks/useAdministrativeMutation';
@@ -267,7 +267,7 @@ export function StaffPage() {
                 <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
                 <Input className="h-9 pl-8" value={memberSearch} onChange={(event) => setMemberSearch(event.target.value)} placeholder="Buscar por nome ou ID" />
               </label>
-              <ConsoleSegmented label="Filtrar por papel" value={memberRole} options={roleFilters} onChange={setMemberRole} />
+              <Segmented label="Filtrar por papel" value={memberRole} options={roleFilters} onChange={setMemberRole} />
             </ConsoleSectionHeader>
 
             <div className="overflow-hidden rounded-lg border border-border bg-card">
@@ -294,14 +294,15 @@ export function StaffPage() {
                             {initials(member.display_name)}
                           </span>
                           <div className="min-w-0">
-                            <button
+                            <Button
                               type="button"
-                              className="block max-w-full truncate text-left font-medium outline-none hover:underline focus-visible:underline"
+                              variant="link"
+                              className="block h-auto min-h-0 max-w-full truncate p-0 text-left font-medium text-foreground max-lg:min-h-0"
                               aria-pressed={member.user_id === selectedId}
                               onClick={(event) => { event.stopPropagation(); setSelectedId(member.user_id); }}
                             >
                               {member.display_name || 'Sem nome cadastrado'}
-                            </button>
+                            </Button>
                             <p className="truncate text-[13px] text-muted-foreground">
                               <span className="sm:hidden">{roleLabels[member.role] ?? member.role}</span>
                               <span className="hidden sm:inline">Atualizado em {formatDate(member.updated_at)}</span>
@@ -340,7 +341,8 @@ export function StaffPage() {
                     Permissões
                   </Button>
                   {selected.status === 'active' ? (
-                    <Button size="sm" variant="outline" className="text-destructive hover:text-destructive" onClick={() => openQuickAction(selected, 'suspend')}>
+                    <Button size="sm" variant="outline" onClick={() => openQuickAction(selected, 'suspend')}>
+                      <Lock />
                       Suspender acesso
                     </Button>
                   ) : (
