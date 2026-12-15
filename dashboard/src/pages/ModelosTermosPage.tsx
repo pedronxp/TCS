@@ -132,7 +132,7 @@ export function ModelosTermosPage() {
 
   return (
     <section className="page-stack mx-auto w-full max-w-[1200px]">
-      <PageHeader eyebrow="Produto" title="Modelos de termos" description="Documentos que o app gera. Ative e configure. Toda alteração pede justificativa e a sua senha." />
+      <PageHeader title="Modelos de termos" description="Documentos que o app gera. Ative e configure. Toda alteração pede justificativa e a sua senha." />
       <Alert><AlertDescription>O site e o PDF gerado no servidor ainda não leem esta configuração.</AlertDescription></Alert>
 
       {query.isLoading && (
@@ -236,7 +236,8 @@ function TermDetail({ term, onSaved }: { term: TermSetting; onSaved: () => Promi
           <TabsContent value="config" className="space-y-4">
             {(term.term_key === 'interdiction_term' || model.toggles.length > 0) && (
               <fieldset className="space-y-3 rounded-lg border p-3">
-                <legend className="px-1 text-sm font-semibold">Campos e regras</legend>
+                <legend className="sr-only">Campos e regras</legend>
+                <p aria-hidden="true" className="text-sm font-semibold">Campos e regras</p>
                 {term.term_key === 'interdiction_term' && (
                   <ToggleRow id={id('cpf')} label="Exigir CPF do notificado" mark={changed('require_cpf')}
                     help={draft.require_cpf ? 'CPF é dado pessoal sensível: ligue só com base legal definida.' : 'Sem campo de CPF no app, sem linha no PDF e nada gravado.'}

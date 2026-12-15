@@ -237,7 +237,6 @@ export function FaturasPage() {
   return (
     <div className="page-stack space-y-6">
       <PageHeader
-        eyebrow="Negócio"
         title="Faturas"
         description="Cobrança manual: comprovantes, avisos e tolerância."
         actions={

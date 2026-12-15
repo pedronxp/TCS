@@ -234,7 +234,6 @@ export function PlansPage({ demo = false }: { demo?: boolean }) {
     <div className="page-stack space-y-6 max-w-7xl mx-auto" aria-labelledby="plans-title">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <PageHeader
-          eyebrow="Gestão Comercial"
           title="Catálogo de Planos"
           description="Versões, limites de recursos, tabelas de SLA e condições comerciais da operação."
         />

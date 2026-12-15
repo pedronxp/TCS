@@ -228,7 +228,6 @@ export function AgendamentosPage() {
   return (
     <div className="page-stack">
       <PageHeader
-        eyebrow="Operacional"
         title="Agendamentos"
         description="Vistorias agendadas no sistema, com foco nos próximos compromissos."
       />

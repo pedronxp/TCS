@@ -157,7 +157,6 @@ export function DashboardHome() {
     <div className="mx-auto max-w-[1240px] space-y-7 pb-8">
       <header className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div className="max-w-3xl">
-          {technical && <p className="text-xs font-semibold text-muted-foreground">Saúde técnica</p>}
           <h1 className="text-[28px] font-bold leading-[34px] tracking-[-0.01em]">
             {technical ? 'O que exige investigação agora' : 'Visão geral'}
           </h1>

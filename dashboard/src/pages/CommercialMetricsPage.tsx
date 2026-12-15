@@ -55,7 +55,6 @@ export function CommercialMetricsPage() {
   return (
     <div className="page-stack">
       <PageHeader
-        eyebrow="Negócio"
         title="Indicadores"
         description="Acompanhe carteira, renovações e suporte usando os dados operacionais do console."
       />

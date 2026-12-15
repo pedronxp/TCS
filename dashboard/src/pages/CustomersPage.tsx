@@ -190,7 +190,6 @@ export function CustomersPage() {
   return (
     <div className="page-stack">
       <PageHeader
-        eyebrow="Carteira de clientes"
         title="Clientes"
         description="Carteira completa: filtre, veja o detalhe ao lado, gerencie acessos e exporte."
         actions={can('customer.write') ? (

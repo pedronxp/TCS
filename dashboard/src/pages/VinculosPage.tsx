@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { ChevronRight } from 'lucide-react';
+import { ChevronRight, Clock, FlaskConical, Link2, ShieldCheck, UserCheck, UserX, type LucideIcon } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { AccountPanel, type Destination } from '@/components/accountLinks/AccountPanel';
 import { AccessSheet, AssignSheet, BackfillSheet, LinkSheet, NativeSelect, PromoteSheet, StatusSheet } from '@/components/accountLinks/sheets';
@@ -33,6 +33,15 @@ function lastUse(account: LinkAccount) {
     .pop();
   return latest ? new Date(latest).toLocaleDateString('pt-BR') : 'Nunca';
 }
+
+const SITUATION_ICON: Record<string, { icon: LucideIcon; tone: string }> = {
+  unlinked: { icon: Link2, tone: 'bg-warning-soft text-warning' },
+  individual_active: { icon: UserCheck, tone: 'bg-success-soft text-success' },
+  individual_expired: { icon: Clock, tone: 'bg-warning-soft text-warning' },
+  unapproved: { icon: UserX, tone: 'bg-muted text-muted-foreground' },
+  internal: { icon: ShieldCheck, tone: 'bg-primary/10 text-primary' },
+  test: { icon: FlaskConical, tone: 'bg-muted text-muted-foreground' },
+};
 
 const inScope = (account: LinkAccount) => !FILTER_ONLY.includes(account.situation);
 
@@ -87,7 +96,6 @@ export function VinculosPage() {
   return (
     <section className="space-y-6">
       <PageHeader
-        eyebrow="Clientes"
         title="Vínculos"
         description={`Contas e vistorias fora de uma organização. Escolha o destino de cada uma; toda mudança pede senha e fica na auditoria${updatedAt}.`}
         actions={permissions.write || can('audit.read') ? <Button asChild variant="outline"><Link to="/app/auditoria">Ver auditoria de vínculos</Link></Button> : undefined}
@@ -125,6 +133,11 @@ export function VinculosPage() {
                 aria-pressed={situation === value}
                 onClick={() => { setOnlyDuplicates(false); setSituation(situation === value ? '' : value); }}
               >
+                {SITUATION_ICON[value] && (
+                  <span className={`grid h-8 w-8 place-items-center rounded-lg ${SITUATION_ICON[value].tone}`} aria-hidden="true">
+                    {(() => { const Icon = SITUATION_ICON[value].icon; return <Icon className="h-4 w-4" />; })()}
+                  </span>
+                )}
                 <span className="text-2xl font-bold">{accounts.filter((account) => account.situation === value).length}</span>
                 <span className="whitespace-normal text-left text-xs">{SITUATION_LABEL[value]}</span>
               </Button>

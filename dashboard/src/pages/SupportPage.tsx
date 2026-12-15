@@ -155,7 +155,6 @@ export function SupportPage() {
     <section className="page-stack max-w-[1094px]">
       <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
         <div>
-          <p className="text-xs font-semibold text-muted-foreground">Central de suporte</p>
           <h1 className="mt-1 text-[28px] font-bold leading-[34px] tracking-[-0.01em]">Suporte</h1>
           <p className="mt-1 text-sm text-muted-foreground">
             Priorize chamados por risco de SLA e mantenha o contexto do cliente sempre visível. Cada interação é registrada na linha do tempo com horário e responsável.

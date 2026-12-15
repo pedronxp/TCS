@@ -313,7 +313,6 @@ export function OcorrenciasPage() {
   return (
     <div className="page-stack">
       <PageHeader
-        eyebrow="Operacional"
         title="Ocorrências"
         description="Vistorias registradas no sistema, com detalhes de risco e fotos anexadas."
       />

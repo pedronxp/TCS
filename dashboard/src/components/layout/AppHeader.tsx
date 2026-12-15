@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Download, KeyRound, LogOut, Menu, Moon, Palette, Pencil, Plus, Rows3, Search, Sun } from 'lucide-react';
-import { useLocation } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { Button } from '@/components/ui/Button';
 import {
   DropdownMenu,
@@ -70,8 +70,8 @@ const STATIC_PAGE_CONTEXTS: ReadonlyArray<{ prefix: string; context: PageContext
 function resolvePageContext(pathname: string, role: 'owner' | 'developer' | undefined): PageContext {
   if (pathname === '/app' || pathname === '/app/') {
     return role === 'developer'
-      ? { eyebrow: 'Desenvolvimento', title: 'Saúde técnica' }
-      : { eyebrow: 'Operação', title: 'Visão geral' };
+      ? { eyebrow: '', title: 'Saúde técnica' }
+      : { eyebrow: '', title: 'Visão geral' };
   }
 
   if (/^\/app\/clientes\/organizacoes\/[^/]+(?:\/|$)/.test(pathname)) {
@@ -230,6 +230,13 @@ export function AppHeader({ onOpenMobile, density, onDensityChange, theme, onThe
             >
               <Plus />
               Nova configuração
+            </Button>
+          ) : can('customer.write') && !pathname.startsWith('/app/clientes') ? (
+            <Button asChild className="hidden h-9 px-4 sm:inline-flex">
+              <Link to="/app/clientes?novo=municipal">
+                <Plus />
+                Novo cliente
+              </Link>
             </Button>
           ) : null}
 
