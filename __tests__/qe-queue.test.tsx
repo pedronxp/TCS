@@ -13,8 +13,10 @@ jest.mock('../components/ui', () => {
   const { Text } = require('react-native');
   return { AppHeader: ({ title, onBack }: any) => <Text onPress={onBack}>{title}</Text>, Badge: () => null,
     LoadingState: ({ message }: any) => <Text>{message}</Text>, ErrorState: ({ message }: any) => <Text>{message}</Text>,
-    EmptyState: ({ description }: any) => <Text>{description}</Text> };
+    EmptyState: ({ description }: any) => <Text>{description}</Text>,
+    LargeTitle: ({ title }: any) => <Text>{title}</Text>, Segmented: () => null };
 });
+jest.mock('../components/BottomNavBar', () => ({ useNavTabsInput: () => null, getNavTabs: () => [] }));
 beforeEach(() => jest.clearAllMocks());
 it('does not claim unsynchronized or out-of-scope inspections were reviewed', async () => {
   jest.mocked(supabase.rpc).mockResolvedValue({ data: [], error: null } as never);

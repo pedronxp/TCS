@@ -167,15 +167,16 @@ export default function QeRevisarScreen() {
         <AppHeader
           title="Revisar vistoria"
           subtitle={`Ciclo ${revisao.ciclo}${vistoria.dataVistoria ? ` · ${new Date(vistoria.dataVistoria).toLocaleDateString('pt-BR')}` : ''}`}
+          backLabel="Fila"
           onBack={() => router.replace('/(panel)/qe')}
         />
       </View>
 
-      <ScrollView contentContainerStyle={[styles.content, { paddingBottom: bottomPad }]}>
+      <ScrollView contentContainerStyle={[styles.content, { paddingBottom: 16 }]}>
         {revisao.status !== 'pendente' && <View style={styles.bloco}><StateBanner variant="info" title="Revisão encerrada" description={revisao.status === 'aprovada' ? 'Esta vistoria já foi aprovada. Volte à fila para revisar outra vistoria.' : 'Esta vistoria já foi devolvida para correção.'} /></View>}
         <InsetGroup header="Resumo">
           <InsetRow
-            leading={risco.code ? <RiskBadge code={risco.code.toUpperCase() as RiskCode} /> : undefined}
+            leading={risco.code ? <RiskBadge code={risco.code.toUpperCase() as RiskCode} size={56} /> : undefined}
             title={vistoria.agenteNome ?? 'Agente'}
             subtitle={`${risco.label}\n${vistoria.endereco ?? 'Endereço não informado'}`}
             value={vistoria.pontuacaoTotal != null ? `${vistoria.pontuacaoTotal} pts` : '—'}
@@ -243,34 +244,37 @@ export default function QeRevisarScreen() {
             />
           )}
 
-          {/* Ações */}
-          <View style={styles.acoesRow}>
-            <Button
-              label="Devolver"
-              variant="ghost"
-              size="lg"
-              onPress={() => void finalizar(false)}
-              disabled={salvando !== null || revisao.status !== 'pendente'}
-              iconLeft={salvando === 'devolver'
-                ? <ActivityIndicator size="small" color={theme.error} />
-                : <Feather name="rotate-ccw" size={16} color={theme.error} />}
-              style={{ ...styles.acaoBtn, borderColor: theme.error }}
-              labelStyle={{ color: theme.errorText }}
-            />
-            <Button
-              label="Aprovar"
-              size="lg"
-              haptic={false}
-              onPress={() => void finalizar(true)}
-              disabled={salvando !== null || revisao.status !== 'pendente'}
-              iconLeft={salvando === 'aprovar'
-                ? <ActivityIndicator size="small" color={theme.onPrimary} />
-                : <Feather name="check" size={16} color={theme.onPrimary} />}
-              style={styles.acaoBtn}
-            />
-          </View>
         </View>
       </ScrollView>
+
+      {/* Ações fixas no rodapé: o botão principal fica sempre à mão, sem rolar até o fim */}
+      <View style={[styles.rodape, { backgroundColor: theme.background, borderTopColor: theme.border, paddingBottom: Math.max(insets.bottom, 16) }]}>
+        <View style={styles.acoesRow}>
+          <Button
+            label="Devolver"
+            variant="ghost"
+            size="lg"
+            onPress={() => void finalizar(false)}
+            disabled={salvando !== null || revisao.status !== 'pendente'}
+            iconLeft={salvando === 'devolver'
+              ? <ActivityIndicator size="small" color={theme.error} />
+              : <Feather name="rotate-ccw" size={16} color={theme.error} />}
+            style={{ ...styles.acaoBtn, borderColor: theme.error }}
+            labelStyle={{ color: theme.errorText }}
+          />
+          <Button
+            label="Aprovar"
+            size="lg"
+            haptic={false}
+            onPress={() => void finalizar(true)}
+            disabled={salvando !== null || revisao.status !== 'pendente'}
+            iconLeft={salvando === 'aprovar'
+              ? <ActivityIndicator size="small" color={theme.onPrimary} />
+              : <Feather name="check" size={16} color={theme.onPrimary} />}
+            style={styles.acaoBtn}
+          />
+        </View>
+      </View>
 
       {/* Nota 0–10 como dropdown (muitas opções) */}
       <OptionSheet
@@ -304,4 +308,5 @@ const styles = StyleSheet.create({
   checkTexto: { flex: 1, fontSize: 15, lineHeight: 20 },
   acoesRow: { flexDirection: 'row', gap: 10, marginTop: 4 },
   acaoBtn: { flex: 1 },
+  rodape: { paddingHorizontal: 16, paddingTop: 12, borderTopWidth: StyleSheet.hairlineWidth },
 });

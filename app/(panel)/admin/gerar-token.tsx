@@ -127,7 +127,7 @@ export default function GerarTokenScreen() {
     if (!isMasterAdmin && usadoMes >= limiteTotal) {
       Alert.alert(
         'Limite mensal atingido',
-        `Você já usou ${usadoMes} de ${limiteTotal} tokens este mês. Solicite ao Master Admin para aumentar seu limite.`,
+        `Você já usou ${usadoMes} de ${limiteTotal} convites este mês. Solicite ao Master Admin para aumentar seu limite.`,
       );
       return;
     }
@@ -226,7 +226,7 @@ export default function GerarTokenScreen() {
               <Text style={[styles.quotaTitle, { color: limiteAtingido ? theme.errorText : theme.text }]}>
                 {limiteAtingido
                   ? 'Limite mensal atingido'
-                  : `${usadoMes} de ${limiteTotal} tokens usados este mês`}
+                  : `${usadoMes} de ${limiteTotal} convites usados este mês`}
               </Text>
               <View style={[styles.quotaProgressBg, { backgroundColor: theme.sunken }]}>
                 <View style={[styles.quotaProgressFill, {

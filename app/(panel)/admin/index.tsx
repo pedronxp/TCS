@@ -1,4 +1,4 @@
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
   View, Text, StyleSheet, TouchableOpacity, ScrollView,
   RefreshControl
@@ -25,8 +25,10 @@ import { TabularNums, TextStyles } from '../../../constants/Typography';
 import { CustomerOnboardingChecklist } from '../../../components/CustomerOnboardingChecklist';
 import {
   EmptyState, IconTile, InsetGroup, InsetRow, LargeTitle, LoadingState, MetricCard,
-  RiskBadge, RiskCode, SectionHeader, StateBanner,
+  RISK_LABELS, RiskBadge, RiskCode, SectionHeader, StateBanner,
 } from '../../../components/ui';
+
+const NIVEIS: RiskCode[] = ['R4', 'R3', 'R2', 'R1'];
 
 interface KPI {
   label: string;
@@ -51,6 +53,23 @@ export default function AdminDashboardScreen() {
   const [atividade, setAtividade] = useState<AtividadeItem[]>([]);
   const [pendingAgendamentos, setPendingAgendamentos] = useState(0);
   const [ranking, setRanking] = useState<{ nome: string; count: number }[]>([]);
+  // Severidade por nível oficial: uma contagem exata por nível (mesma consulta de leitura do painel do supervisor).
+  const [distribuicao, setDistribuicao] = useState<Record<RiskCode, number> | null>(null);
+  useEffect(() => {
+    if (!profile?.municipio) return;
+    let ativo = true;
+    Promise.all(NIVEIS.map(nivel => supabase.from('vistorias')
+      .select('id', { count: 'exact', head: true })
+      .eq('municipio', profile.municipio)
+      .eq('nivelRisco', nivel.toLowerCase())))
+      .then(res => {
+        if (!ativo) return;
+        if (res.some(r => r.error || r.count === null)) { setDistribuicao(null); return; }
+        setDistribuicao(Object.fromEntries(NIVEIS.map((nivel, i) => [nivel, res[i].count ?? 0])) as Record<RiskCode, number>);
+      })
+      .catch(() => { if (ativo) setDistribuicao(null); });
+    return () => { ativo = false; };
+  }, [profile?.municipio]);
   const [layout, setLayout] = useState<LayoutItem[]>(DEFAULT_LAYOUTS.admin);
 
   const carregar = async (showRefresh = false) => {
@@ -212,7 +231,24 @@ export default function AdminDashboardScreen() {
                     </View>
                   )}
 
-                  {kpis.length > 0 && kpis[0].value > 0 && (
+                  {distribuicao && NIVEIS.some(n => distribuicao[n] > 0) && (
+                    <InsetGroup header="Severidade municipal" footer="Contagem por nível oficial de risco" separatorInset={64} style={styles.group}>
+                      {NIVEIS.map(nivel => {
+                        const total = NIVEIS.reduce((soma, n) => soma + distribuicao[n], 0);
+                        const pct = total > 0 ? Math.round((distribuicao[nivel] / total) * 100) : 0;
+                        return (
+                          <InsetRow
+                            key={nivel}
+                            leading={<RiskBadge code={nivel} />}
+                            title={RISK_LABELS[nivel]}
+                            value={`${distribuicao[nivel]} · ${pct}%`}
+                          />
+                        );
+                      })}
+                    </InsetGroup>
+                  )}
+
+                  {!distribuicao && kpis.length > 0 && kpis[0].value > 0 && (
                     <InsetGroup header="Severidade municipal" style={styles.group}>
                       <View style={styles.riskCard}>
                         <Text style={[styles.riskCardSubtitle, { color: theme.textSecondary }]}>{kpis[0].value} laudos</Text>

@@ -5,7 +5,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../../context/ThemeContext';
 import { supabase } from '../../../utils/supabase';
 import { useBottomTabPadding } from '../../../utils/useBottomTabPadding';
-import { AppHeader, EmptyState, ErrorState, LoadingState } from '../../../components/ui';
+import { AppHeader, EmptyState, ErrorState, LargeTitle, LoadingState, Segmented } from '../../../components/ui';
+import { getNavTabs, useNavTabsInput } from '../../../components/BottomNavBar';
 import { InsetGroup, InsetRow } from '../../../components/ui/InsetGroup';
 import { RiskBadge, type RiskCode } from '../../../components/ui/RiskBadge';
 import { riscoParaRevisao } from '../../../utils/riscoUtils';
@@ -38,6 +39,10 @@ export default function QeFilaScreen() {
   const [loading, setLoading] = useState(true);
   const [erro, setErro] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
+  const [aba, setAba] = useState<'aguardando' | 'reenvios'>('aguardando');
+  // Qualidade é aba raiz para quem a tem na barra: sem seta de voltar.
+  const navInput = useNavTabsInput();
+  const ehAba = navInput ? getNavTabs(navInput).some(t => t.key === 'qe') : false;
 
   const carregar = useCallback(async (refresh = false) => {
     if (refresh) setRefreshing(true); else setLoading(true);
@@ -73,29 +78,50 @@ export default function QeFilaScreen() {
     {loading ? <LoadingState message="Carregando fila de qualidade..." /> : <ErrorState message={erro!} onRetry={() => void carregar(true)} />}
   </View>;
 
+  const reenvios = itens.filter(item => item.ciclo > 1);
+  const visiveis = aba === 'reenvios' ? reenvios : itens;
+  const subtitulo = `${itens.length} vistoria${itens.length === 1 ? '' : 's'} aguardando análise`;
+
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>
-      <View style={{ paddingTop: insets.top }}>
-        <AppHeader
-          title="Revisão de qualidade"
-          subtitle={`${itens.length} vistoria${itens.length === 1 ? '' : 's'} aguardando análise`}
-          onBack={goBack}
-        />
-      </View>
+      {ehAba ? (
+        <LargeTitle title="Qualidade" subtitle={subtitulo} style={{ paddingTop: insets.top }} />
+      ) : (
+        <View style={{ paddingTop: insets.top }}>
+          <AppHeader title="Revisão de qualidade" subtitle={subtitulo} onBack={goBack} />
+        </View>
+      )}
 
       <ScrollView
         contentContainerStyle={[styles.content, { paddingBottom: bottomPad }]}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void carregar(true)} tintColor={theme.primary} />}
       >
-        {itens.length === 0 ? (
+        {itens.length > 0 ? (
+          <View style={styles.segmento}>
+            <Segmented
+              accessibilityLabel="Filtrar fila"
+              value={aba}
+              onChange={setAba}
+              options={[
+                { value: 'aguardando', label: `Aguardando · ${itens.length}` },
+                { value: 'reenvios', label: `Reenvios · ${reenvios.length}` },
+              ]}
+            />
+          </View>
+        ) : null}
+        {visiveis.length === 0 ? (
+          itens.length > 0 ? (
+            <EmptyState icon="inbox" title="Nenhum reenvio" description="Nenhuma vistoria devolvida voltou para nova análise." />
+          ) : (
           <EmptyState
             icon="check-circle"
             title="Fila vazia"
             description="Nenhuma vistoria pendente disponível para seu perfil. Confira a sincronização no aparelho de origem e o escopo da sua conta."
           />
+          )
         ) : (
-          <InsetGroup separatorInset={64}>
-            {itens.map(item => {
+          <InsetGroup separatorInset={64} header={`Pendentes · ${visiveis.length}`} footer="Mais antigas primeiro. Toque para conferir; devolver exige o motivo.">
+            {visiveis.map(item => {
               const metodologia = metodologias[item.vistoria_id];
               const risco = riscoParaRevisao({
                 formularioId: metodologia?.formularioId,
@@ -127,4 +153,5 @@ export default function QeFilaScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   content: { paddingVertical: 16 },
+  segmento: { paddingHorizontal: 16, paddingBottom: 12 },
 });

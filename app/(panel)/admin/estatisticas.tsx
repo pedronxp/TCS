@@ -9,7 +9,7 @@ import { logger } from '../../../utils/logger';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useBottomTabPadding } from '../../../utils/useBottomTabPadding';
 import {
-  AppHeader, EmptyState, InsetGroup, InsetRow, LoadingState, MetricCard, Segmented, StateBanner,
+  AppHeader, EmptyState, InsetGroup, InsetRow, LoadingState, MetricCard, RISK_LABELS, Segmented, StateBanner,
 } from '../../../components/ui';
 import { TabularNums, TextStyles } from '../../../constants/Typography';
 
@@ -77,7 +77,9 @@ export default function EstatisticasScreen() {
 
   // Cálculos
   const total = vistorias.length;
-  const alto = vistorias.filter(v => v.nivelRisco === 'r3' || v.nivelRisco === 'r4' || v.nivelRisco === 'alto').length;
+  const r4 = vistorias.filter(v => v.nivelRisco === 'r4').length;
+  // 'alto' é o valor legado do R3.
+  const r3 = vistorias.filter(v => v.nivelRisco === 'r3' || v.nivelRisco === 'alto').length;
   const medio = vistorias.filter(v => v.nivelRisco === 'r2' || v.nivelRisco === 'medio').length;
   const baixo = vistorias.filter(v => v.nivelRisco === 'r1' || v.nivelRisco === 'baixo').length;
 
@@ -143,9 +145,10 @@ export default function EstatisticasScreen() {
           <View style={styles.kpiRow}>
             {[
               { label: 'Total', value: total, tone: 'primary' as const },
-              { label: 'R3 e R4', value: alto, tone: 'danger' as const },
-              { label: 'Risco baixo', value: medio, tone: 'warning' as const },
-              { label: 'Sem risco', value: baixo, tone: 'success' as const },
+              { label: RISK_LABELS.R4, value: r4, tone: 'r4' as const },
+              { label: RISK_LABELS.R3, value: r3, tone: 'r3' as const },
+              { label: RISK_LABELS.R2, value: medio, tone: 'r2' as const },
+              { label: RISK_LABELS.R1, value: baixo, tone: 'r1' as const },
             ].map(k => (
               <MetricCard key={k.label} value={k.value} label={k.label} tone={k.tone} style={styles.kpiCard} />
             ))}
@@ -155,9 +158,10 @@ export default function EstatisticasScreen() {
         {/* Distribuição de risco */}
         <InsetGroup header="Distribuição por Risco">
           {[
-            { label: 'R3 e R4', value: alto, color: theme.riscoR4, outline: false },
-            { label: 'Risco baixo', value: medio, color: theme.riscoR2, outline: !theme.isDark },
-            { label: 'Sem risco', value: baixo, color: theme.riscoR1, outline: false },
+            { label: RISK_LABELS.R4, value: r4, color: theme.riscoR4, outline: false },
+            { label: RISK_LABELS.R3, value: r3, color: theme.riscoR3, outline: false },
+            { label: RISK_LABELS.R2, value: medio, color: theme.riscoR2, outline: !theme.isDark },
+            { label: RISK_LABELS.R1, value: baixo, color: theme.riscoR1, outline: false },
           ].map(item => {
             const pct = total > 0 ? (item.value / total) * 100 : 0;
             return (

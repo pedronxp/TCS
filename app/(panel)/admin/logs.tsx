@@ -130,7 +130,7 @@ export default function AdminLogsScreen() {
     { label: 'Total', value: filtrados.length, tone: 'primary' as const, detail: 'registros filtrados' },
     { label: 'Hoje', value: auditLogs.filter(l => new Date(l.criado_em).toDateString() === new Date().toDateString()).length, tone: 'primary' as const, detail: 'eventos recentes' },
     { label: 'Alertas', value: auditLogs.filter(l => ['usuario_bloqueado', 'sync_falha', 'formulario_excluido', 'token_revogado'].includes(l.acao)).length, tone: 'danger' as const, detail: 'pedem atenção' },
-    { label: 'Agentes', value: new Set(auditLogs.map(l => l.ator_uid).filter(Boolean)).size, tone: 'success' as const, detail: 'atores identificados' },
+    { label: 'Atores', value: new Set(auditLogs.map(l => l.ator_uid).filter(Boolean)).size, tone: 'success' as const, detail: 'atores identificados' },
   ];
 
   // Ações únicas para filtro
@@ -143,7 +143,6 @@ export default function AdminLogsScreen() {
     const isExpanded = expandedId === String(item.id);
 
     const detalhes: { icon: React.ComponentProps<typeof Feather>['name']; rotulo: string; valor: string }[] = [];
-    if (item.ator_uid) detalhes.push({ icon: 'hash', rotulo: 'UID do Ator:', valor: item.ator_uid });
     if (item.detalhes?.municipio) detalhes.push({ icon: 'map-pin', rotulo: 'Município:', valor: item.detalhes.municipio });
     if (item.detalhes?.protocolo) detalhes.push({ icon: 'file-text', rotulo: 'Protocolo:', valor: item.detalhes.protocolo });
     if (item.detalhes?.nivel_risco) detalhes.push({ icon: 'alert-triangle', rotulo: 'Nível de Risco:', valor: textoNivelRisco(item.detalhes.nivel_risco) });

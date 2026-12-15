@@ -107,7 +107,7 @@ export default function TokensScreen() {
       setErro(null);
     } catch (e: any) {
       logger.error('token', 'Erro ao carregar tokens', { erro: String(e) });
-      setErro('Não foi possível carregar a lista de tokens. Tente novamente.');
+      setErro('Não foi possível carregar a lista de convites. Tente novamente.');
     } finally {
       setLoading(false);
     }
@@ -164,12 +164,12 @@ export default function TokensScreen() {
     const { texto } = getTempoRestante(token.expiraEm);
     await Share.share({
       message: `Convite TCS\n\nCódigo: ${token.codigo}\nPerfil: ${role}\nMunicípio: ${token.municipio}\nExpira em: ${texto}\n\nAcesse o app e use este código para criar sua conta.`,
-      title: 'Token de Acesso — TCS',
+      title: 'Convite de acesso — TCS',
     });
   };
 
   const cancelarToken = (token: any) => {
-    setPendingRemoval({ lista: [token], titulo: 'Token ativo' });
+    setPendingRemoval({ lista: [token], titulo: 'Convite ativo' });
   };
 
   const limparSecao = (lista: any[], titulo: string) => {
@@ -192,7 +192,7 @@ export default function TokensScreen() {
       setTokens(prev => prev.filter(t => !codigos.includes(t.codigo)));
       logger.info('token', `${codigos.length} token(s) removido(s): ${pending.titulo}`);
     } catch (e) {
-      Alert.alert('Erro', 'Não foi possível remover os tokens selecionados.');
+      Alert.alert('Erro', 'Não foi possível remover os convites selecionados.');
       logger.error('token', 'Erro ao remover tokens', { erro: String(e) });
     } finally {
       setCancelando(null);
@@ -372,9 +372,9 @@ export default function TokensScreen() {
         {tokens.length === 0 ? (
           <EmptyState
             icon="key"
-            title="Nenhum token"
-            description="Gere um token de convite para permitir que novos usuários criem conta."
-            actionLabel="Gerar Token"
+            title="Nenhum convite"
+            description="Gere um convite para permitir que novos usuários criem conta."
+            actionLabel="Novo convite"
             onAction={() => router.push('/(panel)/admin/gerar-token')}
           />
         ) : (
