@@ -295,7 +295,7 @@ export function MapaPage() {
       {/* Cabeçalho */}
       <div className="flex flex-col sm:flex-row sm:items-center gap-3">
         <div className="shrink-0">
-          <h1 className="text-2xl font-bold text-foreground">Mapa</h1>
+          <h1 className="text-[28px] font-bold leading-[34px] tracking-[-0.01em]">Mapa</h1>
           <p className="text-sm text-muted-foreground mt-0.5">Vistorias e agendamentos georreferenciados</p>
         </div>
 

@@ -85,7 +85,7 @@ export function IaAgentPage() {
   return (
     <div className="space-y-6">
       <header>
-        <h1 className="text-2xl font-semibold tracking-tight">Agente WhatsApp</h1>
+        <h1 className="text-[28px] font-bold leading-[34px] tracking-[-0.01em]">Agente WhatsApp</h1>
         <p className="text-sm text-muted-foreground">Configurações do bot global e simulador de conversa.</p>
       </header>
 

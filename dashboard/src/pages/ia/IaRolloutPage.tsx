@@ -113,7 +113,7 @@ export function IaRolloutPage() {
   return (
     <div className="space-y-6">
       <header>
-        <h1 className="text-2xl font-semibold tracking-tight">Liberação de IA (rollout)</h1>
+        <h1 className="text-[28px] font-bold leading-[34px] tracking-[-0.01em]">Liberação de IA (rollout)</h1>
         <p className="text-sm text-muted-foreground">
           Cada funcionalidade só aparece para quem você liberar — por organização ou por usuário — até virar padrão para todos.
         </p>

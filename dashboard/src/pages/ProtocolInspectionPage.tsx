@@ -60,11 +60,11 @@ export function ProtocolInspectionPage() {
         <Button asChild variant="ghost" className="-ml-3"><Link to="/app/protocolos"><ArrowLeft aria-hidden="true" />Voltar aos protocolos</Link></Button>
         {query.data ? (
           <div className="mt-3 flex flex-wrap items-center gap-3">
-            <h1 className="font-mono text-2xl font-bold tracking-[-0.025em] sm:text-3xl">{query.data.protocol}</h1>
+            <h1 className="text-[28px] font-bold leading-[34px] tracking-[-0.01em]">{query.data.protocol}</h1>
             <Badge variant={query.data.status === 'concluida' || query.data.status === 'concluída' ? 'success' : 'secondary'}>{label(query.data.status)}</Badge>
             {query.data.riskLevel && <Badge variant="warning">{query.data.riskLevel.toUpperCase()}</Badge>}
           </div>
-        ) : <h1 className="mt-3 text-3xl font-semibold">Investigação da vistoria</h1>}
+        ) : <h1 className="mt-3 text-[28px] font-bold leading-[34px] tracking-[-0.01em]">Investigação da vistoria</h1>}
         <p className="mt-2 text-sm text-muted-foreground">Linha do tempo, evidências operacionais e resultado da vistoria em uma única consulta auditada.</p>
       </header>
 

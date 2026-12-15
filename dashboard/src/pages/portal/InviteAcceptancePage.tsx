@@ -151,7 +151,7 @@ export function InviteAcceptancePage() {
             </span>
             <div>
               <p className="text-xs font-bold uppercase tracking-[0.12em] text-primary">Acesso municipal</p>
-              <h1 className="mt-2 text-2xl font-semibold tracking-[-0.02em]">Confirme o convite antes de entrar</h1>
+              <h1 className="mt-2 text-[28px] font-bold leading-[34px] tracking-[-0.01em]">Confirme o convite antes de entrar</h1>
               <CardDescription className="mt-2 leading-6">O vínculo só é criado depois da validação do convite e do e-mail autenticado.</CardDescription>
             </div>
           </div>

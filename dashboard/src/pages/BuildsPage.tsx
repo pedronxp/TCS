@@ -186,7 +186,7 @@ export function BuildsPage() {
       />
 
       <header>
-        <p className="text-[10px] font-bold uppercase tracking-wide text-primary">Entrega contínua</p>
+        <p className="text-xs font-semibold text-muted-foreground">Entrega contínua</p>
         <h1 id="builds-title" className="mt-2 text-[30px] font-bold leading-9 tracking-[-0.025em]">Builds</h1>
         <p className="mt-1 text-sm text-muted-foreground">
           Acompanhe filas, artefatos e falhas sem perder o contexto da versão.

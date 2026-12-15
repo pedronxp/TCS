@@ -175,7 +175,7 @@ export function FormsPage() {
       />
 
       <header>
-        <p className="text-[10px] font-bold uppercase tracking-wide text-primary">Operação técnica</p>
+        <p className="text-xs font-semibold text-muted-foreground">Operação técnica</p>
         <h1 id="forms-title" className="mt-2 text-[30px] font-bold leading-9 tracking-[-0.025em]">Formulários</h1>
         <p className="mt-1 text-sm text-muted-foreground">
           Edite perguntas, valide a prévia e publique versões com rastreabilidade.
@@ -1043,7 +1043,7 @@ function FormDetailsDialog({
   return <Dialog open onOpenChange={(next) => { if (!next) onClose(); }}>
     <DialogContent className="max-w-4xl">
       <DialogHeader className="pr-8 text-left">
-        <p className="text-[10px] font-bold uppercase tracking-wide text-primary">Visualização do formulário</p>
+        <p className="text-xs font-semibold text-muted-foreground">Visualização do formulário</p>
         <DialogTitle>{form.title}</DialogTitle>
         <DialogDescription>Rota direta para conferência: os recursos abaixo serão exibidos no aplicativo conforme a versão sincronizada.</DialogDescription>
       </DialogHeader>

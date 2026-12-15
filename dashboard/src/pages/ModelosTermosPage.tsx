@@ -132,7 +132,7 @@ export function ModelosTermosPage() {
   return (
     <section className="page-stack mx-auto w-full max-w-[1200px]">
       <div>
-        <h1 className="text-[30px] font-bold tracking-[-0.035em]">Modelos de termos</h1>
+        <h1 className="text-[28px] font-bold leading-[34px] tracking-[-0.01em]">Modelos de termos</h1>
         <p className="mt-1 text-sm text-muted-foreground">Documentos que o app gera. Ative e configure. Toda alteração pede justificativa e a sua senha.</p>
       </div>
       <Alert><AlertDescription>O site e o PDF gerado no servidor ainda não leem esta configuração.</AlertDescription></Alert>

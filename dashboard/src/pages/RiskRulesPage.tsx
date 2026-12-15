@@ -219,7 +219,7 @@ export function RiskRulesPage() {
       />
 
       <header>
-        <p className="text-[10px] font-bold uppercase tracking-wide text-primary">Governança de risco</p>
+        <p className="text-xs font-semibold text-muted-foreground">Governança de risco</p>
         <h1 id="risk-rules-title" className="mt-2 text-[30px] font-bold leading-9 tracking-[-0.025em]">Regras de risco</h1>
         <p className="mt-1 text-sm text-muted-foreground">
           Configure faixas por município, simule o resultado e publique com segurança.

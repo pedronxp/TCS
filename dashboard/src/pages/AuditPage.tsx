@@ -381,7 +381,7 @@ function AuditInspector({ row }: { row: AuditRow | null }) {
   return (
     <Card className="min-h-[630px] overflow-hidden border-primary/15 bg-muted/65 text-foreground shadow-none">
       <CardContent className="p-6">
-        <p className="text-[10px] font-bold uppercase tracking-wide text-primary">Evento selecionado</p>
+        <p className="text-xs font-semibold text-muted-foreground">Evento selecionado</p>
         <h2 className="mt-5 text-xl font-bold">{auditActionLabel(row.type)}</h2>
         <p className="mt-2 truncate font-mono text-[10px] text-muted-foreground">{shortId(row.id, 22)}</p>
         <dl className="mt-8 border-t border-border pt-2">
@@ -393,7 +393,7 @@ function AuditInspector({ row }: { row: AuditRow | null }) {
           ))}
         </dl>
         <div className="mt-6">
-          <p className="text-[10px] font-bold uppercase tracking-wide text-primary">Contexto sanitizado</p>
+          <p className="text-xs font-semibold text-muted-foreground">Contexto sanitizado</p>
           <div className="mt-4 min-h-28 rounded-xl border border-border bg-card p-4">
             <p className="whitespace-pre-wrap break-words text-[11px] leading-5 text-muted-foreground">
               {row.reason || 'Nenhum motivo adicional informado para este evento.'}

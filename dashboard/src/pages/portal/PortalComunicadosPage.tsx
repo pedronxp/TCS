@@ -406,7 +406,7 @@ export function PortalComunicadosPage() {
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <p className="text-xs font-bold uppercase tracking-[0.12em] text-primary">Comunicação municipal</p>
-          <h1 className="mt-1 text-2xl font-semibold">Comunicados</h1>
+          <h1 className="mt-1 text-[28px] font-bold leading-[34px] tracking-[-0.01em]">Comunicados</h1>
           <p className="mt-2 text-sm text-muted-foreground">
             Avisos oficiais da prefeitura para a equipe, com destino por bairro ou para todo o município.
           </p>

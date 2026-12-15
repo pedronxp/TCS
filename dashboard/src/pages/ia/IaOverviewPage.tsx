@@ -43,7 +43,7 @@ export function IaOverviewPage() {
     <div className="space-y-6">
       <header className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">IA & Automação</h1>
+          <h1 className="text-[28px] font-bold leading-[34px] tracking-[-0.01em]">IA & Automação</h1>
           <p className="text-sm text-muted-foreground">Estado das chaves, consumo e operação do agente WhatsApp.</p>
         </div>
         {mayManage && (

@@ -108,7 +108,7 @@ export function PortalSettingsPage() {
       {savedAt && !dirty && <p className="rounded-md border border-success/30 bg-success-soft p-2.5 text-sm" role="status">Salvo agora e registrado na auditoria.</p>}
       <header>
         <p className="text-xs font-bold uppercase tracking-[0.12em] text-primary">Administração municipal</p>
-        <h1 className="mt-1.5 text-2xl font-semibold">Configurações</h1>
+        <h1 className="mt-1.5 text-[28px] font-bold leading-[34px] tracking-[-0.01em]">Configurações</h1>
         <p className="mt-1.5 max-w-2xl text-sm text-muted-foreground">Identidade operacional, contato e política de sessão da organização.</p>
       </header>
       {successMessage && <p className="rounded-md border bg-card p-2.5 text-sm" role="status">{successMessage}</p>}

@@ -131,8 +131,8 @@ export function TokensConsolePage() {
     <section className="page-stack mx-auto w-full max-w-[1200px]">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="text-[10px] font-bold uppercase tracking-wide text-primary">Segurança operacional</p>
-          <h1 className="mt-2 text-[30px] font-bold tracking-[-0.035em]">Tokens de convite</h1>
+          <p className="text-xs font-semibold text-muted-foreground">Segurança operacional</p>
+          <h1 className="mt-2 text-[28px] font-bold leading-[34px] tracking-[-0.01em]">Tokens de convite</h1>
           <p className="mt-1 text-sm text-muted-foreground">Gere, acompanhe, copie enquanto ativos e revogue convites com registro de auditoria.</p>
         </div>
         <div className="flex flex-wrap gap-2"><Button asChild variant="outline"><Link to="/app/tokens/analise"><BarChart3 />Análise</Link></Button><Button onClick={() => { setDraft({ role: 'agent', municipio: filterMunicipio, uf: filterUf, expiresInMinutes: '1440' }); forgetRevealedToken(); }}><Plus />Gerar token</Button></div>

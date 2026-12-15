@@ -219,7 +219,7 @@ export function PortalWhatsAppPage() {
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <p className="text-xs font-bold uppercase tracking-[0.12em] text-primary">Organização · Comunicação</p>
-          <h1 className="mt-2 flex items-center gap-3 text-3xl font-semibold"><MessageCircleMore className="h-8 w-8 text-success" />WhatsApp</h1>
+          <h1 className="mt-2 text-[28px] font-bold leading-[34px] tracking-[-0.01em]"><MessageCircleMore className="h-8 w-8 text-success" />WhatsApp</h1>
           <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">
             Conecte os números da organização e associe cada comunidade ao grupo correto para automatizar os comunicados.
           </p>

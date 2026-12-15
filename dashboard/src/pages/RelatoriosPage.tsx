@@ -193,7 +193,7 @@ export function RelatoriosPage() {
     <div>
       <div className="mb-6 flex items-start justify-between flex-wrap gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-foreground">Relatórios</h1>
+          <h1 className="text-[28px] font-bold leading-[34px] tracking-[-0.01em]">Relatórios</h1>
           <p className="text-sm text-muted-foreground mt-1">
             Estatísticas e exportação de vistorias por período
           </p>

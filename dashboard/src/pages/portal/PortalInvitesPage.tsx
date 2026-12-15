@@ -74,7 +74,7 @@ export function PortalInvitesPage() {
         </p>
       )}
       {!mayInvite && <p className="rounded-md border bg-secondary p-3 text-sm text-muted-foreground" role="status">Seu papel pode consultar o histórico, mas não emitir convites.</p>}
-      <header><p className="text-xs font-bold uppercase tracking-[0.12em] text-primary">Equipe municipal</p><h1 className="mt-2 text-3xl font-semibold">Convites</h1><p className="mt-2 text-sm text-muted-foreground">Cada link é associado à organização, ao papel e ao e-mail verificado do destinatário.</p></header>
+      <header><p className="text-xs font-bold uppercase tracking-[0.12em] text-primary">Equipe municipal</p><h1 className="mt-2 text-[28px] font-bold leading-[34px] tracking-[-0.01em]">Convites</h1><p className="mt-2 text-sm text-muted-foreground">Cada link é associado à organização, ao papel e ao e-mail verificado do destinatário.</p></header>
       <section className="grid gap-4 xl:grid-cols-[0.72fr_1.28fr]">
         <Card>
           <CardHeader><CardTitle className="flex items-center gap-2"><UserRoundPlus />Convidar pessoa</CardTitle></CardHeader>

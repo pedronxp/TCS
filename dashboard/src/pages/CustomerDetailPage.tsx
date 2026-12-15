@@ -203,7 +203,7 @@ export function CustomerDetailWorkspace({
             <p className="text-[10px] font-bold uppercase tracking-wide text-muted-foreground">
               {customer.kind === 'organization' ? 'Organização municipal' : 'Cliente individual'}
             </p>
-            <h1 className="mt-2 text-[30px] font-bold leading-9 tracking-[-0.025em]">
+            <h1 className="mt-2 text-[28px] font-bold leading-[34px] tracking-[-0.01em]">
               {customer.display_name}
             </h1>
             <p className="mt-1 text-[13px] text-muted-foreground">

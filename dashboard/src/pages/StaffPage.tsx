@@ -197,8 +197,8 @@ export function StaffPage() {
       />
 
       <div>
-        <p className="text-[10px] font-bold uppercase tracking-wide text-primary">Organização interna</p>
-        <h1 className="mt-2 text-[30px] font-bold leading-9 tracking-[-0.035em]">Pessoas e acessos</h1>
+        <p className="text-xs font-semibold text-muted-foreground">Organização interna</p>
+        <h1 className="mt-2 text-[28px] font-bold leading-[34px] tracking-[-0.01em]">Pessoas e acessos</h1>
         <p className="mt-1 text-sm text-muted-foreground">
           Papéis internos, postura de acesso e responsabilidade operacional. Mudanças em Owner ou Developer são de alto risco: exigem MFA e justificativa auditada.
         </p>
@@ -302,7 +302,7 @@ export function StaffPage() {
 
           <div className="space-y-5">
             <aside className="rounded-lg border border-border bg-muted/70 p-6">
-              <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-primary">Cobertura de papéis</p>
+              <p className="text-xs font-semibold text-muted-foreground">Cobertura de papéis</p>
               <div className="mt-6 space-y-5">
                 <CoverageBar label="Owners" value={stats.total ? stats.owner * 100 / stats.total : 0} tone="primary" />
                 <CoverageBar label="Developers" value={stats.total ? stats.developer * 100 / stats.total : 0} tone="info" />

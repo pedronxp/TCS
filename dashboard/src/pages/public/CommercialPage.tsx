@@ -61,7 +61,7 @@ export function CommercialPage() {
           <div className="grid gap-10 lg:grid-cols-[minmax(0,0.92fr)_minmax(360px,1.08fr)] lg:items-center lg:gap-10">
             <div className="min-w-0">
               <p className="text-xs font-bold uppercase tracking-[0.12em] text-primary">Sistema de vistoria técnica de risco</p>
-              <h1 className="mt-4 max-w-[650px] text-[36px] font-bold leading-[1.12] tracking-[-0.03em] sm:text-[44px] xl:text-[52px]">
+              <h1 className="mt-4 max-w-[650px] text-[28px] font-bold leading-[34px] tracking-[-0.01em]">
                 Registre a vistoria uma vez. Use a evidência até a decisão.
               </h1>
               <p className="mt-6 max-w-[610px] text-base leading-7 text-muted-foreground">

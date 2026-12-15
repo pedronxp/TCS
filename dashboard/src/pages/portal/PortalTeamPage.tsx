@@ -32,7 +32,7 @@ export function PortalTeamPage() {
 
   return (
     <div className="page-stack mx-auto max-w-[1050px]">
-      <header><p className="text-xs font-bold uppercase tracking-[0.12em] text-primary">Administração municipal</p><h1 className="mt-1 text-2xl font-semibold">Equipe</h1><p className="mt-1 max-w-2xl text-sm text-muted-foreground">Consulte pessoas e abra uma página dedicada para revisar perfil, situação e permissões.</p></header>
+      <header><p className="text-xs font-bold uppercase tracking-[0.12em] text-primary">Administração municipal</p><h1 className="mt-1 text-[28px] font-bold leading-[34px] tracking-[-0.01em]">Equipe</h1><p className="mt-1 max-w-2xl text-sm text-muted-foreground">Consulte pessoas e abra uma página dedicada para revisar perfil, situação e permissões.</p></header>
       {can('team.manage') && !access?.creationAllowed && <p className="rounded-md border border-warning/30 bg-warning-soft p-3 text-sm" role="status">Gestão em consulta: {portalRestrictionMessage(access?.restrictionCause ?? null)}</p>}
       <Card><CardContent className="grid gap-3 p-3 md:grid-cols-[minmax(260px,1fr)_180px_180px]">
         <label className="relative"><span className="sr-only">Buscar pessoa</span><Search className="pointer-events-none absolute left-3 top-3.5 h-4 w-4 text-muted-foreground" /><Input className="h-11 pl-9 pr-10" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Nome, perfil ou situação" />{search && <Button type="button" variant="ghost" size="icon" onClick={() => setSearch('')} className="absolute right-2 top-1.5 h-8 w-8" aria-label="Limpar busca"><X className="h-4 w-4" /></Button>}</label>

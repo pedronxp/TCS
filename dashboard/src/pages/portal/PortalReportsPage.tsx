@@ -232,7 +232,7 @@ export function PortalReportsPage() {
       <div className="page-stack">
         <header>
           <p className="text-xs font-bold uppercase tracking-[0.12em] text-primary">Análise</p>
-          <h1 className="mt-2 text-3xl font-semibold tracking-[-0.025em]">Relatórios e estatísticas</h1>
+          <h1 className="mt-2 text-[28px] font-bold leading-[34px] tracking-[-0.01em]">Relatórios e estatísticas</h1>
         </header>
         <Card>
           <CardContent className="grid min-h-64 place-items-center p-8 text-center">
@@ -257,7 +257,7 @@ export function PortalReportsPage() {
       )}
       <header>
         <p className="text-xs font-bold uppercase tracking-[0.12em] text-primary">Análise</p>
-        <h1 className="mt-2 text-3xl font-semibold tracking-[-0.025em]">Relatórios e estatísticas</h1>
+        <h1 className="mt-2 text-[28px] font-bold leading-[34px] tracking-[-0.01em]">Relatórios e estatísticas</h1>
         <p className="mt-2 max-w-2xl text-sm text-muted-foreground">
           Filtre por período, formulário, risco, bairro e equipe. Os indicadores e a tabela usam exatamente o recorte autorizado pelo servidor e exibido na exportação.
         </p>

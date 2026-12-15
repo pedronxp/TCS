@@ -388,7 +388,7 @@ export function ConsoleComunicadoOrgPage({
               <ArrowLeft className="h-3.5 w-3.5" aria-hidden /> {backLabel}
             </Link>
           </p>
-          <h1 className="mt-2 text-3xl font-semibold">{org?.organization.name ?? 'Prefeitura'}</h1>
+          <h1 className="mt-2 text-[28px] font-bold leading-[34px] tracking-[-0.01em]">{org?.organization.name ?? 'Prefeitura'}</h1>
           <p className="mt-2 text-sm text-muted-foreground">
             {org?.organization.municipality ?? ''} · {isWhatsAppMode
               ? 'Números conectados, comunidades, grupos por bairro e entregas.'

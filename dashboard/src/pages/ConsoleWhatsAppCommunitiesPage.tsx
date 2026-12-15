@@ -177,7 +177,7 @@ export function ConsoleWhatsAppCommunitiesPage() {
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <Link to={`/app/whatsapp/${orgId}`} className="inline-flex items-center gap-1 text-xs font-bold uppercase tracking-[0.12em] text-primary"><ArrowLeft className="h-3.5 w-3.5" />Operação do WhatsApp</Link>
-          <h1 className="mt-2 text-3xl font-semibold">Comunidades e transmissão</h1>
+          <h1 className="mt-2 text-[28px] font-bold leading-[34px] tracking-[-0.01em]">Comunidades e transmissão</h1>
           <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">{organization?.organization.name ?? 'Organização'} · organize os destinos usados nos alertas da Defesa Civil e confira a estrutura sincronizada do WhatsApp.</p>
         </div>
         <div className="flex flex-wrap gap-2">

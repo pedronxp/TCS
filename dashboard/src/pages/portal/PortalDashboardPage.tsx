@@ -79,7 +79,7 @@ export function PortalDashboardPage() {
           <p className="text-xs font-bold uppercase tracking-[0.12em] text-foreground">
             {isMunicipal ? 'Panorama municipal' : 'Seu trabalho'}
           </p>
-          <h1 className="mt-2 text-3xl font-semibold tracking-[-0.025em]">
+          <h1 className="mt-2 text-[28px] font-bold leading-[34px] tracking-[-0.01em]">
             {isMunicipal ? `Operação de ${access.organizationName ?? access.displayName}` : `Olá, ${access.displayName.split(' ')[0]}`}
           </h1>
           <p className="mt-2 text-sm leading-6 text-muted-foreground">

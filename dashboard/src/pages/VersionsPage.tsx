@@ -324,7 +324,7 @@ function ReleasePosture({
     <section className="rounded-lg border border-border/85 bg-card p-5 shadow-sm sm:p-6" aria-labelledby="release-posture-title">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <p id="release-posture-title" className="text-[10px] font-bold uppercase tracking-wider text-primary">Postura de publicação</p>
+          <p id="release-posture-title" className="text-xs font-semibold text-muted-foreground">Postura de publicação</p>
           <h2 className="mt-1 text-lg font-bold tracking-[-0.02em]">Versões que orientam a operação</h2>
         </div>
         <p className="max-w-xs text-xs leading-5 text-muted-foreground">Acompanhe o que está em preparação, o limite de compatibilidade e a referência publicada.</p>
@@ -371,7 +371,7 @@ function AdoptionPanel({
 }) {
   return (
     <aside className="rounded-lg border border-border/85 bg-muted/55 p-5 shadow-sm" aria-labelledby="adoption-title">
-      <p id="adoption-title" className="text-[10px] font-bold uppercase tracking-wider text-primary">Adoção observada</p>
+      <p id="adoption-title" className="text-xs font-semibold text-muted-foreground">Adoção observada</p>
       <strong className="mt-4 block text-[32px] tracking-[-0.04em]">{percent}%</strong>
       <p className="mt-1 text-xs leading-5 text-muted-foreground">dos eventos na versão publicada</p>
       <dl className="mt-6 space-y-4 border-t border-border/70 pt-4 text-xs">

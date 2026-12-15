@@ -36,7 +36,7 @@ export function IaLogsPage() {
   return (
     <div className="space-y-6">
       <header>
-        <h1 className="text-2xl font-semibold tracking-tight">Uso de IA e sessões do bot</h1>
+        <h1 className="text-[28px] font-bold leading-[34px] tracking-[-0.01em]">Uso de IA e sessões do bot</h1>
         <p className="text-sm text-muted-foreground">Trilha de auditoria LGPD: cada chamada de IA e cada sessão autenticada do WhatsApp.</p>
       </header>
 

@@ -80,7 +80,7 @@ export function GuidedTutorial({
         >
           <div className="flex items-start justify-between gap-4">
             <div className="min-w-0">
-              <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-primary">Tutorial {step + 1} de {steps.length}</p>
+              <p className="text-xs font-semibold text-muted-foreground">Tutorial {step + 1} de {steps.length}</p>
               <h2 className="mt-1 text-base font-semibold">{step === 0 ? title : current.title}</h2>
               <p className="mt-1 text-xs leading-5 text-muted-foreground">{step === 0 ? description : current.description}</p>
             </div>

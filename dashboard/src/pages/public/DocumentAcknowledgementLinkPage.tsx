@@ -279,7 +279,7 @@ export function DocumentAcknowledgementLinkPage() {
 
   if (submissionResult) {
     const resultCopy = acknowledgementResultCopy(submissionResult.outcome);
-    return <main className="flex min-h-screen items-center justify-center bg-muted/30 p-4 sm:p-8"><section className="w-full max-w-lg rounded-lg border bg-card p-8 text-center shadow-sm" role="status"><div className="mx-auto flex h-14 w-14 items-center justify-center rounded-xl bg-primary/10"><CheckCircle2 className="h-8 w-8 text-primary" /></div><p className="mt-5 text-xs font-extrabold tracking-[0.14em] text-primary">TCS · DEFESA CIVIL</p><h1 className="mt-2 text-2xl font-bold">{resultCopy.title}</h1><p className="mt-3 leading-6 text-muted-foreground">{resultCopy.text}</p><dl className="mt-6 rounded-xl border bg-muted/40 px-4 py-3 text-sm"><dt className="text-xs text-muted-foreground">Protocolo auditável</dt><dd className="mt-1 font-bold">{submissionResult.protocol}</dd></dl><p className="mt-5 text-xs leading-5 text-muted-foreground">O resultado foi vinculado à versão exibida do documento. Este link foi encerrado e não pode ser utilizado novamente.</p></section></main>;
+    return <main className="flex min-h-screen items-center justify-center bg-muted/30 p-4 sm:p-8"><section className="w-full max-w-lg rounded-lg border bg-card p-8 text-center shadow-sm" role="status"><div className="mx-auto flex h-14 w-14 items-center justify-center rounded-xl bg-primary/10"><CheckCircle2 className="h-8 w-8 text-primary" /></div><p className="mt-5 text-xs font-extrabold tracking-[0.14em] text-primary">TCS · DEFESA CIVIL</p><h1 className="mt-2 text-[28px] font-bold leading-[34px] tracking-[-0.01em]">{resultCopy.title}</h1><p className="mt-3 leading-6 text-muted-foreground">{resultCopy.text}</p><dl className="mt-6 rounded-xl border bg-muted/40 px-4 py-3 text-sm"><dt className="text-xs text-muted-foreground">Protocolo auditável</dt><dd className="mt-1 font-bold">{submissionResult.protocol}</dd></dl><p className="mt-5 text-xs leading-5 text-muted-foreground">O resultado foi vinculado à versão exibida do documento. Este link foi encerrado e não pode ser utilizado novamente.</p></section></main>;
   }
 
   if (error && !document) {
@@ -302,7 +302,7 @@ export function DocumentAcknowledgementLinkPage() {
 
     <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
       <div className="max-w-3xl">
-        <h1 className="text-3xl font-extrabold tracking-tight sm:text-4xl">Ciência eletrônica</h1>
+        <h1 className="text-[28px] font-bold leading-[34px] tracking-[-0.01em]">Ciência eletrônica</h1>
         <p className="mt-2 text-sm leading-6 text-muted-foreground sm:text-base">Confira a versão apresentada, identifique quem recebeu e registre ciência, recusa ou impossibilidade de assinatura.</p>
       </div>
 

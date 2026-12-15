@@ -48,8 +48,8 @@ export function ProtocolDocumentWorkspacePage({ kind }: { kind: WorkspaceKind })
   return <section className="page-stack mx-auto w-full min-w-0 max-w-[980px] break-words">
     <header>
       <Button asChild variant="ghost" className="-ml-3"><Link to={inspectionId ? `/app/protocolos/${inspectionId}` : '/app/protocolos'}><ArrowLeft />Voltar à vistoria</Link></Button>
-      <p className="mt-4 text-[10px] font-bold uppercase tracking-wide text-primary">Documento operacional</p>
-      <h1 className="mt-2 text-3xl font-bold tracking-[-0.035em]">{titles[kind]}</h1>
+      <p className="mt-4 text-xs font-semibold text-muted-foreground">Documento operacional</p>
+      <h1 className="mt-2 text-[28px] font-bold leading-[34px] tracking-[-0.01em]">{titles[kind]}</h1>
       <p className="mt-1 text-sm text-muted-foreground">{query.data ? `${query.data.protocol} · ${query.data.organization ?? query.data.municipality ?? 'Origem não informada'}` : 'Carregando dados da vistoria…'}</p>
     </header>
     <AsyncBoundary loading={query.isLoading} error={query.error} onRetry={() => void query.refetch()} loadingLabel="Carregando documento…">

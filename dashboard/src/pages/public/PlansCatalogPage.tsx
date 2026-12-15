@@ -41,7 +41,7 @@ export function PlansCatalogPage() {
     <div className="mx-auto max-w-[1440px] px-4 py-12 sm:px-8 lg:px-12 xl:px-16 xl:py-16 space-y-12">
       <header className="max-w-3xl">
         <p className="text-xs font-bold uppercase tracking-[0.14em] text-primary">Catálogo Público de Planos</p>
-        <h1 className="mt-3 text-4xl font-extrabold tracking-tight sm:text-5xl text-foreground">
+        <h1 className="mt-3 text-[28px] font-bold leading-[34px] tracking-[-0.01em]">
           Escolha o plano ideal para a sua operação.
         </h1>
         <p className="mt-4 max-w-2xl text-base leading-relaxed text-muted-foreground">

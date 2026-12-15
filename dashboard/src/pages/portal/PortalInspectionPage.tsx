@@ -97,7 +97,7 @@ export function PortalInspectionPage() {
       <header>
         <Button asChild variant="ghost" className="-ml-3"><Link to={returnDestination.path}><ArrowLeft aria-hidden="true" />{returnDestination.label}</Link></Button>
         <div className="mt-3 flex flex-wrap items-center gap-3">
-          <h1 className="text-3xl font-semibold tracking-[-0.025em]">{inspection.protocol}</h1>
+          <h1 className="text-[28px] font-bold leading-[34px] tracking-[-0.01em]">{inspection.protocol}</h1>
           <Badge>{humanize(inspection.status)}</Badge>
         </div>
         <p className="mt-2 text-sm text-muted-foreground">{formatDate(inspection.occurred_at)}</p>

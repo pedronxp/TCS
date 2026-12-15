@@ -96,7 +96,7 @@ export function PortalModulePage({ section }: { section: string }) {
       <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div className="max-w-3xl">
           <p className="text-xs font-bold uppercase tracking-[0.12em] text-primary">{copy.eyebrow}</p>
-          <h1 className="mt-2 text-3xl font-semibold tracking-[-0.025em]">{copy.title}</h1>
+          <h1 className="mt-2 text-[28px] font-bold leading-[34px] tracking-[-0.01em]">{copy.title}</h1>
           <p className="mt-2 text-sm leading-6 text-muted-foreground">{copy.description}</p>
         </div>
         {copy.action && (canSchedule

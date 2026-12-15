@@ -51,7 +51,7 @@ export function IaAcessosPage() {
     <div className="space-y-6">
       <header className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Liberação do projeto</h1>
+          <h1 className="text-[28px] font-bold leading-[34px] tracking-[-0.01em]">Liberação do projeto</h1>
           <p className="text-sm text-muted-foreground">
             Visão única: módulos do sistema por organização + atalhos para os outros níveis de permissão.
           </p>

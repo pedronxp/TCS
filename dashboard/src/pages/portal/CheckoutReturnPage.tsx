@@ -108,7 +108,7 @@ export function CheckoutReturnPage() {
           <section className="p-6 sm:p-8" role="status">
             <span className={`grid h-12 w-12 place-items-center rounded-lg ${isCompleted ? 'bg-primary/10 text-primary' : 'bg-secondary text-muted-foreground'}`} aria-hidden="true"><Icon className={`h-6 w-6 ${isChecking ? 'animate-spin motion-reduce:animate-none' : ''}`} /></span>
             <p className="mt-6 text-xs font-bold uppercase tracking-[0.12em] text-primary">{content.eyebrow}</p>
-            <h1 className="mt-2 text-2xl font-semibold tracking-[-0.02em]">{content.title}</h1>
+            <h1 className="mt-2 text-[28px] font-bold leading-[34px] tracking-[-0.01em]">{content.title}</h1>
             <p className="mt-3 text-sm leading-6 text-muted-foreground">{content.text}</p>
 
             <div className="mt-6 rounded-lg border bg-secondary/50 p-4 text-sm">

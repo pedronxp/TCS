@@ -248,7 +248,7 @@ export function LaudosPage() {
   return (
     <div>
       <div className="mb-6">
-        <h1 className="text-2xl font-bold text-foreground">Laudos</h1>
+        <h1 className="text-[28px] font-bold leading-[34px] tracking-[-0.01em]">Laudos</h1>
         <p className="text-sm text-muted-foreground mt-1">
           Documentos gerados nas vistorias (laudo técnico, relatório e termo)
         </p>

@@ -91,7 +91,7 @@ export function PortalMapPage() {
       <header>
         <div className="max-w-3xl">
           <p className="text-xs font-bold uppercase tracking-[0.12em] text-primary">Território</p>
-          <h1 className="mt-2 text-3xl font-semibold tracking-[-0.025em]">Mapa de vistorias</h1>
+          <h1 className="mt-2 text-[28px] font-bold leading-[34px] tracking-[-0.01em]">Mapa de vistorias</h1>
           <p className="mt-2 text-sm leading-6 text-muted-foreground">Localize os registros autorizados para seu escopo. A lista abaixo oferece a mesma informação sem depender do mapa.</p>
         </div>
         <div className="mt-5 grid gap-2 rounded-lg border bg-card p-3 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-8" aria-label="Filtros do mapa">

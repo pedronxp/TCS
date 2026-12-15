@@ -138,7 +138,7 @@ export function AnalyticsPage() {
     <div className="space-y-6 p-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold">Analytics</h1>
+          <h1 className="text-[28px] font-bold leading-[34px] tracking-[-0.01em]">Analytics</h1>
           <p className="text-sm text-muted-foreground">{billingActive ? 'Receita, cobrança e operação em tempo real.' : 'Operação em tempo real.'}</p>
         </div>
         <div className="flex flex-wrap gap-2">

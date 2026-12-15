@@ -105,7 +105,7 @@ export function PortalAgendaPage() {
       <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div className="max-w-3xl">
           <p className="text-xs font-bold uppercase tracking-[0.12em] text-primary">Operação</p>
-          <h1 className="mt-2 text-3xl font-semibold tracking-[-0.025em]">Agenda</h1>
+          <h1 className="mt-2 text-[28px] font-bold leading-[34px] tracking-[-0.01em]">Agenda</h1>
           <p className="mt-2 text-sm leading-6 text-muted-foreground">Organize compromissos vinculados às vistorias autorizadas para o seu escopo.</p>
         </div>
         <Button ref={formTriggerRef} onClick={() => setFormOpen(!open)} disabled={!access.creationAllowed} aria-expanded={open} aria-controls={open ? 'new-appointment-form' : undefined}><CalendarPlus aria-hidden="true" />{open ? 'Fechar formulário' : 'Novo agendamento'}</Button>

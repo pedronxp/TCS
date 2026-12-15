@@ -207,7 +207,7 @@ export function PortalAcknowledgementsPage() {
       </p>
       <header>
         <p className="text-xs font-bold uppercase tracking-[0.12em] text-primary">Operação</p>
-        <h1 className="mt-2 text-3xl font-semibold">Ciências</h1>
+        <h1 className="mt-2 text-[28px] font-bold leading-[34px] tracking-[-0.01em]">Ciências</h1>
         <p className="mt-2 max-w-2xl text-sm text-muted-foreground">
           Emita links externos de recebimento, copie e revogue links abertos e retome ciências interrompidas. Documentos já concluídos não recebem novo link.
         </p>

@@ -166,8 +166,8 @@ export function SubscriptionsPage() {
       />
 
       <div>
-        <p className="text-[10px] font-bold uppercase tracking-wide text-primary">Receita recorrente</p>
-        <h1 className="mt-2 text-[30px] font-bold leading-9 tracking-[-0.025em]">Assinaturas</h1>
+        <p className="text-xs font-semibold text-muted-foreground">Receita recorrente</p>
+        <h1 className="mt-2 text-[28px] font-bold leading-[34px] tracking-[-0.01em]">Assinaturas</h1>
         <p className="mt-1 text-sm text-muted-foreground">
           Acompanhe ativação, renovação, carência e risco financeiro ao longo do ciclo. Toda alteração em um plano, período ou status é registrada com motivo e horário.
         </p>
@@ -340,7 +340,7 @@ function RenewalRadar({ metrics }: { metrics: ReturnType<typeof subscriptionMetr
   ] as const;
   return (
     <aside className="rounded-lg border border-border/80 bg-muted/70 p-6">
-      <p className="text-[10px] font-bold uppercase tracking-wider text-primary">Radar de renovação</p>
+      <p className="text-xs font-semibold text-muted-foreground">Radar de renovação</p>
       <strong className="mt-4 block text-[24px]">{billingActive ? formatCompactCurrency(metrics.renewalCents) : metrics.renewals.length}</strong>
       <p className="mt-1 text-[11px] text-muted-foreground">em ciclos nos próximos 30 dias</p>
       <div className="mt-8 space-y-7">

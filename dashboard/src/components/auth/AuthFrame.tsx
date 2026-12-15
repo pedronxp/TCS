@@ -51,7 +51,7 @@ export function AuthFrame({
       <main id="auth-content" tabIndex={-1} className="flex flex-1 items-center justify-center px-4 pb-8 pt-20 max-[480px]:items-start max-[480px]:pb-3 max-[480px]:pt-16 sm:px-6 sm:pb-10 sm:pt-24 [@media(max-height:760px)]:items-start [@media(max-height:760px)]:pb-3 [@media(max-height:760px)]:pt-14">
         <div className={compact ? 'w-full max-w-[460px]' : 'w-full max-w-[480px]'}>
           <div className="mb-4 text-center max-[480px]:hidden sm:mb-5 [@media(max-height:760px)]:hidden">
-            {asideLabel && <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-primary">{asideLabel}</p>}
+            {asideLabel && <p className="text-xs font-semibold text-muted-foreground">{asideLabel}</p>}
             <p className="mt-1.5 text-balance text-lg font-semibold leading-tight tracking-[-0.02em] sm:text-xl">{asideHeadline}</p>
             <p className="mx-auto mt-1.5 max-w-md text-[13px] leading-5 text-muted-foreground [@media(max-height:760px)]:hidden">{asideDescription}</p>
           </div>
