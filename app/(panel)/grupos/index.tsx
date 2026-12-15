@@ -1,9 +1,5 @@
 import React, { useCallback, useState } from 'react';
-import {
-  View, Text, StyleSheet, TouchableOpacity, ScrollView,
-  RefreshControl, Modal,
-  Alert, KeyboardAvoidingView, Platform,
-} from 'react-native';
+import { View, Text, StyleSheet, Pressable, ScrollView, RefreshControl, Alert } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { router, useFocusEffect } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -12,22 +8,21 @@ import { useTheme } from '../../../context/ThemeContext';
 import { useAuth } from '../../../context/AuthContext';
 import {
   GrupoLocal, insertGrupo, getGruposByMunicipio,
-  deleteGrupo, getGrupoMemberCount,
+  deleteGrupo, getGrupoMemberCount, getMembrosGrupo,
 } from '../../../utils/database';
 import { generateUUID } from '../../../utils/uuid';
-import { AppHeader, Button, ConfirmSheet, EmptyState, FormField, IconTile, InsetGroup, InsetRow, LoadingState } from '../../../components/ui';
-import { Spacing, SpacingAlias } from '../../../constants/Spacing';
+import { ConfirmSheet, EmptyState, FormField, FormSheet, IconTile, InsetGroup, InsetRow, LargeTitle, LoadingState } from '../../../components/ui';
+import { Spacing } from '../../../constants/Spacing';
 import { TextStyles } from '../../../constants/Typography';
-import { useReducedMotion } from '../../../components/ui/useReducedMotion';
 
 export default function GruposScreen() {
   const { theme } = useTheme();
-  const reduzirMovimento = useReducedMotion();
   const insets = useSafeAreaInsets();
   const bottomPad = useBottomTabPadding();
   const { profile } = useAuth();
 
-  const [grupos, setGrupos] = useState<(GrupoLocal & { membros: number })[]>([]);
+  const [grupos, setGrupos] = useState<(GrupoLocal & { membros: number; nomes: string[] })[]>([]);
+  const [editando, setEditando] = useState(false);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
 
@@ -42,7 +37,7 @@ export default function GruposScreen() {
     try {
       const municipio = profile?.municipio ?? '';
       const lista = getGruposByMunicipio(municipio);
-      setGrupos(lista.map(g => ({ ...g, membros: getGrupoMemberCount(g.id) })));
+      setGrupos(lista.map(g => ({ ...g, membros: getGrupoMemberCount(g.id), nomes: getMembrosGrupo(g.id).map(m => m.agente_nome).filter(Boolean) as string[] })));
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -91,16 +86,34 @@ export default function GruposScreen() {
     );
   }
 
+  const abrirNovo = () => { setNomeGrupo(''); setModalVisible(true); };
+  const resumoMembros = (nomes: string[]) => {
+    if (nomes.length === 0) return 'Nenhum integrante ainda';
+    if (nomes.length <= 2) return nomes.join(' e ');
+    return `${nomes.slice(0, 2).join(', ')} e mais ${nomes.length - 2}`;
+  };
+
   return (
-    <View style={[styles.container, { backgroundColor: theme.background }]}>
-      <AppHeader
-        title="Grupos de campo"
+    <View style={[styles.container, { backgroundColor: theme.background, paddingTop: insets.top }]}>
+      <LargeTitle
+        title="Grupos"
         subtitle={`${profile?.municipio || 'Município'} · ${grupos.length} grupo${grupos.length !== 1 ? 's' : ''}`}
-        onBack={() => router.back()}
-        actionIcon="plus"
-        actionLabel="Criar grupo"
-        onAction={() => { setNomeGrupo(''); setModalVisible(true); }}
-        style={{ paddingTop: insets.top + Spacing[2], minHeight: insets.top + 72 }}
+        trailing={(
+          <View style={styles.barra}>
+            <Pressable onPress={() => router.back()} style={styles.voltar} accessibilityRole="button" accessibilityLabel="Voltar para Mais" hitSlop={8}>
+              <Feather name="chevron-left" size={24} color={theme.primaryText} />
+              <Text style={[TextStyles.body, { color: theme.primaryText }]}>Mais</Text>
+            </Pressable>
+            {grupos.length > 0 ? (
+              <Pressable onPress={() => setEditando(e => !e)} style={styles.acao} accessibilityRole="button" accessibilityLabel={editando ? 'Concluir edição' : 'Editar grupos'} hitSlop={8}>
+                <Text style={[TextStyles.body, { color: theme.primaryText }, editando && styles.forte]}>{editando ? 'OK' : 'Editar'}</Text>
+              </Pressable>
+            ) : null}
+            <Pressable onPress={abrirNovo} style={styles.acao} accessibilityRole="button" accessibilityLabel="Criar grupo" hitSlop={8}>
+              <Feather name="plus" size={24} color={theme.primaryText} />
+            </Pressable>
+          </View>
+        )}
       />
 
       <ScrollView
@@ -113,12 +126,12 @@ export default function GruposScreen() {
             title="Sem grupos cadastrados"
             description="Crie grupos para organizar agentes por área, turno ou zona de atuação."
             actionLabel="Criar primeiro grupo"
-            onAction={() => { setNomeGrupo(''); setModalVisible(true); }}
+            onAction={abrirNovo}
           />
         ) : (
           <InsetGroup
-            header="Grupos"
-            footer="Organize agentes por área, turno ou zona. Grupos ficam salvos neste aparelho."
+            header={`Grupos · ${grupos.length}`}
+            footer="Organize agentes por área, turno ou zona. O número à direita é a quantidade de integrantes. Grupos ficam salvos neste aparelho."
             separatorInset={58}
           >
             {grupos.map(g => (
@@ -126,60 +139,49 @@ export default function GruposScreen() {
                 <View style={styles.groupMain}>
                   <InsetRow
                     title={g.nome}
-                    subtitle={`${g.membros} membro${g.membros !== 1 ? 's' : ''}`}
-                    leading={<IconTile icon="users" />}
-                    onPress={() => router.push(`/(panel)/grupos/${g.id}` as any)}
+                    subtitle={resumoMembros(g.nomes)}
+                    value={editando ? undefined : String(g.membros)}
+                    chevron={!editando}
+                    leading={<IconTile icon="users" color="indigo" />}
+                    accessibilityHint="Abre o grupo"
+                    onPress={editando ? undefined : () => router.push(`/(panel)/grupos/${g.id}` as any)}
                   />
                 </View>
-                <TouchableOpacity
-                  onPress={() => confirmarExcluir(g)}
-                  style={styles.deleteBtn}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Excluir ${g.nome}`}
-                >
-                  <Feather name="trash-2" size={18} color={theme.error} />
-                </TouchableOpacity>
+                {editando ? (
+                  <Pressable
+                    onPress={() => confirmarExcluir(g)}
+                    style={styles.deleteBtn}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Excluir ${g.nome}`}
+                  >
+                    <Feather name="minus-circle" size={22} color={theme.error} />
+                  </Pressable>
+                ) : null}
               </View>
             ))}
           </InsetGroup>
         )}
       </ScrollView>
 
-      {/* Modal criar grupo */}
-      <Modal visible={modalVisible} animationType={reduzirMovimento ? 'fade' : 'slide'} transparent onRequestClose={() => setModalVisible(false)}>
-        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={[styles.modalOverlay, { backgroundColor: theme.overlay }]}>
-          <View style={[styles.modalContainer, { backgroundColor: theme.background }]}>
-            <View style={[styles.modalHeader, { borderBottomColor: theme.border }]}>
-              <Text style={[styles.modalTitle, { color: theme.text }]}>Novo Grupo</Text>
-              <TouchableOpacity
-                style={styles.closeBtn}
-                onPress={() => setModalVisible(false)}
-                accessibilityRole="button"
-                accessibilityLabel="Fechar"
-              >
-                <Feather name="x" size={22} color={theme.textSecondary} />
-              </TouchableOpacity>
-            </View>
-            <View style={styles.modalContent}>
-              <FormField
-                label="Nome do grupo"
-                required
-                placeholder="Ex: Equipe Norte, Plantão A..."
-                value={nomeGrupo}
-                onChangeText={setNomeGrupo}
-                autoFocus
-              />
-              <Button
-                label="Criar grupo"
-                onPress={criarGrupo}
-                disabled={saving || !nomeGrupo.trim()}
-                loading={saving}
-                fullWidth
-              />
-            </View>
-          </View>
-        </KeyboardAvoidingView>
-      </Modal>
+      <FormSheet
+        visible={modalVisible}
+        title="Novo grupo"
+        onCancel={() => setModalVisible(false)}
+        onSubmit={criarGrupo}
+        submitLabel="Criar"
+        submitDisabled={saving || !nomeGrupo.trim()}
+        submitting={saving}
+        footer="O grupo fica salvo neste aparelho."
+      >
+        <FormField
+          label="Nome do grupo"
+          required
+          placeholder="Ex: Equipe Norte, Plantão A..."
+          value={nomeGrupo}
+          onChangeText={setNomeGrupo}
+          autoFocus
+        />
+      </FormSheet>
       <ConfirmSheet
         visible={Boolean(deleteCandidate)}
         title="Excluir grupo?"
@@ -196,17 +198,12 @@ export default function GruposScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  scrollContent: { paddingTop: Spacing[4] },
+  scrollContent: { paddingTop: Spacing[2] },
+  barra: { flex: 1, flexDirection: 'row', alignItems: 'center' },
+  voltar: { flexDirection: 'row', alignItems: 'center', minHeight: 44, marginLeft: -8, marginRight: 'auto' },
+  acao: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6 },
+  forte: { fontWeight: '600' },
   groupRow: { flexDirection: 'row', alignItems: 'center', paddingRight: Spacing[2] },
   groupMain: { flex: 1 },
   deleteBtn: { width: 44, height: 44, justifyContent: 'center', alignItems: 'center' },
-  modalOverlay: { flex: 1, justifyContent: 'flex-end' },
-  modalContainer: { borderTopLeftRadius: SpacingAlias.radiusXl, borderTopRightRadius: SpacingAlias.radiusXl },
-  modalHeader: {
-    flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
-    paddingVertical: 12, paddingLeft: 20, paddingRight: 8, borderBottomWidth: 1,
-  },
-  modalTitle: { ...TextStyles.headline },
-  closeBtn: { width: 44, height: 44, justifyContent: 'center', alignItems: 'center' },
-  modalContent: { padding: 20, paddingBottom: 40, gap: Spacing[4] },
 });

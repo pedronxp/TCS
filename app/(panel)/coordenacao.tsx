@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Alert, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
-import { Feather } from '@expo/vector-icons';
+import { Alert, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -8,7 +7,8 @@ import { useTheme } from '../../context/ThemeContext';
 import { useSubscription } from '../../context/SubscriptionContext';
 import { canCoordinateOrganization } from '../../utils/subscription';
 import { supabase } from '../../utils/supabase';
-import { AppHeader, Button, EmptyState, FormField, IconTile, InsetGroup, InsetRow, LoadingState, SectionHeader, StateBanner } from '../../components/ui';
+import { AppHeader, Badge, EmptyState, IconTile, InsetGroup, InsetRow, LoadingState } from '../../components/ui';
+import { TextStyles } from '../../constants/Typography';
 import { Spacing } from '../../constants/Spacing';
 
 interface OrganizationMember {
@@ -29,6 +29,23 @@ interface ActiveSession {
 }
 
 const capitalizar = (texto: string) => texto.replace(/(^|\s)\S/g, letra => letra.toUpperCase());
+
+const PAPEL: Record<string, string> = {
+  agent: 'Agente', supervisor: 'Supervisor', admin: 'Administrador', qe: 'Qualidade (QE)', owner: 'Responsável',
+};
+const SITUACAO: Record<string, string> = { active: 'Ativo', invited: 'Convite pendente', pending: 'Pendente', suspended: 'Suspenso', inactive: 'Inativo' };
+const PLATAFORMA: Record<string, string> = { ios: 'iOS', android: 'Android', web: 'Web' };
+
+function valida(iso?: string | null): Date | null {
+  if (!iso) return null;
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? null : d;
+}
+const mesAno = (iso?: string | null) => valida(iso)?.toLocaleDateString('pt-BR', { month: '2-digit', year: 'numeric' }) ?? null;
+const dataHora = (iso?: string | null) => {
+  const d = valida(iso);
+  return d ? `${d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })} ${d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}` : null;
+};
 
 export default function CoordenacaoScreen() {
   const { theme } = useTheme();
@@ -115,92 +132,89 @@ export default function CoordenacaoScreen() {
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>
       <AppHeader
-        title="Coordenação municipal"
-        subtitle={`${members.length} membros · ${sessions.length} sessões ativas`}
+        title="Coordenação"
+        subtitle={`${members.length} membro${members.length === 1 ? '' : 's'} · ${sessions.length} sess${sessions.length === 1 ? 'ão ativa' : 'ões ativas'}`}
         onBack={() => router.back()}
-        style={{ paddingTop: insets.top + Spacing[2], minHeight: insets.top + 72 }}
+        backLabel="Mais"
+        large
+        style={{ paddingTop: insets.top }}
       />
       <ScrollView
         contentContainerStyle={styles.content}
+        keyboardShouldPersistTaps="handled"
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => load(true)} tintColor={theme.primary} />}
       >
-        <View style={styles.block}>
-          <StateBanner
-            variant="info"
-            title="Gestão de acesso"
-            description="Convites respeitam as vagas do plano. Sessões encerradas perdem acesso na próxima validação."
-          />
-
-          <SectionHeader title="Convidar agente" subtitle="O código ficará válido por 72 horas" />
-          <FormField
-            label="E-mail do agente"
-            placeholder="Opcional"
-            value={email}
-            onChangeText={setEmail}
-            autoCapitalize="none"
-            keyboardType="email-address"
-            helperText="Sem e-mail, o código poderá ser compartilhado manualmente"
-          />
-          <Button
-            label="Criar e copiar convite"
+        <InsetGroup
+          header="Convidar agente"
+          footer="Sem e-mail, compartilhe o código manualmente. O convite vale por 72 horas e respeita as vagas do plano. Sessões encerradas perdem o acesso na próxima validação."
+        >
+          <View style={styles.emailRow}>
+            <Text style={[TextStyles.body, styles.emailLabel, { color: theme.text }]}>E-mail</Text>
+            <TextInput
+              value={email}
+              onChangeText={setEmail}
+              placeholder="Opcional"
+              placeholderTextColor={theme.textTertiary}
+              autoCapitalize="none"
+              autoCorrect={false}
+              keyboardType="email-address"
+              accessibilityLabel="E-mail do agente (opcional)"
+              style={[TextStyles.body, styles.emailInput, { color: theme.text }]}
+            />
+          </View>
+          <InsetRow
+            title={busy ? 'Criando convite…' : 'Criar e copiar convite'}
+            tone="action"
+            chevron={false}
+            disabled={busy}
             onPress={createInvite}
-            loading={busy}
-            iconLeft={<Feather name="user-plus" size={18} color={theme.onPrimary} />}
-            fullWidth
           />
-        </View>
+        </InsetGroup>
 
-        {members.length === 0 ? (
-          <InsetGroup header={`Equipe (${members.length})`}>
+        <InsetGroup header={`Equipe · ${members.length}`} separatorInset={58}>
+          {members.length === 0 ? (
             <EmptyState icon="users" title="Equipe vazia" description="Crie um convite para adicionar o primeiro agente." />
-          </InsetGroup>
-        ) : (
-          <InsetGroup
-            header={`Equipe (${members.length})`}
-            footer="Pessoas vinculadas à operação municipal"
-            separatorInset={58}
-          >
-            {members.map((member) => (
+          ) : members.map((member) => {
+            const ativo = member.status === 'active';
+            const desde = mesAno(member.joined_at);
+            return (
               <InsetRow
                 key={member.id}
-                title={capitalizar(member.role)}
-                subtitle={`${member.status} · ${member.user_id.slice(0, 8)}`}
-                leading={<IconTile icon="user" />}
+                title={PAPEL[member.role] ?? capitalizar(member.role)}
+                subtitle={desde ? `Desde ${desde}` : undefined}
+                leading={<IconTile icon="user" color="indigo" />}
+                trailing={<Badge label={SITUACAO[member.status] ?? member.status} variant={ativo ? 'success' : 'warning'} size="sm" />}
               />
-            ))}
-          </InsetGroup>
-        )}
+            );
+          })}
+        </InsetGroup>
 
-        {sessions.length === 0 ? (
-          <InsetGroup header={`Sessões ativas (${sessions.length})`}>
+        <InsetGroup
+          header={`Sessões ativas · ${sessions.length}`}
+          footer="Vistorias ainda não enviadas continuam guardadas no aparelho."
+          separatorInset={58}
+        >
+          {sessions.length === 0 ? (
             <EmptyState icon="smartphone" title="Nenhuma sessão ativa" description="Os aparelhos autorizados aparecerão aqui." />
-          </InsetGroup>
-        ) : (
-          <InsetGroup
-            header={`Sessões ativas (${sessions.length})`}
-            footer="Aparelhos atualmente autorizados"
-            separatorInset={58}
-          >
-            {sessions.map((session) => (
-              <InsetRow
-                key={session.id}
-                title={capitalizar(session.device_name || session.platform || 'Dispositivo')}
-                subtitle={new Date(session.last_heartbeat_at).toLocaleString('pt-BR')}
-                leading={<IconTile icon="smartphone" color="gray" />}
-                trailing={(
-                  <Pressable
-                    onPress={() => endSession(session.id)}
-                    style={({ pressed }) => [styles.endButton, pressed && styles.pressed]}
-                    accessibilityRole="button"
-                    accessibilityLabel="Encerrar sessão"
-                  >
-                    <Feather name="log-out" color={theme.error} size={18} />
-                  </Pressable>
-                )}
-              />
-            ))}
-          </InsetGroup>
-        )}
+          ) : sessions.map((session) => (
+            <InsetRow
+              key={session.id}
+              title={session.device_name || PLATAFORMA[session.platform ?? ''] || 'Aparelho'}
+              subtitle={[PLATAFORMA[session.platform ?? ''] ?? null, dataHora(session.last_heartbeat_at)].filter(Boolean).join(' · ')}
+              leading={<IconTile icon="smartphone" color="gray" />}
+              trailing={(
+                <Pressable
+                  onPress={() => endSession(session.id)}
+                  style={({ pressed }) => [styles.endButton, pressed && styles.pressed]}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Encerrar sessão ${session.device_name || ''}`.trim()}
+                >
+                  <Text style={[TextStyles.body, { color: theme.errorText }]}>Encerrar</Text>
+                </Pressable>
+              )}
+            />
+          ))}
+        </InsetGroup>
       </ScrollView>
     </View>
   );
@@ -208,8 +222,10 @@ export default function CoordenacaoScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  content: { paddingTop: Spacing[4], paddingBottom: Spacing[8], gap: Spacing[4] },
-  block: { marginHorizontal: 16, gap: Spacing[4] },
-  endButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  content: { paddingTop: Spacing[2], paddingBottom: Spacing[8], gap: Spacing[5] },
+  emailRow: { flexDirection: 'row', alignItems: 'center', minHeight: 44, paddingHorizontal: 16, gap: 12 },
+  emailLabel: { width: 72 },
+  emailInput: { flex: 1, paddingVertical: 10 },
+  endButton: { minHeight: 44, paddingHorizontal: 4, alignItems: 'center', justifyContent: 'center' },
   pressed: { opacity: 0.72 },
 });

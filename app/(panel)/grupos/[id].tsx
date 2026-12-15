@@ -1,8 +1,5 @@
 import React, { useCallback, useState } from 'react';
-import {
-  View, Text, StyleSheet, TouchableOpacity, ScrollView,
-  Alert,
-} from 'react-native';
+import { View, Text, StyleSheet, Pressable, ScrollView, Alert } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { router, useLocalSearchParams, useFocusEffect } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -13,11 +10,20 @@ import {
   GrupoLocal, GrupoMembro,
   getMembrosGrupo, addMembroGrupo, removeMembroGrupo, getGruposByMunicipio,
 } from '../../../utils/database';
-import { AppHeader, EmptyState, InsetGroup, InsetRow, LoadingState, OptionSheet } from '../../../components/ui';
+import { AppHeader, EmptyState, IconTile, InsetGroup, InsetRow, LoadingState, OptionSheet } from '../../../components/ui';
+import { tcTile } from '../../../constants/tokens';
 import { Spacing } from '../../../constants/Spacing';
 import { TextStyles } from '../../../constants/Typography';
 
 interface AgentUser { uid: string; name: string; }
+
+const CORES_AVATAR = [tcTile.indigo, tcTile.teal, tcTile.green, tcTile.purple, tcTile.gray];
+
+function iniciais(nome?: string): string {
+  const partes = (nome ?? '').trim().split(/\s+/).filter(Boolean);
+  if (!partes.length) return '?';
+  return ((partes[0][0] ?? '') + (partes.length > 1 ? partes[partes.length - 1][0] : '')).toUpperCase();
+}
 
 export default function GrupoDetalheScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -31,6 +37,7 @@ export default function GrupoDetalheScreen() {
   const [loading, setLoading] = useState(true);
   const [loadingAgentes, setLoadingAgentes] = useState(false);
   const [showPicker, setShowPicker] = useState(false);
+  const [editando, setEditando] = useState(false);
 
   const carregar = useCallback(() => {
     setLoading(true);
@@ -89,57 +96,73 @@ export default function GrupoDetalheScreen() {
     );
   }
 
+  const abrirPicker = () => { setShowPicker(true); carregarAgentesDisponiveis(); };
+  const n = membros.length;
+
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>
       <AppHeader
         title={grupo?.nome ?? 'Grupo de campo'}
-        subtitle={`${membros.length} membro${membros.length !== 1 ? 's' : ''}`}
         onBack={() => router.back()}
-        actionIcon="user-plus"
-        actionLabel="Adicionar agente"
-        onAction={() => { setShowPicker(true); carregarAgentesDisponiveis(); }}
-        style={{ paddingTop: insets.top + Spacing[2], minHeight: insets.top + 72 }}
+        backLabel="Grupos"
+        {...(n > 0 ? {
+          actionIcon: editando ? 'check' as const : 'edit-2' as const,
+          actionLabel: editando ? 'Concluir edição' : 'Editar integrantes',
+          onAction: () => setEditando(e => !e),
+        } : {})}
+        style={{ paddingTop: insets.top }}
       />
 
       <ScrollView contentContainerStyle={styles.scrollContent}>
-        {membros.length === 0 ? (
+        <View style={styles.hero}>
+          <IconTile icon="users" color="indigo" size={64} />
+          <Text style={[TextStyles.title2, styles.heroTitulo, { color: theme.text }]} accessibilityRole="header">{grupo?.nome ?? 'Grupo de campo'}</Text>
+          <Text style={[TextStyles.subhead, { color: theme.textSecondary }]}>{`Grupo de campo · ${n} membro${n !== 1 ? 's' : ''}`}</Text>
+        </View>
+
+        {n === 0 ? (
           <EmptyState
             icon="user-plus"
             title="Nenhum integrante"
             description="Adicione agentes para começar a organizar esta equipe de campo."
             actionLabel="Adicionar agente"
-            onAction={() => { setShowPicker(true); carregarAgentesDisponiveis(); }}
+            onAction={abrirPicker}
           />
         ) : (
-          <InsetGroup
-            header="Integrantes"
-            footer="Agentes vinculados a este grupo operacional. Remover do grupo não remove o agente da equipe."
-            separatorInset={68}
-          >
-            {membros.map(m => (
-              <View key={m.agente_uid} style={styles.membroRow}>
-                <View style={[styles.avatar, { backgroundColor: theme.primarySubtle }]}>
-                  <Text style={[styles.avatarText, { color: theme.primaryText }]}>
-                    {m.agente_nome[0]?.toUpperCase()}
-                  </Text>
+          <>
+            <InsetGroup header={`Integrantes · ${n}`} separatorInset={68}>
+              {membros.map((m, i) => (
+                <View key={m.agente_uid} style={styles.membroRow}>
+                  <View style={[styles.avatar, { backgroundColor: CORES_AVATAR[i % CORES_AVATAR.length] }]}>
+                    <Text style={styles.avatarText} maxFontSizeMultiplier={1.2}>{iniciais(m.agente_nome)}</Text>
+                  </View>
+                  <View style={styles.membroCopy}>
+                    <Text style={[TextStyles.body, { color: theme.text }]} numberOfLines={1}>{m.agente_nome}</Text>
+                    <Text style={[TextStyles.subhead, { color: theme.textSecondary }]}>Agente</Text>
+                  </View>
+                  {editando ? (
+                    <Pressable
+                      onPress={() => confirmarRemover(m)}
+                      style={styles.removeBtn}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Remover ${m.agente_nome}`}
+                    >
+                      <Feather name="minus-circle" size={22} color={theme.error} />
+                    </Pressable>
+                  ) : null}
                 </View>
-                <Text style={[styles.membroNome, { color: theme.text }]}>{m.agente_nome}</Text>
-                <TouchableOpacity
-                  onPress={() => confirmarRemover(m)}
-                  style={styles.removeBtn}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Remover ${m.agente_nome}`}
-                >
-                  <Feather name="x" size={18} color={theme.error} />
-                </TouchableOpacity>
-              </View>
-            ))}
-            <InsetRow
-              title="Adicionar agente"
-              tone="action"
-              onPress={() => { setShowPicker(true); carregarAgentesDisponiveis(); }}
-            />
-          </InsetGroup>
+              ))}
+            </InsetGroup>
+            <InsetGroup footer="Agentes vinculados a este grupo operacional. Remover do grupo não remove o agente da equipe.">
+              <InsetRow
+                title="Adicionar agente"
+                tone="action"
+                chevron={false}
+                leading={<Feather name="plus-circle" size={22} color={theme.primaryText} />}
+                onPress={abrirPicker}
+              />
+            </InsetGroup>
+          </>
         )}
       </ScrollView>
 
@@ -165,10 +188,12 @@ export default function GrupoDetalheScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  scrollContent: { paddingTop: Spacing[4], paddingBottom: 100 },
+  scrollContent: { paddingTop: Spacing[2], paddingBottom: 100, gap: Spacing[5] },
+  hero: { alignItems: 'center', gap: 4, paddingHorizontal: 20 },
+  heroTitulo: { fontWeight: '700', marginTop: 8 },
   membroRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingLeft: 16, paddingRight: 8, minHeight: 60 },
   avatar: { width: 40, height: 40, borderRadius: 20, justifyContent: 'center', alignItems: 'center' },
-  avatarText: { ...TextStyles.headline },
-  membroNome: { flex: 1, ...TextStyles.body },
+  avatarText: { ...TextStyles.subhead, fontWeight: '600', color: '#FFFFFF' },
+  membroCopy: { flex: 1, gap: 1, paddingVertical: 8 },
   removeBtn: { width: 44, height: 44, justifyContent: 'center', alignItems: 'center' },
 });

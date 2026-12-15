@@ -11,6 +11,7 @@ import { supabase } from '../../utils/supabase';
 import { useBottomTabPadding } from '../../utils/useBottomTabPadding';
 import { PortalStateCard, PortalStatusBadge } from '../../components/portal';
 import SecaoFaturas from '../../components/billing/SecaoFaturas';
+import { TextStyles } from '../../constants/Typography';
 import { AppHeader, Card, IconTile, InsetGroup, InsetRow, Button, FormField, SectionHeader, StateBanner } from '../../components/ui';
 
 const RESOURCE_LABELS: Record<string, string> = {
@@ -115,9 +116,11 @@ export default function AssinaturaScreen() {
     <View style={[styles.container, { backgroundColor: theme.background }]}>
       <View style={{ paddingTop: insets.top }}>
         <AppHeader
-          title="Minha assinatura"
-          subtitle="Plano, consumo e recursos"
+          title="Plano"
+          subtitle={billingActive ? 'Plano, consumo e recursos' : undefined}
           onBack={() => router.back()}
+          backLabel="Mais"
+          large
           actionIcon="refresh-cw"
           actionLabel="Atualizar assinatura"
           onAction={() => void refresh()}
@@ -161,6 +164,50 @@ export default function AssinaturaScreen() {
               <Button label={redeemingKey ? 'Ativando…' : 'Ativar chave'} disabled={redeemingKey || !/^IND-[A-F0-9]{32}$/i.test(individualKey.trim())} onPress={() => void redeemKey()} fullWidth style={styles.buttonSpacing} />
             </Card>
           ) : null}
+          {!billingActive && !error ? (
+            <>
+              <InsetGroup style={styles.group}>
+                <View style={styles.offCard}>
+                  <IconTile icon="credit-card" color="gray" size={44} />
+                  <View style={styles.offCopy}>
+                    <Text style={[styles.offTitle, { color: theme.text }]}>Cobrança desativada</Text>
+                    <Text style={[styles.offText, { color: theme.textSecondary }]}>
+                      Faturas, comprovantes e checkout estão desligados. Nenhuma fatura é gerada e nenhum acesso é bloqueado por assinatura. Os dados já registrados foram preservados.
+                    </Text>
+                  </View>
+                </View>
+              </InsetGroup>
+              <InsetGroup
+                header="Sua conta"
+                footer={`${usage.length ? 'Os limites do plano continuam valendo. ' : ''}Nenhuma função é bloqueada por pagamento.`}
+                style={styles.group}
+              >
+                <InsetRow title="Plano" value={context?.plan?.name || 'Compatibilidade'} />
+                <InsetRow title="Organização" value={context?.organization?.display_name || 'Conta individual'} />
+                <InsetRow title="Situação" value="Liberado" />
+              </InsetGroup>
+              {usage.length ? (
+                <InsetGroup header="Consumo" style={styles.group}>
+                  {usage.map(item => (
+                    <InsetRow key={item.resource} title={RESOURCE_LABELS[item.resource] || item.resource} value={`${item.consumed} de ${item.limit ?? '∞'}`} />
+                  ))}
+                </InsetGroup>
+              ) : null}
+              {features.length ? (
+                <InsetGroup header="Recursos do plano" separatorInset={58} style={styles.group}>
+                  {features.map(([code]) => (
+                    <InsetRow
+                      key={code}
+                      title={FEATURE_LABELS[code]}
+                      subtitle={FEATURE_DESCRIPTIONS[code] || 'Recurso liberado para este plano.'}
+                      leading={<IconTile icon="check" color="green" />}
+                    />
+                  ))}
+                </InsetGroup>
+              ) : null}
+            </>
+          ) : null}
+          {billingActive || error ? (<>
           <Card>
             <View style={styles.heroTop}>
               <View style={[styles.planIcon, { backgroundColor: theme.secondary }]}>
@@ -233,6 +280,7 @@ export default function AssinaturaScreen() {
               ))}
             </InsetGroup>
           )}
+          </>) : null}
 
           {!context?.organization ? (
             <Card>
@@ -250,30 +298,40 @@ export default function AssinaturaScreen() {
             </Card>
           ) : null}
 
-          <View style={styles.actions}>
-            {canCoordinate ? (
+          {billingActive ? (
+            <View style={styles.actions}>
+              {canCoordinate ? (
+                <Button
+                  label="Coordenação municipal"
+                  onPress={() => router.push('/(panel)/coordenacao')}
+                  variant="secondary"
+                  fullWidth
+                  iconLeft={<Feather name="users" size={18} color={theme.primary} />}
+                />
+              ) : null}
               <Button
-                label="Coordenação municipal"
-                onPress={() => router.push('/(panel)/coordenacao')}
+                label="Conhecer planos"
+                onPress={() => router.push('/(panel)/planos')}
+                fullWidth
+                iconLeft={<Feather name="credit-card" size={18} color={theme.onPrimary} />}
+              />
+              <Button
+                label="Abrir chamado"
+                onPress={() => router.push('/(panel)/suporte')}
                 variant="secondary"
                 fullWidth
-                iconLeft={<Feather name="users" size={18} color={theme.primary} />}
+                iconLeft={<Feather name="help-circle" size={18} color={theme.primary} />}
               />
-            ) : null}
-            <Button
-              label="Conhecer planos"
-              onPress={() => router.push('/(panel)/planos')}
-              fullWidth
-              iconLeft={<Feather name="credit-card" size={18} color={theme.onPrimary} />}
-            />
-            <Button
-              label="Abrir chamado"
-              onPress={() => router.push('/(panel)/suporte')}
-              variant="secondary"
-              fullWidth
-              iconLeft={<Feather name="help-circle" size={18} color={theme.primary} />}
-            />
-          </View>
+            </View>
+          ) : (
+            // Cobrança desativada: sem catálogo de planos (preço, ciclo); ficam coordenação e suporte.
+            <InsetGroup separatorInset={58} style={styles.group}>
+              {canCoordinate ? (
+                <InsetRow title="Coordenação municipal" leading={<IconTile icon="users" color="indigo" />} onPress={() => router.push('/(panel)/coordenacao')} />
+              ) : null}
+              <InsetRow title="Abrir chamado" leading={<IconTile icon="help-circle" />} onPress={() => router.push('/(panel)/suporte')} />
+            </InsetGroup>
+          )}
         </ScrollView>
       )}
     </View>
@@ -291,7 +349,11 @@ function CommercialMetric({ label, value, theme }: { label: string; value: strin
 
 const styles = StyleSheet.create({
   usageCard: { flexGrow: 1, flexBasis: '46%', minWidth: 144 },
-  group: { marginHorizontal: 0 },
+  group: { marginHorizontal: -20 }, // grupo inset a 16 pt da borda, como nas outras telas
+  offCard: { flexDirection: 'row', alignItems: 'flex-start', gap: 14, padding: 16 },
+  offCopy: { flex: 1, gap: 4 },
+  offTitle: { ...TextStyles.title3, fontWeight: '600' },
+  offText: { ...TextStyles.subhead },
   inviteIcon: { marginBottom: 12 },
   container: { flex: 1 },
   content: { padding: 20, gap: 20 },
