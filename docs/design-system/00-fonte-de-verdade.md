@@ -28,7 +28,7 @@ O teste `constants/__tests__/DesignTokensV5.test.ts` confere o hash do `tokens.j
 
 Decisão do Pedro em 2026-12-13: "nosso padrão é sempre a Apple" — tipografia, menus, submenus, barras e transições seguem o iOS. O app continua sendo ferramenta da Defesa Civil, usada em pé, sob sol forte, com uma mão; por isso os ajustes de contraste abaixo.
 
-- **Estrutura iOS**: título grande (34) nas telas raiz, que recolhe para o título de 17 ao rolar; barra de abas nativa (49 pt + área segura); telas de detalhe com "‹ Voltar"; formulários e menus em **listas agrupadas inset** (raio 10, linhas de 44 pt, separador fino recuado).
+- **Estrutura iOS**: título grande (34) nas telas raiz, que recolhe para o título de 17 ao rolar; barra de abas nativa (49 pt + área segura); telas de detalhe com "‹ Voltar"; formulários e menus em **listas agrupadas inset** (raio 12, token `radiusLg`, linhas de 44 pt, separador fino recuado).
 - **Uma ação principal por tela**: botão cheio de 50 pt, raio 12, no rodapé; secundárias como link azul ou botão "tinted". "Novo" é um "+" na barra, sem botão flutuante.
 - **Menus e submenus**: menu suspenso (⋯) com grupos e ações destrutivas em vermelho; sheets com alça (meia altura ou tela cheia) para filtros e escolhas; alerta central para confirmar; submenu = tela empurrada com chevron.
 - **Ícones**: conjunto próprio "TCS Symbols" (traço 1,75, pontas arredondadas, grade 24), na linguagem dos SF Symbols mas desenhado por nós; ícone ativo da aba fica preenchido. Menus com quadradinhos coloridos (estilo Ajustes) usam só cores com branco ≥ 4,5:1.
