@@ -20,7 +20,7 @@ const fixedNow = '2026-07-29T15:00:00.000Z';
 const userId = '61000000-0000-4000-8000-000000000001';
 const organizationId = '62000000-0000-4000-8000-000000000001';
 
-const user = {
+export const user = {
   id: userId,
   aud: 'authenticated',
   role: 'authenticated',
@@ -48,7 +48,7 @@ function accessToken() {
   })}.portal-visual-fixture`;
 }
 
-function session() {
+export function session() {
   return {
     access_token: accessToken(),
     refresh_token: 'portal-visual-regression-refresh-token',
@@ -276,7 +276,7 @@ function reporting(kind: PortalFixtureKind) {
   };
 }
 
-function rpcResponse(
+export function rpcResponse(
   name: string,
   body: Record<string, unknown>,
   kind: PortalFixtureKind,

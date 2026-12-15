@@ -31,7 +31,7 @@ const permissions = [
   'configuration.publish',
 ] as const;
 
-const user = {
+export const user = {
   id: userId,
   aud: 'authenticated',
   role: 'authenticated',
@@ -59,7 +59,7 @@ function accessToken() {
   })}.visual-fixture`;
 }
 
-function session() {
+export function session() {
   return {
     access_token: accessToken(),
     refresh_token: 'visual-regression-refresh-token',
@@ -232,7 +232,7 @@ const agentSummary = {
   can_view_sensitive: false,
 };
 
-function rpcResponse(name: string, role: InternalRole): unknown {
+export function rpcResponse(name: string, role: InternalRole): unknown {
   switch (name) {
     case 'get_internal_staff_profile':
       return profile(role);

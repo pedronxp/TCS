@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "node scripts/start-dev.mjs",
+    "dev:preview": "vite --config vite.dev-preview.config.ts",
     "design:validate": "node scripts/validate-route-manifest.mjs && node scripts/validate-design-governance.mjs && node scripts/validate-penpot-handoff.mjs && node scripts/validate-portal-boundary.mjs",
     "build": "npm run design:validate && tsc -b && vite build",
     "lint": "eslint .",
