@@ -1,6 +1,6 @@
 import { useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowLeft, ArrowRight, FileText, Plus, ShieldCheck } from 'lucide-react';
+import { ArrowLeft, ArrowRight, FileText, Plus, RefreshCw, ShieldCheck } from 'lucide-react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Sym } from '@/components/icons/TcsSymbols';
 import { ToolbarActions, useHideGlobalSearch } from '@/components/layout/Toolbar';
@@ -184,6 +184,7 @@ export function ProtocolsPage() {
   return (
     <section className="page-stack mx-auto w-full max-w-[1160px]">
       <ToolbarActions>
+        <Button variant="secondary" size="icon" aria-label="Atualizar" onClick={() => { void registry.refetch(); void series.refetch(); }}><RefreshCw className={registry.isFetching ? 'animate-spin' : undefined} /></Button>
         {canRotate && rows.some((item) => item.active) && (
           <Button onClick={() => { setSelectedSeries(rows.find((item) => item.active) ?? null); setNextCode(''); }}><Plus aria-hidden="true" />Nova série</Button>
         )}
@@ -208,19 +209,18 @@ export function ProtocolsPage() {
           ) : (
             <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
               {rows.map((item) => (
-                <article key={item.id} className="flex items-center gap-3 rounded-lg bg-card p-4 shadow-card">
-                  <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-accent text-accent-foreground" aria-hidden="true"><Sym.doc className="h-5 w-5" /></span>
+                <article key={item.id} title={`${item.organization}${item.municipality ? ` · ${item.municipality}` : ''}`} className="flex items-center gap-3 rounded-lg bg-card p-3 shadow-card">
+                  <span className="grid h-[30px] w-[30px] shrink-0 place-items-center rounded-lg bg-primary text-primary-foreground" aria-hidden="true"><Sym.doc className="h-4 w-4" /></span>
                   <div className="min-w-0 flex-1">
                     <p className="truncate font-mono text-xs font-semibold">TCS-{item.code}</p>
-                    <p className="truncate text-sm font-medium">{item.organization}</p>
-                    <p className="truncate text-xs text-muted-foreground">{item.municipality || 'Município não informado'} · {item.active ? 'Ativa' : 'Histórica'} · neste ano</p>
+                    <p className="truncate text-xs text-muted-foreground">{item.active ? 'Série ativa' : 'Série histórica'}</p>
                   </div>
                   <div className="shrink-0 text-right">
-                    <p className="text-[22px] font-bold leading-7 tabular-nums">{item.currentSequence}</p>
-                    <p className="text-xs text-muted-foreground">{item.currentSequence === 1 ? 'emitido' : 'emitidos'}</p>
+                    <p className="text-[20px] font-bold leading-6 tabular-nums">{item.currentSequence}</p>
+                    <p className="text-xs leading-4 text-muted-foreground">{item.currentSequence === 1 ? 'emitido' : 'emitidos'}</p>
                   </div>
                   {canRotate && item.active && (
-                    <ActionMenu label={`Ações da série ${item.code}`} items={[{ label: 'Trocar código', icon: ShieldCheck, onSelect: () => { setSelectedSeries(item); setNextCode(''); } }]} />
+                    <ActionMenu label={`Ações da série ${item.code} · ${item.organization}`} items={[{ label: `Trocar código · ${item.organization}`, icon: ShieldCheck, onSelect: () => { setSelectedSeries(item); setNextCode(''); } }]} />
                   )}
                 </article>
               ))}
