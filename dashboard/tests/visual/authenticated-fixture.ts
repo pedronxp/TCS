@@ -31,6 +31,17 @@ const permissions = [
   'configuration.publish',
 ] as const;
 
+/**
+ * As suítes do Playwright mantêm as permissões originais (as capturas de referência dependem delas).
+ * Fora do Playwright (prévia `npm run dev:preview`), o owner recebe também as permissões que tem no sistema.
+ */
+const ownerExtraPermissions = [
+  'protocol.read', 'protocol.rotate', 'account.approve', 'account.lock', 'account.recover_invite',
+  'token.manage', 'notification.manage', 'communication.manage', 'whatsapp.read', 'whatsapp.recover',
+  'whatsapp.manage', 'ia.read', 'ia.manage',
+] as const;
+const previewFullPermissions = process.env.TEST_WORKER_INDEX === undefined;
+
 export const user = {
   id: userId,
   aud: 'authenticated',
@@ -77,7 +88,7 @@ function profile(role: InternalRole) {
     display_name: role === 'owner' ? 'Patrícia Owner' : 'Daniel Developer',
     role,
     status: 'active',
-    permissions,
+    permissions: previewFullPermissions && role === 'owner' ? [...permissions, ...ownerExtraPermissions] : permissions,
     assurance_level: 'aal2',
   };
 }
@@ -232,6 +243,54 @@ const agentSummary = {
   can_view_sensitive: false,
 };
 
+const protocolAgents = [
+  { user_id: '00000000-0000-4000-8000-0000000000a1', name: 'Agente Exemplo Um', inspection_count: 3 },
+  { user_id: '00000000-0000-4000-8000-0000000000a2', name: 'Agente Exemplo Dois', inspection_count: 2 },
+];
+const protocolItems = [
+  { id: '00000000-0000-4000-8000-0000000000b1', protocol: 'EXE-2026-000041', series: 'EXE', year: 2026, sequence: 41, organization_id: '00000000-0000-4000-8000-0000000000c1', agent_user_id: protocolAgents[0].user_id, city: 'Cidade Exemplo', agent_name: 'Agente Exemplo Um', inspected_at: '2026-10-10T13:20:00Z', status: 'concluida', risk_level: 'r3', has_laudo: true, has_report: true, subject_kind: 'municipal' },
+  { id: '00000000-0000-4000-8000-0000000000b2', protocol: 'EXE-2026-000040', series: 'EXE', year: 2026, sequence: 40, organization_id: '00000000-0000-4000-8000-0000000000c1', agent_user_id: protocolAgents[1].user_id, city: 'Cidade Exemplo', agent_name: 'Agente Exemplo Dois', inspected_at: '2026-10-09T16:05:00Z', status: 'em_andamento', risk_level: 'r1', has_laudo: false, has_report: false, subject_kind: 'municipal' },
+  { id: '00000000-0000-4000-8000-0000000000b3', protocol: 'IND-2026-000007', series: 'IND', year: 2026, sequence: 7, organization_id: null, agent_user_id: protocolAgents[0].user_id, city: 'Agente individual', agent_name: 'Agente Exemplo Um', inspected_at: '2026-10-08T11:40:00Z', status: 'concluida', risk_level: 'r4', has_laudo: true, has_report: false, subject_kind: 'individual' },
+];
+const protocolSeries = [
+  { id: '00000000-0000-4000-8000-0000000000d1', organization_id: '00000000-0000-4000-8000-0000000000c1', organization: 'Prefeitura Exemplo', municipality: 'Cidade Exemplo', code: 'EXE', active: true, current_sequence: 41 },
+  { id: '00000000-0000-4000-8000-0000000000d2', organization_id: '00000000-0000-4000-8000-0000000000c2', organization: 'Prefeitura Modelo', municipality: 'Cidade Modelo', code: 'MOD', active: true, current_sequence: 12 },
+];
+const protocolInspection = {
+  id: protocolItems[0].id, protocol: protocolItems[0].protocol, status: 'concluida', risk_level: 'r3', score: 62,
+  occurred_at: '2026-10-10T13:20:00Z', organization: 'Prefeitura Exemplo', municipality: 'Cidade Exemplo',
+  agent_name: 'Agente Exemplo Um', responsible_name: 'Responsável Exemplo', form_id: 'vistoria-geral', form_version: 4,
+  synchronized: true, photo_count: 3, photo_urls: [], media_status: null, address: 'Rua Exemplo, 100', can_view_sensitive: false,
+  answers: null, documents: { laudo: true, report: true, term: false },
+  timeline: [
+    { kind: 'created', label: 'Vistoria registrada no app', detail: 'Agente Exemplo Um', occurred_at: '2026-10-10T13:20:00Z' },
+    { kind: 'synced', label: 'Dados sincronizados', occurred_at: '2026-10-10T13:42:00Z' },
+    { kind: 'document', label: 'Laudo emitido', occurred_at: '2026-10-10T14:10:00Z' },
+  ],
+};
+const accountLinksOverview = {
+  accounts: [
+    { user_id: '00000000-0000-4000-8000-0000000000e1', email: 'pessoa.um@exemplo.invalid', name: 'Pessoa Exemplo Um', has_profile: true, situation: 'unlinked', staff_role: null, organization_name: null, member_role: null, subscription_id: null, subscription_status: null, ends_at: null, plan_name: null, last_sign_in_at: '2026-10-11T12:00:00Z', last_inspection_at: '2026-10-09T10:00:00Z', inspection_count: 5, orphan_count: 5, test_inspection_count: 0, duplicate_ids: [], cities: [{ city: 'Cidade Exemplo', total: 5, orphan: 5 }] },
+    { user_id: '00000000-0000-4000-8000-0000000000e2', email: 'pessoa.dois@exemplo.invalid', name: 'Pessoa Exemplo Dois', has_profile: true, situation: 'individual_active', staff_role: null, organization_name: null, member_role: null, subscription_id: '00000000-0000-4000-8000-0000000000f1', subscription_status: 'active', ends_at: '2027-03-01T00:00:00Z', plan_name: 'Individual', last_sign_in_at: '2026-10-12T08:30:00Z', last_inspection_at: '2026-10-12T08:00:00Z', inspection_count: 12, orphan_count: 0, test_inspection_count: 0, duplicate_ids: [], cities: [{ city: 'Cidade Modelo', total: 12, orphan: 0 }] },
+    { user_id: '00000000-0000-4000-8000-0000000000e3', email: 'pessoa.tres@exemplo.invalid', name: 'Pessoa Exemplo Três', has_profile: true, situation: 'individual_expired', staff_role: null, organization_name: null, member_role: null, subscription_id: '00000000-0000-4000-8000-0000000000f2', subscription_status: 'expired', ends_at: '2026-08-01T00:00:00Z', plan_name: 'Individual', last_sign_in_at: '2026-09-02T08:30:00Z', last_inspection_at: '2026-08-20T08:00:00Z', inspection_count: 3, orphan_count: 3, test_inspection_count: 0, duplicate_ids: [], cities: [{ city: 'Cidade Exemplo', total: 3, orphan: 3 }] },
+    { user_id: '00000000-0000-4000-8000-0000000000e4', email: null, name: 'Pessoa Exemplo Quatro', has_profile: true, situation: 'unapproved', staff_role: null, organization_name: null, member_role: null, subscription_id: null, subscription_status: null, ends_at: null, plan_name: null, last_sign_in_at: null, last_inspection_at: null, inspection_count: 0, orphan_count: 0, test_inspection_count: 0, duplicate_ids: [], cities: [] },
+  ],
+  member_orphans: [
+    { user_id: '00000000-0000-4000-8000-0000000000e5', name: 'Pessoa Exemplo Cinco', organization_id: '00000000-0000-4000-8000-0000000000c1', organization_name: 'Prefeitura Exemplo', municipality: 'Cidade Exemplo', total: 4, same_city: 3 },
+  ],
+  organizations: [
+    { id: '00000000-0000-4000-8000-0000000000c1', name: 'Prefeitura Exemplo', municipality: 'Cidade Exemplo' },
+    { id: '00000000-0000-4000-8000-0000000000c2', name: 'Prefeitura Modelo', municipality: 'Cidade Modelo' },
+  ],
+};
+const termState = { enabled: true, require_cpf: false, title: '', settings: {} as Record<string, unknown> };
+const termSettings = [
+  { term_key: 'interdiction_term', title: 'Termo de interdição', enabled: true, require_cpf: true, settings: { require_agent_signature: true }, version: 3, updated_at: '2026-10-05T14:00:00Z', updated_by_name: 'Patrícia Owner' },
+  { term_key: 'inspection_report', title: 'Relatório de vistoria', enabled: true, require_cpf: false, settings: {}, version: 1, updated_at: '2026-09-01T10:00:00Z', updated_by_name: null },
+  { term_key: 'technical_report', title: 'Laudo técnico', enabled: true, require_cpf: false, settings: {}, version: 1, updated_at: '2026-09-01T10:00:00Z', updated_by_name: null },
+  { term_key: 'acknowledgement_receipt', title: 'Ciência do morador', enabled: false, require_cpf: false, settings: { require_signature: true, require_witness: false }, version: 2, updated_at: '2026-10-01T09:30:00Z', updated_by_name: 'Patrícia Owner' },
+];
+
 export function rpcResponse(name: string, role: InternalRole): unknown {
   switch (name) {
     case 'get_internal_staff_profile':
@@ -258,6 +317,20 @@ export function rpcResponse(name: string, role: InternalRole): unknown {
         total: 0,
         overview: { active_total: 0, platforms: { web: 0, android: 0, ios: 0 } },
       };
+    case 'search_internal_protocol_registry':
+      return { items: protocolItems, total: protocolItems.length };
+    case 'list_internal_protocol_agents':
+      return protocolAgents;
+    case 'list_internal_protocol_series':
+      return protocolSeries;
+    case 'get_internal_protocol_inspection':
+      return protocolInspection;
+    case 'internal_account_links_overview':
+      return accountLinksOverview;
+    case 'get_document_term_settings':
+      return termSettings;
+    case 'get_document_term_history':
+      return [{ version: 2, previous: { ...termState, title: 'Ciência do morador', enabled: true }, current: { ...termState, title: 'Ciência do morador', enabled: false }, reason: 'Ajuste de exemplo para a prévia', changed_at: '2026-10-01T09:30:00Z', changed_by_name: 'Patrícia Owner' }];
     case 'get_owner_analytics':
       return {
         mrr_centavos: 4850000,
