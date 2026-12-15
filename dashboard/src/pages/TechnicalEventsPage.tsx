@@ -1,4 +1,5 @@
 import { useDeferredValue, useMemo, useState } from 'react';
+import { toast } from 'sonner';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import {
@@ -15,7 +16,9 @@ import { StatusBadge } from '@/components/domain/Badges';
 import { AsyncBoundary } from '@/components/states/AsyncBoundary';
 import { Button } from '@/components/ui/Button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/Dialog';
 import { Input } from '@/components/ui/Input';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/Table';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/Select';
 import { jsonArray, jsonObject, jsonString } from '@/lib/json';
 import { customerDetailPath } from '@/lib/customerRoutes';
@@ -71,6 +74,7 @@ export function TechnicalEventsPage({
   const [severity, setSeverity] = useState('all');
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
+  const [selectedId, setSelectedId] = useState<string | null>(null);
   const deferredCustomer = useDeferredValue(customer);
   const deferredVersion = useDeferredValue(version);
   const invalidDateRange = Boolean(from && to && from > to);
@@ -104,6 +108,7 @@ export function TechnicalEventsPage({
     };
   }, [invalidDateRange, query.data]);
 
+  const selectedEvent = query.data?.find((event) => event.id === selectedId) ?? null;
   const hasFilters = Boolean(customer || version || platform !== 'all' || severity !== 'all' || from || to || (!fixedCategory && category !== 'all'));
   function clearFilters() {
     setCustomer('');
@@ -130,12 +135,12 @@ export function TechnicalEventsPage({
 
       <TechnicalPulse metrics={metrics} primaryIcon={page.Icon} />
 
-      <Card className="bg-muted/45 shadow-none">
+      <Card className="shadow-none">
         <CardHeader className="flex-row items-center justify-between gap-3">
           <div>
             <CardTitle>Filtros da investigação</CardTitle>
             <p className="mt-1 text-sm text-muted-foreground">
-              O estado destes filtros pertence somente a {title.toLowerCase()}.
+              Os filtros valem só para esta página.
             </p>
           </div>
           {hasFilters && (
@@ -171,36 +176,66 @@ export function TechnicalEventsPage({
         emptyDescription="A fonte respondeu sem eventos para os filtros selecionados."
       >
         {!invalidDateRange && query.data && (
-          <section className="space-y-3" aria-label={`Eventos de ${title.toLowerCase()}`}>
-            {query.data.map((event) => (
-              <Card key={event.id} className="border-border/85 shadow-none">
-                <CardContent className="p-4 sm:p-5">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <StatusBadge value={event.severity} />
-                    <span className="text-xs font-semibold text-muted-foreground">
-                      {ptBrLabel(event.category)} · {ptBrLabel(event.platform)}
-                    </span>
-                    <time className="w-full text-xs text-muted-foreground sm:ml-auto sm:w-auto" dateTime={event.occurredAt}>
-                      {new Date(event.occurredAt).toLocaleString('pt-BR')}
-                    </time>
-                  </div>
-                  <p className="mt-3 font-semibold leading-6">{event.summary}</p>
-                  <div className="mt-2 flex flex-col gap-1 text-xs text-muted-foreground sm:flex-row sm:flex-wrap sm:items-center sm:gap-2">
-                    <span>Versão {event.version || '—'}</span>
-                    <span aria-hidden="true" className="hidden sm:inline">·</span>
-                    <span className="break-all">Correlação {event.correlation || event.id}</span>
-                    {event.customerId && can('customer.read') ? (
-                      <Link className="font-semibold text-primary underline-offset-4 hover:underline" to={customerDetailPath(event.customerId)}>
-                        {event.customerName || 'Abrir cliente'}
-                      </Link>
-                    ) : event.customerId ? <span>{event.customerName || 'Cliente identificado'}</span> : null}
-                  </div>
-                </CardContent>
-              </Card>
-            ))}
+          <section aria-label={`Eventos de ${title.toLowerCase()}`}>
+            <Card className="overflow-hidden shadow-none">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Severidade</TableHead>
+                    <TableHead>Evento</TableHead>
+                    <TableHead className="hidden md:table-cell">Categoria</TableHead>
+                    <TableHead className="hidden md:table-cell">Plataforma</TableHead>
+                    <TableHead>Quando</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {query.data.map((event) => (
+                    <TableRow key={event.id} className="cursor-pointer" onClick={() => setSelectedId(event.id)}>
+                      <TableCell><StatusBadge value={event.severity} /></TableCell>
+                      <TableCell className="max-w-[420px]">
+                        <button type="button" className="text-left font-medium outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring" onClick={(click) => { click.stopPropagation(); setSelectedId(event.id); }}>
+                          {event.summary}
+                        </button>
+                        {event.customerName && <span className="block text-xs text-muted-foreground">{event.customerName}</span>}
+                      </TableCell>
+                      <TableCell className="hidden md:table-cell">{ptBrLabel(event.category)}</TableCell>
+                      <TableCell className="hidden md:table-cell">{ptBrLabel(event.platform)}</TableCell>
+                      <TableCell className="whitespace-nowrap text-xs text-muted-foreground"><time dateTime={event.occurredAt}>{new Date(event.occurredAt).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</time></TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </Card>
           </section>
         )}
       </AsyncBoundary>
+
+      <Dialog open={selectedEvent !== null} onOpenChange={(open) => { if (!open) setSelectedId(null); }}>
+        <DialogContent>
+          {selectedEvent && (
+            <>
+              <DialogHeader>
+                <DialogTitle>Evento técnico</DialogTitle>
+                <DialogDescription>{selectedEvent.summary}</DialogDescription>
+              </DialogHeader>
+              <dl className="grid grid-cols-[130px_minmax(0,1fr)] gap-x-3 gap-y-2 text-sm">
+                <dt className="text-muted-foreground">Severidade</dt><dd><StatusBadge value={selectedEvent.severity} /></dd>
+                <dt className="text-muted-foreground">Identificador</dt><dd className="break-all font-mono text-xs">{selectedEvent.correlation || selectedEvent.id}</dd>
+                <dt className="text-muted-foreground">Cliente</dt><dd>{selectedEvent.customerName || '—'}</dd>
+                <dt className="text-muted-foreground">Plataforma</dt><dd>{ptBrLabel(selectedEvent.platform)}</dd>
+                <dt className="text-muted-foreground">Versão do app</dt><dd>{selectedEvent.version || '—'}</dd>
+                <dt className="text-muted-foreground">Ocorreu em</dt><dd>{new Date(selectedEvent.occurredAt).toLocaleString('pt-BR')}</dd>
+              </dl>
+              <div className="flex flex-wrap justify-end gap-2">
+                <Button variant="outline" onClick={() => { void navigator.clipboard?.writeText(selectedEvent.correlation || selectedEvent.id); toast.success('Identificador copiado.'); }}>Copiar ID</Button>
+                {selectedEvent.customerId && can('customer.read') && (
+                  <Button asChild><Link to={customerDetailPath(selectedEvent.customerId)}>Abrir cliente</Link></Button>
+                )}
+              </div>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
@@ -244,15 +279,14 @@ function TechnicalPulse({
     { label: 'Clientes afetados', value: metrics.customers, icon: CheckCircle2, tone: 'bg-success-soft text-success' },
   ];
   return (
-    <section className="rounded-lg border border-border/85 bg-muted/45 p-3 sm:p-4" aria-label="Panorama técnico">
-      <div className="grid divide-y divide-border sm:grid-cols-2 sm:divide-x sm:divide-y-0 xl:grid-cols-4">
-        {indicators.map(({ label, value, icon: Icon, tone }) => (
-          <div key={label} className="flex min-w-0 items-center gap-3 px-3 py-3 sm:px-5 xl:first:pl-2">
-            <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-xl ${tone}`}><Icon className="h-4 w-4" /></span>
-            <div className="min-w-0"><p className="text-[11px] font-medium text-muted-foreground">{label}</p><p className="mt-1 text-2xl font-semibold tabular-nums tracking-[-0.03em]">{value}</p></div>
-          </div>
-        ))}
-      </div>
+    <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4" aria-label="Panorama técnico">
+      {indicators.map(({ label, value, icon: Icon, tone }) => (
+        <div key={label} className="rounded-lg border border-border bg-card p-4">
+          <span className={`grid h-9 w-9 place-items-center rounded-lg ${tone}`}><Icon className="h-[18px] w-[18px]" aria-hidden="true" /></span>
+          <p className="mt-3 text-xs font-semibold text-muted-foreground">{label}</p>
+          <p className="mt-1 text-2xl font-bold tabular-nums tracking-[-0.02em]">{value}</p>
+        </div>
+      ))}
     </section>
   );
 }

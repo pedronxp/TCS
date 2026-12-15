@@ -270,7 +270,8 @@ const protocolInspection = {
 };
 const accountLinksOverview = {
   accounts: [
-    { user_id: '00000000-0000-4000-8000-0000000000e1', email: 'pessoa.um@exemplo.invalid', name: 'Pessoa Exemplo Um', has_profile: true, situation: 'unlinked', staff_role: null, organization_name: null, member_role: null, subscription_id: null, subscription_status: null, ends_at: null, plan_name: null, last_sign_in_at: '2026-10-11T12:00:00Z', last_inspection_at: '2026-10-09T10:00:00Z', inspection_count: 5, orphan_count: 5, test_inspection_count: 0, duplicate_ids: [], cities: [{ city: 'Cidade Exemplo', total: 5, orphan: 5 }] },
+    { user_id: '00000000-0000-4000-8000-0000000000e1', email: 'pessoa.um@exemplo.invalid', name: 'Pessoa Exemplo Um', has_profile: true, situation: 'unlinked', staff_role: null, organization_name: null, member_role: null, subscription_id: null, subscription_status: null, ends_at: null, plan_name: null, last_sign_in_at: '2026-10-11T12:00:00Z', last_inspection_at: '2026-10-09T10:00:00Z', inspection_count: 5, orphan_count: 5, test_inspection_count: 0, duplicate_ids: ['00000000-0000-4000-8000-0000000000e6'], cities: [{ city: 'Cidade Exemplo', total: 5, orphan: 5 }] },
+    { user_id: '00000000-0000-4000-8000-0000000000e6', email: 'pessoa.um.b@exemplo.invalid', name: 'Pessoa Exemplo Um', has_profile: true, situation: 'unlinked', staff_role: null, organization_name: null, member_role: null, subscription_id: null, subscription_status: null, ends_at: null, plan_name: null, last_sign_in_at: '2026-10-11T12:00:00Z', last_inspection_at: '2026-10-09T10:00:00Z', inspection_count: 2, orphan_count: 2, test_inspection_count: 0, duplicate_ids: ['00000000-0000-4000-8000-0000000000e1'], cities: [{ city: 'Cidade Exemplo', total: 2, orphan: 2 }] },
     { user_id: '00000000-0000-4000-8000-0000000000e2', email: 'pessoa.dois@exemplo.invalid', name: 'Pessoa Exemplo Dois', has_profile: true, situation: 'individual_active', staff_role: null, organization_name: null, member_role: null, subscription_id: '00000000-0000-4000-8000-0000000000f1', subscription_status: 'active', ends_at: '2027-03-01T00:00:00Z', plan_name: 'Individual', last_sign_in_at: '2026-10-12T08:30:00Z', last_inspection_at: '2026-10-12T08:00:00Z', inspection_count: 12, orphan_count: 0, test_inspection_count: 0, duplicate_ids: [], cities: [{ city: 'Cidade Modelo', total: 12, orphan: 0 }] },
     { user_id: '00000000-0000-4000-8000-0000000000e3', email: 'pessoa.tres@exemplo.invalid', name: 'Pessoa Exemplo Três', has_profile: true, situation: 'individual_expired', staff_role: null, organization_name: null, member_role: null, subscription_id: '00000000-0000-4000-8000-0000000000f2', subscription_status: 'expired', ends_at: '2026-08-01T00:00:00Z', plan_name: 'Individual', last_sign_in_at: '2026-09-02T08:30:00Z', last_inspection_at: '2026-08-20T08:00:00Z', inspection_count: 3, orphan_count: 3, test_inspection_count: 0, duplicate_ids: [], cities: [{ city: 'Cidade Exemplo', total: 3, orphan: 3 }] },
     { user_id: '00000000-0000-4000-8000-0000000000e4', email: null, name: 'Pessoa Exemplo Quatro', has_profile: true, situation: 'unapproved', staff_role: null, organization_name: null, member_role: null, subscription_id: null, subscription_status: null, ends_at: null, plan_name: null, last_sign_in_at: null, last_inspection_at: null, inspection_count: 0, orphan_count: 0, test_inspection_count: 0, duplicate_ids: [], cities: [] },
@@ -317,6 +318,48 @@ const planCatalog = {
   })),
 };
 
+const technicalEvents = [
+  ['evt-1', '2.18.0', 'android', 'sync', 'error', 'Falha ao enviar 3 fotos; itens voltaram para a fila', '2026-12-14T08:12:00Z', 'Prefeitura Exemplo'],
+  ['evt-2', '2.18.0', 'android', 'sync', 'warning', 'Envio lento: 42 s para sincronizar a vistoria', '2026-12-14T07:50:00Z', 'Prefeitura Exemplo'],
+  ['evt-3', '2.17.2', 'ios', 'storage', 'warning', 'Pouco espaço livre no aparelho antes de nova foto', '2026-12-14T07:20:00Z', 'Prefeitura Modelo'],
+  ['evt-4', '2.18.0', 'android', 'sync', 'info', 'Sincronização concluída sem pendências', '2026-12-14T06:58:00Z', 'Prefeitura Modelo'],
+  ['evt-5', '2.17.2', 'android', 'app', 'error', 'Sessão expirada durante o envio do laudo', '2026-12-14T06:10:00Z', 'Prefeitura Exemplo'],
+].map(([id, app_version, platform, category, severity, summary, occurred_at, customer_name]) => ({
+  id, app_version, platform, category, severity, summary, occurred_at, customer_name, customer_id: `organization:${customer_name}`, correlation_id: `corr-${id}`,
+}));
+
+const releaseCatalog = {
+  settings: { published_version: '2.17.2', minimum_version: '2.15.0', development_version: '2.18.0', updated_at: '2026-12-10T12:00:00Z' },
+  rows: [
+    { version: '2.18.0', status: 'development', changelog: 'Prévia de imagem de referência em tela cheia no formulário.\nSessão expira após 12 h sem atividade no dispositivo.', published_at: null, updated_at: '2026-12-12T10:00:00Z', adoption: 12 },
+    { version: '2.17.2', status: 'published', changelog: 'Correção: fila de sincronização não reenviava fotos acima de 8 MB.', published_at: '2026-12-01T12:00:00Z', updated_at: '2026-12-01T12:00:00Z', adoption: 82 },
+    { version: '2.17.0', status: 'published', changelog: 'Assinatura de ciência com traço mais suave.', published_at: '2026-11-10T12:00:00Z', updated_at: '2026-11-10T12:00:00Z', adoption: 5 },
+    { version: '2.15.0', status: 'minimum', changelog: 'Versão mínima suportada.', published_at: '2026-09-02T12:00:00Z', updated_at: '2026-09-02T12:00:00Z', adoption: 1 },
+  ],
+};
+
+const riskTiers = [
+  { level: 'R1', label: 'Sem risco', description: 'Monitoramento preventivo', min: 0, max: 24 },
+  { level: 'R2', label: 'Risco baixo', description: 'Vistoria técnica necessária', min: 25, max: 49 },
+  { level: 'R3', label: 'Risco médio', description: 'Laudo técnico obrigatório', min: 50, max: 74 },
+  { level: 'R4', label: 'Risco alto', description: 'Avaliar interdição imediata', min: 75, max: 9999 },
+];
+const riskConfigs = [
+  { municipality: 'Cidade Exemplo', published: riskTiers, updated_at: '2026-11-20T12:00:00Z', versions: [
+    { version: 7, status: 'published', configuration: riskTiers, reason: 'Ajuste das faixas após revisão técnica', created_at: '2026-11-20T12:00:00Z' },
+    { version: 6, status: 'archived', configuration: riskTiers, reason: 'Primeira configuração', created_at: '2026-10-02T12:00:00Z' },
+  ] },
+];
+
+const questionSet = (texts: string[]) => texts.map((texto, index) => ({ id: `q${index + 1}`, texto, tipo: index === 0 ? 'texto' : 'escolha', obrigatoria: true }));
+const forms = [
+  { id: 'form-1', system_code: 'vistoria_padrao', title: 'Vistoria padrão', description: 'Formulário usado pelos agentes na vistoria de campo.', status: 'publicado', active: true, municipality: null, version: 4, questions: [], classification: {}, calculation_type: 'soma_total', updated_at: '2026-12-02T12:00:00Z',
+    phases: [{ titulo: 'Identificação', perguntas: questionSet(['Endereço do imóvel', 'Tipo de construção']) }, { titulo: 'Estrutura', perguntas: questionSet(['Há fissuras visíveis?', 'Há infiltração?', 'Registro fotográfico']) }],
+    versions: [{ version: 4, status: 'publicado', reason: 'Inclui registro fotográfico', created_at: '2026-12-02T12:00:00Z' }, { version: 3, status: 'arquivado', reason: 'Ajuste de pesos', created_at: '2026-10-20T12:00:00Z' }] },
+  { id: 'form-2', system_code: null, title: 'Vistoria de encosta', description: 'Variação para áreas de encosta.', status: 'rascunho', active: false, municipality: 'Cidade Exemplo', version: 1, questions: [], classification: {}, calculation_type: 'soma_total', updated_at: '2026-12-10T12:00:00Z',
+    phases: [{ titulo: 'Terreno', perguntas: questionSet(['Inclinação aproximada', 'Há trincas no solo?']) }], versions: [] },
+];
+
 const termSettings = [
   { term_key: 'interdiction_term', title: 'Termo de interdição', enabled: true, require_cpf: true, settings: { require_agent_signature: true }, version: 3, updated_at: '2026-10-05T14:00:00Z', updated_by_name: 'Patrícia Owner' },
   { term_key: 'inspection_report', title: 'Relatório de vistoria', enabled: true, require_cpf: false, settings: {}, version: 1, updated_at: '2026-09-01T10:00:00Z', updated_by_name: null },
@@ -360,6 +403,14 @@ export function rpcResponse(name: string, role: InternalRole): unknown {
       return protocolInspection;
     case 'internal_account_links_overview':
       return accountLinksOverview;
+    case 'list_internal_technical_events':
+      return technicalEvents;
+    case 'get_internal_release_catalog':
+      return releaseCatalog;
+    case 'list_internal_risk_configs':
+      return riskConfigs;
+    case 'list_internal_forms':
+      return forms;
     case 'list_internal_plan_catalog':
       return planCatalog;
     case 'get_document_term_settings':
