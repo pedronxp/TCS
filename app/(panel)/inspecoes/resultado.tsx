@@ -58,6 +58,7 @@ import {
 } from '../../../components/ui';
 import { FontSize, TabularNums, TextStyles } from '../../../constants/Typography';
 import { Spacing, SpacingAlias } from '../../../constants/Spacing';
+import { useReducedMotion } from '../../../components/ui/useReducedMotion';
 
 /** Normaliza dados de qualquer fonte (Supabase camelCase ou SQLite snake_case) */
 function normalizar(v: any): any {
@@ -155,6 +156,7 @@ export default function ResultadoScreen() {
     id: string; formularioId?: string; nivelRisco?: string; pontuacao?: string; municipio?: string; treinamento?: string; teste?: string;
   }>();
   const { theme } = useTheme();
+  const reduzirMovimento = useReducedMotion();
   const insets = useSafeAreaInsets();
   const bottomPad = useBottomTabPadding();
   const { profile } = useAuth();
@@ -1379,7 +1381,7 @@ export default function ResultadoScreen() {
 
       <InspectionPhotoViewer key={fotoAmpliada ?? 'closed'} uri={fotoAmpliada} onClose={() => setFotoAmpliada(null)} />
 
-      <Modal visible={waiverVisible} transparent animationType="slide" onRequestClose={() => { if (!waiverSaving) setWaiverVisible(false); }}>
+      <Modal visible={waiverVisible} transparent animationType={reduzirMovimento ? 'fade' : 'slide'} onRequestClose={() => { if (!waiverSaving) setWaiverVisible(false); }}>
         <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={[styles.modalOverlay, { backgroundColor: theme.overlay }]}>
           <View style={[styles.modalCard, { backgroundColor: theme.surface, padding: Spacing[5], gap: Spacing[3] }]}>
             <Text style={{ color: theme.text, fontSize: FontSize.lg, fontWeight: '700' }}>Dispensar evidências pendentes</Text>
@@ -1437,7 +1439,7 @@ export default function ResultadoScreen() {
       />
 
       {/* ═══════════════ MODAL TERMO DE INTERDIÇÃO ═══════════════ */}
-      <Modal visible={showTermoModal} animationType="slide" transparent>
+      <Modal visible={showTermoModal} animationType={reduzirMovimento ? 'fade' : 'slide'} transparent>
         <View style={[styles.modalOverlay, { backgroundColor: theme.overlay }]}>
           <KeyboardAvoidingView
             behavior={Platform.OS === 'ios' ? 'padding' : undefined}
@@ -1570,7 +1572,7 @@ export default function ResultadoScreen() {
 
       <Modal
         visible={showAgentSignatureModal}
-        animationType="slide"
+        animationType={reduzirMovimento ? 'fade' : 'slide'}
         transparent
         onRequestClose={cancelarAssinaturaAgente}
       >

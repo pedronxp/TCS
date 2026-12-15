@@ -264,7 +264,7 @@ export default function AssinaturaScreen() {
               label="Conhecer planos"
               onPress={() => router.push('/(panel)/planos')}
               fullWidth
-              iconLeft={<Feather name="credit-card" size={18} color="#FFFFFF" />}
+              iconLeft={<Feather name="credit-card" size={18} color={theme.onPrimary} />}
             />
             <Button
               label="Abrir chamado"

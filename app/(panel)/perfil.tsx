@@ -178,7 +178,7 @@ export default function PerfilScreen() {
   };
 
   const handleLogout = () => {
-    Alert.alert('Encerrar sessão?', 'Você precisará entrar novamente para acessar o aplicativo.', [
+    Alert.alert('Sair da conta?', 'Você precisará entrar novamente para acessar o aplicativo.', [
       { text: 'Cancelar', style: 'cancel' },
       { text: 'Sair', style: 'destructive', onPress: async () => signOut() },
     ]);
@@ -230,7 +230,7 @@ export default function PerfilScreen() {
     <View style={[styles.container, { backgroundColor: theme.background }]}>
       <View style={{ paddingTop: insets.top }}>
         <AppHeader
-          title="Minha conta"
+          title="Perfil"
           onBack={() => router.back()}
           actionIcon="help-circle"
           actionLabel="Abrir suporte"
@@ -326,7 +326,7 @@ export default function PerfilScreen() {
           />
         </Card>
 
-        <InsetGroup header="Acesso e segurança" separatorInset={58} style={styles.group}>
+        <InsetGroup header="Segurança e dados" separatorInset={58} style={styles.group}>
           {editingPhone ? (
             <View style={styles.phoneEditor}>
               <Text style={[styles.editorLabel, { color: theme.text }]}>WhatsApp</Text>
@@ -482,7 +482,7 @@ export default function PerfilScreen() {
         ) : null}
 
         <InsetGroup style={styles.group}>
-          <InsetRow title="Encerrar sessão" tone="danger" onPress={handleLogout} />
+          <InsetRow title="Sair da conta" tone="danger" onPress={handleLogout} />
         </InsetGroup>
       </ScrollView>
 

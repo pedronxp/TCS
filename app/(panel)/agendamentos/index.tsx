@@ -24,6 +24,7 @@ import { generateUUID } from '../../../utils/uuid';
 import { AgendamentoLocal } from '../../../types/agendamento';
 import { AppHeader, Card, InsetGroup, InsetRow, Badge, Button, EmptyState, FormField, LoadingState, MetricCard, SectionHeader } from '../../../components/ui';
 import { Spacing } from '../../../constants/Spacing';
+import { useReducedMotion } from '../../../components/ui/useReducedMotion';
 
 interface AgentUser {
   uid: string;
@@ -56,6 +57,7 @@ function parseDateInput(input: string): string | null {
 
 export default function AgendamentosScreen() {
   const { theme } = useTheme();
+  const reduzirMovimento = useReducedMotion();
   const insets = useSafeAreaInsets();
   const bottomPad = useBottomTabPadding();
   const { profile } = useAuth();
@@ -352,7 +354,7 @@ export default function AgendamentosScreen() {
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>
       <AppHeader
-        title="Agenda operacional"
+        title="Agenda"
         subtitle={`${agendamentos.length} tarefa${agendamentos.length !== 1 ? 's' : ''}`}
         onBack={() => router.back()}
         {...(canCreate ? {
@@ -459,13 +461,13 @@ export default function AgendamentosScreen() {
       {/* Modal de criação */}
       <Modal
         visible={modalVisible}
-        animationType="slide"
+        animationType={reduzirMovimento ? 'fade' : 'slide'}
         transparent
         onRequestClose={() => setModalVisible(false)}
       >
         <KeyboardAvoidingView
           behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-          style={styles.modalOverlay}
+          style={[styles.modalOverlay, { backgroundColor: theme.overlay }]}
         >
           <View style={[styles.modalContainer, { backgroundColor: theme.surface, borderColor: theme.border }]}>
             {/* Modal Header */}
@@ -590,7 +592,6 @@ const styles = StyleSheet.create({
   // Modal
   modalOverlay: {
     flex: 1, justifyContent: 'flex-end',
-    backgroundColor: 'rgba(0,0,0,0.5)',
   },
   modalContainer: {
     borderTopLeftRadius: 28, borderTopRightRadius: 28,

@@ -41,6 +41,7 @@ import { AppHeader, Button, EmptyState, FormField, InsetGroup, RiskBadge, StateB
 import { SpacingAlias } from '../../../constants/Spacing';
 import { TabularNums, TextStyles } from '../../../constants/Typography';
 import { protocolDisplay } from '../../../utils/protocoloDisplay';
+import { useReducedMotion } from '../../../components/ui/useReducedMotion';
 
 // ─── Form JSONs (require() deve ser estático no RN) ───────────────────────────
 const FORM_JSONS: Record<string, any> = {
@@ -214,6 +215,7 @@ const ef = StyleSheet.create({
 // ─── Tela principal ───────────────────────────────────────────────────────────
 export default function RelatorioScreen() {
   const { theme } = useTheme();
+  const reduzirMovimento = useReducedMotion();
   const { width: larguraTela } = useWindowDimensions();
   const telaCompacta = larguraTela <= 430;
   const insets = useSafeAreaInsets();
@@ -855,7 +857,7 @@ export default function RelatorioScreen() {
       </ScrollView>
 
       {/* ═══════════════ MODAL TERMO DE INTERDIÇÃO ═══════════════ */}
-      <Modal visible={showTermoModal} animationType="slide" transparent>
+      <Modal visible={showTermoModal} animationType={reduzirMovimento ? 'fade' : 'slide'} transparent>
         <View style={[s.modalOverlay, { backgroundColor: theme.overlay }]}>
           <KeyboardAvoidingView
             behavior={Platform.OS === 'ios' ? 'padding' : undefined}

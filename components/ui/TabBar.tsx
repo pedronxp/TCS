@@ -62,7 +62,7 @@ export const TabBar = React.memo(function TabBar({ items, activeKey, onSelect, t
             onPress={() => onSelect(t.key)}
             accessibilityRole="tab"
             accessibilityState={{ selected: on }}
-            accessibilityLabel={b ? `${t.label}, ${b} novos` : t.label}
+            accessibilityLabel={b ? `${t.label}, ${b} não lidos` : t.label}
             style={styles.tab}
           >
             <View>

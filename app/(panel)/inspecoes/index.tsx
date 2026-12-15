@@ -39,6 +39,8 @@ import { safeBack } from '../../../utils/navigationUtils';
 import { resolverApresentacaoRisco } from '../../../utils/riscoUtils';
 import { FontSize, FontWeight, TabularNums, TextStyles } from '../../../constants/Typography';
 import { ComponentSize, Spacing, SpacingAlias } from '../../../constants/Spacing';
+import { useReducedMotion } from '../../../components/ui/useReducedMotion';
+import { getNavTabs, useNavTabsInput } from '../../../components/BottomNavBar';
 
 type ListFilter = 'todas' | 'pendentes' | 'alto_risco' | 'arquivadas';
 
@@ -51,6 +53,7 @@ interface InspecaoCardProps {
 }
 
 const InspecaoCard = React.memo(({ item, theme, onDeleteLocal, trainingMode = false }: InspecaoCardProps) => {
+  const reduzirMovimento = useReducedMotion();
   const apresentacao = resolverApresentacaoRisco({
     formularioId: item.formulario_id,
     pontuacao: item.pontuacao_total,
@@ -88,7 +91,9 @@ const InspecaoCard = React.memo(({ item, theme, onDeleteLocal, trainingMode = fa
       onPress={openInspection}
       accessibilityRole="button"
     >
-      <RiskBadge code={riskCode} />
+      {item.formulario_id === 'avaliacao_arvore_cbmmg_v1'
+        ? <IconTile icon="feather" color="green" size={36} />
+        : <RiskBadge code={riskCode} />}
 
       <View style={styles.rowCopy}>
         <View style={styles.rowTop}>
@@ -108,7 +113,7 @@ const InspecaoCard = React.memo(({ item, theme, onDeleteLocal, trainingMode = fa
           <Badge label={item.owner_archived_at ? 'Arquivada' : syncLabel} variant={item.owner_archived_at ? 'neutral' : syncVariant} size="sm" />
           {isPendente && canDiscardUnsynchronizedInspection(item) ? (
             <Pressable
-              style={({ pressed }) => [styles.deleteLocalBtn, { backgroundColor: theme.errorLight }, pressed && styles.pressed]}
+              style={({ pressed }) => [styles.deleteLocalBtn, { backgroundColor: theme.errorLight }, pressed && (reduzirMovimento ? styles.pressedFade : styles.pressed)]}
               onPress={(event) => {
                 event.stopPropagation();
                 onDeleteLocal(item);
@@ -135,6 +140,10 @@ const InspecaoCard = React.memo(({ item, theme, onDeleteLocal, trainingMode = fa
 
 export default function InspecoesListScreen() {
   const { theme } = useTheme();
+  const reduzirMovimento = useReducedMotion();
+  // Vistorias é aba raiz para agente e supervisor: sem "Voltar". Para quem chega pelo Mais, é tela empurrada.
+  const navInput = useNavTabsInput();
+  const vistoriasEhAba = navInput ? getNavTabs(navInput).some((t) => t.key === 'inspecoes') : false;
   const insets = useSafeAreaInsets();
   const bottomPad = useBottomTabPadding();
   const { isOnlineReal: isConnected } = useConnectivity();
@@ -321,6 +330,7 @@ export default function InspecoesListScreen() {
       return [
         item.endereco_rua,
         item.endereco_bairro,
+        item.protocolo,
         item.municipio,
         item.agente_nome,
         item.responsavel_nome,
@@ -356,17 +366,19 @@ export default function InspecoesListScreen() {
         style={{ paddingTop: insets.top }}
         trailing={(
           <View style={styles.headerActions}>
-            <Pressable
-              onPress={() => safeBack('/(panel)')}
-              style={({ pressed }) => [styles.headerButton, pressed && styles.pressed]}
-              accessibilityRole="button"
-              accessibilityLabel="Voltar"
-            >
-              <Feather name="chevron-left" size={26} color={theme.primary} />
-            </Pressable>
+            {vistoriasEhAba ? null : (
+              <Pressable
+                onPress={() => safeBack('/(panel)')}
+                style={({ pressed }) => [styles.headerButton, pressed && (reduzirMovimento ? styles.pressedFade : styles.pressed)]}
+                accessibilityRole="button"
+                accessibilityLabel="Voltar"
+              >
+                <Feather name="chevron-left" size={26} color={theme.primary} />
+              </Pressable>
+            )}
             <Pressable
               onPress={() => router.push('/(panel)/inspecoes/dados-iniciais')}
-              style={({ pressed }) => [styles.headerButton, pressed && styles.pressed]}
+              style={({ pressed }) => [styles.headerButton, pressed && (reduzirMovimento ? styles.pressedFade : styles.pressed)]}
               accessibilityRole="button"
               accessibilityLabel="Nova vistoria"
             >
@@ -432,7 +444,7 @@ export default function InspecoesListScreen() {
                 <TextInput
                   value={query}
                   onChangeText={setQuery}
-                  placeholder="Buscar endereço, município ou agente"
+                  placeholder="Endereço, bairro ou protocolo"
                   placeholderTextColor={theme.textSecondary}
                   style={[styles.searchInput, { color: theme.text }]}
                   returnKeyType="search"
@@ -516,7 +528,7 @@ const styles = StyleSheet.create({
     borderRadius: SpacingAlias.radiusMd,
     paddingHorizontal: Spacing[3],
   },
-  searchInput: { flex: 1, minHeight: ComponentSize.input, fontSize: FontSize.base },
+  searchInput: { flex: 1, minHeight: ComponentSize.input, fontSize: FontSize.md },
   resultsLabel: { ...TextStyles.footnote, textTransform: 'uppercase', marginLeft: Spacing[4] },
   cell: { overflow: 'hidden' },
   cellFirst: { borderTopLeftRadius: SpacingAlias.radiusLg, borderTopRightRadius: SpacingAlias.radiusLg },
@@ -541,4 +553,5 @@ const styles = StyleSheet.create({
   },
   syncError: { ...TextStyles.footnote, marginTop: Spacing[1] },
   pressed: { opacity: 0.72, transform: [{ scale: 0.98 }] },
+  pressedFade: { opacity: 0.72 },
 });

@@ -141,7 +141,7 @@ export default function InternalDashboardScreen() {
           <View style={styles.headerActions}>
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={badgeCount > 0 ? `Avisos, ${badgeText(badgeCount)} novos` : 'Avisos'}
+              accessibilityLabel={badgeCount > 0 ? `Avisos, ${badgeText(badgeCount)} não lidos` : 'Avisos'}
               onPress={() => router.push('/(panel)/avisos')}
               style={[styles.profileButton, { backgroundColor: theme.surface, borderColor: theme.border }]}
             >
@@ -197,7 +197,7 @@ export default function InternalDashboardScreen() {
             <StateBanner
               variant="info"
               title="Acesso delimitado"
-              description="Sua conta não possui indicadores globais. A gestão completa permanece disponível no painel web, conforme suas permissões."
+              description="Sua conta não possui indicadores globais. A gestão completa permanece no painel web, conforme suas permissões."
             />
           ) : null}
         </View>
@@ -230,7 +230,7 @@ export default function InternalDashboardScreen() {
               <View style={styles.metricCard}><ModuleCard title="Tokens de acesso" description="Consultar e gerenciar convites" icon="key" onPress={() => router.push('/(panel)/internal/tokens')} /></View>
               <View style={styles.metricCard}><ModuleCard title="Caixa de entrada" description="Acompanhar avisos e revisões" icon="bell" onPress={() => router.push('/(panel)/avisos')} /></View>
             </> : null}
-            {['owner', 'support', 'developer'].includes(profile?.role ?? '') ? <View style={styles.metricCard}><ModuleCard title="Vistoria de teste" description="Pratique neste aparelho" icon="clipboard" onPress={() => router.push({ pathname: '/(panel)/inspecoes/selecao-formulario', params: { teste: '1' } })} /></View> : null}
+            {['owner', 'support', 'developer'].includes(profile?.role ?? '') ? <View style={styles.metricCard}><ModuleCard title="Vistoria de teste" description="Pratique neste aparelho · não entra na base" icon="clipboard" onPress={() => router.push({ pathname: '/(panel)/inspecoes/selecao-formulario', params: { teste: '1' } })} /></View> : null}
             {profile?.role === 'owner' ? <View style={styles.metricCard}><ModuleCard title="Modo do proprietário" description={ownerModeError || (ownerMode === 'operate' ? 'Administrar e operar' : 'Acompanhar')} icon="sliders" onPress={() => router.push('/(panel)/internal/modo')} /></View> : null}
             {fieldOperations.has('new-inspection') ? (
               <View style={styles.metricCard}>

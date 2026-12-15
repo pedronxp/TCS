@@ -185,7 +185,7 @@ export default function SupervisorDashboardScreen() {
 
             case 'ranking_equipe':
               return ranking.length > 0 ? (
-                <InsetGroup key={item.widget} header="Desempenho da Equipe" footer={`Meta mensal: ${META_MENSAL} vistorias`} separatorInset={58} style={styles.group}>
+                <InsetGroup key={item.widget} header="Desempenho da equipe" footer={`Meta mensal: ${META_MENSAL} vistorias`} separatorInset={58} style={styles.group}>
                   {[
                     ...ranking.map(([nome, count]) => (
                       <InsetRow
@@ -206,7 +206,7 @@ export default function SupervisorDashboardScreen() {
 
             case 'atividade_recente':
               return (
-                <InsetGroup key={item.widget} header="Registro de Operações" separatorInset={64} style={styles.group}>
+                <InsetGroup key={item.widget} header="Registro de operações" separatorInset={64} style={styles.group}>
                   {vistorias.slice(0, 5).map(v => {
                     const apresentacao = resolverApresentacaoRisco({ formularioId: v.formularioId, pontuacao: v.pontuacaoTotal, nivelRisco: v.nivelRisco, calculoRisco: v.calculoRisco });
                     const arvore = v.formularioId === 'avaliacao_arvore_cbmmg_v1';

@@ -100,7 +100,7 @@ export default function SuporteScreen() {
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
       <View style={{ paddingTop: insets.top }}>
-        <AppHeader title="Suporte TCS" subtitle="Atendimento técnico e operacional" onBack={() => router.back()} />
+        <AppHeader title="Suporte" subtitle="Atendimento técnico e operacional" onBack={() => router.back()} />
       </View>
 
       <ScrollView
@@ -160,7 +160,7 @@ export default function SuporteScreen() {
             loading={busy}
             fullWidth
             size="lg"
-            iconLeft={<Feather name="send" size={18} color="#FFFFFF" />}
+            iconLeft={<Feather name="send" size={18} color={theme.onPrimary} />}
           />
         </Card>
 

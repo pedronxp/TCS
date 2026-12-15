@@ -9,6 +9,7 @@ import {
   Text,
   TouchableOpacity,
   View,
+  Pressable,
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -25,8 +26,10 @@ import { logger } from '../../../utils/logger';
 import { supabase } from '../../../utils/supabase';
 import { useBottomTabPadding } from '../../../utils/useBottomTabPadding';
 import { Card, LargeTitle, Badge, Button, EmptyState, LoadingState, StateBanner } from '../../../components/ui';
-import { FontSize, FontWeight } from '../../../constants/Typography';
+import { FontSize, FontWeight, TextStyles } from '../../../constants/Typography';
 import { Spacing } from '../../../constants/Spacing';
+import { getNavTabs, useNavTabsInput } from '../../../components/BottomNavBar';
+import { safeBack } from '../../../utils/navigationUtils';
 
 // Comunicados municipais: lista publicados pela prefeitura (RPC decide escopo
 // por organização do usuário). Leitura é registrada ao abrir o comunicado.
@@ -94,6 +97,9 @@ function destinoLabel(destinos: ComunicadoApp['destinos']): string {
 
 export default function AvisosScreen() {
   const { theme } = useTheme();
+  // Para quem não tem Avisos na barra (owner e programador), a tela vem do sino: é empurrada e mostra "‹ Início".
+  const navInput = useNavTabsInput();
+  const avisosEhAba = navInput ? getNavTabs(navInput).some((t) => t.key === 'avisos') : true;
   const { profile } = useAuth();
   const { isOnlineReal } = useConnectivity();
   const { context: subscriptionContext, loading: subscriptionLoading, hasFeature } = useSubscription();
@@ -448,6 +454,18 @@ export default function AvisosScreen() {
   return (
     <SafeAreaView style={[styles.safeArea, { backgroundColor: theme.background }]} edges={['top']}>
       <LargeTitle
+        trailing={avisosEhAba ? undefined : (
+          <Pressable
+            onPress={() => safeBack('/(panel)')}
+            style={styles.voltar}
+            accessibilityRole="button"
+            accessibilityLabel="Voltar ao Início"
+            hitSlop={12}
+          >
+            <Feather name="chevron-left" size={22} color={theme.primaryText} />
+            <Text style={[TextStyles.body, { color: theme.primaryText }]}>Início</Text>
+          </Pressable>
+        )}
         title="Avisos"
         subtitle={naoLidos > 0
           ? `${naoLidos} não lido${naoLidos === 1 ? '' : 's'}`
@@ -526,7 +544,7 @@ export default function AvisosScreen() {
         {!carregando && !erro && comunicados.map((comunicado) => (
           <Card
             key={comunicado.id}
-            style={{ ...styles.card, borderColor: comunicado.lido ? theme.border : theme.primary }}
+            style={{ ...styles.card, borderColor: theme.border }}
             accessibilityLabel={`Aviso: ${comunicado.titulo}`}
             onPress={() => void abrir(comunicado)}
           >
@@ -559,7 +577,7 @@ export default function AvisosScreen() {
         animationType="fade"
         onRequestClose={() => setSelecionado(null)}
       >
-        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.modalOverlay}>
+        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={[styles.modalOverlay, { backgroundColor: theme.overlay }]}>
           <View style={[styles.modalCard, { backgroundColor: theme.background }]}>
             {selecionado && (
               <>
@@ -615,6 +633,7 @@ export default function AvisosScreen() {
 }
 
 const styles = StyleSheet.create({
+  voltar: { flexDirection: 'row', alignItems: 'center', minHeight: 44, marginRight: 'auto', marginLeft: -8 },
   card: { gap: Spacing[2] },
   safeArea: { flex: 1 },
   content: { padding: Spacing[4], gap: Spacing[3] },
@@ -625,7 +644,7 @@ const styles = StyleSheet.create({
   cardMeta: { fontSize: FontSize.xs },
   cardResumo: { fontSize: FontSize.sm },
   cardData: { fontSize: FontSize.xs },
-  modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', padding: Spacing[5] },
+  modalOverlay: { flex: 1, justifyContent: 'center', padding: Spacing[5] },
   modalCard: { borderRadius: Spacing[4], padding: Spacing[5], maxHeight: '80%', gap: Spacing[3] },
   modalTopo: { flexDirection: 'row', alignItems: 'center', gap: Spacing[3] },
   modalTitulo: { flex: 1, fontSize: FontSize.lg, fontWeight: FontWeight.extrabold },

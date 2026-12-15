@@ -50,12 +50,12 @@ describe('barra', () => {
   it('mostra os selos de Avisos e Qualidade e abre a rota da aba', () => {
     mockBadge = 3;
     render(<BottomNavBarInner role="agent" pathname="/dashboard" />);
-    expect(screen.getByLabelText('Avisos, 3 novos')).toBeTruthy();
+    expect(screen.getByLabelText('Avisos, 3 não lidos')).toBeTruthy();
     fireEvent.press(screen.getByLabelText('Mapa'));
     expect(router.push).toHaveBeenCalledWith('/(panel)/mapas');
 
     render(<BottomNavBarInner role="supervisor" pathname="/supervisor" qualityCount={4} />);
-    expect(screen.getByLabelText('Qualidade, 4 novos')).toBeTruthy();
+    expect(screen.getByLabelText('Qualidade, 4 não lidos')).toBeTruthy();
   });
 
   it('some nas telas de fluxo e marca a aba atual', () => {

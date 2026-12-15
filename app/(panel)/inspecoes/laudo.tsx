@@ -33,6 +33,7 @@ import {
 import { AppHeader, Badge, Button, FormField, IconTile, InsetGroup, LoadingState, RiskBadge, RiskPill, StateBanner, type RiskCode } from '../../../components/ui';
 import { Spacing, SpacingAlias } from '../../../constants/Spacing';
 import { TabularNums, TextStyles } from '../../../constants/Typography';
+import { useReducedMotion } from '../../../components/ui/useReducedMotion';
 
 // ─── Form JSONs ──────────────────────────────────────────────────────────────
 const FORM_JSONS: Record<string, any> = {
@@ -101,6 +102,7 @@ function resolverItensVistoriados(
 export default function LaudoScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { theme } = useTheme();
+  const reduzirMovimento = useReducedMotion();
   const insets = useSafeAreaInsets();
   const { profile } = useAuth();
   const [loading, setLoading] = useState(true);
@@ -547,8 +549,8 @@ export default function LaudoScreen() {
       </ScrollView>
 
       {/* ═══════════════ MODAL TERMO DE INTERDIÇÃO ═══════════════ */}
-      <Modal visible={showTermoModal} animationType="slide" transparent>
-        <View style={styles.modalOverlay}>
+      <Modal visible={showTermoModal} animationType={reduzirMovimento ? 'fade' : 'slide'} transparent>
+        <View style={[styles.modalOverlay, { backgroundColor: theme.overlay }]}>
           <KeyboardAvoidingView
             behavior={Platform.OS === 'ios' ? 'padding' : undefined}
             style={styles.modalKav}
@@ -696,7 +698,7 @@ const styles = StyleSheet.create({
 
   // Modal (Refatorado igual ao Relatório)
   modalOverlay: {
-    flex: 1, backgroundColor: 'rgba(0,0,0,0.55)',
+    flex: 1,
     justifyContent: 'flex-end',
   },
   modalKav: { flex: 1, justifyContent: 'flex-end' },

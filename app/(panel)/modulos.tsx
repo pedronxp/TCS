@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -13,7 +13,7 @@ import { IconTile, InsetGroup, InsetRow, LargeTitle, StateBanner, badgeText } fr
 import type { TcTileColor } from '../../constants/tokens';
 import { getNavTabs, useNavTabsInput } from '../../components/BottomNavBar';
 import { useNotifications } from '../../context/NotificationContext';
-import { FontSize } from '../../constants/Typography';
+import { FontSize, TextStyles } from '../../constants/Typography';
 import { HitSlop, Spacing, SpacingAlias } from '../../constants/Spacing';
 import { useOwnerExperience } from '../../context/OwnerExperienceContext';
 
@@ -43,11 +43,11 @@ const VISTORIAS = item('Vistorias', 'Histórico, evidências e laudos', 'clipboa
 const MAPA = item('Mapa tático', 'Ocorrências georreferenciadas', 'map-pin', 'green', '/mapas');
 const AVISOS = item('Avisos', 'Comunicados da organização', 'bell', 'red', '/avisos', { feature: 'comunicados', requiresOrganization: true });
 const AVISOS_INTERNOS = item('Avisos', 'Caixa de entrada e revisões', 'bell', 'red', '/avisos');
-const AGENDA = item('Agenda', 'Compromissos e tarefas', 'calendar', 'orange', '/agendamentos');
+const AGENDA = item('Agenda', 'Compromissos e tarefas', 'calendar', 'red', '/agendamentos');
 const RELATORIOS = item('Relatórios técnicos', 'Consultar laudos e relatórios', 'file-text', 'gray', '/admin/relatorios');
 const QE = item('Qualidade (QE)', 'Revisar vistorias', 'check-square', 'teal', '/qe');
-const EQUIPE = item('Equipe', 'Acompanhar profissionais', 'user-check', 'blue', '/equipe');
-const GRUPOS = item('Grupos', 'Agentes por área ou turno', 'users', 'purple', '/grupos');
+const EQUIPE = item('Equipe', 'Acompanhar profissionais', 'user-check', 'orange', '/equipe');
+const GRUPOS = item('Grupos', 'Agentes por área ou turno', 'users', 'indigo', '/grupos');
 const ESTATISTICAS = item('Estatísticas', 'Métricas municipais', 'bar-chart-2', 'purple', '/admin/estatisticas');
 const PERSONALIZAR = item('Personalizar painel', 'Ordem e blocos do painel do agente', 'sliders', 'gray', '/admin/personalizar-dashboard');
 const MUNICIPIOS = item('Municípios', 'Consultar a rede municipal', 'map', 'teal', '/master/municipios');
@@ -66,6 +66,12 @@ const fieldOperationItems: Record<MobileFieldOperation, ModuleItem> = {
 };
 
 const CONTA = [TREINAMENTO, ASSINATURA, PERFIL];
+
+function iniciais(nome?: string | null): string {
+  const partes = (nome ?? '').trim().split(/\s+/).filter(Boolean);
+  if (!partes.length) return '?';
+  return ((partes[0][0] ?? '') + (partes.length > 1 ? partes[partes.length - 1][0] : '')).toLocaleUpperCase('pt-BR');
+}
 
 /** Seções fixas da tela "Mais": Operação · Qualidade · Equipe · Gestão municipal · Conta. */
 function sectionsForRole(role: string | undefined, permissions: readonly string[] | undefined, ownerMode?: string | null): ModuleSection[] {
@@ -169,11 +175,27 @@ export default function ModulosScreen() {
           ) : null}
         </View>
 
-        {(userProfile?.role === 'master_admin' || userProfile?.role === 'admin' || (isInternalMobileRole(userProfile?.role) && !(userProfile?.role === 'owner' && ownerMode === 'operate'))) ? (
+        {userProfile && !normalizedQuery ? (
+          <InsetGroup>
+            <InsetRow
+              title={userProfile.name || 'Meu perfil'}
+              subtitle={['Perfil', userProfile.municipio].filter(Boolean).join(' · ')}
+              leading={(
+                <View style={[styles.avatar, { backgroundColor: theme.primarySubtle }]}>
+                  <Text style={[styles.avatarText, { color: theme.primaryText }]}>{iniciais(userProfile.name)}</Text>
+                </View>
+              )}
+              accessibilityHint="Abre o seu perfil"
+              onPress={() => router.push('/(panel)/perfil' as any)}
+            />
+          </InsetGroup>
+        ) : null}
+
+        {userProfile?.role === 'admin' ? (
           <View style={styles.banner}>
             <StateBanner
               variant="info"
-              title="Administração disponível no painel web"
+              title="Administração no painel web"
               description="Ativação de módulos, permissões, contratações e configurações administrativas não são feitas pelo aplicativo."
             />
           </View>
@@ -204,9 +226,9 @@ export default function ModulosScreen() {
           <View style={styles.banner}>
             <StateBanner
               title="Nada encontrado"
-              description="Tente buscar por vistoria, equipe, mapa ou relatório."
+              description={`Nada com “${query.trim()}” para este perfil.`}
               variant="info"
-              actionLabel="Limpar"
+              actionLabel="Limpar busca"
               onAction={() => setQuery('')}
             />
           </View>
@@ -219,7 +241,9 @@ export default function ModulosScreen() {
 const styles = StyleSheet.create({
   safeArea: { flex: 1 },
   content: { gap: Spacing[5] },
+  avatar: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
+  avatarText: { ...TextStyles.headline },
   search: { minHeight: 36, marginHorizontal: 16, borderRadius: SpacingAlias.radiusMd, paddingHorizontal: Spacing[3], flexDirection: 'row', alignItems: 'center', gap: Spacing[2] },
-  searchInput: { flex: 1, fontSize: FontSize.base, paddingVertical: Spacing[2] },
+  searchInput: { flex: 1, fontSize: FontSize.md, paddingVertical: Spacing[2] },
   banner: { marginHorizontal: 16 },
 });

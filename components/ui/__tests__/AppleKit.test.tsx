@@ -99,7 +99,7 @@ describe('Kit iOS (fase 2)', () => {
     const view = render(<TabBar items={items} activeKey="inicio" onSelect={onSelect} />);
     expect(view.getAllByRole('tab')).toHaveLength(5);
     expect(view.queryByText('Extra')).toBeNull();
-    expect(view.getByRole('tab', { name: 'Qualidade, 5 novos' })).toBeTruthy();
+    expect(view.getByRole('tab', { name: 'Qualidade, 5 não lidos' })).toBeTruthy();
     expect(view.getByRole('tab', { name: 'Início' }).props.accessibilityState.selected).toBe(true);
     fireEvent.press(view.getByRole('tab', { name: 'Mapa' }));
     expect(onSelect).toHaveBeenCalledWith('mapa');

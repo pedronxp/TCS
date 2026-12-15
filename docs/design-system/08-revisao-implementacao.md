@@ -102,3 +102,53 @@ Frente: **B** = `inspecoes/**`, `utils/`, `services/` · **C** = demais telas do
 - **Telas fora destes commits**: Admin-Inicio (`admin/index.tsx`), Master-Inicio (`master/index.tsx`), Mapa (`mapas.tsx`) e QE (`qe/*`) não foram alterados nestes três commits. `mapas.tsx` e `qe/*` estão sendo editados por outra sessão e não foram revisados. `inspecoes/[id].tsx` (Vistoria-Detalhe) também ficou de fora.
 - **Testes** (`tsc`, `jest`) não foram rodados: a revisão é só visual.
 - **Pranchas que se contradizem**: Rotina-Modulos, Comp-Menu-mais e Comp-Navegacao-perfis listam itens diferentes em Mais, e Comp-Navegacao-perfis põe o suporte (não o programador) na barra da equipe interna. Os itens 8 e 16 dependem de o Pedro dizer qual prancha vale.
+
+## Situação em 15/12/2026 (Frente A, implementação)
+
+Conferido no código da branch depois dos commits de design V4 (`e69ab72f`, `dbad46fe`, `be2a5f07` e o commit desta seção).
+Legenda: **feito** = resolvido no código · **já estava** = resolvido antes desta rodada · **parcial** · **pendente** · **Pedro** = depende de decisão.
+
+| # | Situação | Observação |
+|---|---|---|
+| 1–3 | já estava | O CPF do termo só aparece com `require_cpf` ligado no painel (commit `5ac78b9d`, Frente B). |
+| 4 | já estava | Wizard e foto dentro de `FieldThemeProvider`. |
+| 5 | já estava | `RISCO_CORES` com as cores oficiais. |
+| 6 | já estava | Início, supervisor e treinamento com título "Início"/"Treinamento". |
+| 7 | já estava | Suporte e auditor: Início · Perfil · Mais. |
+| 8 | **Pedro** | Programador sem Municípios e Qualidade (rota e servidor recusam). Corrigir o §6b ou liberar as rotas? |
+| 9 | **Pedro** | O selo de Avisos depende da permissão de push ou de abrir Avisos. Precisa de contagem do serviço (fora de visual). |
+| 10 | feito | Vistorias sem "Voltar" quando é aba (agente, supervisor); com "Voltar" para quem chega pelo Mais. |
+| 11 | parcial | Placeholder "Endereço, bairro ou protocolo" e a busca agora procura protocolo. Folha de filtros, ordenar e seções por data: pendente. |
+| 12 | feito | Formulário de árvore mostra ícone próprio, sem selo R1–R4 (lista e detalhe). Conferir com um caso real. |
+| 13 | feito | Opções com `radio`/`radiogroup`; sem imagem viram lista de 64 pt. |
+| 14 | já estava | `foto.tsx` com tema de campo. |
+| 15 | feito | Cartão de perfil (iniciais, nome, "Perfil · município") no topo do Mais. |
+| 16 | **Pedro** | As pranchas divergem entre si (Rotina-Modulos × Comp-Navegacao-perfis). Também: "Minha assinatura" segue em Conta com a cobrança desligada. |
+| 17 | feito | Banner "Administração no painel web" só para o admin. |
+| 18 | pendente | Início do agente com Para enviar/Devolvidas/Pendências/Agenda de hoje precisa de dados novos; não é só visual. |
+| 19 | pendente | Início do supervisor com Fila do QE e R4 aberto: idem. |
+| 20 | pendente | Acesso rápido da equipe interna ainda em grade de `ModuleCard`. |
+| 21 | feito | Avisos mostra "‹ Início" quando não é aba (owner e programador, via sino). |
+| 22 | parcial | Não lidos sem contorno azul (ficou o selo "Novo"). `Segmented` e lista agrupada: pendente. |
+| 23 | parcial | Título "Perfil", grupo "Segurança e dados", "Sair da conta". Números (Vistorias, Nota do QE) e grupos Aparência/Notificações: pendente. |
+| 24 | feito | Municípios como aba raiz com título grande, lista agrupada. |
+| 25 | feito | Botões de domínio com 44 pt e `hitSlop` 12. |
+| 26 | feito | `onPrimary` em assinatura, suporte, suporte/[id] e municípios. |
+| 27 | feito | Pergunta em `title2` (22/28). |
+| 28 | **Pedro** | Tokens definem `radiusLg` 12 para grupo de lista; o §2 fala em 10. Alinhar o documento ou o token. |
+| 29 | feito | "Nada encontrado · Nada com “q” para este perfil. · Limpar busca". |
+| 30 | pendente | Rodapés das seções e pílula "Principal" no Mais. |
+| 31 | feito | Agenda vermelho, Grupos índigo, Equipe laranja. |
+| 32 | **Pedro** | Selo de Avisos na linha do Mais: a prancha não mostra. |
+| 33 | feito | Busca do Mais e de Vistorias em 17. |
+| 34 | feito | "não lidos" no sino, na barra e nos testes. O perfil como avatar no Início interno: pendente. |
+| 35 | feito | Textos dos banners e "Pratique neste aparelho · não entra na base". |
+| 36 | pendente | "Nova vistoria · Funciona sem sinal" no Início do agente. |
+| 37 | pendente | Título grande que recolhe ao rolar (Início do agente e do supervisor). |
+| 38 | feito | "Desempenho da equipe", "Registro de operações". |
+| 39 | feito | "Agenda" e "Suporte". |
+| 40 | feito | "Risco atual" e "pontos" sem caixa-alta; o banner não anima com Reduzir movimento. |
+| 41 | feito | Uma barra "Pergunta x de n"; botões "Próxima" / "Ver resultado". |
+| 42 | feito | Escala ao tocar só sem Reduzir movimento. |
+| 43 | feito | Folhas viram `fade` com Reduzir movimento (laudo, relatório, resultado, agenda). Ainda `slide` fixo: grupos, editor de perguntas e administração interna. |
+| 44 | parcial | Véus de avisos, agenda e laudo com `theme.overlay`. Mantidos de propósito: o branco do papel na prévia da ciência, o ícone do Google no perfil e o ícone branco no bloco de cor da seleção de formulário (mesma regra do `IconTile`). |
