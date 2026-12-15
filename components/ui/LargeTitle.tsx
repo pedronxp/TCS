@@ -8,7 +8,7 @@ import { TextStyles } from '../../constants/Typography';
 export interface LargeTitleProps {
   title: string;
   subtitle?: string;
-  /** Botões de 44 pt alinhados à direita, acima do título (padrão iOS). */
+  /** Botões de 44 pt alinhados à direita, acima do título (padrão iOS). Sem botões, a linha de 44 pt fica como espaço, como na prancha. */
   trailing?: React.ReactNode;
   style?: ViewStyle;
   testID?: string;
@@ -18,7 +18,7 @@ export function LargeTitle({ title, subtitle, trailing, style, testID }: LargeTi
   const { theme } = useTheme();
   return (
     <View style={[styles.wrap, style]} testID={testID}>
-      {trailing ? <View style={styles.bar}>{trailing}</View> : null}
+      <View style={styles.bar}>{trailing}</View>
       <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]} numberOfLines={2}>{title}</Text>
       {subtitle ? <Text style={[styles.subtitle, { color: theme.textSecondary }]}>{subtitle}</Text> : null}
     </View>

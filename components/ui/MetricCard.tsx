@@ -12,7 +12,7 @@ export interface MetricCardProps {
   label: string;
   detail?: string;
   /** `r1`–`r4` usam o nome e a tinta oficial de cada nível de risco (R3 é laranja, não vermelho). */
-  tone?: 'primary' | 'success' | 'warning' | 'danger' | 'r1' | 'r2' | 'r3' | 'r4' | 'indigo';
+  tone?: 'primary' | 'success' | 'warning' | 'danger' | 'r1' | 'r2' | 'r3' | 'r4' | 'indigo' | 'purple' | 'teal';
   /** Ícone ao lado do rótulo (prancha: rótulo colorido com ícone). */
   icon?: FeatherName;
   /** Unidade pequena ao lado do número ("de 30", "min"). */
@@ -37,7 +37,8 @@ export function MetricCard({ value, label, detail, tone = 'primary', icon, unit,
     : tone === 'r2' ? theme.riscoR2Text
     : tone === 'r3' ? theme.riscoR3Text
     : tone === 'r4' ? theme.riscoR4Text
-    : tone === 'indigo' ? theme.indigoText
+    : tone === 'indigo' || tone === 'purple' ? theme.indigoText
+    : tone === 'teal' ? theme.tealText
     : theme.primaryText;
 
   const body = (
@@ -45,6 +46,7 @@ export function MetricCard({ value, label, detail, tone = 'primary', icon, unit,
       <View style={styles.labelRow}>
         {icon ? <Feather name={icon} size={16} color={color} /> : null}
         <Text style={[TextStyles.subhead, styles.label, { color }]} numberOfLines={2} maxFontSizeMultiplier={1.3}>{label}</Text>
+        {onPress ? <Feather name="chevron-right" size={16} color={theme.textTertiary} style={styles.chevron} /> : null}
       </View>
       <View style={styles.valueRow}>
         <Text style={[styles.value, TabularNums, { color: theme.text }]} maxFontSizeMultiplier={1.2}>{value}</Text>
@@ -75,6 +77,7 @@ const styles = StyleSheet.create({
   container: { minWidth: 104, borderRadius: SpacingAlias.radiusLg, paddingVertical: Spacing[3], paddingHorizontal: Spacing[3] + 2, gap: Spacing[1] },
   labelRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing[1] + 2 },
   label: { fontWeight: '600', flexShrink: 1 },
+  chevron: { marginLeft: 'auto' },
   valueRow: { flexDirection: 'row', alignItems: 'baseline', gap: Spacing[1] },
   // Número grande da prancha (30); algarismos tabulares vêm de TabularNums.
   value: { fontSize: 30, lineHeight: 36, fontWeight: '700' },

@@ -153,6 +153,8 @@ function createTheme(p: SemanticPalette, isDark: boolean) {
     // Roxo (índigo) para cartões que somam níveis de risco: não usa a cor de nenhum nível.
     // Claro: tile índigo (7,6:1 sobre branco). Escuro: tom claro do mesmo matiz (≈8:1 sobre #1C1C1E).
     indigoText: isDark ? '#A9A7FF' : tcTile.indigo,
+    // Teal (≈5,5:1 sobre branco no claro; ≈9:1 sobre #1C1C1E no escuro).
+    tealText: isDark ? '#5FD3C8' : tcTile.teal,
   };
 }
 
