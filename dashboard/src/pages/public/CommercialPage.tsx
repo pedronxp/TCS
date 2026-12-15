@@ -99,16 +99,17 @@ export function CommercialPage() {
         <div className="mx-auto mt-9 w-full max-w-[348px]" role="radiogroup" aria-label="Prévia do produto">
           <div className="grid grid-cols-2 gap-0.5 rounded-[9px] bg-secondary p-0.5">
             {([['portal', 'Portal'], ['app', 'Aplicativo']] as const).map(([value, label]) => (
-              <button
+              <Button
                 key={value}
+                variant="ghost"
                 type="button"
                 role="radio"
                 aria-checked={view === value}
                 onClick={() => setView(value)}
-                className={cn('min-h-9 rounded-[7px] text-[13px] font-semibold outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none max-lg:min-h-11', view === value ? 'bg-card text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground')}
+                className={cn('h-auto min-h-9 rounded-[7px] px-2 text-[13px] font-semibold outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none max-lg:min-h-11', view === value ? 'bg-card text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground')}
               >
                 {label}
-              </button>
+              </Button>
             ))}
           </div>
         </div>
