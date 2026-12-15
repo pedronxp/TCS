@@ -161,15 +161,6 @@ export function VersionsPage() {
 
   return (
     <section className="page-stack" aria-labelledby="versions-title">
-      <form
-        id="versions-create-form"
-        className="hidden"
-        onSubmit={(event) => {
-          event.preventDefault();
-          if (canPrepare) openEditor();
-        }}
-      />
-
       <PageHeader
         title="Versões e builds"
         description="Aplicativo TCS · versões publicadas, mudanças em desenvolvimento e builds."
@@ -394,6 +385,14 @@ export function VersionsPage() {
           </div>
         </DialogContent>
       </Dialog>
+      <form
+        id="versions-create-form"
+        className="hidden"
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (canPrepare) openEditor();
+        }}
+      />
     </section>
   );
 }
