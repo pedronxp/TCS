@@ -62,7 +62,7 @@ export function ExecutiveOverview({ metrics, can, billingActive }: {
 
   return (
     <div className="space-y-6">
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4" role="group" aria-label="Indicadores principais">
+      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4" role="group" aria-label="Indicadores principais">
         {hasLinks && canLinks && (
           <Kpi to="/app/vinculos" icon={Link2} tone="warning" label="Fora de organização" value={orphanInspections} unit={orphanInspections === 1 ? 'vistoria' : 'vistorias'} hint={`${plural(toDistribute.length, 'conta', 'contas')} para distribuir em Vínculos`} />
         )}

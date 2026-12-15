@@ -193,9 +193,9 @@ export function TechnicalEventsPage({
                     <TableRow key={event.id} className="cursor-pointer" onClick={() => setSelectedId(event.id)}>
                       <TableCell><StatusBadge value={event.severity} /></TableCell>
                       <TableCell className="max-w-[420px]">
-                        <button type="button" className="text-left font-medium outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring" onClick={(click) => { click.stopPropagation(); setSelectedId(event.id); }}>
+                        <Button type="button" variant="link" className="h-auto justify-start whitespace-normal p-0 text-left font-medium text-foreground" onClick={(click) => { click.stopPropagation(); setSelectedId(event.id); }}>
                           {event.summary}
-                        </button>
+                        </Button>
                         {event.customerName && <span className="block text-xs text-muted-foreground">{event.customerName}</span>}
                       </TableCell>
                       <TableCell className="hidden md:table-cell">{ptBrLabel(event.category)}</TableCell>
@@ -279,7 +279,7 @@ function TechnicalPulse({
     { label: 'Clientes afetados', value: metrics.customers, icon: CheckCircle2, tone: 'bg-success-soft text-success' },
   ];
   return (
-    <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4" aria-label="Panorama técnico">
+    <section className="grid grid-cols-2 gap-3 xl:grid-cols-4" aria-label="Panorama técnico">
       {indicators.map(({ label, value, icon: Icon, tone }) => (
         <div key={label} className="rounded-lg border border-border bg-card p-4">
           <span className={`grid h-9 w-9 place-items-center rounded-lg ${tone}`}><Icon className="h-[18px] w-[18px]" aria-hidden="true" /></span>

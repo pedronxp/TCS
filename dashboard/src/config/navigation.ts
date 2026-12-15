@@ -154,7 +154,7 @@ export const DEVELOPER_NAVIGATION: NavigationGroup[] = [
 export function navigationLabelFor(pathname: string): string | undefined {
   const items = [...OWNER_NAVIGATION, ...DEVELOPER_NAVIGATION].flatMap((group) => group.items);
   return items
-    .filter((item) => pathname === item.to || pathname.startsWith(`${item.to}/`))
+    .filter((item) => pathname === item.to || (item.to !== '/app' && pathname.startsWith(`${item.to}/`)))
     .sort((a, b) => b.to.length - a.to.length)[0]?.label;
 }
 

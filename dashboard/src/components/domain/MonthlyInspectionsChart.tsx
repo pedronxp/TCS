@@ -1,3 +1,4 @@
+/* eslint-disable react-refresh/only-export-components */
 import { Bar, BarChart, Cell, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 
 export type SeriesPoint = { mes: string; vistorias: number };

@@ -123,7 +123,7 @@ export function VinculosPage() {
 
       {overview.data && (
         <>
-          <div className="grid gap-3 sm:grid-cols-3 xl:grid-cols-6" role="group" aria-label="Contadores">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6" role="group" aria-label="Contadores">
             {COUNTED_SITUATIONS.map((value) => (
               <Button
                 key={value}

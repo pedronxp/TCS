@@ -83,7 +83,7 @@ export function CommercialMetricsPage() {
         onRetry={() => void query.refetch()}
         empty={false}
       >
-        <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4" aria-label="Panorama comercial">
+        <section className="grid grid-cols-2 gap-3 xl:grid-cols-4" aria-label="Panorama comercial">
           {businessMetrics.map((metric) => (
             <KpiCard key={metric.key} icon={metric.key === 'customers' ? UsersRound : CreditCard} label={metric.key === 'customers' ? 'Clientes cadastrados' : metric.label} value={metric.value} hint={metric.key === 'customers' ? 'Base cadastrada no painel' : undefined} />
           ))}
