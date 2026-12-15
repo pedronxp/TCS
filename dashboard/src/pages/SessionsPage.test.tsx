@@ -57,16 +57,16 @@ beforeEach(() => {
 
 afterEach(cleanup);
 
-describe('Sessions and devices', () => {
-  it('renders the operational overview', () => {
+describe('Sessões e dispositivos', () => {
+  it('segue a prancha: segmento Sessões/Dispositivos, indicadores e lista filtrável', () => {
     render(<MemoryRouter><SessionsPage /></MemoryRouter>);
 
-    expect(screen.getByRole('heading', { level: 1, name: 'Sessões' })).toBeVisible();
-    expect(screen.getByRole('link', { name: 'Ver dispositivos' })).toHaveAttribute('href', '/app/dispositivo');
-    expect(screen.getByText(/sess.*ativas/)).toBeVisible();
-    expect(screen.getByText('Atividade Recente')).toBeVisible();
-    expect(screen.getByText(/Diretrizes/)).toBeVisible();
-    expect(screen.getByText(/Recentes/)).toBeVisible();
+    expect(screen.getByRole('heading', { level: 1, name: 'Sessões e dispositivos' })).toBeVisible();
+    expect(screen.getByRole('radio', { name: 'Sessões' })).toHaveAttribute('aria-checked', 'true');
+    expect(screen.getByRole('region', { name: 'Resumo das sessões' })).toBeVisible();
+    expect(screen.getByText('Sessões ativas')).toBeVisible();
+    expect(screen.getByRole('heading', { level: 2, name: 'Sessões recentes' })).toBeVisible();
+    expect(screen.getByRole('radiogroup', { name: 'Filtrar sessões' })).toBeVisible();
   });
 
   it('has no automated accessibility violations', async () => {
@@ -75,19 +75,14 @@ describe('Sessions and devices', () => {
     expect(result.violations).toEqual([]);
   });
 
-  it('explains the remote revocation safeguard', () => {
-    render(<MemoryRouter><SessionsPage /></MemoryRouter>);
-    expect(screen.getByText(/remota exige/)).toBeVisible();
-  });
-
-  it('opens details only after the server returns the protected session detail', async () => {
+  it('opens the inspector only after the server returns the protected session detail', async () => {
     let resolveReview: ((value: { data: unknown; error: null }) => void) | undefined;
     rpcMock.mockImplementationOnce(() => new Promise((resolve) => { resolveReview = resolve; }));
     render(<MemoryRouter><SessionsPage /></MemoryRouter>);
 
-    fireEvent.click(screen.getAllByRole('button', { name: 'Detalhes' })[0]);
+    fireEvent.click(screen.getByRole('button', { name: /Conta user-123/ }));
     expect(screen.getByRole('button', { name: /Carregando/ })).toBeDisabled();
-    expect(screen.queryByRole('dialog', { name: /Detalhada/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('complementary', { name: /Detalhes da sessão/ })).not.toBeInTheDocument();
 
     resolveReview?.({
       data: {
@@ -101,7 +96,9 @@ describe('Sessions and devices', () => {
       },
       error: null,
     });
-    expect(await screen.findByRole('dialog', { name: /Detalhada/ })).toBeVisible();
+    expect(await screen.findByRole('complementary', { name: /Detalhes da sessão/ })).toBeVisible();
+    expect(screen.getByText(/remota exige/)).toBeVisible();
+    expect(screen.getByRole('button', { name: /Encerrar sessão/ })).toBeVisible();
     expect(rpcMock).toHaveBeenCalledWith('get_internal_session_detail', { p_session_id: session.id });
   });
 
@@ -109,9 +106,9 @@ describe('Sessions and devices', () => {
     rpcMock.mockResolvedValueOnce({ data: null, error: { message: 'audit unavailable' } });
     render(<MemoryRouter><SessionsPage /></MemoryRouter>);
 
-    fireEvent.click(screen.getAllByRole('button', { name: 'Detalhes' })[0]);
+    fireEvent.click(screen.getByRole('button', { name: /Conta user-123/ }));
 
     await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent(/registrar esta revis/));
-    expect(screen.queryByRole('dialog', { name: /Detalhada/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('complementary', { name: /Detalhes da sessão/ })).not.toBeInTheDocument();
   });
 });
