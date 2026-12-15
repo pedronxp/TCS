@@ -8,7 +8,7 @@
  * - Sessão e respostas vêm dos fixtures dos testes visuais (`tests/visual/*-fixture.ts`).
  * - O painel real não muda: `index.html`, `vite.config.ts`, `src/` e a autenticação continuam iguais.
  *
- * Parâmetros (em qualquer rota, ficam salvos até trocar):
+ * Parâmetros (em qualquer rota; ficam salvos NA ABA até trocar — cada aba tem perfil, tema e sessão próprios):
  *   ?fixture=individual | organization | owner | developer | anon
  *   ?theme=light | dark
  */
@@ -23,10 +23,12 @@ const FAKE_PREFIX = '/__fake-supabase';
 const FIXTURES = ['individual', 'organization', 'owner', 'developer', 'anon'] as const;
 type Fixture = (typeof FIXTURES)[number];
 
-function fixtureFrom(req: IncomingMessage): Fixture {
-  const match = /(?:^|;\s*)tcs-dev-fixture=([a-z]+)/.exec(req.headers.cookie ?? '');
+// O perfil vem no caminho (/__fake-supabase/<perfil>/...), escolhido por aba: abas diferentes não se misturam.
+function splitFixture(rawUrl: string): { fixture: Fixture; rest: string } {
+  const match = /^\/([a-z]+)(\/.*)?$/.exec(rawUrl);
   const value = match?.[1] as Fixture | undefined;
-  return value && FIXTURES.includes(value) ? value : 'organization';
+  if (value && FIXTURES.includes(value)) return { fixture: value, rest: match?.[2] ?? '/' };
+  return { fixture: 'organization', rest: rawUrl };
 }
 
 async function readJson(req: IncomingMessage): Promise<Record<string, unknown>> {
@@ -63,9 +65,9 @@ function previewTables() {
 }
 
 async function fakeSupabase(req: IncomingMessage, res: ServerResponse) {
-  const url = new URL(req.url ?? '/', 'http://local');
+  const { fixture, rest } = splitFixture(req.url ?? '/');
+  const url = new URL(rest, 'http://local');
   const path = url.pathname;
-  const fixture = fixtureFrom(req);
   const isPortal = fixture === 'individual' || fixture === 'organization';
   const rpc = /\/rest\/v1\/rpc\/([^/]+)$/.exec(path)?.[1];
   let body: unknown = [];
@@ -108,20 +110,27 @@ async function fakeSupabase(req: IncomingMessage, res: ServerResponse) {
   res.end(req.method === 'HEAD' ? '' : JSON.stringify(body ?? null));
 }
 
-// Roda antes do app: grava a escolha de fixture/tema e semeia (ou limpa) a sessão fictícia.
+// Roda antes do app, em cada aba: guarda perfil e tema na sessionStorage da aba, isola o localStorage da aba
+// (prefixo próprio, assim a sessão fictícia de uma aba não vaza para outra) e aponta o Supabase para o perfil.
 function bootScript() {
   const sessions = { portal: portal.session(), internal: internal.session() };
   return `(function(){
-  var p=new URLSearchParams(location.search);
-  var f=p.get('fixture')||localStorage.getItem('tcs-dev-fixture')||'organization';
+  var p=new URLSearchParams(location.search), ss=window.sessionStorage, real=window.localStorage;
+  var tab=ss.getItem('tcs-dev-tab');if(!tab){tab=Math.random().toString(36).slice(2,10);ss.setItem('tcs-dev-tab',tab);}
+  var f=p.get('fixture')||ss.getItem('tcs-dev-fixture')||'organization';
   if(${JSON.stringify(FIXTURES)}.indexOf(f)===-1)f='organization';
-  localStorage.setItem('tcs-dev-fixture',f);
-  document.cookie='tcs-dev-fixture='+f+';path=/;SameSite=Strict';
-  var t=p.get('theme');if(t==='light'||t==='dark')localStorage.setItem('tcs.console.theme',t);
+  ss.setItem('tcs-dev-fixture',f);
+  var ns='tcs-dev:'+tab+':';
+  function keys(){var out=[];for(var i=0;i<real.length;i++){var k=real.key(i);if(k&&k.indexOf(ns)===0)out.push(k.slice(ns.length));}return out;}
+  var store={getItem:function(k){return real.getItem(ns+k);},setItem:function(k,v){real.setItem(ns+k,String(v));},removeItem:function(k){real.removeItem(ns+k);},
+    clear:function(){keys().forEach(function(k){real.removeItem(ns+k);});},key:function(i){return keys()[i]||null;},get length(){return keys().length;}};
+  Object.defineProperty(window,'localStorage',{configurable:true,get:function(){return store;}});
+  window.__tcsPreviewSupabaseUrl=location.origin+'${FAKE_PREFIX}/'+f;
+  var t=p.get('theme');if(t==='light'||t==='dark')store.setItem('tcs.console.theme',t);
   var s=${JSON.stringify(sessions)};
-  if(f==='anon')localStorage.removeItem('tcs-dashboard-auth');
-  else localStorage.setItem('tcs-dashboard-auth',JSON.stringify(f==='owner'||f==='developer'?s.internal:s.portal));
-  localStorage.setItem('tcs-portal-device-id','dev-preview-device');
+  if(f==='anon')store.removeItem('tcs-dashboard-auth');
+  else store.setItem('tcs-dashboard-auth',JSON.stringify(f==='owner'||f==='developer'?s.internal:s.portal));
+  store.setItem('tcs-portal-device-id','dev-preview-device');
 })();`;
 }
 
@@ -152,7 +161,8 @@ export default defineConfig((env) => {
     plugins: [devPreview()],
     server: { port: PORT, strictPort: true, host: '127.0.0.1' },
     define: {
-      'import.meta.env.VITE_SUPABASE_URL': JSON.stringify(`http://127.0.0.1:${PORT}${FAKE_PREFIX}`),
+      // Expressão lida em tempo de execução: o script de boot define a URL com o perfil da aba.
+      'import.meta.env.VITE_SUPABASE_URL': 'globalThis.__tcsPreviewSupabaseUrl',
       'import.meta.env.VITE_SUPABASE_ANON_KEY': JSON.stringify('dev-preview-placeholder-key'),
       'import.meta.env.VITE_TURNSTILE_SITE_KEY': JSON.stringify(''),
     },
