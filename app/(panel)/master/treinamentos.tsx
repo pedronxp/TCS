@@ -41,6 +41,7 @@ import {
   TrainingClass,
   TrainingParticipant,
 } from '../../../services/TrainingService';
+import { useReducedMotion } from '../../../components/ui/useReducedMotion';
 
 type TrainingForm = {
   nome: string;
@@ -86,6 +87,7 @@ function getStatus(item: TrainingClass, theme: TCSTheme) {
 
 export default function MasterTreinamentosScreen() {
   const { theme } = useTheme();
+  const reduzirMovimento = useReducedMotion();
   const insets = useSafeAreaInsets();
   const bottomPad = useBottomTabPadding();
   const { profile } = useAuth();
@@ -321,7 +323,7 @@ export default function MasterTreinamentosScreen() {
         )}
       </ScrollView>
 
-      <Modal visible={showCreate} animationType="slide" transparent onRequestClose={() => setShowCreate(false)}>
+      <Modal visible={showCreate} animationType={reduzirMovimento ? 'fade' : 'slide'} transparent onRequestClose={() => setShowCreate(false)}>
         <KeyboardAvoidingView style={[styles.modalOverlay, { backgroundColor: theme.overlay }]} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
           <View style={[styles.modalCard, { backgroundColor: theme.background }]}>
             <View style={[styles.sheetHandle, { backgroundColor: theme.border }]} />
@@ -394,7 +396,7 @@ export default function MasterTreinamentosScreen() {
         </KeyboardAvoidingView>
       </Modal>
 
-      <Modal visible={!!participantsClass} animationType="slide" transparent onRequestClose={() => setParticipantsClass(null)}>
+      <Modal visible={!!participantsClass} animationType={reduzirMovimento ? 'fade' : 'slide'} transparent onRequestClose={() => setParticipantsClass(null)}>
         <View style={[styles.modalOverlay, { backgroundColor: theme.overlay }]}>
           <View style={[styles.participantsCard, { backgroundColor: theme.background, paddingBottom: Math.max(insets.bottom, 16) }]}>
             <View style={[styles.sheetHandle, { backgroundColor: theme.border }]} />

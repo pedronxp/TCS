@@ -4,11 +4,13 @@ import { useTheme } from '../context/ThemeContext';
 import { ownerActionError, ownerMutation } from '../services/OwnerAdministrationService';
 import { confirmSensitiveAction } from '../services/SensitiveActionService';
 import { generateUUID } from '../utils/uuid';
+import { useReducedMotion } from './ui/useReducedMotion';
 
 export function OwnerInspectionArchiveAction({ inspectionId, archived, onUpdated }: {
   inspectionId: string; archived: boolean; onUpdated: () => void | Promise<void>;
 }) {
   const { theme } = useTheme();
+  const reduzirMovimento = useReducedMotion();
   const [visible, setVisible] = useState(false);
   const [reason, setReason] = useState('');
   const [password, setPassword] = useState('');
@@ -33,7 +35,7 @@ export function OwnerInspectionArchiveAction({ inspectionId, archived, onUpdated
   const input = { color: theme.text, borderColor: theme.border, borderWidth: 1, borderRadius: 12, padding: 12 };
   return <View>
     {action(archived ? 'Restaurar vistoria' : 'Excluir vistoria', () => { operation.current = generateUUID(); setReason(''); setPassword(''); setError(null); setVisible(true); })}
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={() => { if (!busy) close(); }}>
+    <Modal visible={visible} transparent animationType={reduzirMovimento ? 'fade' : 'slide'} onRequestClose={() => { if (!busy) close(); }}>
       <View style={{ flex: 1, justifyContent: 'center', padding: 24, backgroundColor: theme.overlay }}>
         <View style={{ backgroundColor: theme.surface, borderRadius: 20, padding: 20, gap: 12 }}>
           <Text style={{ color: theme.text, fontSize: 20, fontWeight: '700' }}>{archived ? 'Restaurar vistoria arquivada' : 'Excluir por arquivamento'}</Text>

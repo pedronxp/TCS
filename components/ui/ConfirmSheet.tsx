@@ -5,6 +5,7 @@ import { useTheme } from '../../context/ThemeContext';
 import { FontSize, FontWeight } from '../../constants/Typography';
 import { Spacing, SpacingAlias } from '../../constants/Spacing';
 import { Button, ButtonVariant } from './Button';
+import { useReducedMotion } from './useReducedMotion';
 
 export interface ConfirmSheetAction {
   label: string;
@@ -23,10 +24,11 @@ export interface ConfirmSheetProps {
 
 export function ConfirmSheet({ visible, title, description, actions, onDismiss }: ConfirmSheetProps) {
   const { theme } = useTheme();
+  const reduzirMovimento = useReducedMotion();
   const insets = useSafeAreaInsets();
 
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onDismiss}>
+    <Modal visible={visible} transparent animationType={reduzirMovimento ? 'fade' : 'slide'} onRequestClose={onDismiss}>
       <View style={styles.root}>
         <Pressable style={[styles.backdrop, { backgroundColor: theme.overlay }]} onPress={onDismiss} accessibilityLabel="Fechar confirmação" />
         <View style={[styles.sheet, { backgroundColor: theme.background, paddingBottom: Math.max(insets.bottom, Spacing[4]) }]}>

@@ -28,9 +28,11 @@ import {
 import type { RiskCode } from '../../../components/ui';
 import { HitSlop, SpacingAlias } from '../../../constants/Spacing';
 import { FontWeight, TabularNums, TextStyles } from '../../../constants/Typography';
+import { useReducedMotion } from '../../../components/ui/useReducedMotion';
 
 export default function MasterDashboardScreen() {
   const { theme } = useTheme();
+  const reduzirMovimento = useReducedMotion();
   const insets = useSafeAreaInsets();
   const bottomPad = useBottomTabPadding();
   const { profile } = useAuth();
@@ -335,7 +337,7 @@ export default function MasterDashboardScreen() {
         {/* Sheet de distribuição por município */}
         <Modal
           visible={riskModalVisible}
-          animationType="slide"
+          animationType={reduzirMovimento ? 'fade' : 'slide'}
           transparent
           onRequestClose={() => setRiskModalVisible(false)}
         >

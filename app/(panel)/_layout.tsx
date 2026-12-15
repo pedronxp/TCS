@@ -22,6 +22,7 @@ import { OwnerExperienceProvider, useOwnerExperience } from '../../context/Owner
 import { OwnerExperienceChoice } from '../../components/OwnerExperienceChoice';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTheme } from '../../context/ThemeContext';
+import { useReducedMotion } from '../../components/ui/useReducedMotion';
 
 const WEB_ONLY_ROUTES = new Set([
   'master/contratacoes',
@@ -106,6 +107,7 @@ function PanelContent() {
   useEffect(() => userId ? watchInspectionReviewNotifications(userId) : undefined, [userId]);
   const { mode, loading: modeLoading, error: modeError } = useOwnerExperience();
   const { theme } = useTheme();
+  const reduzirMovimento = useReducedMotion();
   const { refresh: refreshSubscription } = useSubscription();
   const { isOnlineReal } = useConnectivity();
   const { isTrainingActive } = useTraining();
@@ -197,7 +199,7 @@ function PanelContent() {
         <Stack.Screen name="suporte/[id]" />
       </Stack>
       <BottomNavBar />
-      <Modal visible={profile?.role === 'owner' && !modeLoading && !mode && !modeError} animationType="slide" onRequestClose={() => {}}>
+      <Modal visible={profile?.role === 'owner' && !modeLoading && !mode && !modeError} animationType={reduzirMovimento ? 'fade' : 'slide'} onRequestClose={() => {}}>
         <SafeAreaView style={{ flex: 1, backgroundColor: theme.background }}><ScrollView><OwnerExperienceChoice /></ScrollView></SafeAreaView>
       </Modal>
     </View>

@@ -18,9 +18,11 @@ import { generateUUID } from '../../../utils/uuid';
 import { AppHeader, Button, ConfirmSheet, EmptyState, FormField, IconTile, InsetGroup, InsetRow, LoadingState } from '../../../components/ui';
 import { Spacing, SpacingAlias } from '../../../constants/Spacing';
 import { TextStyles } from '../../../constants/Typography';
+import { useReducedMotion } from '../../../components/ui/useReducedMotion';
 
 export default function GruposScreen() {
   const { theme } = useTheme();
+  const reduzirMovimento = useReducedMotion();
   const insets = useSafeAreaInsets();
   const bottomPad = useBottomTabPadding();
   const { profile } = useAuth();
@@ -144,7 +146,7 @@ export default function GruposScreen() {
       </ScrollView>
 
       {/* Modal criar grupo */}
-      <Modal visible={modalVisible} animationType="slide" transparent onRequestClose={() => setModalVisible(false)}>
+      <Modal visible={modalVisible} animationType={reduzirMovimento ? 'fade' : 'slide'} transparent onRequestClose={() => setModalVisible(false)}>
         <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={[styles.modalOverlay, { backgroundColor: theme.overlay }]}>
           <View style={[styles.modalContainer, { backgroundColor: theme.background }]}>
             <View style={[styles.modalHeader, { borderBottomColor: theme.border }]}>

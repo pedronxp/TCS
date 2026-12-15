@@ -5,6 +5,7 @@ import {
 import { Feather } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../context/ThemeContext';
+import { useReducedMotion } from './ui/useReducedMotion';
 
 interface GuideItem {
   icon: React.ComponentProps<typeof Feather>['name'];
@@ -243,6 +244,7 @@ interface DashboardGuideProps {
 
 export function DashboardGuide({ role, inline }: DashboardGuideProps) {
   const { theme } = useTheme();
+  const reduzirMovimento = useReducedMotion();
   const insets = useSafeAreaInsets();
   const [visible, setVisible] = useState(false);
 
@@ -287,7 +289,7 @@ export function DashboardGuide({ role, inline }: DashboardGuideProps) {
 
       <Modal
         visible={visible}
-        animationType="slide"
+        animationType={reduzirMovimento ? 'fade' : 'slide'}
         transparent
         onRequestClose={() => setVisible(false)}
       >

@@ -16,6 +16,7 @@ import { generateUUID } from '../../../utils/uuid';
 import { checkInviteMunicipality, listOwnerAdminSection, listOwnerCustomers, OWNER_ADMIN_CAPABILITIES, ownerActionError, ownerItems, ownerMutation, ownerRpc, type OwnerRecord } from '../../../services/OwnerAdministrationService';
 import { confirmSensitiveAction } from '../../../services/SensitiveActionService';
 import { OWNER_CONSOLE_SECTIONS } from '../../../services/OwnerConsoleService';
+import { useReducedMotion } from '../../../components/ui/useReducedMotion';
 
 type PendingAction = { title: string; rpc: string; args: OwnerRecord; operationId: string };
 const labels: Record<string, string> = { active: 'Ativo', suspended: 'Suspenso', archived: 'Arquivado', canceled: 'Cancelado', trial: 'Em teste', onboarding: 'Em cadastro', owner: 'Proprietário', developer: 'Desenvolvimento', support: 'Suporte', auditor: 'Auditoria' };
@@ -28,6 +29,7 @@ export default function OwnerAdministrationScreen() {
 export function OwnerAdministration({ initialSection = 'home' }: { initialSection?: 'home' | 'tokens' | 'staff' }) {
   const { profile } = useAuth();
   const { theme } = useTheme();
+  const reduzirMovimento = useReducedMotion();
   const bottom = useBottomTabPadding();
   const [section, setSection] = useState<string>(initialSection);
   const [search, setSearch] = useState('');
@@ -313,7 +315,7 @@ export function OwnerAdministration({ initialSection = 'home' }: { initialSectio
       {!loading && !error && section === 'archived' ? rows.map(inspection => <View key={inspection.id} style={[styles.card, card]}><Text style={[styles.title, { color: theme.text }]}>{inspection.protocolo}</Text><Text style={muted}>{inspection.agenteNome} · {inspection.endereco}</Text>{line('Arquivada em', inspection.owner_archived_at)}{link('Consultar vistoria', () => router.push({ pathname: '/(panel)/inspecoes/[id]', params: { id: inspection.id } }))}{link('Restaurar vistoria', () => begin('Restaurar vistoria arquivada', 'set_owner_inspection_archived', { p_inspection_id: inspection.id, p_archived: false }))}</View>) : null}
       {section === 'security' ? <View style={[styles.card, card]}><Text style={muted}>Informe a senha da sua conta. A confirmação vale por 5 minutos e só nesta sessão.</Text><TextInput style={inputStyle} value={password} onChangeText={setPassword} secureTextEntry autoCapitalize="none" autoCorrect={false} accessibilityLabel="Sua senha" />{passwordMessage ? <Text style={textStyle}>{passwordMessage}</Text> : null}<Button label={confirming ? 'Confirmando…' : 'Confirmar senha'} disabled={confirming || !password} onPress={() => void confirmPassword()} /></View> : null}
     </ScrollView>
-    <Modal visible={showCities} animationType="slide" onRequestClose={() => setShowCities(false)}>
+    <Modal visible={showCities} animationType={reduzirMovimento ? 'fade' : 'slide'} onRequestClose={() => setShowCities(false)}>
       <SafeAreaView style={{ flex: 1, backgroundColor: theme.background }}>
         <AppHeader title="Selecionar município" onBack={() => setShowCities(false)} />
         <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
@@ -335,7 +337,7 @@ export function OwnerAdministration({ initialSection = 'home' }: { initialSectio
         </KeyboardAvoidingView>
       </SafeAreaView>
     </Modal>
-    <Modal visible={!!action} animationType="slide" onRequestClose={() => { if (!saving) setAction(null); }}>
+    <Modal visible={!!action} animationType={reduzirMovimento ? 'fade' : 'slide'} onRequestClose={() => { if (!saving) setAction(null); }}>
       <SafeAreaView style={{ flex: 1, backgroundColor: theme.background }}>
         <AppHeader title="Confirmar convite ou ação" onBack={() => { if (!saving) { Keyboard.dismiss(); setAction(null); } }} />
         <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>

@@ -23,6 +23,7 @@ import { EmptyState } from '../../../components/ui/EmptyState';
 import { AppHeader, Badge, Button, FormField, InsetGroup, Segmented, StateBanner } from '../../../components/ui';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { TabularNums, TextStyles } from '../../../constants/Typography';
+import { useReducedMotion } from '../../../components/ui/useReducedMotion';
 
 // ─── Types ──────────────────────────────────────────────────────────────────
 
@@ -82,6 +83,7 @@ const TIPO_ICONS: Record<TipoPergunta, string> = {
 
 export default function EditorPerguntasScreen() {
   const { theme } = useTheme();
+  const reduzirMovimento = useReducedMotion();
   const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<{ id: string; titulo: string }>();
   const formId = params.id as string;
@@ -534,7 +536,7 @@ export default function EditorPerguntasScreen() {
   const renderPreviewModal = () => (
     <Modal
       visible={previewVisible}
-      animationType="slide"
+      animationType={reduzirMovimento ? 'fade' : 'slide'}
       presentationStyle="pageSheet"
       onRequestClose={() => setPreviewVisible(false)}
     >

@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../context/ThemeContext';
 import { FontSize, FontWeight } from '../../constants/Typography';
 import { Spacing, SpacingAlias } from '../../constants/Spacing';
+import { useReducedMotion } from './useReducedMotion';
 
 export interface OptionSheetOption {
   key: string;
@@ -31,10 +32,11 @@ export interface OptionSheetProps {
  */
 export function OptionSheet({ visible, title, description, options, onSelect, onDismiss }: OptionSheetProps) {
   const { theme } = useTheme();
+  const reduzirMovimento = useReducedMotion();
   const insets = useSafeAreaInsets();
 
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onDismiss}>
+    <Modal visible={visible} transparent animationType={reduzirMovimento ? 'fade' : 'slide'} onRequestClose={onDismiss}>
       <View style={styles.root}>
         <Pressable
           style={[styles.backdrop, { backgroundColor: theme.overlay }]}
