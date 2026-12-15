@@ -5,20 +5,19 @@ import {
   ArrowRight,
   Braces,
   Camera,
-  ClipboardList,
+  ChevronDown,
   Code2,
-  CircleCheck,
-  CircleOff,
   Eye,
-  FileCheck2,
   ImageIcon,
   ImagePlus,
   Layers3,
+  Minus,
   Plus,
   RotateCcw,
   Trash2,
-  Wrench,
 } from 'lucide-react';
+import { PageHeader } from '@/components/domain/PageHeader';
+import { ToolbarActions } from '@/components/layout/Toolbar';
 import { AsyncBoundary } from '@/components/states/AsyncBoundary';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
@@ -35,6 +34,8 @@ import { Input } from '@/components/ui/Input';
 import { Label } from '@/components/ui/Label';
 import { Segmented } from '@/components/ui/Segmented';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/Select';
+import { Switch } from '@/components/ui/Switch';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/Tabs';
 import { Textarea } from '@/components/ui/Textarea';
 import { useAuth } from '@/contexts/AuthContext';
 import { useAdministrativeMutation } from '@/hooks/useAdministrativeMutation';
@@ -104,13 +105,18 @@ export function FormsPage() {
   const { can, user, profile } = useAuth();
   const { formId: previewId } = useParams<{ formId?: string }>();
   const navigate = useNavigate();
-  const [editing, setEditing] = useState<FormRow | 'new' | null>(null);
+  const [creating, setCreating] = useState(false);
+  const [resetKey, setResetKey] = useState(0);
+  const [dirty, setDirty] = useState(false);
+  const [switchTo, setSwitchTo] = useState<string | null>(null);
   const [pending, setPending] = useState<PendingAction | null>(null);
   const [selectedId, setSelectedId] = useState('');
   const [search, setSearch] = useState('');
   const [scope, setScope] = useState<'all' | 'global' | 'municipal'>('all');
-  const [panel, setPanel] = useState<'list' | 'main' | 'phone'>('list');
+  const [panel, setPanel] = useState<'list' | 'main' | 'phone'>('main');
   const [livePreview, setLivePreview] = useState<PhonePhase[] | null>(null);
+  const canPrepare = can('configuration.prepare') || can('configuration.publish');
+  const canPublish = can('configuration.publish');
 
   const query = useQuery({
     queryKey: ['internal-forms', user?.id, profile?.role],
@@ -154,69 +160,73 @@ export function FormsPage() {
       return matchesSearch && matchesScope;
     });
   }, [forms, scope, search]);
-  const selected = filteredForms.find((form) => form.id === selectedId) || filteredForms[0] || null;
-  const active = forms.filter((form) => operationalStatus(form) === 'active').length;
-  const maintenance = forms.filter((form) => operationalStatus(form) === 'maintenance').length;
-  const inactive = forms.filter((form) => operationalStatus(form) === 'inactive').length;
-  const drafts = forms.filter((form) => form.status === 'rascunho').length;
+  // O construtor fica no formulário aberto mesmo quando o filtro da lista o esconde.
+  const selected = forms.find((form) => form.id === selectedId) || forms[0] || null;
   const previewForm = forms.find((form) => form.id === previewId) || null;
+  const showBuilder = creating || Boolean(selected);
 
   async function mutate(formId: string | null, action: string, payload: Json, reason: string) {
     const result = await mutation.mutateAsync({ formId, action, payload, reason });
     if (!result.ok) throw new Error(result.error);
   }
 
-  function closeEditor() {
-    setEditing(null);
+  function open(target: string) {
+    setDirty(false);
     setLivePreview(null);
+    setSwitchTo(null);
+    if (target === 'new') setCreating(true);
+    else { setCreating(false); setSelectedId(target); }
+    setPanel('main');
+  }
+
+  function requestOpen(target: string) {
+    if (dirty) setSwitchTo(target);
+    else open(target);
+  }
+
+  function discardEditor() {
+    setDirty(false);
+    setLivePreview(null);
+    if (creating) setCreating(false);
+    else setResetKey((current) => current + 1);
   }
 
   async function saveEditor(payload: Json, reason: string) {
-    await mutate(editing === 'new' ? null : editing?.id || null, editing === 'new' ? 'create' : 'save_draft', payload, reason);
-    closeEditor();
+    await mutate(creating ? null : selected?.id || null, creating ? 'create' : 'save_draft', payload, reason);
+    setDirty(false);
+    setLivePreview(null);
+    if (creating) setCreating(false);
   }
 
   return (
-    <section className="page-stack max-w-[1180px]" aria-labelledby="forms-title">
+    <section className="page-stack max-w-[1180px]">
       <form
         id="forms-create-form"
         className="hidden"
         onSubmit={(event) => {
           event.preventDefault();
-          if (can('configuration.prepare') || can('configuration.publish')) { setEditing('new'); setPanel('main'); }
+          if (canPrepare) requestOpen('new');
         }}
       />
 
-      <header>
-        <h1 id="forms-title" className="mt-1 text-[28px] font-bold leading-[34px] tracking-[-0.01em]">Formulários</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Edite perguntas, valide a prévia e publique versões com rastreabilidade.
-        </p>
-        {(can('configuration.prepare') || can('configuration.publish')) && (
-          <Button className="mt-4 sm:hidden" onClick={() => { setEditing('new'); setPanel('main'); }}>
-            <Plus />
-            Novo formulário
-          </Button>
-        )}
-      </header>
+      <PageHeader title="Formulários" description="Monte etapas e perguntas, confira a prévia no celular e acompanhe a situação de cada formulário no aplicativo." />
+
+      {canPrepare && query.data && !forms.length && !creating && (
+        <ToolbarActions>
+          <Button onClick={() => requestOpen('new')}><Plus />Novo formulário</Button>
+        </ToolbarActions>
+      )}
 
       <AsyncBoundary
         loading={query.isLoading}
         error={query.error}
         onRetry={() => void query.refetch()}
-        empty={Boolean(query.data && !forms.length)}
+        empty={Boolean(query.data && !forms.length && !creating)}
         emptyTitle="Sem formulários"
         emptyDescription="Crie o primeiro formulário como rascunho."
       >
-        {query.data && forms.length > 0 && (
+        {query.data && (forms.length > 0 || creating) && (
           <>
-            <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4" aria-label="Resumo dos formulários">
-              <FormMetric label="Ativados" value={active} hint="visíveis no aplicativo" icon={CircleCheck} />
-              <FormMetric label="Em manutenção" value={maintenance} hint="temporariamente indisponíveis" icon={Wrench} tone="warning" />
-              <FormMetric label="Desativados" value={inactive} hint="fora do catálogo do app" icon={CircleOff} tone="info" />
-              <FormMetric label="Rascunhos" value={drafts} hint="alterações não publicadas" icon={ClipboardList} tone="warning" />
-            </section>
-
             <Segmented
               className="xl:hidden"
               label="Painel do formulário"
@@ -224,7 +234,7 @@ export function FormsPage() {
               onChange={setPanel}
               options={[
                 { value: 'list', label: 'Lista' },
-                { value: 'main', label: editing ? 'Editor' : 'Resumo' },
+                { value: 'main', label: 'Construtor' },
                 { value: 'phone', label: 'Prévia' },
               ]}
             />
@@ -232,9 +242,13 @@ export function FormsPage() {
             <div className="grid items-start gap-5 xl:grid-cols-[280px_minmax(0,1fr)_300px]">
               <Card className={cn('min-w-0 overflow-hidden shadow-none', panel !== 'list' && 'max-xl:hidden')}>
                 <div className="space-y-3 p-4">
-                  <div>
-                    <h2 className="text-base font-bold">Catálogo de formulários</h2>
-                    <p className="mt-1 text-xs text-muted-foreground">Versões publicadas e rascunhos</p>
+                  <div className="flex items-center justify-between gap-2">
+                    <h2 className="text-base font-bold">Formulários</h2>
+                    {canPrepare && (
+                      <Button type="button" size="icon" variant="secondary" aria-label="Novo formulário" onClick={() => requestOpen('new')}>
+                        <Plus />
+                      </Button>
+                    )}
                   </div>
                   <Label className="sr-only" htmlFor="forms-search">Buscar formulários</Label>
                   <Input
@@ -243,36 +257,44 @@ export function FormsPage() {
                     onChange={(event) => setSearch(event.target.value)}
                     placeholder="Buscar por título, município ou versão…"
                   />
-                  <Select value={scope} onValueChange={(value) => setScope(value as typeof scope)}>
-                    <SelectTrigger aria-label="Filtrar por escopo" className="h-11 rounded-xl bg-card"><SelectValue /></SelectTrigger>
-                    <SelectContent><SelectItem value="all">Todos os escopos</SelectItem><SelectItem value="global">Global</SelectItem><SelectItem value="municipal">Municipal</SelectItem></SelectContent>
-                  </Select>
-                  {editing && <p className="rounded-lg bg-muted p-2 text-xs text-muted-foreground">Termine ou cancele a edição para trocar de formulário.</p>}
+                  <Segmented
+                    label="Escopo do formulário"
+                    value={scope}
+                    onChange={setScope}
+                    options={[
+                      { value: 'all', label: 'Todos' },
+                      { value: 'global', label: 'Global' },
+                      { value: 'municipal', label: 'Municipal' },
+                    ]}
+                  />
                 </div>
                 <ul className="divide-y border-t border-border">
-                  {filteredForms.map((form) => (
-                    <li key={form.id} className={cn('flex items-center gap-1 pr-2', selected?.id === form.id && 'bg-accent')}>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        disabled={Boolean(editing)}
-                        aria-current={selected?.id === form.id ? 'true' : undefined}
-                        className="h-auto min-w-0 flex-1 flex-col items-start gap-1 whitespace-normal rounded-none px-4 py-3 text-left font-normal"
-                        onClick={() => { setSelectedId(form.id); setPanel('main'); }}
-                      >
-                        <span className="block w-full truncate text-sm font-semibold">{form.title}</span>
-                        <span className="flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground">
-                          {form.systemCode && <span className="rounded border border-border bg-card px-1.5 py-0.5 font-semibold text-foreground">Sistema</span>}
-                          <span>{form.municipality || 'Global'}</span>
-                          <span className="font-bold text-foreground">v{form.version}</span>
-                        </span>
-                        <OperationalStatusBadge form={form} />
-                      </Button>
-                      <Button variant="ghost" size="icon" aria-label={`Visualizar ${form.title}`} onClick={() => { setSelectedId(form.id); navigate(`/app/desenvolvimento/formularios/${form.id}`); }}>
-                        <Eye />
-                      </Button>
-                    </li>
-                  ))}
+                  {filteredForms.map((form) => {
+                    const questionCount = previewQuestions(form.phases, form.questions).length;
+                    return (
+                      <li key={form.id} className={cn('flex items-center gap-1 pr-2', !creating && selected?.id === form.id && 'bg-accent')}>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          aria-current={!creating && selected?.id === form.id ? 'true' : undefined}
+                          className="h-auto min-w-0 flex-1 flex-col items-start gap-1 whitespace-normal rounded-none px-4 py-3 text-left font-normal"
+                          onClick={() => requestOpen(form.id)}
+                        >
+                          <span className="block w-full truncate text-sm font-semibold">{form.title}</span>
+                          <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-muted-foreground">
+                            {form.systemCode && <span className="rounded border border-border bg-card px-1.5 py-0.5 font-semibold text-foreground">Sistema</span>}
+                            <span>{form.municipality || 'Global'}</span>
+                            <span className="font-bold text-foreground">v{form.version}</span>
+                            <span>{questionCount} {questionCount === 1 ? 'pergunta' : 'perguntas'}</span>
+                          </span>
+                          <OperationalStatusBadge form={form} />
+                        </Button>
+                        <Button variant="ghost" size="icon" aria-label={`Visualizar ${form.title}`} onClick={() => { setSelectedId(form.id); navigate(`/app/desenvolvimento/formularios/${form.id}`); }}>
+                          <Eye />
+                        </Button>
+                      </li>
+                    );
+                  })}
                 </ul>
                 {!filteredForms.length && (
                   <p className="px-6 py-10 text-center text-sm text-muted-foreground">Nenhum formulário corresponde aos filtros.</p>
@@ -280,32 +302,27 @@ export function FormsPage() {
               </Card>
 
               <div className={cn('min-w-0', panel !== 'main' && 'max-xl:hidden')}>
-                {editing ? (
+                {showBuilder && (
                   <FormEditor
-                    inline
-                    form={editing === 'new' ? undefined : editing}
-                    open
+                    form={creating ? undefined : selected || undefined}
+                    resetKey={resetKey}
+                    canPrepare={canPrepare}
+                    canPublish={canPublish}
                     onPreview={setLivePreview}
-                    onClose={closeEditor}
+                    onDirtyChange={setDirty}
+                    onClose={discardEditor}
                     onSave={saveEditor}
+                    onStatusChange={(operationalStatus) => { if (selected) setPending({ form: selected, action: 'set_status', operationalStatus }); }}
+                    onRollback={(version) => { if (selected) setPending({ form: selected, action: 'rollback', version }); }}
                   />
-                ) : selected ? (
-                  <FormPreview
-                    form={selected}
-                    canPrepare={can('configuration.prepare') || can('configuration.publish')}
-                    canPublish={can('configuration.publish')}
-                    onEdit={() => { setEditing(selected); setPanel('main'); }}
-                    onStatusChange={(operationalStatus) => setPending({ form: selected, action: 'set_status', operationalStatus })}
-                    onRollback={(version) => setPending({ form: selected, action: 'rollback', version })}
-                  />
-                ) : null}
+                )}
               </div>
 
               <div className={cn('min-w-0', panel !== 'phone' && 'max-xl:hidden')}>
                 <PhonePreview
-                  title={editing ? (editing === 'new' ? 'Novo formulário' : editing.title) : selected?.title || ''}
-                  phases={editing && livePreview ? livePreview : selected ? phonePhasesFor(selected) : []}
-                  live={Boolean(editing)}
+                  title={creating ? 'Novo formulário' : selected?.title || ''}
+                  phases={livePreview ?? (selected && !creating ? phonePhasesFor(selected) : [])}
+                  live
                 />
               </div>
             </div>
@@ -313,23 +330,27 @@ export function FormsPage() {
         )}
       </AsyncBoundary>
 
-      {!forms.length && (
-        <FormEditor
-          form={editing === 'new' ? undefined : editing || undefined}
-          open={Boolean(editing)}
-          onClose={() => setEditing(null)}
-          onSave={saveEditor}
-        />
-      )}
-
       <FormDetailsDialog
         form={previewForm}
-        canPrepare={can('configuration.prepare') || can('configuration.publish')}
-        canPublish={can('configuration.publish')}
+        canPrepare={canPrepare}
+        canPublish={canPublish}
         onClose={() => navigate('/app/desenvolvimento/formularios')}
-        onEdit={() => { if (previewForm) { setEditing(previewForm); navigate('/app/desenvolvimento/formularios'); } }}
+        onEdit={() => { if (previewForm) { open(previewForm.id); navigate('/app/desenvolvimento/formularios'); } }}
         onStatusChange={(operationalStatus) => { if (previewForm) setPending({ form: previewForm, action: 'set_status', operationalStatus }); }}
       />
+
+      <Dialog open={switchTo !== null} onOpenChange={(next) => { if (!next) setSwitchTo(null); }}>
+        <DialogContent className="max-w-md">
+          <DialogHeader className="pr-8 text-left">
+            <DialogTitle>Trocar de formulário?</DialogTitle>
+            <DialogDescription>Você editou este formulário e ainda não salvou o rascunho. Trocar agora descarta essas alterações.</DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setSwitchTo(null)}>Continuar editando</Button>
+            <Button variant="destructive" onClick={() => { if (switchTo) open(switchTo); }}>Descartar e trocar</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {pending && (
         <HighRiskDialog
@@ -402,188 +423,49 @@ function PhonePreview({ title, phases, live }: { title: string; phases: PhonePha
   );
 }
 
-function FormMetric({
-  label,
-  value,
-  hint,
-  icon: Icon,
-}: {
-  label: string;
-  value: number;
-  hint: string;
-  icon: typeof FileCheck2;
-  tone?: 'default' | 'warning' | 'info';
-}) {
-  return (
-      <div className={cn(
-      'min-w-0 rounded-lg border border-border bg-card p-4',
-    )}>
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <p className="text-xs font-semibold text-muted-foreground">{label}</p>
-          <p className="mt-2 text-2xl font-bold">{value}</p>
-          <p className="mt-1 text-xs text-muted-foreground">{hint}</p>
-        </div>
-        <span className="grid h-9 w-9 place-items-center rounded-xl bg-card text-muted-foreground">
-          <Icon className="h-4 w-4" aria-hidden="true" />
-        </span>
-      </div>
-    </div>
-  );
-}
-
-function FormPreview({
-  form,
-  canPrepare,
-  canPublish,
-  onEdit,
-  onStatusChange,
-  onRollback,
-}: {
-  form: FormRow;
+type EditorProps = {
+  form?: FormRow;
+  resetKey: number;
   canPrepare: boolean;
   canPublish: boolean;
-  onEdit: () => void;
-  onStatusChange: (status: FormOperationalStatus) => void;
-  onRollback: (version: number) => void;
-}) {
-  const questions = previewQuestions(form.phases, form.questions);
-  const phases = previewPhases(form.phases);
-  const inventory = visualInventory(form);
-  const classificationCount = Array.isArray(form.classification)
-    ? form.classification.length
-    : Object.keys(jsonObject(form.classification) || {}).length;
-  const rollbackVersions = form.versions.filter((version) => version.version !== form.version);
-
-  return (
-    <aside className="flex min-h-[602px] flex-col rounded-lg border border-border/85 bg-card p-5 shadow-sm sm:p-6" aria-labelledby="form-preview-title">
-      <p className="text-xs font-semibold text-muted-foreground">Pré-visualização</p>
-      <h2 id="form-preview-title" className="mt-3 text-lg font-bold">{form.title}</h2>
-      <div className="mt-2 flex flex-wrap items-center gap-2">
-        <OperationalStatusBadge form={form} />
-        <span className="text-xs text-foreground">v{form.version}</span>
-        {form.systemCode && <span className="rounded border border-border bg-card px-2 py-1 text-xs font-semibold text-foreground">Sistema</span>}
-      </div>
-
-      <div className="my-6 h-px bg-border" />
-      <p className="text-xs font-semibold text-muted-foreground">Estrutura reconhecida</p>
-      <div className="mt-4 grid grid-cols-3 gap-2">
-        <PreviewStat value={questions.length} label="perguntas" />
-        <PreviewStat value={phases.length} label="fases" />
-        <PreviewStat value={classificationCount} label="classes" />
-      </div>
-
-      <div className="mt-6">
-        <p className="text-xs font-semibold text-muted-foreground">Cálculo</p>
-        <p className="mt-2 text-sm font-semibold">{calculationLabel(form.calculationType)}</p>
-      </div>
-
-      <VisualResourceSummary inventory={inventory} />
-
-      <div className="mt-6">
-        <p className="text-xs font-semibold text-muted-foreground">Fases de atendimento</p>
-        {phases.length ? (
-          <ol className="mt-3 space-y-3">
-            {phases.slice(0, 5).map((phase, index) => (
-              <li key={`${phase}-${index}`} className="flex items-center gap-3 text-xs">
-                <span className={cn(
-                  'grid h-6 w-6 shrink-0 place-items-center rounded-full border border-border bg-muted text-[10px] font-bold',
-                  index === 0 && 'border-transparent bg-primary text-primary-foreground',
-                )}>
-                  {index + 1}
-                </span>
-                <span className={index === 0 ? 'font-semibold text-foreground' : 'text-muted-foreground'}>{phase}</span>
-              </li>
-            ))}
-          </ol>
-        ) : (
-          <p className="mt-3 text-xs text-muted-foreground">Nenhuma fase reconhecida.</p>
-        )}
-      </div>
-
-      <div className="mt-auto pt-6">
-        <div className="flex flex-wrap gap-2">
-          {canPrepare && <Button variant="secondary" size="sm" onClick={onEdit}><Braces />Editar</Button>}
-          {canPublish && <FormOperationalStatusSelect form={form} onChange={onStatusChange} />}
-        </div>
-        {canPublish && rollbackVersions.length > 0 && (
-          <details className="mt-3 rounded-xl border border-border/85 bg-muted/65 px-3 py-2">
-            <summary className="cursor-pointer text-xs font-semibold">Histórico da versão</summary>
-            <div className="mt-2 space-y-1">
-              {rollbackVersions.slice(0, 5).map((version) => (
-                <button
-                  key={version.version}
-                  className="flex w-full items-center justify-between rounded-md px-2 py-2 text-left text-xs hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                  onClick={() => onRollback(version.version)}
-                >
-                  <span className="inline-flex items-center gap-2"><RotateCcw className="h-3.5 w-3.5" />Restaurar v{version.version}</span>
-                  <ArrowRight className="h-3.5 w-3.5 text-primary" />
-                </button>
-              ))}
-            </div>
-          </details>
-        )}
-      </div>
-    </aside>
-  );
-}
-
-function PreviewStat({ value, label }: { value: number; label: string }) {
-  return (
-    <div className="rounded-xl bg-muted/65 p-3">
-      <p className="text-lg font-bold text-foreground">{String(value).padStart(2, '0')}</p>
-      <p className="mt-1 truncate text-[9px] text-muted-foreground">{label}</p>
-    </div>
-  );
-}
-
-function FormEditor({
-  form,
-  open,
-  inline = false,
-  onClose,
-  onSave,
-  onPreview,
-}: {
-  form?: FormRow;
-  open: boolean;
-  inline?: boolean;
   onClose: () => void;
   onSave: (payload: Json, reason: string) => Promise<void>;
   onPreview?: (phases: PhonePhase[]) => void;
-}) {
-  const editorKey = `${form?.id || 'new'}-${open}`;
-  return open ? (
-    <FormEditorContent key={editorKey} form={form} open={open} inline={inline} onClose={onClose} onSave={onSave} onPreview={onPreview} />
-  ) : null;
+  onDirtyChange?: (dirty: boolean) => void;
+  onStatusChange: (status: FormOperationalStatus) => void;
+  onRollback: (version: number) => void;
+};
+
+function FormEditor(props: EditorProps) {
+  const { form, resetKey } = props;
+  // Cada formulário (e cada versão salva) abre um construtor novo, com o estado inicial limpo.
+  return <FormEditorContent key={`${form?.id || 'new'}-${form?.version ?? 0}-${form?.updatedAt ?? ''}-${resetKey}`} {...props} />;
 }
 
 function FormEditorContent({
   form,
-  open,
-  inline,
+  canPrepare,
+  canPublish,
   onClose,
   onSave,
   onPreview,
-}: {
-  form?: FormRow;
-  open: boolean;
-  inline: boolean;
-  onClose: () => void;
-  onSave: (payload: Json, reason: string) => Promise<void>;
-  onPreview?: (phases: PhonePhase[]) => void;
-}) {
+  onDirtyChange,
+  onStatusChange,
+  onRollback,
+}: EditorProps) {
   const [title, setTitle] = useState(form?.title || '');
   const [description, setDescription] = useState(form?.description || '');
   const [municipality, setMunicipality] = useState(form?.municipality || '');
   const [calculation, setCalculation] = useState(form?.calculationType || 'soma_total');
   const [phases, setPhases] = useState<EditablePhase[]>(() => editablePhases(form?.phases, form?.questions));
+  const [activePhaseId, setActivePhaseId] = useState(() => phases[0]?.id || '');
+  const [openQuestions, setOpenQuestions] = useState<Set<string>>(() => new Set(phases.flatMap((phase) => phase.perguntas.slice(0, 1).map((question) => question.id))));
   const [reason, setReason] = useState('');
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
-  const preview = useMemo(() => phases.flatMap((phase) => phase.perguntas).map((question) => question.texto || 'Pergunta sem título'), [phases]);
+  const activePhase = phases.find((phase) => phase.id === activePhaseId) || phases[0];
   const editorSnapshot = useMemo(() => JSON.stringify({ title, description, municipality, calculation, phases, reason }), [title, description, municipality, calculation, phases, reason]);
   // O retrato inicial é capturado uma única vez, na montagem do editor — que
   // acontece a cada abertura (o pai monta com `key`). Guardar esse valor em
@@ -591,6 +473,7 @@ function FormEditorContent({
   // "component did not update as expected".
   const [initialSnapshot] = useState(() => editorSnapshot);
   const hasUnsavedChanges = initialSnapshot !== editorSnapshot;
+  const rollbackVersions = form ? form.versions.filter((version) => version.version !== form.version) : [];
 
   useEffect(() => {
     onPreview?.(phases.map((phase) => ({
@@ -598,6 +481,9 @@ function FormEditorContent({
       questions: phase.perguntas.map((question) => question.texto || 'Pergunta sem título'),
     })));
   }, [phases, onPreview]);
+
+  useEffect(() => { onDirtyChange?.(hasUnsavedChanges); }, [hasUnsavedChanges, onDirtyChange]);
+  useEffect(() => () => onDirtyChange?.(false), [onDirtyChange]);
 
   useEffect(() => {
     if (!hasUnsavedChanges) return;
@@ -625,6 +511,34 @@ function FormEditorContent({
   function replaceQuestion(phaseIndex: number, questionIndex: number, next: EditableQuestion) {
     const phase = phases[phaseIndex];
     replacePhase(phaseIndex, { ...phase, perguntas: phase.perguntas.map((question, index) => index === questionIndex ? next : question) });
+  }
+
+  function toggleQuestion(id: string) {
+    setOpenQuestions((current) => {
+      const next = new Set(current);
+      if (next.has(id)) next.delete(id); else next.add(id);
+      return next;
+    });
+  }
+
+  function addPhase() {
+    const phase = newPhase();
+    setPhases((current) => [...current, phase]);
+    setActivePhaseId(phase.id);
+    setOpenQuestions((current) => new Set([...current, ...phase.perguntas.map((question) => question.id)]));
+  }
+
+  function removePhase(phaseIndex: number) {
+    const remaining = phases.filter((_, index) => index !== phaseIndex);
+    setPhases(remaining);
+    if (phases[phaseIndex]?.id === activePhase?.id) setActivePhaseId((remaining[Math.max(0, phaseIndex - 1)] || remaining[0])?.id || '');
+  }
+
+  function addQuestion(phaseIndex: number) {
+    const question = newQuestion();
+    const phase = phases[phaseIndex];
+    replacePhase(phaseIndex, { ...phase, perguntas: [...phase.perguntas, question] });
+    setOpenQuestions((current) => new Set([...current, question.id]));
   }
 
   async function uploadImage(file: File, target: string, onUploaded: (url: string) => void) {
@@ -683,234 +597,155 @@ function FormEditorContent({
 
   return (
     <>
-      {inline ? (
-        <Card className="min-w-0 space-y-5 p-5 shadow-none sm:p-6" aria-labelledby="form-editor-title">
-          <div>
-            <h2 id="form-editor-title" className="text-lg font-bold">{form ? 'Editar formulário' : 'Novo formulário'}</h2>
-            <p className="mt-1 text-xs text-muted-foreground">Edite os metadados e valide a estrutura antes de salvar uma nova versão. Alterações não salvas serão protegidas ao fechar ou atualizar a página.</p>
-          </div>
-          <div className={cn('grid gap-5', !inline && 'xl:grid-cols-[minmax(0,1fr)_300px]')}>
-          <div className="min-w-0 space-y-5">
-            <div className="grid gap-4 md:grid-cols-3">
-              <EditorField id="form-title" label="Título" value={title} onChange={setTitle} />
-              <EditorField
-                id="form-municipality"
-                label="Município (vazio = global)"
-                value={municipality}
-                onChange={setMunicipality}
-                disabled={Boolean(form)}
-              />
-              <div>
-                <Label>Tipo de cálculo</Label>
-                <Select
-                  value={calculation}
-                  onValueChange={setCalculation}
-                >
-                  <SelectTrigger aria-label="Tipo de cálculo" className="mt-2 h-11 rounded-xl bg-card"><SelectValue /></SelectTrigger>
-                  <SelectContent><SelectItem value="soma_total">Soma total</SelectItem><SelectItem value="ponderada_max_elemento">Ponderada por fase</SelectItem></SelectContent>
-                </Select>
+      {canPrepare && (
+        <ToolbarActions>
+          <Button disabled={saving || !hasUnsavedChanges} onClick={() => void saveDraft()}>
+            {saving ? 'Salvando…' : 'Salvar rascunho'}
+          </Button>
+        </ToolbarActions>
+      )}
+      <Card className="min-w-0 space-y-5 p-5 shadow-none sm:p-6" aria-labelledby="form-editor-title">
+        <header className="space-y-3">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="min-w-0">
+              <h2 id="form-editor-title" className="truncate text-lg font-bold">{form ? form.title : 'Novo formulário'}</h2>
+              <div className="mt-2 flex flex-wrap items-center gap-2">
+                {form && <OperationalStatusBadge form={form} />}
+                {form && <span className="text-xs text-foreground">v{form.version}</span>}
+                {form?.systemCode && <span className="rounded border border-border bg-card px-2 py-1 text-xs font-semibold text-foreground">Sistema</span>}
+                <span className="text-xs text-muted-foreground">{municipality.trim() || 'Global'} · {calculationLabel(calculation)}</span>
               </div>
             </div>
-            <div>
-              <Label htmlFor="form-description">Descrição</Label>
-              <Textarea id="form-description" value={description} onChange={(event) => setDescription(event.target.value)} rows={2} className="mt-2" />
-            </div>
-            <section className="space-y-3" aria-labelledby="form-builder-title">
-              <div className="flex flex-wrap items-end justify-between gap-3">
-                <div>
-                  <h3 id="form-builder-title" className="font-bold">Etapas, cards e pontuação</h3>
-                  <p className="mt-1 text-xs text-muted-foreground">O que for salvo aqui aparece no app após a publicação e sincronização.</p>
-                </div>
-                <Button type="button" variant="outline" size="sm" onClick={() => setPhases((current) => [...current, newPhase()])}><Plus />Adicionar etapa</Button>
-              </div>
-              {phases.map((phase, phaseIndex) => (
-                <div key={phase.id} className="rounded-lg border border-border/85 bg-secondary/30 p-4">
-                  <div className="flex items-end gap-3">
-                    <div className="min-w-0 flex-1">
-                      <Label htmlFor={`phase-${phase.id}`}>Nome da etapa</Label>
-                      <Input id={`phase-${phase.id}`} className="mt-2" value={phase.titulo} onChange={(event) => replacePhase(phaseIndex, { ...phase, titulo: event.target.value })} placeholder="Ex.: Identificação do imóvel" />
-                    </div>
-                    <Button type="button" variant="ghost" size="icon" aria-label={`Remover etapa ${phaseIndex + 1}`} onClick={() => setPhases((current) => current.filter((_, index) => index !== phaseIndex))}><Trash2 /></Button>
-                  </div>
-                  <div className="mt-4 space-y-3">
-                    {phase.perguntas.map((question, questionIndex) => (
-                      <QuestionEditor
-                        key={question.id}
-                        question={question}
-                        position={questionIndex + 1}
-                        uploading={uploading}
-                        onChange={(next) => replaceQuestion(phaseIndex, questionIndex, next)}
-                        onRemove={() => replacePhase(phaseIndex, { ...phase, perguntas: phase.perguntas.filter((_, index) => index !== questionIndex) })}
-                        onUpload={(file, target, onUploaded) => void uploadImage(file, target, onUploaded)}
-                      />
-                    ))}
-                  </div>
-                  <Button type="button" variant="secondary" size="sm" className="mt-4" onClick={() => replacePhase(phaseIndex, { ...phase, perguntas: [...phase.perguntas, newQuestion()] })}><Plus />Adicionar pergunta</Button>
-                </div>
-              ))}
-              {!phases.length && <p className="rounded-xl border border-dashed p-4 text-sm text-muted-foreground">Adicione uma etapa para começar a montar o formulário.</p>}
-            </section>
-            <div className="rounded-xl border border-info/20 bg-info-soft p-4">
-              <p className="text-sm font-semibold">Classificação de risco automática</p>
-              <p className="mt-1 text-xs leading-5 text-muted-foreground">Defina a pontuação diretamente nas respostas. O sistema preserva as regras existentes e calcula o resultado sem exigir edição em JSON.</p>
-            </div>
-            {form ? (
-              <p className="text-xs text-muted-foreground">O escopo municipal é imutável depois da criação. Para outro escopo, crie um novo formulário.</p>
-            ) : null}
-            <div>
-              <Label htmlFor="form-reason">Justificativa auditada</Label>
-              <Textarea
-                id="form-reason"
-                value={reason}
-                onChange={(event) => setReason(event.target.value)}
-                rows={3}
-                className="mt-2"
-                placeholder="Explique a criação ou alteração deste rascunho"
-              />
-            </div>
+            {form && canPublish && <FormOperationalStatusSelect form={form} disabled={hasUnsavedChanges} onChange={onStatusChange} />}
           </div>
-
-          {!inline && <aside className="rounded-lg border border-border/85 bg-secondary/35 p-4" aria-label="Pré-visualização das perguntas">
-            <p className="flex items-center gap-2 font-bold"><Eye className="h-4 w-4" />Pré-visualização</p>
-            {preview.length ? (
-              <ol className="mt-4 space-y-2">
-                {preview.slice(0, 20).map((item, index) => (
-                  <li key={`${item}-${index}`} className="flex gap-2 text-xs leading-5">
-                    <span className="font-bold text-primary">{String(index + 1).padStart(2, '0')}</span>
-                    <span>{item}</span>
-                  </li>
-                ))}
-              </ol>
-            ) : (
-              <p className="mt-3 text-sm text-muted-foreground">Adicione uma etapa e perguntas para ver a prévia.</p>
-            )}
-          </aside>}
-        </div>
-
-        {error && <p className="rounded-lg bg-destructive-soft p-3 text-sm text-foreground" role="alert">{error}</p>}
-          <div className="flex flex-wrap justify-end gap-2">
-            <Button variant="outline" disabled={saving} onClick={requestClose}>Cancelar</Button>
-            <Button disabled={saving} onClick={() => void saveDraft()}>
-              {saving ? 'Salvando…' : 'Salvar rascunho'}
-            </Button>
-          </div>
-        </Card>
-      ) : (
-      <Dialog open={open} onOpenChange={(next) => { if (!next) requestClose(); }}>
-          <DialogContent className="max-w-6xl">
-          <DialogHeader>
-            <DialogTitle>{form ? 'Editar formulário' : 'Novo formulário'}</DialogTitle>
-            <DialogDescription>Edite os metadados e valide a estrutura antes de salvar uma nova versão. Alterações não salvas serão protegidas ao fechar ou atualizar a página.</DialogDescription>
-          </DialogHeader>
-
-          <div className={cn('grid gap-5', !inline && 'xl:grid-cols-[minmax(0,1fr)_300px]')}>
-            <div className="min-w-0 space-y-5">
-              <div className="grid gap-4 md:grid-cols-3">
-                <EditorField id="form-title" label="Título" value={title} onChange={setTitle} />
-                <EditorField
-                  id="form-municipality"
-                  label="Município (vazio = global)"
-                  value={municipality}
-                  onChange={setMunicipality}
-                  disabled={Boolean(form)}
-                />
-                <div>
-                  <Label>Tipo de cálculo</Label>
-                  <Select
-                    value={calculation}
-                    onValueChange={setCalculation}
+          {form && canPublish && hasUnsavedChanges && (
+            <p className="text-xs text-muted-foreground">Salve ou descarte as alterações antes de mudar a situação no aplicativo.</p>
+          )}
+          {canPublish && rollbackVersions.length > 0 && (
+            <details className="rounded-xl border border-border/85 bg-muted/65 px-3 py-2">
+              <summary className="cursor-pointer text-xs font-semibold">Histórico da versão</summary>
+              <div className="mt-2 space-y-1">
+                {rollbackVersions.slice(0, 5).map((version) => (
+                  <button
+                    key={version.version}
+                    type="button"
+                    className="flex w-full items-center justify-between rounded-md px-2 py-2 text-left text-xs hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    onClick={() => onRollback(version.version)}
                   >
-                    <SelectTrigger aria-label="Tipo de cálculo" className="mt-2 h-11 rounded-xl bg-card"><SelectValue /></SelectTrigger>
-                    <SelectContent><SelectItem value="soma_total">Soma total</SelectItem><SelectItem value="ponderada_max_elemento">Ponderada por fase</SelectItem></SelectContent>
-                  </Select>
-                </div>
+                    <span className="inline-flex items-center gap-2"><RotateCcw className="h-3.5 w-3.5" />Restaurar v{version.version}</span>
+                    <ArrowRight className="h-3.5 w-3.5 text-primary" />
+                  </button>
+                ))}
               </div>
-              <div>
-                <Label htmlFor="form-description">Descrição</Label>
-                <Textarea id="form-description" value={description} onChange={(event) => setDescription(event.target.value)} rows={2} className="mt-2" />
-              </div>
-              <section className="space-y-3" aria-labelledby="form-builder-title">
-                <div className="flex flex-wrap items-end justify-between gap-3">
-                  <div>
-                    <h3 id="form-builder-title" className="font-bold">Etapas, cards e pontuação</h3>
-                    <p className="mt-1 text-xs text-muted-foreground">O que for salvo aqui aparece no app após a publicação e sincronização.</p>
-                  </div>
-                  <Button type="button" variant="outline" size="sm" onClick={() => setPhases((current) => [...current, newPhase()])}><Plus />Adicionar etapa</Button>
+            </details>
+          )}
+        </header>
+
+        <fieldset disabled={!canPrepare} className="min-w-0 space-y-5 border-0 p-0">
+          <div className="grid gap-4 md:grid-cols-3">
+            <EditorField id="form-title" label="Título" value={title} onChange={setTitle} />
+            <EditorField
+              id="form-municipality"
+              label="Município (vazio = global)"
+              value={municipality}
+              onChange={setMunicipality}
+              disabled={Boolean(form)}
+            />
+            <div>
+              <Label>Tipo de cálculo</Label>
+              <Select value={calculation} onValueChange={setCalculation}>
+                <SelectTrigger aria-label="Tipo de cálculo" className="mt-2 h-11 rounded-xl bg-card"><SelectValue /></SelectTrigger>
+                <SelectContent><SelectItem value="soma_total">Soma total</SelectItem><SelectItem value="ponderada_max_elemento">Ponderada por fase</SelectItem></SelectContent>
+              </Select>
+            </div>
+          </div>
+          <div>
+            <Label htmlFor="form-description">Descrição</Label>
+            <Textarea id="form-description" value={description} onChange={(event) => setDescription(event.target.value)} rows={2} className="mt-2" />
+          </div>
+
+          <section className="space-y-3" aria-labelledby="form-builder-title">
+            <div>
+              <h3 id="form-builder-title" className="font-bold">Etapas e perguntas</h3>
+              <p className="mt-1 text-xs text-muted-foreground">O que for salvo aqui aparece no app após a ativação e a sincronização.</p>
+            </div>
+            {phases.length > 0 && activePhase ? (
+              <Tabs value={activePhase.id} onValueChange={setActivePhaseId}>
+                <div className="flex items-center gap-2">
+                  <TabsList aria-label="Etapas do formulário" className="h-auto min-w-0 flex-1 justify-start overflow-x-auto">
+                    {phases.map((phase, index) => (
+                      <TabsTrigger key={phase.id} value={phase.id}>{index + 1} · {phase.titulo || 'Sem nome'}</TabsTrigger>
+                    ))}
+                  </TabsList>
+                  <Button type="button" variant="outline" size="sm" className="shrink-0" onClick={addPhase}><Plus />Adicionar etapa</Button>
                 </div>
                 {phases.map((phase, phaseIndex) => (
-                  <div key={phase.id} className="rounded-lg border border-border/85 bg-secondary/30 p-4">
+                  <TabsContent key={phase.id} value={phase.id} className="mt-3 space-y-3">
                     <div className="flex items-end gap-3">
                       <div className="min-w-0 flex-1">
                         <Label htmlFor={`phase-${phase.id}`}>Nome da etapa</Label>
                         <Input id={`phase-${phase.id}`} className="mt-2" value={phase.titulo} onChange={(event) => replacePhase(phaseIndex, { ...phase, titulo: event.target.value })} placeholder="Ex.: Identificação do imóvel" />
                       </div>
-                      <Button type="button" variant="ghost" size="icon" aria-label={`Remover etapa ${phaseIndex + 1}`} onClick={() => setPhases((current) => current.filter((_, index) => index !== phaseIndex))}><Trash2 /></Button>
+                      <Button type="button" variant="ghost" size="icon" aria-label={`Remover etapa ${phaseIndex + 1}`} onClick={() => removePhase(phaseIndex)}><Trash2 /></Button>
                     </div>
-                    <div className="mt-4 space-y-3">
+                    <div className="space-y-3">
                       {phase.perguntas.map((question, questionIndex) => (
                         <QuestionEditor
                           key={question.id}
                           question={question}
                           position={questionIndex + 1}
+                          open={openQuestions.has(question.id)}
                           uploading={uploading}
+                          onToggle={() => toggleQuestion(question.id)}
                           onChange={(next) => replaceQuestion(phaseIndex, questionIndex, next)}
                           onRemove={() => replacePhase(phaseIndex, { ...phase, perguntas: phase.perguntas.filter((_, index) => index !== questionIndex) })}
                           onUpload={(file, target, onUploaded) => void uploadImage(file, target, onUploaded)}
                         />
                       ))}
                     </div>
-                    <Button type="button" variant="secondary" size="sm" className="mt-4" onClick={() => replacePhase(phaseIndex, { ...phase, perguntas: [...phase.perguntas, newQuestion()] })}><Plus />Adicionar pergunta</Button>
-                  </div>
+                    <Button type="button" variant="secondary" size="sm" onClick={() => addQuestion(phaseIndex)}><Plus />Adicionar pergunta</Button>
+                  </TabsContent>
                 ))}
-                {!phases.length && <p className="rounded-xl border border-dashed p-4 text-sm text-muted-foreground">Adicione uma etapa para começar a montar o formulário.</p>}
-              </section>
-              <div className="rounded-xl border border-info/20 bg-info-soft p-4">
-                <p className="text-sm font-semibold">Classificação de risco automática</p>
-                <p className="mt-1 text-xs leading-5 text-muted-foreground">Defina a pontuação diretamente nas respostas. O sistema preserva as regras existentes e calcula o resultado sem exigir edição em JSON.</p>
+              </Tabs>
+            ) : (
+              <div className="flex flex-wrap items-center gap-3 rounded-xl border border-dashed p-4 text-sm text-muted-foreground">
+                Adicione uma etapa para começar a montar o formulário.
+                <Button type="button" variant="outline" size="sm" onClick={addPhase}><Plus />Adicionar etapa</Button>
               </div>
-              {form ? (
-                <p className="text-xs text-muted-foreground">O escopo municipal é imutável depois da criação. Para outro escopo, crie um novo formulário.</p>
-              ) : null}
-              <div>
-                <Label htmlFor="form-reason">Justificativa auditada</Label>
-                <Textarea
-                  id="form-reason"
-                  value={reason}
-                  onChange={(event) => setReason(event.target.value)}
-                  rows={3}
-                  className="mt-2"
-                  placeholder="Explique a criação ou alteração deste rascunho"
-                />
-              </div>
-            </div>
+            )}
+          </section>
 
-            {!inline && <aside className="rounded-lg border border-border/85 bg-secondary/35 p-4" aria-label="Pré-visualização das perguntas">
-              <p className="flex items-center gap-2 font-bold"><Eye className="h-4 w-4" />Pré-visualização</p>
-              {preview.length ? (
-                <ol className="mt-4 space-y-2">
-                  {preview.slice(0, 20).map((item, index) => (
-                    <li key={`${item}-${index}`} className="flex gap-2 text-xs leading-5">
-                      <span className="font-bold text-primary">{String(index + 1).padStart(2, '0')}</span>
-                      <span>{item}</span>
-                    </li>
-                  ))}
-                </ol>
-              ) : (
-                <p className="mt-3 text-sm text-muted-foreground">Adicione uma etapa e perguntas para ver a prévia.</p>
-              )}
-            </aside>}
+          <div className="rounded-xl border border-info/20 bg-info-soft p-4">
+            <p className="text-sm font-semibold">Classificação de risco automática</p>
+            <p className="mt-1 text-xs leading-5 text-muted-foreground">Defina a pontuação diretamente nas respostas. O sistema preserva as regras existentes e calcula o resultado sem exigir edição em JSON.</p>
           </div>
+          {form ? (
+            <p className="text-xs text-muted-foreground">O escopo municipal é imutável depois da criação. Para outro escopo, crie um novo formulário.</p>
+          ) : null}
+          <div>
+            <Label htmlFor="form-reason">Justificativa auditada</Label>
+            <Textarea
+              id="form-reason"
+              value={reason}
+              onChange={(event) => setReason(event.target.value)}
+              rows={3}
+              className="mt-2"
+              placeholder="Explique a criação ou alteração deste rascunho"
+            />
+          </div>
+        </fieldset>
 
-          {error && <p className="rounded-lg bg-destructive-soft p-3 text-sm text-foreground" role="alert">{error}</p>}
-          <DialogFooter>
+        {error && <p className="rounded-lg bg-destructive-soft p-3 text-sm text-foreground" role="alert">{error}</p>}
+        {canPrepare && (
+          <div className="flex flex-wrap justify-end gap-2">
             <Button variant="outline" disabled={saving} onClick={requestClose}>Cancelar</Button>
-            <Button disabled={saving} onClick={() => void saveDraft()}>
+            <Button className="sm:hidden" disabled={saving || !hasUnsavedChanges} onClick={() => void saveDraft()}>
               {saving ? 'Salvando…' : 'Salvar rascunho'}
             </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-      )}
+          </div>
+        )}
+      </Card>
+
       <Dialog open={confirmDiscard} onOpenChange={setConfirmDiscard}>
         <DialogContent className="max-w-md">
           <DialogHeader className="pr-8 text-left">
@@ -1044,17 +879,38 @@ function serializeQuestion(question: EditableQuestion): JsonObject {
   };
 }
 
+const QUESTION_TYPE_LABELS: Record<EditableQuestion['tipo'], string> = {
+  cards: 'Cards com imagem',
+  multipla_escolha: 'Múltipla escolha',
+  texto: 'Texto',
+  foto: 'Foto de campo',
+};
+
+function PointsStepper({ id, value, onChange }: { id: string; value: number; onChange: (value: number) => void }) {
+  return (
+    <div className="mt-2 flex items-center gap-1">
+      <Button type="button" variant="secondary" size="icon" aria-label="Diminuir pontos" onClick={() => onChange(value - 1)}><Minus /></Button>
+      <Input id={id} type="number" className="w-16 text-center" value={String(value)} onChange={(event) => onChange(Number(event.target.value) || 0)} />
+      <Button type="button" variant="secondary" size="icon" aria-label="Aumentar pontos" onClick={() => onChange(value + 1)}><Plus /></Button>
+    </div>
+  );
+}
+
 function QuestionEditor({
   question,
   position,
+  open,
   uploading,
+  onToggle,
   onChange,
   onRemove,
   onUpload,
 }: {
   question: EditableQuestion;
   position: number;
+  open: boolean;
   uploading: string | null;
+  onToggle: () => void;
   onChange: (next: EditableQuestion) => void;
   onRemove: () => void;
   onUpload: (file: File, target: string, onUploaded: (url: string) => void) => void;
@@ -1063,60 +919,96 @@ function QuestionEditor({
   const svgCards = question.opcoes.filter((option) => Boolean(jsonString(option.extra?.svgKey))).length;
   const icons = question.opcoes.filter((option) => Boolean(jsonString(option.extra?.icon) || jsonString(option.extra?.icone))).length;
   const imageCount = Number(Boolean(question.imagemLocal)) + question.opcoes.filter((option) => Boolean(option.imagemLocal)).length;
+  const bodyId = `question-body-${question.id}`;
   return (
-    <article className="rounded-xl border border-border/80 bg-card p-3" aria-label={`Pergunta ${position}`}>
-      <div className="flex items-center justify-between gap-3">
-        <div className="flex min-w-0 flex-wrap items-center gap-1.5"><p className="text-xs font-bold text-muted-foreground">PERGUNTA {String(position).padStart(2, '0')}</p>{svgCards ? <span className="rounded-full bg-info-soft px-2 py-1 text-[10px] font-bold text-info-foreground">{svgCards} SVG</span> : null}{icons ? <span className="rounded-full bg-info-soft px-2 py-1 text-[10px] font-bold text-info-foreground">{icons} ícone(s)</span> : null}{imageCount ? <span className="rounded-full bg-success-soft px-2 py-1 text-[10px] font-bold text-success-foreground">{imageCount} imagem(ns)</span> : null}{question.tipo === 'foto' ? <span className="rounded-full bg-warning-soft px-2 py-1 text-[10px] font-bold text-warning-foreground">captura de foto</span> : null}</div>
+    <article className="rounded-xl border border-border/80 bg-card" aria-label={`Pergunta ${position}`}>
+      <div className="flex items-center gap-2 p-3">
+        <button
+          type="button"
+          aria-expanded={open}
+          aria-controls={bodyId}
+          onClick={onToggle}
+          className="flex min-w-0 flex-1 items-center gap-2 rounded-md text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <ChevronDown className={cn('h-4 w-4 shrink-0 text-muted-foreground transition-transform motion-reduce:transition-none', !open && '-rotate-90')} aria-hidden="true" />
+          <span className="text-xs font-bold text-muted-foreground">{String(position).padStart(2, '0')}</span>
+          <span className="min-w-0 flex-1 truncate text-sm font-semibold">{question.texto || 'Pergunta sem título'}</span>
+          <span className="hidden shrink-0 text-xs text-muted-foreground sm:inline">{QUESTION_TYPE_LABELS[question.tipo]}</span>
+        </button>
+        <div className="hidden shrink-0 flex-wrap items-center gap-1.5 md:flex">
+          {svgCards ? <span className="rounded-full bg-info-soft px-2 py-1 text-[10px] font-bold text-info-foreground">{svgCards} SVG</span> : null}
+          {icons ? <span className="rounded-full bg-info-soft px-2 py-1 text-[10px] font-bold text-info-foreground">{icons} ícone(s)</span> : null}
+          {imageCount ? <span className="rounded-full bg-success-soft px-2 py-1 text-[10px] font-bold text-success-foreground">{imageCount} imagem(ns)</span> : null}
+          {question.obrigatoria ? <span className="rounded-full bg-muted px-2 py-1 text-[10px] font-bold text-muted-foreground">Obrigatória</span> : null}
+        </div>
         <Button type="button" variant="ghost" size="icon" aria-label={`Remover pergunta ${position}`} onClick={onRemove}><Trash2 /></Button>
       </div>
-      <div className="mt-3 grid gap-3 md:grid-cols-[minmax(0,1fr)_180px]">
-        <div>
-          <Label htmlFor={`question-${question.id}`}>Pergunta</Label>
-          <Input id={`question-${question.id}`} className="mt-2" value={question.texto} onChange={(event) => onChange({ ...question, texto: event.target.value })} placeholder="Ex.: Qual condição foi identificada?" />
-        </div>
-        <div>
-          <Label>Formato</Label>
-          <Select value={question.tipo} onValueChange={(value) => onChange({ ...question, tipo: value as EditableQuestion['tipo'], opcoes: ['cards', 'multipla_escolha'].includes(value) ? question.opcoes.length ? question.opcoes : [newOption(), newOption()] : [] })}>
-            <SelectTrigger aria-label="Formato da pergunta" className="mt-2 h-11 rounded-xl bg-card"><SelectValue /></SelectTrigger>
-            <SelectContent><SelectItem value="cards">Cards com imagem</SelectItem><SelectItem value="multipla_escolha">Múltipla escolha</SelectItem><SelectItem value="texto">Texto</SelectItem><SelectItem value="foto">Foto de campo</SelectItem></SelectContent>
-          </Select>
-        </div>
-      </div>
-      <div className="mt-3 grid gap-3 md:grid-cols-[minmax(0,1fr)_auto]">
-        <div>
-          <Label htmlFor={`question-description-${question.id}`}>Orientação para o agente</Label>
-          <Input id={`question-description-${question.id}`} className="mt-2" value={question.descricao || ''} onChange={(event) => onChange({ ...question, descricao: event.target.value || undefined })} placeholder="Texto de apoio opcional" />
-        </div>
-        <label className="mt-7 flex h-11 items-center gap-2 rounded-xl border border-input px-3 text-sm font-medium"><input type="checkbox" checked={question.obrigatoria} onChange={(event) => onChange({ ...question, obrigatoria: event.target.checked })} />Obrigatória</label>
-      </div>
-      <ImageControl
-        id={`question-image-${question.id}`}
-        label="Imagem de referência"
-        value={question.imagemLocal || ''}
-        uploading={uploading === `question-${question.id}`}
-        onChange={(url) => onChange({ ...question, imagemLocal: url || null })}
-        onUpload={(file) => onUpload(file, `question-${question.id}`, (url) => onChange({ ...question, imagemLocal: url }))}
-      />
-      {supportsOptions && (
-        <div className="mt-4 rounded-lg bg-secondary/45 p-3">
-          <div className="flex items-center justify-between gap-3"><p className="text-xs font-bold">Cards / respostas e pontuação</p><Button type="button" variant="ghost" size="sm" onClick={() => onChange({ ...question, opcoes: [...question.opcoes, newOption()] })}><Plus />Card</Button></div>
-          <div className="mt-3 space-y-3">
-            {question.opcoes.map((option, optionIndex) => (
-              <div key={option.id} className="grid gap-3 rounded-lg border border-border/80 bg-card p-3 md:grid-cols-[minmax(0,1fr)_100px_auto]">
-                <div>
-                  <Label htmlFor={`option-${option.id}`}>Card {optionIndex + 1}</Label>
-                  <Input id={`option-${option.id}`} className="mt-2" value={option.texto} onChange={(event) => onChange({ ...question, opcoes: question.opcoes.map((current, index) => index === optionIndex ? { ...current, texto: event.target.value } : current) })} placeholder="Texto da opção" />
-                  {jsonString(option.extra?.svgKey) ? <p className="mt-1.5 flex items-center gap-1 text-[10px] font-semibold text-info-foreground"><Code2 className="h-3 w-3" />SVG: {jsonString(option.extra?.svgKey)}</p> : null}
-                  {jsonString(option.extra?.icon) || jsonString(option.extra?.icone) ? <p className="mt-1.5 flex items-center gap-1 text-[10px] font-semibold text-info-foreground"><Layers3 className="h-3 w-3" />Ícone: {jsonString(option.extra?.icon) || jsonString(option.extra?.icone)}</p> : null}
-                </div>
-                <div><Label htmlFor={`option-score-${option.id}`}>Pontos</Label><Input id={`option-score-${option.id}`} type="number" className="mt-2" value={String(option.pesoRisco)} onChange={(event) => onChange({ ...question, opcoes: question.opcoes.map((current, index) => index === optionIndex ? { ...current, pesoRisco: Number(event.target.value) || 0 } : current) })} /></div>
-                <Button type="button" variant="ghost" size="icon" className="self-end" aria-label={`Remover card ${optionIndex + 1}`} onClick={() => onChange({ ...question, opcoes: question.opcoes.filter((_, index) => index !== optionIndex) })}><Trash2 /></Button>
-                <div className="md:col-span-3">
-                  <ImageControl id={`option-image-${option.id}`} label={`Imagem do card ${optionIndex + 1}`} value={option.imagemLocal || ''} uploading={uploading === `option-${option.id}`} onChange={(url) => onChange({ ...question, opcoes: question.opcoes.map((current, index) => index === optionIndex ? { ...current, imagemLocal: url || null } : current) })} onUpload={(file) => onUpload(file, `option-${option.id}`, (url) => onChange({ ...question, opcoes: question.opcoes.map((current, index) => index === optionIndex ? { ...current, imagemLocal: url } : current) }))} />
-                </div>
-              </div>
-            ))}
+      {open && (
+        <div id={bodyId} className="border-t border-border/70 p-3">
+          <div className="grid gap-3">
+            <div>
+              <Label htmlFor={`question-${question.id}`}>Pergunta</Label>
+              <Input id={`question-${question.id}`} className="mt-2" value={question.texto} onChange={(event) => onChange({ ...question, texto: event.target.value })} placeholder="Ex.: Qual condição foi identificada?" />
+            </div>
+            <div>
+              <Label>Formato</Label>
+              <Segmented
+                className="mt-2"
+                label="Formato da pergunta"
+                value={question.tipo}
+                onChange={(value) => onChange({ ...question, tipo: value, opcoes: ['cards', 'multipla_escolha'].includes(value) ? question.opcoes.length ? question.opcoes : [newOption(), newOption()] : [] })}
+                options={[
+                  { value: 'cards', label: 'Cards' },
+                  { value: 'multipla_escolha', label: 'Múltipla escolha' },
+                  { value: 'texto', label: 'Texto' },
+                  { value: 'foto', label: 'Foto de campo' },
+                ]}
+              />
+            </div>
           </div>
+          <div className="mt-3 grid gap-3 md:grid-cols-[minmax(0,1fr)_auto]">
+            <div>
+              <Label htmlFor={`question-description-${question.id}`}>Orientação para o agente</Label>
+              <Input id={`question-description-${question.id}`} className="mt-2" value={question.descricao || ''} onChange={(event) => onChange({ ...question, descricao: event.target.value || undefined })} placeholder="Texto de apoio opcional" />
+            </div>
+            <div className="flex h-11 items-center gap-2 md:mt-7">
+              <Switch id={`question-required-${question.id}`} checked={question.obrigatoria} onCheckedChange={(checked) => onChange({ ...question, obrigatoria: checked })} />
+              <Label htmlFor={`question-required-${question.id}`}>Obrigatória</Label>
+            </div>
+          </div>
+          <ImageControl
+            id={`question-image-${question.id}`}
+            label="Imagem de referência"
+            value={question.imagemLocal || ''}
+            uploading={uploading === `question-${question.id}`}
+            onChange={(url) => onChange({ ...question, imagemLocal: url || null })}
+            onUpload={(file) => onUpload(file, `question-${question.id}`, (url) => onChange({ ...question, imagemLocal: url }))}
+          />
+          {supportsOptions && (
+            <div className="mt-4 rounded-lg bg-secondary/45 p-3">
+              <div className="flex items-center justify-between gap-3"><p className="text-xs font-bold">Respostas e pontuação</p><Button type="button" variant="ghost" size="sm" onClick={() => onChange({ ...question, opcoes: [...question.opcoes, newOption()] })}><Plus />Card</Button></div>
+              <div className="mt-3 space-y-3">
+                {question.opcoes.map((option, optionIndex) => (
+                  <div key={option.id} className="grid gap-3 rounded-lg border border-border/80 bg-card p-3 md:grid-cols-[minmax(0,1fr)_auto_auto]">
+                    <div>
+                      <Label htmlFor={`option-${option.id}`}>Card {optionIndex + 1}</Label>
+                      <Input id={`option-${option.id}`} className="mt-2" value={option.texto} onChange={(event) => onChange({ ...question, opcoes: question.opcoes.map((current, index) => index === optionIndex ? { ...current, texto: event.target.value } : current) })} placeholder="Texto da opção" />
+                      {jsonString(option.extra?.svgKey) ? <p className="mt-1.5 flex items-center gap-1 text-[10px] font-semibold text-info-foreground"><Code2 className="h-3 w-3" />SVG: {jsonString(option.extra?.svgKey)}</p> : null}
+                      {jsonString(option.extra?.icon) || jsonString(option.extra?.icone) ? <p className="mt-1.5 flex items-center gap-1 text-[10px] font-semibold text-info-foreground"><Layers3 className="h-3 w-3" />Ícone: {jsonString(option.extra?.icon) || jsonString(option.extra?.icone)}</p> : null}
+                    </div>
+                    <div>
+                      <Label htmlFor={`option-score-${option.id}`}>Pontos</Label>
+                      <PointsStepper id={`option-score-${option.id}`} value={option.pesoRisco} onChange={(value) => onChange({ ...question, opcoes: question.opcoes.map((current, index) => index === optionIndex ? { ...current, pesoRisco: value } : current) })} />
+                    </div>
+                    <Button type="button" variant="ghost" size="icon" className="self-end" aria-label={`Remover card ${optionIndex + 1}`} onClick={() => onChange({ ...question, opcoes: question.opcoes.filter((_, index) => index !== optionIndex) })}><Trash2 /></Button>
+                    <div className="md:col-span-3">
+                      <ImageControl id={`option-image-${option.id}`} label={`Imagem do card ${optionIndex + 1}`} value={option.imagemLocal || ''} uploading={uploading === `option-${option.id}`} onChange={(url) => onChange({ ...question, opcoes: question.opcoes.map((current, index) => index === optionIndex ? { ...current, imagemLocal: url || null } : current) })} onUpload={(file) => onUpload(file, `option-${option.id}`, (url) => onChange({ ...question, opcoes: question.opcoes.map((current, index) => index === optionIndex ? { ...current, imagemLocal: url } : current) }))} />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
       )}
     </article>
@@ -1220,9 +1112,9 @@ function OperationalStatusBadge({ form }: { form: FormRow }) {
   return <span className={cn('inline-flex items-center rounded-full border px-2 py-1 text-[10px] font-bold', styles[status])}>{labels[status]}</span>;
 }
 
-function FormOperationalStatusSelect({ form, onChange }: { form: FormRow; onChange: (status: FormOperationalStatus) => void }) {
+function FormOperationalStatusSelect({ form, disabled, onChange }: { form: FormRow; disabled?: boolean; onChange: (status: FormOperationalStatus) => void }) {
   const current = operationalStatus(form);
-  return <div className="min-w-44"><Label className="sr-only">Status operacional</Label><Select value={current} onValueChange={(value) => { const next = value as FormOperationalStatus; if (next !== current) onChange(next); }}><SelectTrigger aria-label="Status operacional" className="h-9 bg-card text-xs font-semibold"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="active">Ativado no aplicativo</SelectItem><SelectItem value="maintenance">Em manutenção</SelectItem><SelectItem value="inactive">Desativado</SelectItem></SelectContent></Select></div>;
+  return <div className="min-w-44"><Label className="sr-only">Status operacional</Label><Select value={current} disabled={disabled} onValueChange={(value) => { const next = value as FormOperationalStatus; if (next !== current) onChange(next); }}><SelectTrigger aria-label="Status operacional" className="h-9 bg-card text-xs font-semibold"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="active">Ativado no aplicativo</SelectItem><SelectItem value="maintenance">Em manutenção</SelectItem><SelectItem value="inactive">Desativado</SelectItem></SelectContent></Select></div>;
 }
 
 function FormDetailsDialog({
@@ -1297,17 +1189,6 @@ function previewQuestions(phases: Json, questions: Json) {
   return source.map((question) => {
     const row = jsonObject(question);
     return jsonString(row?.texto) || jsonString(row?.pergunta) || jsonString(row?.label) || 'Pergunta sem título';
-  });
-}
-
-function previewPhases(phases: Json) {
-  return jsonArray(phases).map((phase, index) => {
-    if (typeof phase === 'string') return phase;
-    const row = jsonObject(phase);
-    return jsonString(row?.titulo)
-      || jsonString(row?.nome)
-      || jsonString(row?.label)
-      || `Fase ${index + 1}`;
   });
 }
 
