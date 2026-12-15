@@ -1,5 +1,9 @@
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
-import { useToolbarCrumb } from '@/components/layout/Toolbar';
+import { ToolbarActions, useToolbarCrumb } from '@/components/layout/Toolbar';
+import { Sym } from '@/components/icons/TcsSymbols';
+import { Badge } from '@/components/ui/Badge';
+import { KpiCard, KpiGrid } from '@/components/ui/KpiCard';
+import { Segmented } from '@/components/ui/Segmented';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
@@ -84,32 +88,33 @@ import { toast } from 'sonner';
 import type { CustomerDetail, CustomerOperations, CustomerUsage, CustomerUser } from '@/types/domain';
 
 const individualPrimarySections = [
-  ['resumo', 'Resumo'],
+  ['resumo', 'Visão geral'],
   ['assinatura', 'Assinatura'],
   ['consumo', 'Uso do plano'],
-  ['sessoes', 'Sessões'],
   ['vistorias', 'Vistorias'],
-  ['chamados', 'Chamados'],
+  ['auditoria', 'Histórico'],
 ] as const;
 
 const organizationPrimarySections = [
-  ['resumo', 'Resumo'],
-  ['operacao', 'Operação'],
-  ['equipe', 'Equipe'],
+  ['resumo', 'Visão geral'],
+  ['equipe', 'Usuários'],
   ['assinatura', 'Assinatura'],
   ['consumo', 'Uso do plano'],
-  ['sessoes', 'Sessões'],
-  ['chamados', 'Chamados'],
+  ['auditoria', 'Histórico'],
 ] as const;
 
-const moreSections = [
+const organizationMoreSections = [
+  ['operacao', 'Operação'],
+  ['sessoes', 'Sessões'],
+  ['chamados', 'Chamados'],
   ['implantacao', 'Implantação'],
-  ['auditoria', 'Auditoria'],
   ['agendamentos', 'Agendamentos'],
   ['mapa', 'Mapa'],
   ['laudos', 'Laudos'],
   ['relatorios', 'Relatórios'],
 ] as const;
+
+const individualMoreSections = organizationMoreSections.filter(([key]) => key !== 'operacao');
 
 function decodeLegacyCustomerId(value: string) {
   try {
@@ -180,10 +185,12 @@ export function CustomerDetailWorkspace({
   useToolbarCrumb(customer.display_name);
   const primarySections = customer.kind === 'organization' ? organizationPrimarySections : individualPrimarySections;
   const requestedSection = section === 'usuarios' && customer.kind === 'organization' ? 'equipe' : section;
+  const moreSections = customer.kind === 'organization' ? organizationMoreSections : individualMoreSections;
   const sections = [...primarySections, ...moreSections] as const;
   const activeSection = sections.some(([key]) => key === requestedSection) ? requestedSection : 'resumo';
   const isMoreSection = moreSections.some(([key]) => key === activeSection);
   const customerBasePath = customerDetailPath(customerId);
+  const health = calculateCustomerHealth(detail);
 
   return (
     <section className="page-stack mx-auto w-full max-w-[1240px]">
@@ -196,47 +203,35 @@ export function CustomerDetailWorkspace({
         }}
       />
 
-      <div className="space-y-4">
-        <nav aria-label="Breadcrumb do cliente" className="text-[11px] font-medium text-muted-foreground">
-          <Link to="/app/clientes" className="hover:text-foreground">Clientes</Link>
-          <span aria-hidden="true" className="mx-2">/</span>
-          <span aria-current="page">{customer.display_name}</span>
-        </nav>
+      <ToolbarActions>
+        {canEdit && customer.kind === 'individual' && detail.subscription && (
+          <ActionMenu
+            label="Mais ações do cliente"
+            items={[{ label: 'Converter para município', icon: Building2, onSelect: () => setConverting(true) }]}
+          />
+        )}
+      </ToolbarActions>
 
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-          <div>
-            <p className="text-xs font-semibold text-muted-foreground">
-              {customer.kind === 'organization' ? 'Organização municipal' : 'Cliente individual'}
-            </p>
-            <h1 className="mt-1 text-[28px] font-bold leading-[34px] tracking-[-0.01em]">
-              {customer.display_name}
-            </h1>
-            <p className="mt-1 text-[13px] text-muted-foreground">
-              {customer.municipality_name || 'Conta individual'}
-              {customer.state_code ? ` · ${customer.state_code}` : ''}
-              {customer.created_at ? ` · Cliente desde ${formatMonthYear(customer.created_at)}` : ''}
-            </p>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-3">
-            <StatusBadge value={customer.status} />
-            {customer.kind === 'individual' && <AccountPermissionBadge role={detail.users[0]?.role} />}
-            {canEdit && customer.kind === 'individual' && detail.subscription && (
-              <Button variant="outline" className="h-9" onClick={() => setConverting(true)}>
-                <Building2 className="h-4 w-4" />
-                Converter para município
-              </Button>
-            )}
-            {customer.kind === 'individual' && detail.users[0] && (
-              <IndividualPasswordAction customerId={customer.customer_id} person={detail.users[0]} />
-            )}
-            {canEdit && (
-              <Button variant="outline" className="h-9 min-w-24" onClick={() => setEditing(true)}>
-                <Pencil className="h-4 w-4" />
-                Editar
-              </Button>
-            )}
-          </div>
+      <div className="flex flex-wrap items-start gap-4">
+        <span className="grid h-14 w-14 shrink-0 place-items-center rounded-xl bg-primary text-primary-foreground" aria-hidden="true">
+          {customer.kind === 'organization' ? <Sym.building className="h-7 w-7" /> : <Sym.person className="h-7 w-7" />}
+        </span>
+        <div className="min-w-0 flex-1">
+          <h1 className="text-[28px] font-bold leading-[34px] tracking-[-0.01em]">{customer.display_name}</h1>
+          <p className="mt-0.5 text-[15px] text-muted-foreground">
+            {customer.kind === 'organization' ? 'Organização municipal' : 'Cliente individual'}
+            {customer.municipality_name ? ` · ${customer.municipality_name}` : ''}
+            {customer.state_code ? ` (${customer.state_code})` : ''}
+            {customer.created_at ? ` · cliente desde ${formatMonthYear(customer.created_at)}` : ''}
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          {customer.status !== 'active' && <StatusBadge value={customer.status} />}
+          <Badge variant={health.score >= 85 ? 'success' : health.score >= 60 ? 'warning' : 'destructive'}>{health.label}</Badge>
+          {customer.kind === 'individual' && <AccountPermissionBadge role={detail.users[0]?.role} />}
+          {customer.kind === 'individual' && detail.users[0] && (
+            <IndividualPasswordAction customerId={customer.customer_id} person={detail.users[0]} />
+          )}
         </div>
       </div>
 
@@ -250,35 +245,21 @@ export function CustomerDetailWorkspace({
         </div>
       )}
 
-      <nav
-        className="flex min-h-[56px] items-stretch overflow-x-auto rounded-lg border border-border bg-card px-2"
-        aria-label="Seções do cliente"
-      >
-        {primarySections.map(([key, label]) => (
-          <CustomerTab
-            key={key}
-            active={activeSection === key}
-            href={`${customerBasePath}/${key}`}
-          >
-            {label}
-          </CustomerTab>
-        ))}
+      <nav className="flex flex-wrap items-center gap-2" aria-label="Seções do cliente">
+        <Segmented
+          label="Seção do cliente"
+          value={primarySections.some(([key]) => key === activeSection) ? activeSection : ''}
+          onChange={(key) => navigate(`${customerBasePath}${key === 'resumo' ? '' : `/${key}`}`)}
+          options={primarySections.map(([key, label]) => ({ value: key, label }))}
+        />
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button
-              variant="ghost"
-              className={cn(
-                'inline-flex min-h-[50px] shrink-0 items-center gap-1 border-b-2 px-4 text-xs font-medium',
-                isMoreSection
-                  ? 'border-primary font-bold text-foreground'
-                  : 'border-transparent text-muted-foreground hover:text-foreground',
-              )}
-            >
-              Mais
-              <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
+            <Button variant={isMoreSection ? 'tinted' : 'secondary'}>
+              {isMoreSection ? moreSections.find(([key]) => key === activeSection)?.[1] : 'Mais'}
+              <ChevronDown aria-hidden="true" />
             </Button>
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" sideOffset={8} className="w-52">
+          <DropdownMenuContent align="start" sideOffset={8} className="w-52">
             {moreSections.map(([key, label]) => (
               <DropdownMenuItem key={key} asChild>
                 <Link to={`${customerBasePath}/${key}`} aria-current={activeSection === key ? 'page' : undefined}>
@@ -433,23 +414,6 @@ function describeMunicipalConversionError(error: string | undefined) {
   return error || 'Não foi possível converter a conta para organização municipal.';
 }
 
-function CustomerTab({ active, href, children }: { active: boolean; href: string; children: ReactNode }) {
-  return (
-    <Link
-      to={href}
-      aria-current={active ? 'page' : undefined}
-      className={cn(
-        'inline-flex min-h-[50px] shrink-0 items-center border-b-2 px-4 text-xs font-medium',
-        active
-          ? 'border-primary font-bold text-foreground'
-          : 'border-transparent text-muted-foreground hover:text-foreground',
-      )}
-    >
-      {children}
-    </Link>
-  );
-}
-
 function CustomerSection({
   section,
   detail,
@@ -471,7 +435,7 @@ function CustomerSection({
   canEdit?: boolean;
   onSaved?: () => void;
 }) {
-  if (section === 'resumo') return <Summary detail={detail} />;
+  if (section === 'resumo') return <Summary detail={detail} canEdit={canEdit} onSaved={onSaved} />;
   if (section === 'assinatura') return <Subscription detail={detail} canEdit={canEdit} onSaved={onSaved} />;
   if (section === 'consumo') return <Usage detail={detail} />;
   if (section === 'equipe') return <Team detail={detail} onCustomerChanged={onCustomerChanged} />;
@@ -499,192 +463,158 @@ function CustomerSection({
   );
 }
 
-function Summary({ detail }: { detail: CustomerDetail }) {
-  const { customer, subscription } = detail;
-  const activeSessions = detail.sessions.filter((item) => item.status === 'active').length;
+function Summary({ detail, canEdit = false, onSaved }: { detail: CustomerDetail; canEdit?: boolean; onSaved?: () => void }) {
+  const { customer, subscription, onboarding } = detail;
+  const [assigning, setAssigning] = useState(false);
   const openTickets = detail.tickets.filter((item) => !['resolved', 'closed'].includes(item.status));
   const breachedTickets = openTickets.filter((item) =>
     Boolean(item.response_due_at && new Date(item.response_due_at).getTime() < Date.now()),
   );
   const lastInspectionAt = latestDate(detail.inspections.map((item) => item.occurred_at));
   const usagePercent = highestUsagePercent(detail);
-  const health = calculateCustomerHealth(detail);
   const activities = useMemo(() => buildRecentActivity(detail), [detail]);
   const lastAccessAt = latestDate([customer.last_access_at, ...detail.users.map((item) => item.last_login)]);
-  const latestInspection = [...detail.inspections]
-    .filter((item) => item.occurred_at)
-    .sort((left, right) => new Date(right.occurred_at ?? 0).getTime() - new Date(left.occurred_at ?? 0).getTime())[0];
+  const marks = onboarding
+    ? [
+        { label: 'Piloto iniciado', date: onboarding.pilot_started_at },
+        { label: 'Coordenação treinada', date: onboarding.coordinator_trained_at },
+        { label: 'Revisão concluída', date: onboarding.review_completed_at },
+        { label: 'Revisão prevista', date: onboarding.review_due_at, pending: true },
+      ]
+    : [];
 
   return (
-    <div className="space-y-6">
-      <section className="surface-muted grid gap-6 p-6 sm:p-7 lg:grid-cols-[minmax(0,1fr)_180px] lg:items-center">
-        <div>
-          <div className="flex flex-wrap items-center gap-2">
-            <p className="text-xs font-semiboldr text-muted-foreground">Visão geral do cliente</p>
-            <span className="h-1 w-1 rounded-full bg-muted-foreground" aria-hidden="true" />
-            <span className="text-xs font-medium text-primary">Atualizado com dados operacionais</span>
-          </div>
-          <h2 className="mt-3 text-[26px] font-bold leading-8 tracking-[-0.025em]">
-            {subscription?.plan_name || 'Cliente sem plano atribuído'}
-          </h2>
-          <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">{health.description}</p>
-          <div className="mt-6 grid gap-3 sm:grid-cols-3" aria-label="Contexto da conta">
-            <SummaryFact label="Último acesso" value={lastAccessAt ? formatRelative(lastAccessAt) : 'Sem acesso registrado'} />
-            <SummaryFact label="Próxima renovação" value={subscription?.current_period_end ? formatShortDate(subscription.current_period_end) : 'Não informada'} />
-            <SummaryFact label={customer.kind === 'organization' ? 'Equipe ativa' : 'Conta ativa'} value={customer.kind === 'organization' ? `${customer.active_users} pessoas` : customer.status === 'active' ? 'Sim' : 'Não'} />
-          </div>
-        </div>
-        <div className="flex min-w-40 flex-col items-center justify-center border-t border-border/60 pt-6 lg:border-l lg:border-t-0 lg:pl-6 lg:pt-0">
-          <div
-            className="grid h-[124px] w-[124px] place-items-center rounded-full"
-            style={{
-              background: `conic-gradient(hsl(var(--chart-1)) ${health.score * 3.6}deg, hsl(var(--card)) 0deg)`,
-            }}
-            role="img"
-            aria-label={`Saúde operacional calculada em ${health.score} de 100`}
-          >
-            <div className="grid h-[100px] w-[100px] place-items-center rounded-full bg-card text-center">
-              <span>
-                <strong className="block text-[30px] leading-8">{health.score}</strong>
-                <span className="text-[9px] font-bold uppercase text-muted-foreground">Saúde</span>
-              </span>
-            </div>
-          </div>
-          <p className="mt-3 text-xs font-semibold text-primary">{health.label}</p>
-        </div>
-      </section>
-
-      <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-label="Indicadores do cliente">
-        <SummaryMetric
-          code="V"
-          tone="info"
+    <div className="space-y-5">
+      <KpiGrid label="Indicadores do cliente">
+        <KpiCard
+          label="Usuários"
+          icon={Sym.person}
+          tone="blue"
+          value={customer.active_users}
+          foot={`${detail.users.length} ${detail.users.length === 1 ? 'pessoa' : 'pessoas'} no cadastro`}
+        />
+        <KpiCard
           label="Vistorias recentes"
-          value={String(detail.inspections.length)}
-          detail={lastInspectionAt ? `Última ${formatRelative(lastInspectionAt)}` : 'Sem atividade recente'}
+          icon={Sym.tray}
+          tone="teal"
+          value={detail.inspections.length}
+          foot={lastInspectionAt ? `Última ${formatRelative(lastInspectionAt)}` : 'Sem atividade recente'}
         />
-        <SummaryMetric
-          code="S"
-          tone="success"
-          label="Sessões ativas"
-          value={String(activeSessions)}
-          detail={`de ${detail.sessions.length} no histórico`}
-        />
-        <SummaryMetric
-          code="C"
-          tone="warning"
+        <KpiCard
           label="Chamados abertos"
-          value={String(openTickets.length)}
-          detail={breachedTickets.length ? `${breachedTickets.length} fora do SLA` : 'Nenhum SLA violado'}
+          icon={Sym.warn}
+          tone="orange"
+          value={openTickets.length}
+          foot={breachedTickets.length ? `${breachedTickets.length} fora do SLA` : 'Nenhum SLA violado'}
         />
-        <SummaryMetric
-          code="U"
-          tone="neutral"
-          label="Uso do plano"
-          value={usagePercent === null ? '—' : `${usagePercent}%`}
-          detail={usagePercent === null ? 'Sem medição no período' : usagePercent <= 100 ? 'Dentro do contratado' : 'Acima do contratado'}
+        <KpiCard
+          label="Último acesso"
+          icon={Sym.clock}
+          tone="indigo"
+          value={<span className="text-[22px] leading-8">{lastAccessAt ? formatRelative(lastAccessAt) : '—'}</span>}
+          foot={lastAccessAt ? undefined : 'Sem acesso registrado'}
         />
-      </section>
+      </KpiGrid>
 
-      <section className="grid gap-5 xl:grid-cols-[minmax(300px,0.9fr)_minmax(360px,1.15fr)_minmax(280px,0.85fr)]">
-        <Card className="shadow-none">
+      <div className="grid gap-5 xl:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
+        <Card className="shadow-card">
           <CardHeader className="pb-2">
             <CardTitle className="text-[17px]">Conta e plano</CardTitle>
           </CardHeader>
           <CardContent>
             <dl>
-              <DefinitionRow label="Tipo de cliente" value={ptBrLabel(customer.kind)} />
-              <DefinitionRow label="Plano atual" value={subscription?.plan_name || 'Sem plano'} />
+              <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)] items-center gap-4 border-b border-hairline py-3 text-sm">
+                <dt className="text-muted-foreground">Plano atual</dt>
+                <dd className="flex flex-wrap items-center gap-2 font-medium">
+                  {subscription?.plan_name || 'Sem plano atribuído'}
+                  {!subscription && canEdit && (
+                    <Button type="button" variant="tinted" size="sm" onClick={() => setAssigning(true)}>Atribuir plano</Button>
+                  )}
+                </dd>
+              </div>
               <DefinitionRow label="Assinatura" value={ptBrLabel(subscription?.status, 'Não atribuída')} />
               <DefinitionRow
                 label="Próxima renovação"
                 value={subscription?.current_period_end ? formatShortDate(subscription.current_period_end) : 'Não informada'}
               />
-              <DefinitionRow label="Cliente desde" value={customer.created_at ? formatMonthYear(customer.created_at) : 'Não informado'} />
-              <DefinitionRow label="Último acesso" value={lastAccessAt ? formatRelative(lastAccessAt) : 'Sem acesso registrado'} last />
+              <DefinitionRow
+                label="Contato principal"
+                value={customer.contact_name || 'Não informado'}
+              />
+              <DefinitionRow
+                label="E-mail"
+                value={detail.can_view_sensitive ? customer.contact_email || 'Não informado' : 'Dados protegidos por permissão'}
+              />
+              <DefinitionRow label="Política de sessão" value={ptBrLabel(customer.session_policy, 'Não informada')} />
+              <DefinitionRow
+                label="Uso do plano"
+                value={usagePercent === null ? 'Sem medição no período' : `${usagePercent}% · ${usagePercent <= 100 ? 'dentro do contratado' : 'acima do contratado'}`}
+                last
+              />
             </dl>
           </CardContent>
         </Card>
 
-        <Card className="shadow-none">
-          <CardHeader className="pb-2">
-            <div className="flex items-center justify-between gap-3"><CardTitle className="text-[17px]">Atividade recente</CardTitle><span className="text-xs text-muted-foreground">{activities.length} evento(s)</span></div>
-          </CardHeader>
-          <CardContent>
-            {activities.length ? (
-              <ol className="space-y-4">
-                {activities.map((activity, index) => (
-                  <li key={activity.key} className="relative pl-6">
-                    {index < activities.length - 1 && (
-                      <span className="absolute left-[5px] top-3 h-[calc(100%+1rem)] w-px bg-border" aria-hidden="true" />
-                    )}
-                    <span
-                      className={cn(
-                        'absolute left-0 top-1 h-2.5 w-2.5 rounded-full',
-                        index === 0 ? 'bg-primary' : 'bg-muted-foreground',
-                      )}
-                      aria-hidden="true"
-                    />
-                    <time className="block text-[10px] font-semibold text-muted-foreground">
-                      {formatRelative(activity.at)}
-                    </time>
-                    <p className="mt-1 text-xs font-medium">{activity.label}</p>
-                  </li>
-                ))}
-              </ol>
-            ) : (
-              <p className="text-sm text-muted-foreground">Nenhuma atividade recente foi retornada.</p>
-            )}
-          </CardContent>
-        </Card>
+        {customer.kind === 'organization' && (
+          <Card className="shadow-card">
+            <CardHeader className="pb-2">
+              <CardTitle className="text-[17px]">Implantação</CardTitle>
+              <p className="text-[13px] text-muted-foreground">Marcos registrados</p>
+            </CardHeader>
+            <CardContent>
+              {marks.length ? (
+                <ul>
+                  {marks.map((mark) => (
+                    <li key={mark.label} className="flex items-center gap-3 border-b border-hairline py-2.5 text-sm last:border-b-0">
+                      {mark.date ? <CheckCircle2 className="h-4 w-4 text-success" aria-hidden="true" /> : mark.pending ? <CalendarClock className="h-4 w-4 text-muted-foreground" aria-hidden="true" /> : <Circle className="h-4 w-4 text-muted-foreground/50" aria-hidden="true" />}
+                      <span className="flex-1">{mark.label}</span>
+                      <span className="text-muted-foreground">{formatDate(mark.date)}</span>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="text-sm text-muted-foreground">Implantação ainda não iniciada.</p>
+              )}
+            </CardContent>
+          </Card>
+        )}
+      </div>
 
-        <aside className="surface-panel flex flex-col gap-4 p-6">
-          <p className="text-xs font-semiboldr text-muted-foreground">Contato principal</p>
-          <div className="flex items-center gap-3">
-            <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-primary text-xs font-bold text-primary-foreground">
-              {initials(customer.contact_name)}
-            </span>
-            <div className="min-w-0">
-              <p className="truncate text-sm font-semibold">{customer.contact_name || 'Não informado'}</p>
-              <p className="mt-0.5 text-[11px] text-muted-foreground">
-                {customer.kind === 'organization' ? 'Contato municipal cadastrado' : 'Contato cadastrado'}
-              </p>
-            </div>
+      <Card className="shadow-card">
+        <CardHeader className="pb-2">
+          <div className="flex items-center justify-between gap-3">
+            <CardTitle className="text-[17px]">Atividade recente</CardTitle>
+            <Link to={customerDetailPath(customer.customer_id, 'auditoria')} className="text-sm font-medium text-primary hover:underline">Ver histórico</Link>
           </div>
-          <div className="h-px bg-border" />
-          {detail.can_view_sensitive ? (
-            <p className="break-all text-xs text-muted-foreground">{customer.contact_email || 'E-mail não informado'}</p>
+        </CardHeader>
+        <CardContent>
+          {activities.length ? (
+            <ul>
+              {activities.map((activity) => (
+                <li key={activity.key} className="flex gap-4 border-b border-hairline py-3 text-sm last:border-b-0">
+                  <time className="w-28 shrink-0 text-muted-foreground">{formatRelative(activity.at)}</time>
+                  <span>{activity.label}</span>
+                </li>
+              ))}
+            </ul>
           ) : (
-            <p className="text-xs text-muted-foreground">Dados protegidos por permissão</p>
+            <p className="text-sm text-muted-foreground">Nenhuma atividade recente foi retornada.</p>
           )}
-          <Link
-            to={customerDetailPath(customer.customer_id, 'implantacao')}
-            className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:text-primary-hover"
-          >
-            Abrir dados completos
-            <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-          </Link>
-          <div className="h-px bg-border" />
-          <div>
-            <p className="text-xs font-semiboldr text-muted-foreground">Operação e acesso</p>
-            <dl className="mt-3 space-y-2.5 text-xs">
-              <SnapshotRow label="Sessões ativas" value={String(activeSessions)} />
-              <SnapshotRow label="Política de sessão" value={ptBrLabel(customer.session_policy, 'Não informada')} />
-              <SnapshotRow label="Última vistoria" value={latestInspection?.occurred_at ? formatRelative(latestInspection.occurred_at) : 'Nenhuma'} />
-              {latestInspection?.risk ? <SnapshotRow label="Risco mais recente" value={latestInspection.risk.toUpperCase()} /> : null}
-            </dl>
-          </div>
-        </aside>
-      </section>
+        </CardContent>
+      </Card>
+
+      <AssignPlanDialog
+        open={assigning}
+        customerId={customer.customer_id}
+        customerKind={customer.kind}
+        onClose={() => setAssigning(false)}
+        onSaved={() => {
+          setAssigning(false);
+          onSaved?.();
+        }}
+      />
     </div>
   );
-}
-
-function SummaryFact({ label, value }: { label: string; value: string }) {
-  return <div className="rounded-xl border border-border/60 bg-card/55 px-3.5 py-3"><p className="text-xs font-semibold text-muted-foreground">{label}</p><p className="mt-1 truncate text-sm font-semibold">{value}</p></div>;
-}
-
-function SnapshotRow({ label, value }: { label: string; value: string }) {
-  return <div className="flex items-center justify-between gap-3"><dt className="text-muted-foreground">{label}</dt><dd className="text-right font-medium text-foreground">{value}</dd></div>;
 }
 
 function Subscription({ detail, canEdit, onSaved }: { detail: CustomerDetail; canEdit?: boolean; onSaved?: () => void }) {
@@ -2202,43 +2132,6 @@ function Reports({ operations }: { operations: CustomerOperations }) {
   );
 }
 
-function SummaryMetric({
-  code,
-  tone,
-  label,
-  value,
-  detail,
-}: {
-  code: string;
-  tone: 'info' | 'success' | 'warning' | 'neutral';
-  label: string;
-  value: string;
-  detail: string;
-}) {
-  const tones = {
-    info: 'bg-info-soft text-info',
-    success: 'bg-success-soft text-success',
-    warning: 'bg-warning-soft text-warning',
-    neutral: 'bg-secondary text-primary',
-  };
-  return (
-    <Card className="min-h-[126px] shadow-none">
-      <CardContent className="p-[18px]">
-        <span className={cn('grid h-9 w-9 place-items-center rounded-lg text-[13px] font-bold', tones[tone])} aria-hidden="true">
-          {code}
-        </span>
-        <p className="mt-3 text-xs font-medium text-muted-foreground">{label}</p>
-        <div className="mt-1 flex flex-wrap items-baseline gap-x-8 gap-y-1">
-          <strong className="text-[22px] leading-7">{value}</strong>
-          <span className={cn('text-[11px] font-medium', tone === 'warning' ? 'text-warning' : tone === 'success' ? 'text-success' : tone === 'info' ? 'text-info' : 'text-muted-foreground')}>
-            {detail}
-          </span>
-        </div>
-      </CardContent>
-    </Card>
-  );
-}
-
 function DefinitionCard({ title, children }: { title: string; children: ReactNode }) {
   return (
     <Card className="shadow-none">
@@ -2250,9 +2143,9 @@ function DefinitionCard({ title, children }: { title: string; children: ReactNod
 
 function DefinitionRow({ label, value, last = false }: { label: string; value: string; last?: boolean }) {
   return (
-    <div className={cn('grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-4 py-3 text-xs', !last && 'border-b')}>
+    <div className={cn('grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-4 py-3 text-sm', !last && 'border-b')}>
       <dt className="text-muted-foreground">{label}</dt>
-      <dd className="font-semibold">{value}</dd>
+      <dd className="font-medium">{value}</dd>
     </div>
   );
 }
@@ -2349,16 +2242,6 @@ function buildRecentActivity(detail: CustomerDetail) {
     .filter((activity) => Number.isFinite(new Date(activity.at).getTime()))
     .sort((left, right) => new Date(right.at).getTime() - new Date(left.at).getTime())
     .slice(0, 3);
-}
-
-function initials(value: string | null) {
-  return value
-    ?.split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0])
-    .join('')
-    .toUpperCase() || '—';
 }
 
 function formatDate(value: string | null | undefined) {
