@@ -69,6 +69,8 @@ const STATIC_PAGE_CONTEXTS: ReadonlyArray<{ prefix: string; context: PageContext
   { prefix: '/app/dispositivo', context: { eyebrow: 'Administração', title: 'Inventário de dispositivos' } },
 ];
 
+const SHOWS_NEW_CUSTOMER = ['/app', '/app/vinculos', '/app/suporte', '/app/protocolos', '/app/negocio', '/app/planos', '/app/analytics'];
+
 function resolvePageContext(pathname: string, role: 'owner' | 'developer' | undefined): PageContext {
   if (pathname === '/app' || pathname === '/app/') {
     return role === 'developer'
@@ -237,7 +239,7 @@ export function AppHeader({ onOpenMobile, density, onDensityChange, theme, onThe
               <Plus />
               Nova configuração
             </Button>
-          ) : can('customer.write') && !pathname.startsWith('/app/clientes') ? (
+          ) : can('customer.write') && SHOWS_NEW_CUSTOMER.some((prefix) => (prefix === '/app' ? pathname === '/app' : pathname.startsWith(prefix))) ? (
             <Button asChild className="hidden h-9 px-4 sm:inline-flex">
               <Link to="/app/clientes?novo=municipal">
                 <Plus />

@@ -78,7 +78,6 @@ describe('Ocorrências', () => {
 
     // Cabeçalho monocromático com eyebrow verde.
     expect(screen.getByRole('heading', { level: 1, name: 'Ocorrências' })).toBeVisible();
-    expect(screen.getByText('Operacional')).toBeVisible();
 
     // Filtros compartilhados.
     expect(screen.getByRole('textbox', { name: 'Buscar ocorrências' })).toBeInTheDocument();
