@@ -1,18 +1,17 @@
 import { useDeferredValue, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { AlertTriangle, CheckCircle2, FileSearch, Filter, FilterX, Search, UsersRound } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Copy, FileSearch, Search, UsersRound } from 'lucide-react';
+import { ConsoleKpi, ConsoleKpiGrid, ConsoleStatus } from '@/components/console/ConsoleKpi';
 import { PageHeader } from '@/components/domain/PageHeader';
 import { AsyncBoundary } from '@/components/states/AsyncBoundary';
 import { Button } from '@/components/ui/Button';
-import { Badge } from '@/components/ui/Badge';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
 import { Input } from '@/components/ui/Input';
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/Popover';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/Select';
+import { Inspector, InspectorField, InspectorSection } from '@/components/ui/Inspector';
+import { Segmented } from '@/components/ui/Segmented';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/Table';
 import { jsonArray, jsonObject, jsonString } from '@/lib/json';
 import { ptBrLabel } from '@/lib/ptBrLabels';
 import { supabase } from '@/lib/supabase';
-import { cn } from '@/lib/utils';
 import { useAuth } from '@/contexts/AuthContext';
 import type { Json } from '@/types/supabase';
 
@@ -28,20 +27,41 @@ interface AuditRow {
   createdAt: string;
 }
 
-type TimeRange = 'today' | '7d' | '30d' | 'all';
-type Category = 'all' | 'access' | 'configuration' | 'links';
+type TimeRange = 'today' | '7d' | '30d';
+type SourceFilter = 'all' | 'access' | 'configuration' | 'links' | 'technical';
+type ResultFilter = 'all' | 'allowed' | 'review';
+
+const timeRanges: ReadonlyArray<{ value: TimeRange; label: string }> = [
+  { value: 'today', label: 'Hoje' },
+  { value: '7d', label: '7 dias' },
+  { value: '30d', label: '30 dias' },
+];
+const sourceFilters: ReadonlyArray<{ value: SourceFilter; label: string }> = [
+  { value: 'all', label: 'Todas as fontes' },
+  { value: 'access', label: 'Acesso' },
+  { value: 'configuration', label: 'Configuração' },
+  { value: 'links', label: 'Vínculos' },
+  { value: 'technical', label: 'Eventos técnicos' },
+];
+const resultFilters: ReadonlyArray<{ value: ResultFilter; label: string }> = [
+  { value: 'all', label: 'Todos' },
+  { value: 'allowed', label: 'Sucesso' },
+  { value: 'review', label: 'Exigem revisão' },
+];
+const reviewResults = ['denied', 'failed', 'error'];
 
 export function AuditPage() {
   const { user, profile } = useAuth();
   const [search, setSearch] = useState('');
-  const [source, setSource] = useState('all');
-  const [result, setResult] = useState('all');
+  const [sourceFilter, setSourceFilter] = useState<SourceFilter>('all');
+  const [resultFilter, setResultFilter] = useState<ResultFilter>('all');
   const [timeRange, setTimeRange] = useState<TimeRange>('30d');
-  const [category, setCategory] = useState<Category>('all');
-  const [showTechnicalEvents, setShowTechnicalEvents] = useState(false);
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
+  const [copied, setCopied] = useState<string | null>(null);
   const deferredSearch = useDeferredValue(search);
   const from = rangeStart(timeRange);
+  const source = sourceFilter === 'technical' ? 'technical' : 'all';
+  const result = resultFilter === 'allowed' ? 'allowed' : 'all';
   const query = useQuery({
     queryKey: ['audit-timeline', user?.id, profile?.role, deferredSearch, source, result, timeRange],
     queryFn: async () => {
@@ -59,26 +79,31 @@ export function AuditPage() {
   });
   const rows = useMemo(
     () => consolidateAuditRows(query.data ?? [])
-      .filter((row) => showTechnicalEvents || row.source !== 'technical')
-      .filter((row) => matchesCategory(row, category)),
-    [category, query.data, showTechnicalEvents],
+      .filter((row) => (sourceFilter === 'technical' ? row.source === 'technical' : row.source !== 'technical'))
+      .filter((row) => sourceFilter === 'technical' || matchesCategory(row, sourceFilter))
+      .filter((row) => resultFilter !== 'review' || reviewResults.includes(row.result)),
+    [query.data, resultFilter, sourceFilter],
   );
-  const selected = rows.find((row) => auditKey(row) === selectedKey) ?? rows[0] ?? null;
+  const selected = rows.find((row) => auditKey(row) === selectedKey) ?? null;
   const metrics = useMemo(() => ({
     total: rows.length,
     successful: rows.filter((row) => row.result === 'allowed').length,
-    needsReview: rows.filter((row) => ['denied', 'failed', 'error'].includes(row.result)).length,
+    needsReview: rows.filter((row) => reviewResults.includes(row.result)).length,
     actors: new Set(rows.map((row) => row.actor).filter((actor) => actor !== 'Sistema')).size,
   }), [rows]);
-  const hasFilters = Boolean(search || source !== 'all' || result !== 'all' || timeRange !== '30d' || category !== 'all' || showTechnicalEvents);
 
-  function clearFilters() {
-    setSearch('');
-    setSource('all');
-    setResult('all');
-    setTimeRange('30d');
-    setCategory('all');
-    setShowTechnicalEvents(false);
+  function copyRecord(row: AuditRow) {
+    const text = [
+      `Ação: ${auditActionLabel(row.type)}`,
+      `Quando: ${formatDateTime(row.createdAt)}`,
+      `Responsável: ${row.actor}`,
+      `Recurso: ${auditEntityLabel(row.entity)}${row.entityId ? ` · ${row.entityId}` : ''}`,
+      `Origem: ${auditSourceLabel(row.source)}`,
+      `Resultado: ${auditResultLabel(row.result)}`,
+      `Identificador: ${row.id}`,
+      `Motivo: ${row.reason || '—'}`,
+    ].join('\n');
+    void navigator.clipboard?.writeText(text).then(() => setCopied(row.id)).catch(() => setCopied(null));
   }
 
   return (
@@ -93,193 +118,152 @@ export function AuditPage() {
       />
 
       <PageHeader
-        eyebrow="Governança"
         title="Auditoria"
-        description="Entenda o que aconteceu, quem realizou a ação e qual foi o resultado — sem depender de códigos técnicos."
+        description="Trilha imutável de ações na plataforma · contexto sanitizado"
+        actions={<Segmented label="Período" value={timeRange} options={timeRanges} onChange={setTimeRange} className="self-center" />}
       />
 
-      <AuditPulse metrics={metrics} />
+      <ConsoleKpiGrid label="Resumo da auditoria">
+        <ConsoleKpi label="Registros" value={metrics.total} hint="No período e filtros atuais" icon={FileSearch} tone="info" />
+        <ConsoleKpi label="Ações concluídas" value={metrics.successful} hint="Resultado: sucesso" icon={CheckCircle2} tone="success" />
+        <ConsoleKpi label="Exigem revisão" value={metrics.needsReview} hint="Negadas ou com falha" icon={AlertTriangle} tone={metrics.needsReview ? 'warning' : 'neutral'} />
+        <ConsoleKpi label="Responsáveis" value={metrics.actors} hint="Pessoas diferentes" icon={UsersRound} tone="neutral" />
+      </ConsoleKpiGrid>
 
-      <Card className="bg-muted/45 shadow-none">
-        <CardHeader className="flex-row items-start justify-between gap-4 pb-0">
-          <div>
-            <CardTitle>Filtros da investigação</CardTitle>
-            <p className="mt-1 text-sm text-muted-foreground">Refine os registros por período, tipo de ação, origem ou resultado.</p>
+      <div className="flex flex-col items-start gap-5 xl:flex-row">
+        <div className="w-full min-w-0 flex-1 space-y-3">
+          <div className="flex flex-col gap-2 lg:flex-row lg:flex-wrap lg:items-center">
+            <label className="relative lg:w-60">
+              <span className="sr-only">Buscar auditoria</span>
+              <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+              <Input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Pessoa, recurso ou identificador" className="h-9 pl-8" />
+            </label>
+            <Segmented label="Fonte" value={sourceFilter} options={sourceFilters} onChange={setSourceFilter} />
+            <Segmented label="Resultado" value={resultFilter} options={resultFilters} onChange={setResultFilter} />
           </div>
-          {hasFilters ? (
-            <Button type="button" variant="ghost" size="sm" onClick={clearFilters}>
-              <FilterX className="h-4 w-4" />
-              Limpar filtros
-            </Button>
-          ) : null}
-        </CardHeader>
-        <CardContent className="flex flex-col gap-3 p-3 pt-4 lg:flex-row lg:items-center">
-          <label className="relative min-w-0 flex-1 lg:max-w-[420px]">
-            <span className="sr-only">Buscar auditoria</span>
-            <Search className="pointer-events-none absolute left-4 top-3.5 h-4 w-4 text-muted-foreground" />
-            <Input
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              placeholder="Pessoa, recurso ou identificador"
-              className="h-11 border-0 bg-background pl-10 shadow-none"
-            />
-          </label>
-          <div className="flex min-w-0 flex-1 items-center gap-2 overflow-x-auto py-1">
-            {([
-              ['today', 'Hoje'],
-              ['7d', '7 dias'],
-              ['30d', '30 dias'],
-              ['all', 'Tudo'],
-            ] as const).map(([value, label]) => (
-              <FilterChip
-                key={value}
-                active={timeRange === value}
-                onClick={() => setTimeRange(value)}
-                label={label}
-              />
-            ))}
-            <FilterChip
-              active={category === 'access'}
-              onClick={() => setCategory(category === 'access' ? 'all' : 'access')}
-              label="Acesso"
-            />
-            <FilterChip
-              active={category === 'configuration'}
-              onClick={() => setCategory(category === 'configuration' ? 'all' : 'configuration')}
-              label="Configuração"
-            />
-            <FilterChip
-              active={category === 'links'}
-              onClick={() => setCategory(category === 'links' ? 'all' : 'links')}
-              label="Vínculos"
-            />
-            <FilterChip
-              active={showTechnicalEvents}
-              onClick={() => {
-                if (showTechnicalEvents) setSource('all');
-                setShowTechnicalEvents((visible) => !visible);
-              }}
-              label="Eventos técnicos"
-            />
-            <Popover>
-              <PopoverTrigger asChild>
-                <Button
-                  variant="outline"
-                  size="icon"
-                  className={cn('h-8 w-8 shrink-0 rounded-full', (source !== 'all' || result !== 'all') && 'border-primary')}
-                  aria-label="Mais filtros de auditoria"
-                >
-                  <Filter className="h-3.5 w-3.5" />
-                </Button>
-              </PopoverTrigger>
-              <PopoverContent align="end" className="space-y-3">
-                <div>
-                  <p className="mb-1.5 text-xs font-semibold">Fonte</p>
-                  <AuditSelect
-                    label="Fonte"
-                    value={source}
-                    onValueChange={(nextSource) => {
-                      setSource(nextSource);
-                      setShowTechnicalEvents(nextSource === 'technical');
-                    }}
-                    options={[
-                      ['all', 'Todas as fontes'],
-                      ['internal', 'Interna'],
-                      ['commercial', 'Comercial'],
-                      ['support', 'Suporte'],
-                      ['technical', 'Telemetria'],
-                    ]}
-                  />
-                </div>
-                <div>
-                  <p className="mb-1.5 text-xs font-semibold">Resultado</p>
-                  <AuditSelect
-                    label="Resultado"
-                    value={result}
-                    onValueChange={setResult}
-                    options={[
-                      ['all', 'Todos os resultados'],
-                      ['allowed', 'Permitido'],
-                      ['denied', 'Negado'],
-                      ['failed', 'Falhou'],
-                    ]}
-                  />
-                </div>
-                <Button
-                  variant="ghost"
-                  className="w-full"
-                  onClick={clearFilters}
-                >
-                  Limpar filtros
-                </Button>
-              </PopoverContent>
-            </Popover>
-          </div>
-        </CardContent>
-      </Card>
 
-      <AsyncBoundary
-        loading={query.isLoading}
-        error={query.error}
-        onRetry={() => void query.refetch()}
-        empty={Boolean(query.data && !rows.length)}
-        emptyTitle="Sem eventos"
-        emptyDescription="Nenhum evento corresponde aos filtros."
-      >
-        {rows.length ? (
-          <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_334px]">
-            <Card className="min-h-[630px] overflow-hidden shadow-none">
-              <div className="px-6 py-5">
-                <h2 className="text-[17px] font-bold">Registros encontrados</h2>
-                <p className="mt-1 text-xs text-muted-foreground">
-                  {rows.length} {rows.length === 1 ? 'evento consolidado' : 'eventos consolidados'} no período selecionado
-                </p>
-              </div>
-              <div className="px-6 pb-6">
-                {rows.map((row) => (
-                  <article
-                    key={`${row.source}-${row.id}`}
-                    className={cn(
-                      'grid grid-cols-[72px_20px_minmax(0,1fr)] rounded-xl border-b px-3 py-5 transition-colors sm:grid-cols-[104px_24px_minmax(0,1fr)_auto]',
-                      selected && auditKey(selected) === auditKey(row) && 'border-primary/40 bg-accent',
-                    )}
-                  >
-                    <time className="pt-0.5 text-[11px] font-bold text-muted-foreground" dateTime={row.createdAt}>
-                      {formatTimelineDateTime(row.createdAt)}
-                    </time>
-                    <span className="relative flex justify-center">
-                      <span className={cn('relative z-10 mt-0.5 h-4 w-4 rounded-full', auditTone(row))} />
-                      <span className="absolute bottom-[-21px] top-4 w-px bg-border" aria-hidden="true" />
-                    </span>
-                    <div className="min-w-0 px-2">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <Badge variant={auditBadgeVariant(row.result)}>{auditResultLabel(row.result)}</Badge>
-                        <span className="text-xs font-semibold text-muted-foreground">{auditSourceLabel(row.source)}</span>
-                      </div>
-                      <h3 className="mt-2 truncate text-[13px] font-bold">{auditActionLabel(row.type)}</h3>
-                      <p className="mt-1 text-[11px] font-medium text-muted-foreground">Por {row.actor}</p>
-                      <p className="mt-1 truncate text-[11px] font-medium text-foreground">
-                        {auditEntityLabel(row.entity)}{row.entityId ? ` · ${shortId(row.entityId)}` : ''}
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => setSelectedKey(auditKey(row))}
-                      aria-pressed={selected ? auditKey(selected) === auditKey(row) : false}
-                      className="col-start-3 mt-3 justify-self-start text-[11px] font-semibold text-primary hover:underline sm:col-start-auto sm:mt-1 sm:justify-self-end"
-                    >
-                      Ver detalhes →
-                    </button>
-                  </article>
-                ))}
-              </div>
-            </Card>
-            <AuditInspector row={selected} />
+          <div className="overflow-hidden rounded-lg border border-border bg-card">
+            <AsyncBoundary
+              loading={query.isLoading}
+              error={query.error}
+              onRetry={() => void query.refetch()}
+            >
+              {rows.length ? (
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead className="hidden h-[34px] pl-4 sm:table-cell">Quando</TableHead>
+                      <TableHead className="h-[34px] pl-4 sm:pl-2">Ação</TableHead>
+                      <TableHead className="hidden h-[34px] md:table-cell">Responsável</TableHead>
+                      <TableHead className="hidden h-[34px] 2xl:table-cell">Recurso</TableHead>
+                      <TableHead className="h-[34px] pr-4">Resultado</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {rows.map((row) => {
+                      const isSelected = selected ? auditKey(selected) === auditKey(row) : false;
+                      return (
+                        <TableRow
+                          key={auditKey(row)}
+                          data-state={isSelected ? 'selected' : undefined}
+                          className="cursor-pointer data-[state=selected]:bg-accent"
+                          onClick={() => setSelectedKey(auditKey(row))}
+                        >
+                          <TableCell className="hidden whitespace-nowrap py-2 pl-4 tabular-nums text-muted-foreground sm:table-cell">
+                            <time dateTime={row.createdAt}>{formatShort(row.createdAt)}</time>
+                          </TableCell>
+                          <TableCell className="w-full max-w-0 py-2 pl-4 sm:pl-2">
+                            <Button
+                              type="button"
+                              variant="link"
+                              className="block h-auto min-h-0 max-w-full truncate p-0 text-left font-medium text-foreground max-lg:min-h-0"
+                              aria-pressed={isSelected}
+                              onClick={(event) => { event.stopPropagation(); setSelectedKey(auditKey(row)); }}
+                            >
+                              {auditActionLabel(row.type)}
+                            </Button>
+                            <p className="truncate text-[13px] text-muted-foreground">
+                              <span className="sm:hidden">{formatShort(row.createdAt)} · </span>
+                              {auditSourceLabel(row.source)}
+                              <span className="md:hidden"> · {row.actor}</span>
+                            </p>
+                          </TableCell>
+                          <TableCell className="hidden max-w-[12rem] truncate py-2 md:table-cell">{row.actor}</TableCell>
+                          <TableCell className="hidden max-w-[14rem] truncate py-2 text-muted-foreground 2xl:table-cell">
+                            {auditEntityLabel(row.entity)}{row.entityId ? ` · ${shortId(row.entityId)}` : ''}
+                          </TableCell>
+                          <TableCell className="py-2 pr-4"><ConsoleStatus tone={resultTone(row.result)}>{auditResultLabel(row.result)}</ConsoleStatus></TableCell>
+                        </TableRow>
+                      );
+                    })}
+                  </TableBody>
+                </Table>
+              ) : (
+                <div className="px-6 py-10 text-center">
+                  <p className="font-semibold">Nenhum registro neste recorte</p>
+                  <p className="mt-1 text-sm text-muted-foreground">Amplie o período ou troque a fonte.</p>
+                  {timeRange === 'today' && (
+                    <Button className="mt-3" size="sm" variant="outline" onClick={() => setTimeRange('7d')}>Ver 7 dias</Button>
+                  )}
+                </div>
+              )}
+            </AsyncBoundary>
+            <p className="border-t border-border px-4 py-2.5 text-[13px] text-muted-foreground">
+              {rows.length.toLocaleString('pt-BR')} {rows.length === 1 ? 'registro exibido' : 'registros exibidos'} no período · eventos técnicos repetidos de uma mesma ação ficam agrupados.
+            </p>
           </div>
-        ) : null}
-      </AsyncBoundary>
+        </div>
+
+        {selected && (
+          <Inspector
+            title="Evento selecionado"
+            onClose={() => setSelectedKey(null)}
+            footer={(
+              <Button size="sm" variant="outline" onClick={() => copyRecord(selected)}>
+                <Copy />
+                {copied === selected.id ? 'Registro copiado' : 'Copiar registro'}
+              </Button>
+            )}
+          >
+            <InspectorSection>
+              <div className="flex flex-wrap items-center gap-2">
+                <ConsoleStatus tone={resultTone(selected.result)}>{auditResultLabel(selected.result)}</ConsoleStatus>
+                <span className="text-[13px] text-muted-foreground">{auditSourceLabel(selected.source)}</span>
+              </div>
+              <p className="text-[17px] font-semibold leading-[22px]">{auditActionLabel(selected.type)}</p>
+              <p className="text-[13px] text-muted-foreground">{formatDateTime(selected.createdAt)}</p>
+            </InspectorSection>
+            <InspectorSection>
+              <dl className="space-y-2">
+                <InspectorField label="Responsável">{selected.actor}</InspectorField>
+                <InspectorField label="Recurso">{selected.entityId ? `${auditEntityLabel(selected.entity)} · ${shortId(selected.entityId)}` : auditEntityLabel(selected.entity)}</InspectorField>
+                <InspectorField label="Identificador"><span className="font-mono text-[13px]">{shortId(selected.id, 18)}</span></InspectorField>
+                <InspectorField label="Origem">{auditSourceLabel(selected.source)}</InspectorField>
+              </dl>
+            </InspectorSection>
+            <InspectorSection title="Contexto sanitizado">
+              <p className="whitespace-pre-wrap break-words text-sm">
+                {selected.reason || 'Nenhum motivo adicional informado para este evento.'}
+              </p>
+            </InspectorSection>
+          </Inspector>
+        )}
+      </div>
     </div>
   );
+}
+
+function resultTone(value: string): 'green' | 'red' | 'amber' {
+  if (reviewResults.includes(value)) return 'red';
+  if (value === 'allowed') return 'green';
+  return 'amber';
+}
+
+function formatShort(value: string) {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime())
+    ? '—'
+    : new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).format(date);
 }
 
 function parseAuditRow(value: Json): AuditRow | null {
@@ -329,111 +313,7 @@ function isTechnicalMutation(row: AuditRow) {
   return /^(insert|update|delete)$/i.test(row.type.trim());
 }
 
-function AuditPulse({ metrics }: { metrics: { total: number; successful: number; needsReview: number; actors: number } }) {
-  const indicators = [
-    { label: 'Registros no período', value: metrics.total, icon: FileSearch, tone: 'bg-info-soft text-info' },
-    { label: 'Ações concluídas', value: metrics.successful, icon: CheckCircle2, tone: 'bg-success-soft text-success' },
-    { label: 'Exigem revisão', value: metrics.needsReview, icon: AlertTriangle, tone: 'bg-warning-soft text-warning' },
-    { label: 'Responsáveis', value: metrics.actors, icon: UsersRound, tone: 'bg-secondary text-muted-foreground' },
-  ];
-  return (
-    <section className="rounded-lg border border-border/85 bg-muted/45 p-3 sm:p-4" aria-label="Resumo da auditoria">
-      <div className="grid divide-y divide-border sm:grid-cols-2 sm:divide-x sm:divide-y-0 xl:grid-cols-4">
-        {indicators.map(({ label, value, icon: Icon, tone }) => (
-          <div key={label} className="flex min-w-0 items-center gap-3 px-3 py-3 sm:px-5 xl:first:pl-2">
-            <span className={cn('grid h-9 w-9 shrink-0 place-items-center rounded-xl', tone)}><Icon className="h-4 w-4" /></span>
-            <div className="min-w-0">
-              <p className="text-[11px] font-medium text-muted-foreground">{label}</p>
-              <p className="mt-1 text-2xl font-semibold tracking-[-0.03em] tabular-nums">{value.toLocaleString('pt-BR')}</p>
-            </div>
-          </div>
-        ))}
-      </div>
-    </section>
-  );
-}
-
-function FilterChip({ active, onClick, label }: { active: boolean; onClick: () => void; label: string }) {
-  return (
-    <button
-      type="button"
-      aria-pressed={active}
-      onClick={onClick}
-      className={cn(
-        'h-8 shrink-0 rounded-full border px-3 text-[11px] font-semibold',
-        active ? 'border-primary bg-primary text-primary-foreground' : 'bg-card text-muted-foreground hover:bg-secondary',
-      )}
-    >
-      {label}
-    </button>
-  );
-}
-
-function AuditInspector({ row }: { row: AuditRow | null }) {
-  if (!row) return null;
-  const details = [
-    ['Responsável', row.actor],
-    ['Origem', auditSourceLabel(row.source)],
-    ['Data', formatDateTime(row.createdAt)],
-    ['Alvo', row.entityId ? `${auditEntityLabel(row.entity)} · ${shortId(row.entityId)}` : auditEntityLabel(row.entity)],
-    ['Resultado', auditResultLabel(row.result)],
-  ];
-  return (
-    <Card className="min-h-[630px] overflow-hidden border-primary/15 bg-muted/65 text-foreground shadow-none">
-      <CardContent className="p-6">
-        <p className="text-xs font-semibold text-muted-foreground">Evento selecionado</p>
-        <h2 className="mt-5 text-xl font-bold">{auditActionLabel(row.type)}</h2>
-        <p className="mt-2 truncate font-mono text-[10px] text-muted-foreground">{shortId(row.id, 22)}</p>
-        <dl className="mt-8 border-t border-border pt-2">
-          {details.map(([label, value]) => (
-            <div key={label} className="grid grid-cols-[96px_minmax(0,1fr)] gap-3 py-4 text-[11px]">
-              <dt className="text-[10px] text-muted-foreground">{label}</dt>
-              <dd className="break-words font-semibold">{value}</dd>
-            </div>
-          ))}
-        </dl>
-        <div className="mt-6">
-          <p className="text-xs font-semibold text-muted-foreground">Contexto sanitizado</p>
-          <div className="mt-4 min-h-28 rounded-xl border border-border bg-card p-4">
-            <p className="whitespace-pre-wrap break-words text-[11px] leading-5 text-muted-foreground">
-              {row.reason || 'Nenhum motivo adicional informado para este evento.'}
-            </p>
-          </div>
-        </div>
-        <div className="mt-6">
-          <Badge variant={auditBadgeVariant(row.result)}>
-            {auditResultLabel(row.result)}
-          </Badge>
-        </div>
-      </CardContent>
-    </Card>
-  );
-}
-
-function AuditSelect({
-  label,
-  value,
-  onValueChange,
-  options,
-}: {
-  label: string;
-  value: string;
-  onValueChange: (value: string) => void;
-  options: Array<[string, string]>;
-}) {
-  return (
-    <Select value={value} onValueChange={onValueChange}>
-      <SelectTrigger aria-label={label}><SelectValue /></SelectTrigger>
-      <SelectContent>
-        {options.map(([optionValue, optionLabel]) => (
-          <SelectItem key={optionValue} value={optionValue}>{optionLabel}</SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
-  );
-}
-
-function matchesCategory(row: AuditRow, category: Category) {
+function matchesCategory(row: AuditRow, category: Exclude<SourceFilter, 'technical'>) {
   if (category === 'all') return true;
   // Gravados pelas RPCs da aba Vínculos.
   if (category === 'links') return /^(account\.|account_link|inspections_assigned|member_inspections)/.test(row.type);
@@ -443,19 +323,11 @@ function matchesCategory(row: AuditRow, category: Category) {
 }
 
 function rangeStart(range: TimeRange) {
-  if (range === 'all') return undefined;
   const date = new Date();
   date.setHours(0, 0, 0, 0);
   if (range === '7d') date.setDate(date.getDate() - 6);
   if (range === '30d') date.setDate(date.getDate() - 29);
   return date.toISOString();
-}
-
-function auditTone(row: AuditRow) {
-  if (['denied', 'failed', 'error'].includes(row.result)) return 'bg-destructive';
-  if (/(access|session|auth|staff)/i.test(`${row.type} ${row.entity}`)) return 'bg-warning';
-  if (/(subscription|commercial)/i.test(`${row.type} ${row.source}`)) return 'bg-success';
-  return 'bg-info';
 }
 
 const auditActionLabels: Record<string, string> = {
@@ -468,6 +340,7 @@ const auditActionLabels: Record<string, string> = {
   'account.archive_test': 'Conta marcada como teste',
   'configuration.published': 'Configuração publicada',
   'customer.appointment.create': 'Agendamento criado pela web',
+  'customer.sensitive.read': 'Dados sensíveis consultados',
   'customer_bootstrap_completed': 'Conta individual ativada',
   'first_organization_administrator_created': 'Implantação municipal iniciada',
   'onboarding_viewed': 'Onboarding de cliente iniciado',
@@ -519,21 +392,8 @@ function auditEntityLabel(value: string) {
   return auditEntityLabels[value.toLowerCase()] ?? ptBrLabel(value);
 }
 
-function auditBadgeVariant(value: string): 'destructive' | 'success' | 'warning' {
-  if (['denied', 'failed', 'error'].includes(value)) return 'destructive';
-  if (value === 'allowed') return 'success';
-  return 'warning';
-}
-
 function shortId(value: string, limit = 12) {
   return value.length > limit ? `${value.slice(0, limit)}…` : value;
-}
-
-function formatTimelineDateTime(value: string) {
-  const date = new Date(value);
-  return Number.isNaN(date.getTime())
-    ? '—'
-    : new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }).format(date);
 }
 
 function formatDateTime(value: string) {

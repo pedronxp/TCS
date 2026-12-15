@@ -55,14 +55,19 @@ vi.mock('@/contexts/AuthContext', () => ({
 
 afterEach(cleanup);
 
-describe('Timeline de auditoria', () => {
-  it('reproduz filtros, timeline e inspetor sanitizado aprovados', () => {
+describe('Auditoria', () => {
+  it('segue a prancha: período, indicadores, tabela e inspetor ao clicar', async () => {
+    const user = userEvent.setup();
     render(<AuditPage />);
 
     expect(screen.getByRole('heading', { level: 1, name: 'Auditoria' })).toBeVisible();
-    expect(screen.getByText('Registros encontrados')).toBeVisible();
-    expect(screen.getAllByText('Configuração publicada').length).toBeGreaterThan(0);
+    expect(screen.getByRole('radiogroup', { name: 'Período' })).toBeVisible();
     expect(screen.getByRole('region', { name: 'Resumo da auditoria' })).toBeVisible();
+    expect(screen.queryByRole('complementary', { name: /Evento selecionado/ })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Configuração publicada' }));
+
+    expect(screen.getByRole('complementary', { name: /Evento selecionado/ })).toBeVisible();
     expect(screen.getByText('Contexto sanitizado')).toBeVisible();
     expect(screen.getByText('Publicação aprovada após revisão.')).toBeVisible();
   });
@@ -73,9 +78,18 @@ describe('Timeline de auditoria', () => {
 
     expect(screen.queryByText('Telemetria de sincronização: erro')).not.toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: 'Eventos técnicos' }));
+    await user.click(screen.getByRole('radio', { name: 'Eventos técnicos' }));
 
     expect(screen.getByText('Telemetria de sincronização: erro')).toBeVisible();
+  });
+
+  it('mostra o estado vazio do recorte com atalho para 7 dias', async () => {
+    const user = userEvent.setup();
+    render(<AuditPage />);
+    await user.click(screen.getByRole('radio', { name: 'Hoje' }));
+    await user.click(screen.getByRole('radio', { name: 'Exigem revisão' }));
+    expect(screen.getByText('Nenhum registro neste recorte')).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Ver 7 dias' })).toBeVisible();
   });
 
   it('não apresenta violações automatizadas de acessibilidade', async () => {
