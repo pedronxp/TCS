@@ -142,6 +142,14 @@ export const DEVELOPER_NAVIGATION: NavigationGroup[] = [
   },
 ];
 
+/** Rótulo do menu para a rota (prefixo mais longo); usado no título da aba. */
+export function navigationLabelFor(pathname: string): string | undefined {
+  const items = [...OWNER_NAVIGATION, ...DEVELOPER_NAVIGATION].flatMap((group) => group.items);
+  return items
+    .filter((item) => pathname === item.to || pathname.startsWith(`${item.to}/`))
+    .sort((a, b) => b.to.length - a.to.length)[0]?.label;
+}
+
 export function resolveNavigation(
   role: 'owner' | 'developer',
   permissions: readonly InternalPermission[],

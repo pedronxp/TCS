@@ -6,6 +6,7 @@ import { AppSidebar } from './AppSidebar';
 import { CommandPalette } from './CommandPalette';
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/Sheet';
 import { cn } from '@/lib/utils';
+import { navigationLabelFor } from '@/config/navigation';
 
 type Density = 'comfortable' | 'compact';
 
@@ -16,6 +17,8 @@ function consolePageTitle(pathname: string) {
   if (/^\/app\/whatsapp\/[^/]+$/.test(pathname)) return 'Operação do WhatsApp';
   if (pathname === '/app/comunicacoes') return 'Comunicados da Defesa Civil';
   if (/^\/app\/comunicacoes\/[^/]+$/.test(pathname)) return 'Comunicação da organização';
+  const menuLabel = navigationLabelFor(pathname);
+  if (menuLabel && pathname !== '/app') return menuLabel;
   return pathname
     .split('/')
     .filter(Boolean)
