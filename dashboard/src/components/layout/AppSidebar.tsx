@@ -13,7 +13,7 @@ import { InboxUnreadCount } from '@/components/inbox/InboxBell';
 import { COUNTED_SITUATIONS, useAccountLinksOverview } from '@/hooks/useAccountLinks';
 import { supabase } from '@/lib/supabase';
 import { ConsoleAccountMenu, type ConsoleDensity } from './ConsoleAccountMenu';
-import { SidebarBrand, SidebarCount, SidebarFooter, SidebarFrame, SidebarGroupLabel, SidebarInitials, SidebarItem, SidebarPerson, SidebarSearch } from './SidebarKit';
+import { SidebarBrand, SidebarCount, SidebarFrame, SidebarGroupLabel, SidebarInitials, SidebarItem, SidebarSearch } from './SidebarKit';
 
 type AppSidebarProps = {
   collapsed: boolean;
@@ -50,7 +50,7 @@ export function AppSidebar({ collapsed, onCollapsedChange, onNavigate, mobile = 
     .filter((group) => group.items.length > 0), [groups, normalizedQuery, billingActive]);
   const name = profile?.displayName ?? 'Equipe TCS';
   const roleDetail = `${profile?.role === 'developer' ? 'Desenvolvedor' : 'Proprietário'} · equipe TCS`;
-  const accountMenu = <ConsoleAccountMenu theme={theme} onThemeChange={onThemeChange} density={density} onDensityChange={onDensityChange} />;
+  const accountMenu = <ConsoleAccountMenu name={name} detail={roleDetail} compact={compact} theme={theme} onThemeChange={onThemeChange} density={density} onDensityChange={onDensityChange} />;
 
   return (
     <TooltipProvider delayDuration={0}>
@@ -135,12 +135,9 @@ export function AppSidebar({ collapsed, onCollapsedChange, onNavigate, mobile = 
         </nav>
 
         {compact ? (
-          <div className="flex flex-col items-center gap-1 border-t-[0.5px] border-hairline py-2.5">
-            <SidebarInitials name={name} />
-            {accountMenu}
-          </div>
+          <div className="flex justify-center border-t-[0.5px] border-hairline py-2">{accountMenu}</div>
         ) : (
-          <SidebarFooter person={<SidebarPerson name={name} detail={roleDetail} />} menu={accountMenu} />
+          <div className="border-t-[0.5px] border-hairline px-2 py-1.5">{accountMenu}</div>
         )}
       </SidebarFrame>
     </TooltipProvider>

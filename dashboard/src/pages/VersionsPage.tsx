@@ -1,8 +1,14 @@
 import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowRight, CheckCircle2, GitBranch, Plus, Rocket } from 'lucide-react';
+import { CheckCircle2, GitBranch, Plus, Rocket } from 'lucide-react';
+import { PageHeader } from '@/components/domain/PageHeader';
+import { Sym } from '@/components/icons/TcsSymbols';
 import { AsyncBoundary } from '@/components/states/AsyncBoundary';
+import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
+import { DataTable } from '@/components/ui/AsyncState';
+import { KpiCard, KpiGrid } from '@/components/ui/KpiCard';
+import { Segmented } from '@/components/ui/Segmented';
 import { Card, CardContent } from '@/components/ui/Card';
 import {
   Dialog,
@@ -97,14 +103,15 @@ export function VersionsPage() {
   const adoptionPercent = totalAdoption && published
     ? Math.round(published.adoption * 100 / totalAdoption)
     : 0;
+  const catalog = useMemo(() => [...rows].sort((left, right) => compareVersions(right.version, left.version)), [rows]);
   const belowMinimumCount = rows
     .filter((row) => compareVersions(row.version, query.data?.settings.minimum_version || '') < 0)
     .reduce((sum, row) => sum + row.adoption, 0);
 
-  function openEditor() {
-    setAction('set_development');
-    setVersion(query.data?.settings.development_version || '');
-    setChangelog(development?.changelog || '');
+  function openEditor(preset: ReleaseAction = 'set_development') {
+    setAction(preset);
+    setVersion(preset === 'set_minimum' ? query.data?.settings.minimum_version || '' : query.data?.settings.development_version || '');
+    setChangelog(preset === 'set_minimum' ? minimum?.changelog || '' : development?.changelog || '');
     setReason('');
     setError(null);
     setConfirming(false);
@@ -149,8 +156,10 @@ export function VersionsPage() {
     setReason('');
   }
 
+  const [tab, setTab] = useState<'versions' | 'builds'>('versions');
+
   return (
-    <section className="page-stack max-w-[1094px]" aria-labelledby="versions-title">
+    <section className="page-stack" aria-labelledby="versions-title">
       <form
         id="versions-create-form"
         className="hidden"
@@ -160,55 +169,130 @@ export function VersionsPage() {
         }}
       />
 
-      <header>
-        <h1 id="versions-title" className="text-[28px] font-bold leading-[34px] tracking-[-0.01em]">Versões e builds</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Aplicativo TCS · versões publicadas, mudanças em desenvolvimento e builds.
-        </p>
-        {canPrepare && (
-          <Button className="mt-4 sm:hidden" onClick={openEditor}>
-            <Plus />
-            Nova versão
-          </Button>
+      <PageHeader
+        title="Versões e builds"
+        description="Aplicativo TCS · versões publicadas, mudanças em desenvolvimento e builds."
+        segments={(
+          <Segmented
+            label="Seção"
+            value={tab}
+            onChange={setTab}
+            options={[{ value: 'versions', label: 'Versões' }, { value: 'builds', label: 'Builds' }]}
+          />
         )}
-      </header>
+      />
 
-      <AsyncBoundary
-        loading={query.isLoading}
-        error={query.error}
-        onRetry={() => void query.refetch()}
-        empty={Boolean(query.data && !rows.length)}
-        emptyTitle="Sem versões"
-        emptyDescription="Cadastre a primeira versão de desenvolvimento."
-      >
-        {query.data && (
-          <>
-            <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_248px]">
-              <ReleasePosture
-                development={development || fallbackVersion(query.data.settings.development_version, 'development')}
-                minimum={minimum || fallbackVersion(query.data.settings.minimum_version, 'retired')}
-                published={published || fallbackVersion(query.data.settings.published_version, 'published')}
-                onOpen={setNotesVersion}
+      {tab === 'versions' && (
+        <AsyncBoundary
+          loading={query.isLoading}
+          error={query.error}
+          onRetry={() => void query.refetch()}
+          empty={Boolean(query.data && !rows.length)}
+          emptyTitle="Sem versões"
+          emptyDescription="Cadastre a primeira versão de desenvolvimento."
+        >
+          {query.data && (
+            <>
+              <KpiGrid label="Versões que orientam a operação" className="lg:grid-cols-3">
+                <KpiCard
+                  label="Em produção"
+                  icon={Sym.check_circle}
+                  tone="green"
+                  value={<span className="font-mono">{query.data.settings.published_version || '—'}</span>}
+                  foot={(
+                    <>
+                      <span className="block">Referência em uso pela operação.</span>
+                      {totalAdoption > 0 && (
+                        <span className="mt-3 flex items-center gap-3 text-foreground">
+                          <AdoptionRing percent={adoptionPercent} />
+                          <span><strong>{adoptionPercent}%</strong> <span className="text-muted-foreground">dos eventos na versão publicada</span></span>
+                        </span>
+                      )}
+                    </>
+                  )}
+                />
+                <KpiCard
+                  label="Mínima suportada"
+                  icon={Sym.shield}
+                  tone="red"
+                  value={<span className="font-mono">{query.data.settings.minimum_version || '—'}</span>}
+                  foot={(
+                    <>
+                      <span className="block">Piso aceito para permanecer compatível.</span>
+                      {belowMinimumCount > 0 && <span className="mt-1 block text-destructive">{belowMinimumCount} {belowMinimumCount === 1 ? 'evento' : 'eventos'} abaixo da mínima.</span>}
+                      {can('configuration.publish') && (
+                        <Button type="button" variant="secondary" size="sm" className="mt-3 text-accent-foreground" onClick={() => openEditor('set_minimum')}>Definir versão mínima</Button>
+                      )}
+                    </>
+                  )}
+                />
+                <KpiCard
+                  label="Em desenvolvimento"
+                  icon={Sym.terminal}
+                  tone="indigo"
+                  value={<span className="font-mono">{query.data.settings.development_version || '—'}</span>}
+                  foot="Próxima entrega em preparação."
+                />
+              </KpiGrid>
+
+              <section aria-labelledby="catalog-title">
+                <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
+                  <div>
+                    <h2 id="catalog-title" className="text-[17px] font-bold leading-6">Catálogo de versões</h2>
+                    <p className="text-[13px] text-muted-foreground">Versões que orientam a operação, com a adoção observada nos eventos recentes.</p>
+                  </div>
+                  {canPrepare && <Button variant="secondary" onClick={() => openEditor()}><Plus />Nova versão</Button>}
+                </div>
+                <DataTable headers={['Versão', 'Canal', 'Changelog', 'Publicada', 'Adoção']} minWidth={760}>
+                  {catalog.map((row) => {
+                    const channel = channelOf(row, query.data.settings);
+                    const share = totalAdoption ? row.adoption * 100 / totalAdoption : 0;
+                    const entries = changelogEntries(row.changelog);
+                    return (
+                      <tr
+                        key={row.version}
+                        className="cursor-pointer border-t hover:bg-secondary/60"
+                        onClick={() => setNotesVersion(row)}
+                        tabIndex={0}
+                        onKeyDown={(event) => {
+                          if (event.key === 'Enter' || event.key === ' ') {
+                            event.preventDefault();
+                            setNotesVersion(row);
+                          }
+                        }}
+                      >
+                        <td className="p-3 font-mono text-sm font-semibold">{row.version}</td>
+                        <td className="p-3"><Badge variant={channel.variant}>{channel.label}</Badge></td>
+                        <td className="p-3">
+                          <p className="max-w-[360px] truncate font-medium">{entries[0]?.text ?? '—'}</p>
+                          {entries.length > 0 && <p className="mt-0.5 text-xs text-muted-foreground">{changeSummary(entries)}</p>}
+                        </td>
+                        <td className="p-3 text-sm">{row.published_at ? new Date(row.published_at).toLocaleDateString('pt-BR') : '—'}</td>
+                        <td className="p-3">
+                          <span className="flex items-center gap-3">
+                            <span className="h-1.5 w-28 overflow-hidden rounded-full bg-muted" aria-hidden="true">
+                              <span className="block h-full rounded-full bg-success" style={{ width: `${Math.min(100, share)}%` }} />
+                            </span>
+                            <span className="w-9 text-right text-sm tabular-nums">{share === 0 ? '—' : share < 1 ? '<1%' : `${Math.round(share)}%`}</span>
+                          </span>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </DataTable>
+              </section>
+
+              <CandidateChanges
+                version={development || fallbackVersion(query.data.settings.development_version, 'development')}
               />
+            </>
+          )}
+        </AsyncBoundary>
+      )}
 
-              <AdoptionPanel
-                publishedVersion={query.data.settings.published_version}
-                publishedCount={published?.adoption || 0}
-                minimumVersion={query.data.settings.minimum_version}
-                minimumCount={minimum?.adoption || 0}
-                percent={adoptionPercent}
-                belowMinimum={belowMinimumCount}
-              />
-            </div>
-
-            <CandidateChanges
-              version={development || fallbackVersion(query.data.settings.development_version, 'development')}
-            />
-          </>
-        )}
-      </AsyncBoundary>
-
-      <BuildsPanel embedded />
+      <div hidden={tab !== 'builds'}>
+        <BuildsPanel embedded />
+      </div>
 
       <Dialog open={editing && !confirming} onOpenChange={(open) => !open && closeEditor()}>
         <DialogContent>
@@ -306,85 +390,40 @@ export function VersionsPage() {
   );
 }
 
-function ReleasePosture({
-  development,
-  minimum,
-  published,
-  onOpen,
-}: {
-  development: VersionRow;
-  minimum: VersionRow;
-  published: VersionRow;
-  onOpen: (version: VersionRow) => void;
-}) {
-  const stages = [
-    { label: 'Em produção', value: published, description: 'Referência em uso pela operação.' },
-    { label: 'Mínima suportada', value: minimum, description: 'Piso aceito para permanecer compatível.' },
-    { label: 'Em desenvolvimento', value: development, description: 'Próxima entrega em preparação.' },
-  ];
+function AdoptionRing({ percent }: { percent: number }) {
+  const radius = 15;
+  const circumference = 2 * Math.PI * radius;
   return (
-    <section className="rounded-lg border border-border/85 bg-card p-5 shadow-sm sm:p-6" aria-labelledby="release-posture-title">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h2 id="release-posture-title" className="text-lg font-bold tracking-[-0.02em]">Versões que orientam a operação</h2>
-        </div>
-        <p className="max-w-xs text-xs leading-5 text-muted-foreground">Acompanhe o que está em preparação, o limite de compatibilidade e a referência publicada.</p>
-      </div>
-      <div className="mt-5 grid gap-3 md:grid-cols-3">
-        {stages.map((stage, index) => (
-          <article key={stage.label} className="relative min-w-0 rounded-xl bg-muted/55 p-4 first:bg-primary/[0.06]">
-            {index < stages.length - 1 && (
-              <span className="absolute left-full top-1/2 z-10 hidden h-px w-3 bg-border md:block" aria-hidden="true" />
-            )}
-            <div className="flex items-center justify-between gap-3">
-              <p className="text-xs font-semibold text-muted-foreground">{stage.label}</p>
-            </div>
-            <strong className="mt-5 block truncate text-[22px] tracking-[-0.03em]">{stage.value.version || '—'}</strong>
-            <p className="mt-1 text-xs leading-5 text-muted-foreground">{stage.description}</p>
-            <div className="mt-4 flex items-center justify-between gap-3 border-t border-border/70 pt-3">
-              <span className="text-[11px] font-semibold text-muted-foreground">{stage.value.adoption} {stage.value.adoption === 1 ? 'evento' : 'eventos'}</span>
-              <button className="inline-flex items-center gap-1 text-xs font-bold text-primary transition-colors hover:text-primary/75 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/30" onClick={() => onOpen(stage.value)}>
-                Notas <ArrowRight className="h-3 w-3" aria-hidden="true" />
-              </button>
-            </div>
-          </article>
-        ))}
-      </div>
-    </section>
+    <svg width="38" height="38" viewBox="0 0 38 38" className="shrink-0 -rotate-90" role="img" aria-label={`${percent}% na versão publicada`}>
+      <circle cx="19" cy="19" r={radius} fill="none" strokeWidth="4" className="stroke-muted" />
+      <circle
+        cx="19" cy="19" r={radius} fill="none" strokeWidth="4" strokeLinecap="round"
+        className="stroke-success"
+        strokeDasharray={`${(circumference * percent) / 100} ${circumference}`}
+      />
+    </svg>
   );
 }
 
-function AdoptionPanel({
-  publishedVersion,
-  publishedCount,
-  minimumVersion,
-  minimumCount,
-  percent,
-  belowMinimum,
-}: {
-  publishedVersion: string;
-  publishedCount: number;
-  minimumVersion: string;
-  minimumCount: number;
-  percent: number;
-  belowMinimum: number;
-}) {
-  return (
-    <aside className="rounded-lg border border-border/85 bg-muted/55 p-5 shadow-sm" aria-labelledby="adoption-title">
-      <p id="adoption-title" className="text-xs font-semibold text-muted-foreground">Adoção observada</p>
-      <strong className="mt-4 block text-[32px] tracking-[-0.04em]">{percent}%</strong>
-      <p className="mt-1 text-xs leading-5 text-muted-foreground">dos eventos na versão publicada</p>
-      <dl className="mt-6 space-y-4 border-t border-border/70 pt-4 text-xs">
-        <AdoptionRow label={publishedVersion} value={publishedCount} />
-        <AdoptionRow label={minimumVersion} value={minimumCount} />
-        <AdoptionRow label="Abaixo da mínima" value={belowMinimum} />
-      </dl>
-    </aside>
-  );
+/** Canal da versão no catálogo, derivado das três versões do cadastro (produção, mínima e desenvolvimento). */
+function channelOf(row: VersionRow, settings: ReleaseCatalog['settings']): { label: string; variant: 'success' | 'warning' | 'destructive' | 'info' | 'secondary' } {
+  if (row.version === settings.development_version) return { label: 'Em desenvolvimento', variant: 'info' };
+  if (row.version === settings.published_version) return { label: 'Em produção', variant: 'success' };
+  if (row.version === settings.minimum_version) return { label: 'Mínima suportada', variant: 'warning' };
+  if (compareVersions(row.version, settings.minimum_version) < 0) return { label: 'Abaixo da mínima', variant: 'destructive' };
+  return { label: 'Suportada', variant: 'secondary' };
 }
 
-function AdoptionRow({ label, value }: { label: string; value: number }) {
-  return <div className="flex items-center justify-between gap-4"><dt className="font-semibold">{label || '—'}</dt><dd className="font-bold text-foreground">{value}</dd></div>;
+function changeSummary(entries: ReturnType<typeof changelogEntries>) {
+  const count = (kind: ReturnType<typeof classifyChange>) => entries.filter((entry) => entry.kind === kind).length;
+  const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+  const parts = [
+    count('new') && plural(count('new'), 'novidade', 'novidades'),
+    count('improvement') && plural(count('improvement'), 'melhoria', 'melhorias'),
+    count('fix') && plural(count('fix'), 'correção', 'correções'),
+    count('security') && plural(count('security'), 'de segurança', 'de segurança'),
+  ].filter(Boolean);
+  return parts.join(' · ');
 }
 
 function CandidateChanges({ version }: { version: VersionRow }) {

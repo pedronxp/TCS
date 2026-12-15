@@ -170,3 +170,33 @@ export function SidebarPerson({ name, detail }: { name: string; detail: string }
     </span>
   );
 }
+
+/**
+ * Rodapé inteiro como um só botão (avatar, nome, papel e engrenagem) que abre o menu
+ * da conta. Use como `asChild` de DropdownMenuTrigger. `compact` mostra só as iniciais.
+ */
+export const SidebarAccountButton = forwardRef<HTMLButtonElement, ComponentPropsWithoutRef<'button'> & { name: string; detail: string; compact?: boolean }>(
+  function SidebarAccountButton({ name, detail, compact = false, className, ...props }, ref) {
+    return (
+      <button
+        ref={ref}
+        type="button"
+        aria-label="Conta e sair"
+        title={compact ? `${name} · conta e sair` : undefined}
+        className={cn(
+          'flex min-h-11 w-full min-w-0 items-center gap-2 rounded-[8px] px-1.5 py-1 text-left outline-none transition-colors hover:bg-fill/[0.12] focus-visible:ring-2 focus-visible:ring-ring data-[state=open]:bg-fill/[0.14] motion-reduce:transition-none',
+          compact && 'w-auto justify-center px-1',
+          className,
+        )}
+        {...props}
+      >
+        {compact ? <SidebarInitials name={name} /> : (
+          <>
+            <span className="min-w-0 flex-1"><SidebarPerson name={name} detail={detail} /></span>
+            <Sym.gear className="!size-[17px] shrink-0 text-muted-foreground" aria-hidden="true" />
+          </>
+        )}
+      </button>
+    );
+  },
+);

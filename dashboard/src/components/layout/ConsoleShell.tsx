@@ -28,6 +28,8 @@ function consolePageTitle(pathname: string) {
     .join(' / ');
 }
 
+const FLUSH_ROUTES = ['/app/mensagens', '/app/desenvolvimento/formularios'];
+
 export function ConsoleShell() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
@@ -37,22 +39,6 @@ export function ConsoleShell() {
   );
   const { pathname } = useLocation();
   const { theme, setTheme } = useTheme();
-  const compactBoardPadding = [
-    '/app/clientes',
-    '/app/sessoes',
-    '/app/auditoria',
-    '/app/planos',
-    '/app/assinaturas',
-    '/app/protocolos',
-    '/app/suporte',
-    '/app/staff',
-    '/app/desenvolvimento/versoes',
-    '/app/desenvolvimento/builds',
-    '/app/desenvolvimento/formularios',
-    '/app/desenvolvimento/regras-risco',
-  ]
-    .some((route) => pathname.startsWith(route));
-
   useEffect(() => {
     localStorage.setItem('tcs.sidebar.collapsed', String(collapsed));
   }, [collapsed]);
@@ -119,9 +105,12 @@ export function ConsoleShell() {
         <main id="console-content" tabIndex={-1} aria-label="Conteúdo do console" key={pathname} className={cn(
           'view-fade w-full',
           // Prancha V4 (web_kit.content/page_head): 32 px nas laterais, título 28 px abaixo da barra.
-          density === 'compact' || compactBoardPadding
-            ? 'px-3 pb-8 pt-4 sm:px-6 sm:pt-5'
-            : 'px-4 pb-10 pt-5 sm:px-8 sm:pt-7',
+          // Páginas em colunas rentes às bordas, sem margem nem largura máxima (Mensagens, Formulários).
+          FLUSH_ROUTES.some((route) => pathname === route || pathname.startsWith(`${route}/`))
+            ? 'p-0'
+            : density === 'compact'
+              ? 'px-3 pb-8 pt-4 sm:px-6 sm:pt-5'
+              : 'px-4 pb-10 pt-5 sm:px-8 sm:pt-7',
         )}>
           <Outlet />
         </main>

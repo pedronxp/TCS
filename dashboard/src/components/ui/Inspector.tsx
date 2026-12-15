@@ -16,6 +16,7 @@ export function Inspector({
   children,
   footer,
   className,
+  'aria-label': ariaLabel,
 }: {
   title: string;
   subtitle?: string;
@@ -23,10 +24,12 @@ export function Inspector({
   children: ReactNode;
   footer?: ReactNode;
   className?: string;
+  /** Nome acessível; padrão `Detalhe: {title}`. */
+  'aria-label'?: string;
 }) {
   return (
     <aside
-      aria-label={`Detalhe: ${title}`}
+      aria-label={ariaLabel ?? `Detalhe: ${title}`}
       className={cn('flex w-full flex-col overflow-hidden rounded-lg bg-card shadow-card xl:w-[380px] xl:shrink-0', className)}
     >
       <header className="flex min-h-[52px] items-center justify-between gap-2 border-b border-hairline py-2 pl-5 pr-3">

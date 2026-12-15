@@ -74,7 +74,7 @@ describe('fundação do portal', () => {
     expect(sidebarHome).toHaveClass('text-foreground');
     expect(mobileHome).toHaveClass('text-primary');
     expect(screen.getByRole('navigation', { name: 'Caminho' })).toHaveTextContent('Início');
-    expect(screen.getByRole('link', { name: 'Perfil: Maria Silva' })).toHaveAttribute('href', '/portal/municipal/perfil');
+    expect(screen.getAllByRole('button', { name: 'Conta e sair' })[0]).toHaveTextContent('Maria Silva');
     expect(screen.queryByRole('link', { name: 'Perfil' })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Equipe' })).not.toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Conteúdo municipal' })).toBeVisible();
@@ -145,7 +145,7 @@ describe('fundação do portal', () => {
     await user.click(trigger);
     const dialog = screen.getByRole('dialog', { name: 'Navegação do portal' });
     const close = screen.getByRole('button', { name: 'Fechar menu' });
-    const accountMenu = screen.getAllByRole('button', { name: 'Abrir menu da conta' }).find((button) => dialog.contains(button));
+    const accountMenu = screen.getAllByRole('button', { name: 'Conta e sair' }).find((button) => dialog.contains(button));
 
     expect(dialog).toBeVisible();
     expect(trigger).toHaveAttribute('aria-expanded', 'true');
@@ -163,19 +163,31 @@ describe('fundação do portal', () => {
     expect(trigger.closest('[aria-hidden="true"]')).toBeNull();
   });
 
+  it('o rodapé inteiro abre o menu da conta com Meu perfil e Sair', async () => {
+    const user = userEvent.setup();
+    authState.access = municipalAccess();
+    authState.signOut.mockResolvedValueOnce(undefined);
+    renderShell();
+
+    await user.click(screen.getAllByRole('button', { name: 'Conta e sair' })[0]);
+    expect(await screen.findByRole('menuitem', { name: 'Meu perfil' })).toHaveAttribute('href', '/portal/municipal/perfil');
+    await user.click(screen.getByRole('menuitem', { name: 'Sair' }));
+    expect(authState.signOut).toHaveBeenCalledTimes(1);
+  });
+
   it('mantém o acesso visível e anuncia quando o logout falha', async () => {
     const user = userEvent.setup();
     authState.access = municipalAccess();
     authState.signOut.mockRejectedValueOnce(new Error('network'));
     renderShell();
 
-    await user.click(screen.getAllByRole('button', { name: 'Abrir menu da conta' })[0]);
+    await user.click(screen.getAllByRole('button', { name: 'Conta e sair' })[0]);
     await user.click(await screen.findByRole('menuitem', { name: 'Sair' }));
 
     const alerts = await screen.findAllByRole('alert');
     expect(alerts.some((alert) => alert.textContent?.includes('sessão continua aberta'))).toBe(true);
     expect(screen.getByRole('heading', { name: 'Conteúdo municipal' })).toBeVisible();
-    expect(screen.getAllByRole('button', { name: 'Abrir menu da conta' })[0]).toBeEnabled();
+    expect(screen.getAllByRole('button', { name: 'Conta e sair' })[0]).toBeEnabled();
   });
 
   it.each(['light', 'dark'] as const)('explica honestamente o bloqueio com foreground contrastante no tema %s', async (theme) => {

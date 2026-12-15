@@ -17,7 +17,7 @@ globalThis.ResizeObserver = class ResizeObserver {
   disconnect() {}
 };
 
-const signOut = vi.fn();
+const signOut = vi.fn(async () => ({ error: null as string | null }));
 const authState = vi.hoisted(() => ({
   profile: {
     displayName: 'Pedro Paulo',
@@ -202,5 +202,48 @@ describe('Chrome do console', () => {
 
     expect(screen.queryByRole('button', { name: 'Sair' })).not.toBeInTheDocument();
     expect(screen.getByText('Pedro Paulo')).toBeVisible();
+  });
+
+  it('abre o menu da conta pelo rodapé com o nome da pessoa e sai', async () => {
+    const user = userEvent.setup();
+    renderChrome(
+      <MemoryRouter initialEntries={['/app']}>
+        <AppSidebar collapsed={false} onCollapsedChange={vi.fn()} />
+      </MemoryRouter>,
+    );
+
+    const account = screen.getByRole('button', { name: 'Conta e sair' });
+    expect(account).toHaveTextContent('Pedro Paulo');
+    await user.click(account);
+    await user.click(await screen.findByRole('menuitem', { name: 'Sair' }));
+    expect(signOut).toHaveBeenCalledTimes(1);
+  });
+
+  it('avisa quando a saída falha e mantém o menu aberto', async () => {
+    const user = userEvent.setup();
+    signOut.mockResolvedValueOnce({ error: 'Não foi possível sair. Sua sessão continua aberta; tente novamente.' });
+    renderChrome(
+      <MemoryRouter initialEntries={['/app']}>
+        <AppSidebar collapsed={false} onCollapsedChange={vi.fn()} />
+      </MemoryRouter>,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Conta e sair' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Sair' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('sessão continua aberta');
+    expect(screen.getByRole('menuitem', { name: 'Sair' })).not.toHaveAttribute('data-disabled');
+  });
+
+  it('mostra Produto › Formulários › nome quando a página abre um item', async () => {
+    const { ToolbarProvider, useToolbarCrumb } = await import('./Toolbar');
+    function Item() { useToolbarCrumb('Vistoria de árvores'); return null; }
+    renderChrome(
+      <MemoryRouter initialEntries={['/app/desenvolvimento/formularios']}>
+        <ToolbarProvider><AppHeader onOpenMobile={vi.fn()} /><Item /></ToolbarProvider>
+      </MemoryRouter>,
+    );
+    const nav = screen.getByRole('navigation', { name: 'Caminho' });
+    expect(nav).toHaveTextContent(/Produto.*Formulários.*Vistoria de árvores/);
+    expect(screen.getByRole('link', { name: 'Formulários' })).toHaveAttribute('href', '/app/desenvolvimento/formularios');
   });
 });

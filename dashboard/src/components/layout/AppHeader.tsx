@@ -8,7 +8,7 @@ import type { Theme } from '@/hooks/useTheme';
 import { useBillingActive } from '@/hooks/useBillingActive';
 import { navigationLabelFor } from '@/config/navigation';
 import { InboxBell } from '@/components/inbox/InboxBell';
-import { ToolbarActionsOutlet, useToolbarCrumbValue } from './Toolbar';
+import { ToolbarActionsOutlet, useToolbarCrumbValue, useToolbarHasPageSearch } from './Toolbar';
 
 type AppHeaderProps = {
   onOpenMobile: () => void;
@@ -24,6 +24,8 @@ type AppHeaderProps = {
 type PageContext = {
   eyebrow: string;
   title: string;
+  /** Rota da página da seção (para o elo clicável quando há item aberto). */
+  path?: string;
 };
 
 const STATIC_PAGE_CONTEXTS: ReadonlyArray<{ prefix: string; context: PageContext }> = [
@@ -82,8 +84,9 @@ function resolvePageContext(pathname: string, role: 'owner' | 'developer' | unde
     return { eyebrow: 'Clientes', title: 'Carteira e implantação' };
   }
 
-  const found = STATIC_PAGE_CONTEXTS.find(({ prefix }) => pathname === prefix || pathname.startsWith(`${prefix}/`))?.context;
-  if (!found) return { eyebrow: 'TCS Console', title: 'Área interna' };
+  const match = STATIC_PAGE_CONTEXTS.find(({ prefix }) => pathname === prefix || pathname.startsWith(`${prefix}/`));
+  if (!match) return { eyebrow: 'TCS Console', title: 'Área interna' };
+  const found = { ...match.context, path: match.prefix };
   // O nome no topo é o do menu e o da página (uma só fonte: config/navigation).
   const menuLabel = navigationLabelFor(pathname);
   return menuLabel ? { ...found, title: menuLabel } : found;
@@ -108,7 +111,15 @@ export function AppHeader({ onOpenMobile, onOpenPalette }: AppHeaderProps) {
     profile?.role === 'owner' || profile?.role === 'developer' ? profile.role : undefined,
   );
   const itemName = useToolbarCrumbValue();
-  const crumbs = [...pageContext.eyebrow.split(' / ').filter(Boolean), itemName ?? pageContext.title];
+  const pageSearch = useToolbarHasPageSearch();
+  // G1: com item aberto, "Clientes › Nome" nos detalhes de cliente e "Produto › Formulários › Nome"
+  // nas páginas de seção (o título vira link para a lista).
+  const groups = pageContext.eyebrow.split(' / ').filter(Boolean).map((label) => ({ label, href: CRUMB_LINKS[label] }));
+  const crumbs: Array<{ label: string; href?: string }> = !itemName
+    ? [...groups, { label: pageContext.title }]
+    : pageContext.path
+      ? [...groups, { label: pageContext.title, href: pageContext.path }, { label: itemName }]
+      : [...groups, { label: itemName }];
   const shortcut = typeof navigator !== 'undefined' && /mac|iphone|ipad/i.test(navigator.platform) ? '⌘K' : 'Ctrl K';
   return (
     <header className="sticky top-0 z-30 h-[52px] border-b-[0.5px] border-bar-line bg-bar backdrop-blur-xl backdrop-saturate-[1.8]">
@@ -118,9 +129,9 @@ export function AppHeader({ onOpenMobile, onOpenPalette }: AppHeaderProps) {
         </Button>
 
         <nav aria-label="Caminho" className="flex min-w-0 flex-1 items-center gap-1.5">
-          {crumbs.map((crumb, index) => {
+          {crumbs.map(({ label: crumb, href: crumbHref }, index) => {
             const last = index === crumbs.length - 1;
-            const href = !last ? CRUMB_LINKS[crumb] : undefined;
+            const href = !last ? crumbHref : undefined;
             return (
               <Fragment key={`${crumb}-${index}`}>
                 {index > 0 && <Sym.chev_r className="!size-[13px] shrink-0 text-muted-foreground/80 max-sm:hidden" strokeWidth={2} aria-hidden="true" />}
@@ -137,7 +148,7 @@ export function AppHeader({ onOpenMobile, onOpenPalette }: AppHeaderProps) {
         </nav>
 
         <div className="flex shrink-0 items-center gap-2.5">
-          {onOpenPalette ? (
+          {onOpenPalette && !pageSearch ? (
             <button
               type="button"
               onClick={onOpenPalette}
@@ -149,7 +160,7 @@ export function AppHeader({ onOpenMobile, onOpenPalette }: AppHeaderProps) {
               <kbd className="shrink-0 rounded-[4px] border-[0.5px] border-hairline px-1 font-mono text-[11px]">{shortcut}</kbd>
             </button>
           ) : null}
-          {onOpenPalette ? (
+          {onOpenPalette && !pageSearch ? (
             <Button variant="secondary" size="icon" className="xl:hidden" onClick={onOpenPalette} aria-label="Buscar páginas e ações">
               <Sym.search className="!size-[17px]" strokeWidth={2} aria-hidden="true" />
             </Button>
@@ -190,39 +201,6 @@ export function AppHeader({ onOpenMobile, onOpenPalette }: AppHeaderProps) {
             >
               <Plus />
               Adicionar membro
-            </Button>
-          ) : pathname.startsWith('/app/desenvolvimento/versoes') && (can('configuration.prepare') || can('configuration.publish') || can('build.request')) ? (
-            <>
-              {(can('configuration.prepare') || can('configuration.publish')) && (
-                <Button type="submit" form="versions-create-form" variant={can('build.request') ? 'outline' : 'default'} className="hidden sm:inline-flex">
-                  <Plus />
-                  Nova versão
-                </Button>
-              )}
-              {can('build.request') && (
-                <Button type="submit" form="build-request-form" className="hidden sm:inline-flex">
-                  <Plus />
-                  Solicitar build
-                </Button>
-              )}
-            </>
-          ) : pathname.startsWith('/app/desenvolvimento/builds') && can('build.request') ? (
-            <Button
-              type="submit"
-              form="build-request-form"
-              className="hidden sm:inline-flex"
-            >
-              <Plus />
-              Solicitar build
-            </Button>
-          ) : pathname.startsWith('/app/desenvolvimento/formularios') && (can('configuration.prepare') || can('configuration.publish')) ? (
-            <Button
-              type="submit"
-              form="forms-create-form"
-              className="hidden sm:inline-flex"
-            >
-              <Plus />
-              Novo formulário
             </Button>
           ) : pathname.startsWith('/app/desenvolvimento/regras-risco') ? null
           : can('customer.write') && SHOWS_NEW_CUSTOMER.includes(pathname.replace(/\/+$/, '') || '/') ? (

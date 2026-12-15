@@ -19,7 +19,8 @@ interface AuthContextValue {
   loading: boolean;
   signIn: (email: string, password: string, captchaToken?: string | null) => Promise<{ error: string | null }>;
   signInWithGoogle: () => Promise<{ error: string | null }>;
-  signOut: () => Promise<void>;
+  /** Sai só neste navegador. Devolve `error` em português quando o Supabase não confirma a saída. */
+  signOut: () => Promise<{ error: string | null }>;
   can: (permission: InternalPermission) => boolean;
   isAuthorized: boolean;
   authMessage: string | null;
@@ -201,11 +202,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }
 
-  async function signOut() {
+  async function signOut(): Promise<{ error: string | null }> {
     // Só este navegador: o app do mesmo usuário continua logado.
-    await supabase.auth.signOut({ scope: 'local' });
+    try {
+      const { error } = await supabase.auth.signOut({ scope: 'local' });
+      // Sem confirmação a sessão pode continuar guardada: manter o estado e avisar.
+      if (error) return { error: 'Não foi possível sair. Sua sessão continua aberta; tente novamente.' };
+    } catch {
+      return { error: 'Não foi possível sair. Verifique a conexão e tente novamente.' };
+    }
     setSession(null);
     setProfile(null);
+    return { error: null };
   }
 
   const permissions = useMemo(() => new Set(profile?.permissions ?? []), [profile?.permissions]);

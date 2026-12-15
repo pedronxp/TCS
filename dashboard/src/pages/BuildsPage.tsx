@@ -27,6 +27,7 @@ import { Input } from '@/components/ui/Input';
 import { Label } from '@/components/ui/Label';
 import { Textarea } from '@/components/ui/Textarea';
 import { useAuth } from '@/contexts/AuthContext';
+import { ToolbarActions } from '@/components/layout/Toolbar';
 import { useAdministrativeMutation } from '@/hooks/useAdministrativeMutation';
 import { jsonArray, jsonObject, jsonString } from '@/lib/json';
 import { ptBrLabel } from '@/lib/ptBrLabels';
@@ -189,6 +190,7 @@ export function BuildsPanel({ embedded = false }: { embedded?: boolean }) {
           if (can('build.request')) openDraft();
         }}
       />
+      {can('build.request') && <ToolbarActions><Button className="max-sm:hidden" onClick={openDraft}><Plus />Solicitar build</Button></ToolbarActions>}
 
       {embedded ? (
         <header>

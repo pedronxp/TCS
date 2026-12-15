@@ -12,7 +12,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/DropdownMenu';
 import { Sym } from '@/components/icons/TcsSymbols';
-import { SidebarBrand, SidebarFrame, SidebarGroupLabel, SidebarItem, SidebarPerson, SidebarSearch } from '@/components/layout/SidebarKit';
+import { SidebarBrand, SidebarFrame, SidebarGroupLabel, SidebarItem, SidebarAccountButton, SidebarSearch } from '@/components/layout/SidebarKit';
 import { usePortalAuth } from '@/contexts/PortalAuthContext';
 import {
   getPortalNavigation,
@@ -165,7 +165,7 @@ export function PortalShell() {
           </div>
         )}
 
-        <main id="portal-content" tabIndex={-1} className="mx-auto max-w-[1440px] px-4 pb-24 pt-5 sm:px-8 sm:pt-7 lg:pb-10">
+        <main id="portal-content" tabIndex={-1} className={cn(location.pathname.replace(/\/+$/, '').endsWith('/mensagens') ? 'pb-20 lg:pb-0' : 'mx-auto max-w-[1440px] px-4 pb-24 pt-5 sm:px-8 sm:pt-7 lg:pb-10')}>
           <Outlet />
         </main>
       </div>
@@ -317,44 +317,29 @@ function PortalIdentity({
   signingOut: boolean;
   error: string | null;
 }) {
-  const card = <SidebarPerson name={name} detail={detail} />;
   return (
-    <div className="border-t-[0.5px] border-hairline px-3 py-2.5">
-      <div className="flex items-center gap-1">
-        {profilePath ? (
-          <Link
-            to={profilePath}
-            onClick={onNavigate}
-            aria-label={`Perfil: ${name}`}
-            className="flex min-h-11 min-w-0 flex-1 items-center rounded-[8px] px-1 outline-none hover:bg-fill/10 focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            {card}
-          </Link>
-        ) : <div className="flex min-h-11 min-w-0 flex-1 items-center px-1">{card}</div>}
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button type="button" variant="ghost" size="icon" className="shrink-0 text-muted-foreground" aria-label="Abrir menu da conta">
-              <Sym.gear className="!size-[17px]" aria-hidden="true" />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" side="top" className="w-52">
-            {profilePath && (
-              <DropdownMenuItem asChild>
-                <Link to={profilePath} onClick={onNavigate}>
-                  <UserRound aria-hidden="true" />
-                  Meu perfil
-                </Link>
-              </DropdownMenuItem>
-            )}
-            {profilePath && <DropdownMenuSeparator />}
-            <DropdownMenuItem disabled={signingOut} onSelect={() => void onSignOut()}>
-              <LogOut aria-hidden="true" />
-              {signingOut ? 'Saindo…' : 'Sair'}
+    <div className="border-t-[0.5px] border-hairline px-2 py-1.5">
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <SidebarAccountButton name={name} detail={detail} />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" side="top" collisionPadding={8} className="w-56 max-w-[calc(100vw-16px)]">
+          {profilePath && (
+            <DropdownMenuItem asChild>
+              <Link to={profilePath} onClick={onNavigate}>
+                <UserRound aria-hidden="true" />
+                Meu perfil
+              </Link>
             </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
-      </div>
-      {error && <p className="mt-2 rounded-md border border-destructive/30 bg-destructive-soft p-2 text-xs text-destructive" role="alert">{error}</p>}
+          )}
+          {profilePath && <DropdownMenuSeparator />}
+          <DropdownMenuItem disabled={signingOut} onSelect={() => void onSignOut()}>
+            <LogOut aria-hidden="true" />
+            {signingOut ? 'Saindo…' : 'Sair'}
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+      {error && <p className="mx-1 mt-1.5 rounded-md bg-destructive-soft p-2 text-xs text-destructive-ink" role="alert">{error}</p>}
     </div>
   );
 }
