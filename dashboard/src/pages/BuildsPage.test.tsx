@@ -105,10 +105,11 @@ describe('Builds e pipelines', () => {
     render(<BuildsPage />);
 
     expect(screen.getByRole('heading', { level: 1, name: 'Builds' })).toBeVisible();
-    expect(screen.getByRole('heading', { name: 'Android · 2.18.0-rc.3' })).toBeVisible();
-    expect(screen.getByLabelText('Etapas persistidas do pipeline')).toBeVisible();
-    expect(screen.getByRole('heading', { name: 'Histórico recente' })).toBeVisible();
-    expect(screen.getByText('Eventos permitidos')).toBeVisible();
+    expect(screen.getByRole('heading', { name: 'Build 2.18.0-rc.3' })).toBeVisible();
+    expect(screen.getByRole('heading', { name: 'Etapas persistidas do pipeline' })).toBeVisible();
+    expect(screen.getByRole('heading', { name: 'Histórico de builds' })).toBeVisible();
+    expect(screen.getByLabelText('Resumo dos builds')).toBeVisible();
+    expect(screen.getByRole('heading', { name: 'Eventos permitidos' })).toBeVisible();
     expect(screen.getByText('Build iniciado')).toBeVisible();
   });
 

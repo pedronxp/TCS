@@ -59,6 +59,8 @@ vi.mock('@/hooks/useAdministrativeMutation', () => ({
 
 vi.mock('@/lib/supabase', () => ({ supabase: {} }));
 
+vi.mock('@/pages/BuildsPage', () => ({ BuildsPanel: () => <section aria-label="Builds" /> }));
+
 afterEach(cleanup);
 
 describe('Gestão de versões', () => {

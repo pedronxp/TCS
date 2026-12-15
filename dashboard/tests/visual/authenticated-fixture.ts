@@ -360,6 +360,22 @@ const forms = [
     phases: [{ titulo: 'Terreno', perguntas: questionSet(['Inclinação aproximada', 'Há trincas no solo?']) }], versions: [] },
 ];
 
+const buildsDashboard = {
+  requests: [
+    { id: 'req-3', requested_by: '00000000-0000-4000-8000-00000000f001', provider: 'github', environment: 'production', version: '2.18.0', profile: 'production', changelog: 'Candidata de produção', reason: 'Liberar para o campo', status: 'pending', created_at: '2026-12-14T09:00:00Z', decided_at: null, executed_at: null },
+    { id: 'req-2', requested_by: '00000000-0000-4000-8000-00000000f002', provider: 'eas', environment: 'preview', version: '2.18.0-rc.3', profile: 'preview', changelog: 'Prévia', reason: 'Homologação', status: 'executed', created_at: '2026-12-12T12:00:00Z', decided_at: '2026-12-12T12:02:00Z', executed_at: '2026-12-12T12:03:00Z' },
+  ],
+  builds: [
+    { id: 'build-842', provider: 'eas', version: '2.18.0-rc.3', profile: 'preview', changelog: 'Prévia', status: 'building', initiated_by: '00000000-0000-4000-8000-00000000f002', initiated_by_name: 'Ana Exemplo', created_at: '2026-12-14T08:00:00Z', completed_at: null, eas_build_id: 'eas-842', github_run_id: null, apk_url: null, drive_folder_url: null, error_message: null },
+    { id: 'build-841', provider: 'github', version: '2.17.2', profile: 'production', changelog: 'Correção de fila', status: 'succeeded', initiated_by: '00000000-0000-4000-8000-00000000f003', initiated_by_name: 'João Exemplo', created_at: '2026-12-01T12:00:00Z', completed_at: '2026-12-01T12:18:00Z', eas_build_id: null, github_run_id: '841', apk_url: 'https://example.invalid/app.apk', drive_folder_url: null, error_message: null },
+    { id: 'build-840', provider: 'github', version: '2.17.0', profile: 'production', changelog: 'Assinatura', status: 'failed', initiated_by: '00000000-0000-4000-8000-00000000f003', initiated_by_name: 'João Exemplo', created_at: '2026-11-28T12:00:00Z', completed_at: '2026-11-28T12:09:00Z', eas_build_id: null, github_run_id: '840', apk_url: null, drive_folder_url: null, error_message: 'Falha na assinatura' },
+  ],
+  events: [
+    { id: 'be-1', app_version: '2.18.0-rc.3', severity: 'info', correlation_id: 'req-2', summary: 'Build iniciado no provedor', occurred_at: '2026-12-14T08:00:30Z' },
+    { id: 'be-2', app_version: '2.18.0-rc.3', severity: 'info', correlation_id: 'req-2', summary: 'Dependências instaladas', occurred_at: '2026-12-14T08:03:00Z' },
+  ],
+};
+
 const termSettings = [
   { term_key: 'interdiction_term', title: 'Termo de interdição', enabled: true, require_cpf: true, settings: { require_agent_signature: true }, version: 3, updated_at: '2026-10-05T14:00:00Z', updated_by_name: 'Patrícia Owner' },
   { term_key: 'inspection_report', title: 'Relatório de vistoria', enabled: true, require_cpf: false, settings: {}, version: 1, updated_at: '2026-09-01T10:00:00Z', updated_by_name: null },
@@ -403,6 +419,8 @@ export function rpcResponse(name: string, role: InternalRole): unknown {
       return protocolInspection;
     case 'internal_account_links_overview':
       return accountLinksOverview;
+    case 'get_internal_builds_dashboard':
+      return buildsDashboard;
     case 'list_internal_technical_events':
       return technicalEvents;
     case 'get_internal_release_catalog':

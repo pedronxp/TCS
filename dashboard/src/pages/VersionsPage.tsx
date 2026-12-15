@@ -19,6 +19,7 @@ import { Textarea } from '@/components/ui/Textarea';
 import { useAdministrativeMutation } from '@/hooks/useAdministrativeMutation';
 import { useAuth } from '@/contexts/AuthContext';
 import { supabase } from '@/lib/supabase';
+import { BuildsPanel } from '@/pages/BuildsPage';
 import { cn } from '@/lib/utils';
 
 type VersionRow = {
@@ -207,6 +208,8 @@ export function VersionsPage() {
         )}
       </AsyncBoundary>
 
+      <BuildsPanel embedded />
+
       <Dialog open={editing && !confirming} onOpenChange={(open) => !open && closeEditor()}>
         <DialogContent>
           <DialogHeader>
@@ -291,7 +294,7 @@ export function VersionsPage() {
           <DialogHeader>
             <DialogTitle>Notas da versão {notesVersion?.version}</DialogTitle>
             <DialogDescription>
-              Changelog persistido no catálogo interno.
+              Mudanças registradas nesta versão.
             </DialogDescription>
           </DialogHeader>
           <div className="whitespace-pre-wrap rounded-xl bg-secondary p-4 text-sm leading-6">
@@ -391,18 +394,16 @@ function CandidateChanges({ version }: { version: VersionRow }) {
       <CardContent className="p-6">
         <div className="flex items-center justify-between gap-4">
           <div>
-            <p className="text-xs font-semibold text-muted-foreground">Changelog persistido</p>
-            <h2 className="mt-1 text-[17px] font-bold">Mudanças em desenvolvimento</h2>
+            <h2 className="text-[17px] font-bold">Mudanças em desenvolvimento</h2>
           </div>
           <span className="font-mono text-xs text-muted-foreground">{version.version || '—'}</span>
         </div>
         {entries.length ? (
           <ul className="mt-5 divide-y">
             {entries.map((entry, index) => (
-              <li key={`${entry.text}-${index}`} className="grid min-h-14 grid-cols-[92px_minmax(0,1fr)] items-center gap-3 py-3 sm:grid-cols-[92px_minmax(0,1fr)_auto]">
+              <li key={`${entry.text}-${index}`} className="grid min-h-14 grid-cols-[92px_minmax(0,1fr)] items-center gap-3 py-3">
                 <ChangeBadge kind={entry.kind} />
                 <span className="text-sm font-semibold">{entry.text}</span>
-                <span className="hidden text-xs text-muted-foreground sm:block">linha {index + 1}</span>
               </li>
             ))}
           </ul>

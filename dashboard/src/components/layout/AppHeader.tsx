@@ -203,15 +203,21 @@ export function AppHeader({ onOpenMobile, density, onDensityChange, theme, onThe
               <Plus />
               Adicionar membro
             </Button>
-          ) : pathname.startsWith('/app/desenvolvimento/versoes') && (can('configuration.prepare') || can('configuration.publish')) ? (
-            <Button
-              type="submit"
-              form="versions-create-form"
-              className="hidden h-9 px-4 sm:inline-flex"
-            >
-              <Plus />
-              Nova versão
-            </Button>
+          ) : pathname.startsWith('/app/desenvolvimento/versoes') && (can('configuration.prepare') || can('configuration.publish') || can('build.request')) ? (
+            <>
+              {(can('configuration.prepare') || can('configuration.publish')) && (
+                <Button type="submit" form="versions-create-form" variant={can('build.request') ? 'outline' : 'default'} className="hidden h-9 px-4 sm:inline-flex">
+                  <Plus />
+                  Nova versão
+                </Button>
+              )}
+              {can('build.request') && (
+                <Button type="submit" form="build-request-form" className="hidden h-9 px-4 sm:inline-flex">
+                  <Plus />
+                  Solicitar build
+                </Button>
+              )}
+            </>
           ) : pathname.startsWith('/app/desenvolvimento/builds') && can('build.request') ? (
             <Button
               type="submit"

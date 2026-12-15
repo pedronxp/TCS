@@ -55,6 +55,10 @@ interface BuildEvent {
 }
 
 export function BuildsPage() {
+  return <BuildsPanel />;
+}
+
+export function BuildsPanel({ embedded = false }: { embedded?: boolean }) {
   const { can, profile, user } = useAuth();
   const queryClient = useQueryClient();
   const [draft, setDraft] = useState<Draft | null>(null);
@@ -62,6 +66,7 @@ export function BuildsPage() {
   const [decision, setDecision] = useState<{ id: string; approve: boolean } | null>(null);
   const [executingId, setExecutingId] = useState<string | null>(null);
   const [executionError, setExecutionError] = useState<string | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
 
   const query = useQuery({
     queryKey: ['internal-builds', user?.id, profile?.role],
@@ -139,7 +144,7 @@ export function BuildsPage() {
   const requests = useMemo(() => query.data?.requests ?? [], [query.data]);
   const builds = useMemo(() => query.data?.builds ?? [], [query.data]);
   const events = useMemo(() => query.data?.events ?? [], [query.data]);
-  const currentBuild = builds.find((build) => build.status === 'building' || build.status === 'queued') || builds[0] || null;
+  const currentBuild = builds.find((build) => build.id === selectedId) || builds.find((build) => build.status === 'building' || build.status === 'queued') || builds[0] || null;
   const currentRequest = currentBuild
     ? requests.find((request) => request.version === currentBuild.version && request.executed_at)
       || requests.find((request) => request.version === currentBuild.version)
@@ -175,7 +180,7 @@ export function BuildsPage() {
   }
 
   return (
-    <section className="page-stack max-w-[1094px]" aria-labelledby="builds-title">
+    <section className={embedded ? 'space-y-5' : 'page-stack max-w-[1094px]'} aria-labelledby="builds-title">
       <form
         id="build-request-form"
         className="hidden"
@@ -185,18 +190,25 @@ export function BuildsPage() {
         }}
       />
 
-      <header>
-        <h1 id="builds-title" className="mt-1 text-[28px] font-bold leading-[34px] tracking-[-0.01em]">Builds</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Acompanhe filas, artefatos e falhas sem perder o contexto da versão.
-        </p>
-        {can('build.request') && (
-          <Button className="mt-4 sm:hidden" onClick={openDraft}>
-            <Plus />
-            Solicitar build
-          </Button>
-        )}
-      </header>
+      {embedded ? (
+        <header>
+          <h2 id="builds-title" className="text-xl font-bold tracking-[-0.01em]">Solicitações e aprovações</h2>
+          <p className="mt-1 text-sm text-muted-foreground">Histórico recente. Escolha um build para ver as etapas do pipeline.</p>
+        </header>
+      ) : (
+        <header>
+          <h1 id="builds-title" className="mt-1 text-[28px] font-bold leading-[34px] tracking-[-0.01em]">Builds</h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Acompanhe filas, artefatos e falhas sem perder o contexto da versão.
+          </p>
+          {can('build.request') && (
+            <Button className="mt-4 sm:hidden" onClick={openDraft}>
+              <Plus />
+              Solicitar build
+            </Button>
+          )}
+        </header>
+      )}
 
       <AsyncBoundary
         loading={query.isLoading}
@@ -208,22 +220,22 @@ export function BuildsPage() {
       >
         {query.data && (
           <>
-            <CurrentBuildHero build={currentBuild} request={currentRequest} />
-            <PipelineStages build={currentBuild} request={currentRequest} />
+            <BuildKpis builds={builds} pending={pendingRequests.length} />
 
-            <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_350px]">
-              <BuildHistory builds={builds.slice(0, 6)} />
-              <BuildLogPanel events={currentEvents} build={currentBuild} />
+            <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_380px]">
+              <div className="min-w-0 space-y-5">
+                <BuildHistory builds={builds.slice(0, 8)} selectedId={currentBuild?.id ?? null} onSelect={setSelectedId} />
+                <ApprovalQueue
+                  requests={pendingRequests}
+                  canApprove={can('build.approve')}
+                  currentUserId={profile?.userId}
+                  onDecision={setDecision}
+                  executingId={executingId}
+                  onExecute={(id) => void runExecute(id)}
+                />
+              </div>
+              <BuildSidePanel build={currentBuild} request={currentRequest} events={currentEvents} />
             </div>
-
-            <ApprovalQueue
-              requests={pendingRequests}
-              canApprove={can('build.approve')}
-              currentUserId={profile?.userId}
-              onDecision={setDecision}
-              executingId={executingId}
-              onExecute={(id) => void runExecute(id)}
-            />
             {executionError ? (
               <div role="alert" className="flex flex-col gap-3 rounded-lg border border-destructive/30 bg-destructive-soft p-4 text-sm sm:flex-row sm:items-center sm:justify-between">
                 <p>{executionError}</p>
@@ -276,62 +288,6 @@ export function BuildsPage() {
   );
 }
 
-function CurrentBuildHero({ build, request }: { build: BuildRow | null; request: BuildRequestRow | null }) {
-  const progress = buildProgress(build?.status);
-  return (
-    <section className="grid min-h-[150px] gap-6 rounded-lg border border-border/85 bg-muted/55 p-5 shadow-sm sm:p-6 lg:grid-cols-[minmax(0,1fr)_minmax(320px,1fr)] lg:items-center">
-      <div>
-        <StatusBadge value={build?.status || request?.status || 'waiting'} />
-        <h2 className="mt-4 text-[22px] font-bold">
-          {build ? `${build.profile} · ${build.version}` : request ? `${request.profile} · ${request.version}` : 'Aguardando primeira execução'}
-        </h2>
-        <p className="mt-1 text-[11px] text-muted-foreground">
-          {build
-            ? `${build.provider.toUpperCase()} · iniciado por ${build.initiated_by_name || build.initiated_by?.slice(0, 8) || 'staff'} ${formatRelative(build.created_at)}`
-            : request
-              ? `Solicitação ${request.status} ${formatRelative(request.created_at)}`
-              : 'Nenhum build persistido.'}
-        </p>
-      </div>
-      <div>
-        <div className="flex items-center gap-3">
-          <div className="h-2 flex-1 overflow-hidden rounded-full bg-card">
-            <div
-              className={cn('h-full rounded-full', build?.status === 'failed' ? 'bg-destructive' : 'bg-primary')}
-              style={{ width: `${progress}%` }}
-            />
-          </div>
-          <strong className="text-xs text-foreground">{progress}%</strong>
-        </div>
-        <p className="mt-3 text-xs font-semibold text-foreground">{buildStageLabel(build?.status, request?.status)}</p>
-      </div>
-    </section>
-  );
-}
-
-function PipelineStages({ build, request }: { build: BuildRow | null; request: BuildRequestRow | null }) {
-  const stages = pipelineState(build, request);
-  return (
-    <section className="grid gap-3 rounded-lg border border-border/85 bg-card p-4 shadow-sm sm:grid-cols-2 xl:grid-cols-5" aria-label="Etapas persistidas do pipeline">
-      {stages.map((stage) => (
-        <article key={stage.label} className="flex min-h-[88px] items-start gap-3 rounded-xl bg-muted/55 p-3.5">
-          <PipelineIcon state={stage.state} />
-          <div>
-            <p className="text-sm font-bold">{stage.label}</p>
-            <p className={cn(
-              'mt-2 text-[10px] font-semibold',
-              stage.state !== 'waiting' && 'text-foreground',
-              stage.state === 'waiting' && 'text-muted-foreground',
-            )}>
-              {stage.detail}
-            </p>
-          </div>
-        </article>
-      ))}
-    </section>
-  );
-}
-
 function PipelineIcon({ state }: { state: 'done' | 'active' | 'waiting' | 'error' }) {
   const classes = {
     done: 'bg-success-soft text-success',
@@ -347,20 +303,47 @@ function PipelineIcon({ state }: { state: 'done' | 'active' | 'waiting' | 'error
   );
 }
 
-function BuildHistory({ builds }: { builds: BuildRow[] }) {
+function BuildKpis({ builds, pending }: { builds: BuildRow[]; pending: number }) {
+  const since = Date.now() - 30 * 24 * 60 * 60 * 1000;
+  const recent = builds.filter((build) => new Date(build.created_at ?? 0).getTime() >= since);
+  const items = [
+    { label: 'Executando', value: builds.filter((build) => build.status === 'building' || build.status === 'queued').length, hint: 'No provedor agora' },
+    { label: 'Para aprovar', value: pending, hint: 'Aguardando decisão' },
+    { label: 'Concluídas', value: recent.filter((build) => build.status === 'succeeded').length, hint: 'Últimos 30 dias' },
+    { label: 'Falhas', value: recent.filter((build) => build.status === 'failed').length, hint: 'Últimos 30 dias' },
+  ];
+  return (
+    <section className="grid grid-cols-2 gap-3 xl:grid-cols-4" aria-label="Resumo dos builds">
+      {items.map((item) => (
+        <div key={item.label} className="rounded-lg border border-border bg-card p-4">
+          <p className="text-xs font-semibold text-muted-foreground">{item.label}</p>
+          <p className="mt-1 text-2xl font-bold tabular-nums tracking-[-0.02em]">{item.value}</p>
+          <p className="mt-1 text-xs text-muted-foreground">{item.hint}</p>
+        </div>
+      ))}
+    </section>
+  );
+}
+
+function BuildHistory({ builds, selectedId, onSelect }: { builds: BuildRow[]; selectedId: string | null; onSelect: (id: string) => void }) {
   return (
     <Card className="min-w-0 shadow-none">
       <CardContent className="px-0 pb-4 pt-5">
-        <h2 className="px-6 text-[17px] font-bold">Histórico recente</h2>
+        <h2 className="px-6 text-[17px] font-bold">Histórico de builds</h2>
         {builds.length ? (
           <div className="mt-4">
-            <DataTable headers={['Build', 'Perfil', 'Versão', 'Status', 'Duração']} minWidth={620}>
+            <DataTable headers={['Build', 'Versão e perfil', 'Situação', 'Solicitante', 'Criação', 'Duração']} minWidth={720}>
               {builds.map((build, index) => (
-                <tr key={build.id} className="border-t">
-                  <td className="p-3 pl-6 font-mono text-xs">#{shortBuildId(build, index)}</td>
-                  <td className="p-3 font-semibold">{build.profile}</td>
-                  <td className="p-3">{build.version}</td>
+                <tr key={build.id} className={cn('border-t', selectedId === build.id && 'bg-accent/60')}>
+                  <td className="p-3 pl-6 text-xs">
+                    <Button type="button" variant="link" className="h-auto p-0 font-mono text-xs" aria-pressed={selectedId === build.id} aria-label={`Ver etapas do build ${shortBuildId(build, index)}`} onClick={() => onSelect(build.id)}>
+                      #{shortBuildId(build, index)}
+                    </Button>
+                  </td>
+                  <td className="p-3"><b>{build.version}</b><p className="text-xs text-muted-foreground">{build.profile}</p></td>
                   <td className="p-3"><StatusBadge value={build.status} /></td>
+                  <td className="p-3 text-xs">{build.initiated_by_name || build.initiated_by?.slice(0, 8) || 'Equipe'}</td>
+                  <td className="p-3 text-xs text-muted-foreground">{build.created_at ? formatDateTime(build.created_at) : '—'}</td>
                   <td className="p-3 pr-6 text-xs text-muted-foreground">{buildDuration(build)}</td>
                 </tr>
               ))}
@@ -374,27 +357,60 @@ function BuildHistory({ builds }: { builds: BuildRow[] }) {
   );
 }
 
-function BuildLogPanel({ events, build }: { events: BuildEvent[]; build: BuildRow | null }) {
+function BuildSidePanel({ build, request, events }: { build: BuildRow | null; request: BuildRequestRow | null; events: BuildEvent[] }) {
+  const progress = buildProgress(build?.status);
+  const stages = pipelineState(build, request);
   return (
-    <aside className="rounded-lg border border-border/85 bg-card p-5 shadow-sm sm:p-6" aria-labelledby="build-log-title">
-      <p id="build-log-title" className="text-xs font-semiboldr text-muted-foreground">Eventos permitidos</p>
-      <div className="mt-7 min-h-[210px] space-y-5">
-        {events.map((event) => (
-          <div key={event.id} className="grid grid-cols-[64px_minmax(0,1fr)] gap-3 text-[10px]">
-            <time className="text-muted-foreground">{formatTime(event.occurredAt)}</time>
-            <p className={cn(event.severity === 'error' || event.severity === 'critical' ? 'text-destructive' : 'text-foreground')}>
-              {event.summary}
-            </p>
-          </div>
-        ))}
-        {!events.length && <p className="text-xs leading-5 text-muted-foreground">Nenhum evento sanitizado foi retornado para este build.</p>}
+    <aside className="rounded-lg border border-border bg-card p-5" aria-labelledby="build-panel-title">
+      <StatusBadge value={build?.status || request?.status || 'waiting'} />
+      <h3 id="build-panel-title" className="mt-3 text-lg font-bold">
+        {build ? `Build ${build.version}` : request ? `Solicitação ${request.version}` : 'Nenhum build selecionado'}
+      </h3>
+      <p className="mt-1 text-xs text-muted-foreground">
+        {build
+          ? `${build.provider.toUpperCase()} · ${build.profile} · iniciado por ${build.initiated_by_name || build.initiated_by?.slice(0, 8) || 'equipe'} ${formatRelative(build.created_at)}`
+          : 'Nenhum build persistido.'}
+      </p>
+      <div className="mt-4 flex items-center gap-3">
+        <div className="h-2 flex-1 overflow-hidden rounded-full bg-muted">
+          <div className={cn('h-full rounded-full', build?.status === 'failed' ? 'bg-destructive' : 'bg-primary')} style={{ width: `${progress}%` }} />
+        </div>
+        <strong className="text-xs">{progress}%</strong>
       </div>
-      <div className="mt-6 border-t border-border pt-5">
-        <p className="truncate text-xs font-bold">{artifactName(build)}</p>
-        <div className="mt-3 flex flex-wrap gap-4 text-[10px]">
+      <p className="mt-2 text-xs font-semibold">{buildStageLabel(build?.status, request?.status)}</p>
+
+      <h4 className="mt-5 text-sm font-semibold">Etapas persistidas do pipeline</h4>
+      <ol className="mt-3 space-y-3">
+        {stages.map((stage) => (
+          <li key={stage.label} className="flex items-center gap-3">
+            <PipelineIcon state={stage.state} />
+            <div>
+              <p className="text-sm font-medium">{stage.label}</p>
+              <p className="text-xs text-muted-foreground">{stage.detail}</p>
+            </div>
+          </li>
+        ))}
+      </ol>
+
+      <div className="mt-5 border-t border-border pt-4">
+        <p className="truncate text-xs font-semibold">{artifactName(build)}</p>
+        <div className="mt-2 flex flex-wrap gap-4 text-xs">
           {build?.apk_url && <ArtifactLink href={build.apk_url}>Abrir APK</ArtifactLink>}
           {build?.drive_folder_url && <ArtifactLink href={build.drive_folder_url}>Pasta permitida</ArtifactLink>}
           {!build?.apk_url && !build?.drive_folder_url && <span className="text-muted-foreground">Artefato ainda indisponível</span>}
+        </div>
+      </div>
+
+      <div className="mt-5 border-t border-border pt-4">
+        <h4 className="text-sm font-semibold">Eventos permitidos</h4>
+        <div className="mt-3 space-y-3">
+          {events.map((event) => (
+            <div key={event.id} className="grid grid-cols-[64px_minmax(0,1fr)] gap-3 text-xs">
+              <time className="text-muted-foreground">{formatTime(event.occurredAt)}</time>
+              <p className={cn(event.severity === 'error' || event.severity === 'critical' ? 'text-destructive' : 'text-foreground')}>{event.summary}</p>
+            </div>
+          ))}
+          {!events.length && <p className="text-xs leading-5 text-muted-foreground">Nenhum evento sanitizado foi retornado para este build.</p>}
         </div>
       </div>
     </aside>
@@ -433,8 +449,8 @@ function ApprovalQueue({
       <CardContent className="px-0 pb-4 pt-5">
         <div className="flex items-center justify-between gap-4 px-6">
           <div>
-            <p className="text-[10px] font-bold uppercase text-muted-foreground">Separação de funções</p>
-            <h2 className="mt-1 text-[17px] font-bold">Solicitações e aprovações</h2>
+            <h2 className="text-[17px] font-bold">Para aprovar</h2>
+            <p className="mt-1 text-xs text-muted-foreground">Separação de funções: quem solicitou não pode aprovar. A decisão exige a senha de quem aprova e uma justificativa.</p>
           </div>
           <span className="text-xs text-muted-foreground">{requests.length} pendentes</span>
         </div>
