@@ -12,19 +12,18 @@ import { logger } from '../../utils/logger';
 import { isInternalMobileRole } from '../../services/AppProfileService';
 import { resolveMobileOrganizationAccess } from '../../services/MobileAccessService';
 import { syncPendentes } from '../../services/SyncService';
-import { resolveInstitutionalIdentity } from '../../utils/institutionalIdentity';
 import { useTheme } from '../../context/ThemeContext';
 import { useAuth } from '../../context/AuthContext';
 import { useConnectivity } from '../../context/ConnectivityContext';
 import { useTraining } from '../../context/TrainingContext';
 import { useSubscription } from '../../context/SubscriptionContext';
-import { DashboardGuide } from '../../components/DashboardGuide';
 import BillingBanner from '../../components/billing/BillingBanner';
 import { AlertasRiscoWidget, QePendenciasWidget } from '../../components/dashboard/widgets';
 import { buscarLayoutDashboard, DEFAULT_LAYOUTS, LayoutItem } from '../../utils/dashboardLayout';
-import { ErrorState, IconTile, InsetGroup, InsetRow, LargeTitle, MetricCard, RISK_LABELS, RiskBadge, SectionHeader, StateBanner, badgeText, type RiskCode } from '../../components/ui';
+import { ErrorState, IconTile, InsetGroup, InsetRow, LargeTitle, MetricCard, RISK_LABELS, RiskBadge, StateBanner, type RiskCode } from '../../components/ui';
+import { tcTile } from '../../constants/tokens';
 import { useBottomTabPadding } from '../../utils/useBottomTabPadding';
-import { FontWeight, TextStyles } from '../../constants/Typography';
+import { FontWeight, TabularNums, TextStyles } from '../../constants/Typography';
 import { Spacing } from '../../constants/Spacing';
 
 const WEEKDAYS = ['Domingo', 'Segunda-feira', 'Terça-feira', 'Quarta-feira', 'Quinta-feira', 'Sexta-feira', 'Sábado'];
@@ -37,7 +36,7 @@ export default function DashboardScreen() {
   const { isTrainingActive } = useTraining();
   const { isConnected, isOnlineReal } = useConnectivity();
   const { context: subscriptionContext } = useSubscription();
-  const [metrics, setMetrics] = useState<{ today: number; weekHighRisk: number; returned: number | null }>({ today: 0, weekHighRisk: 0, returned: null });
+  const [metrics, setMetrics] = useState<{ today: number; weekHighRisk: number; returned: number | null; returnedSample: { id: string; endereco: string | null } | null }>({ today: 0, weekHighRisk: 0, returned: null, returnedSample: null });
   const [recentes, setRecentes] = useState<{ id: string; endereco: string | null; nivelRisco: string | null; dataVistoria: string; formularioId: string | null }[]>([]);
   const [agendaHoje, setAgendaHoje] = useState<AgendamentoLocal[]>([]);
   const [metricsLoading, setMetricsLoading] = useState(true);
@@ -65,18 +64,21 @@ export default function DashboardScreen() {
         supabase.from('vistorias').select('*', { count: 'exact', head: true }).eq('agenteUid', uid).in('nivelRisco', ['r3', 'r4']).gte('dataVistoria', semana),
         supabase.from('vistorias').select('id, endereco, "nivelRisco", "dataVistoria", "formularioId"').eq('agenteUid', uid).order('dataVistoria', { ascending: false }).limit(5),
         // Devolvidas = vistorias do agente cuja revisão de qualidade mais recente foi devolvida.
-        supabase.from('revisoes_qe').select('vistoria_id, ciclo, status, vistorias!inner("agenteUid")').eq('vistorias.agenteUid', uid),
+        supabase.from('revisoes_qe').select('vistoria_id, ciclo, status, vistorias!inner("agenteUid", endereco)').eq('vistorias.agenteUid', uid),
       ]);
       let returned: number | null = null;
+      let returnedSample: { id: string; endereco: string | null } | null = null;
       if (!qeRes.error && Array.isArray(qeRes.data)) {
-        const ultima = new Map<string, { ciclo: number; status: string }>();
-        for (const row of qeRes.data as { vistoria_id: string; ciclo: number; status: string }[]) {
+        const ultima = new Map<string, { ciclo: number; status: string; endereco: string | null }>();
+        for (const row of qeRes.data as { vistoria_id: string; ciclo: number; status: string; vistorias?: { endereco?: string | null } | null }[]) {
           const atual = ultima.get(row.vistoria_id);
-          if (!atual || row.ciclo > atual.ciclo) ultima.set(row.vistoria_id, { ciclo: row.ciclo, status: row.status });
+          if (!atual || row.ciclo > atual.ciclo) ultima.set(row.vistoria_id, { ciclo: row.ciclo, status: row.status, endereco: row.vistorias?.endereco ?? null });
         }
-        returned = [...ultima.values()].filter(item => item.status === 'devolvida').length;
+        const devolvidas = [...ultima.entries()].filter(([, item]) => item.status === 'devolvida');
+        returned = devolvidas.length;
+        returnedSample = devolvidas.length === 1 ? { id: devolvidas[0][0], endereco: devolvidas[0][1].endereco } : null;
       }
-      setMetrics({ today: countToday || 0, weekHighRisk: countWeek || 0, returned });
+      setMetrics({ today: countToday || 0, weekHighRisk: countWeek || 0, returned, returnedSample });
       setRecentes(recentRes.error ? [] : (recentRes.data ?? []) as typeof recentes);
       cacheTimestamp.current = Date.now();
     } catch (error) {
@@ -151,12 +153,42 @@ export default function DashboardScreen() {
     );
   }
 
-  const firstName = profile?.name?.split(' ')[0] ?? 'Agente';
-  const initial = firstName[0]?.toUpperCase() ?? '?';
-  const institutionalIdentity = resolveInstitutionalIdentity(subscriptionContext);
-  const organizationLabel = institutionalIdentity?.organizationName || profile?.municipio || null;
   const access = resolveMobileOrganizationAccess(profile, subscriptionContext);
   const individualAccount = access.kind === 'individual';
+  const plural = (n: number, one: string, many: string) => (n === 1 ? one : many);
+  const metricsVisible = layout.some(w => w.visivel && w.widget === 'metricas_turno');
+
+  const syncCard = (
+    <InsetGroup key="sync" style={styles.group}>
+      <View style={styles.syncRow}>
+        <IconTile icon={pendingSync > 0 ? 'upload-cloud' : 'refresh-cw'} color={pendingSync > 0 ? 'orange' : 'green'} />
+        <View style={styles.syncCopy}>
+          <Text style={[TextStyles.body, { color: theme.text }]}>{pendingSync > 0 ? 'Para sincronizar' : 'Sincronizado'}</Text>
+          <Text style={[TextStyles.subhead, { color: theme.textSecondary }]}>
+            {pendingSync > 0
+              ? `${pendingSync} ${plural(pendingSync, 'vistoria na fila', 'vistorias na fila')}${isOnlineReal ? '' : ' · envia ao conectar'}`
+              : 'Nenhuma vistoria na fila'}
+          </Text>
+        </View>
+        {syncing ? (
+          <ActivityIndicator size="small" color={theme.primary} accessibilityLabel="Enviando" />
+        ) : (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Sincronizar"
+            accessibilityHint={isOnlineReal ? 'Envia as vistorias pendentes' : 'Disponível quando a conexão voltar'}
+            accessibilityState={{ disabled: !isOnlineReal }}
+            disabled={!isOnlineReal}
+            onPress={() => void syncNow()}
+            hitSlop={8}
+            style={styles.syncAction}
+          >
+            <Text style={[TextStyles.body, { color: isOnlineReal ? theme.primaryText : theme.textTertiary }]}>Sincronizar</Text>
+          </Pressable>
+        )}
+      </View>
+    </InsetGroup>
+  );
 
   return (
     <SafeAreaView style={[styles.safeArea, { backgroundColor: theme.background }]} edges={['top']}>
@@ -168,31 +200,25 @@ export default function DashboardScreen() {
         <LargeTitle
           style={styles.largeTitle}
           title="Início"
-          subtitle={[dateLabel, organizationLabel, individualAccount ? 'Conta profissional' : 'Agente'].filter(Boolean).join(' · ')}
+          subtitle={dateLabel}
           trailing={(
             <View style={styles.headerActions}>
-              <DashboardGuide role="agent" />
               <Pressable
-                onPress={() => router.push('/(panel)/agendamentos')}
+                onPress={() => router.push('/(panel)/inspecoes/dados-iniciais')}
                 style={styles.headerButton}
                 accessibilityRole="button"
-                accessibilityLabel="Abrir agenda"
+                accessibilityLabel="Nova vistoria"
               >
-                <Feather name="calendar" size={22} color={theme.primary} />
-                {pendingAppointments > 0 ? (
-                  <View style={[styles.notification, { backgroundColor: theme.error }]}>
-                    <Text style={[styles.notificationText, { color: theme.onError }]} maxFontSizeMultiplier={1}>{badgeText(pendingAppointments)}</Text>
-                  </View>
-                ) : null}
+                <Feather name="plus" size={26} color={theme.primary} />
               </Pressable>
               <Pressable
                 onPress={() => router.push('/(panel)/perfil')}
                 style={styles.headerButton}
                 accessibilityRole="button"
-                accessibilityLabel="Abrir perfil"
+                accessibilityLabel={individualAccount ? 'Abrir perfil da conta profissional' : 'Abrir perfil'}
               >
-                <View style={[styles.avatar, { backgroundColor: theme.primary }]}>
-                  <Text style={[styles.avatarText, { color: theme.onPrimary }]}>{initial}</Text>
+                <View style={[styles.avatar, { backgroundColor: tcTile.indigo }]}>
+                  <Text style={styles.avatarText} maxFontSizeMultiplier={1.2}>{iniciais(profile?.name)}</Text>
                 </View>
               </Pressable>
             </View>
@@ -213,39 +239,57 @@ export default function DashboardScreen() {
           />
         ) : null}
 
-        <InsetGroup separatorInset={58} style={styles.group}>
-          <InsetRow
-            title={pendingSync > 0 ? `${pendingSync} vistoria${pendingSync === 1 ? '' : 's'} para enviar` : 'Tudo sincronizado'}
-            subtitle={pendingSync > 0
-              ? (isOnlineReal ? 'Toque para enviar agora.' : 'Ficam guardadas no aparelho até a conexão voltar.')
-              : 'Nenhuma vistoria esperando envio neste aparelho.'}
-            leading={<IconTile icon={pendingSync > 0 ? 'upload-cloud' : 'check-circle'} color={pendingSync > 0 ? 'orange' : 'green'} />}
-            value={syncing ? 'Enviando…' : undefined}
-            onPress={pendingSync > 0 && isOnlineReal && !syncing ? () => void syncNow() : undefined}
-            chevron={false}
-            accessibilityHint={pendingSync > 0 && isOnlineReal ? 'Envia as vistorias pendentes' : undefined}
-          />
-        </InsetGroup>
+        {!metricsVisible ? syncCard : null}
 
         {layout.filter(w => w.visivel).map(item => {
           switch (item.widget) {
             case 'metricas_turno':
               return (
-                <View key={item.widget}>
-                  <SectionHeader
-                    title={individualAccount ? 'Sua atividade' : 'Seu turno'}
-                    subtitle={individualAccount ? 'Resumo das suas vistorias profissionais' : 'Resumo da atividade de hoje'}
-                  />
+                <View key={item.widget} style={styles.stack}>
                   {metricsError ? <ErrorState message={metricsError} onRetry={onRefresh} /> : (
-                    <View style={styles.metricGrid}>
-                      <MetricCard value={metricsLoading ? '—' : metrics.today} label="Hoje" detail="Vistorias registradas" tone="primary" style={styles.metricHalf} />
-                      <MetricCard value={pendingSync} label="Para enviar" detail="Neste aparelho" tone={pendingSync > 0 ? 'warning' : 'success'} style={styles.metricHalf} />
+                    <View style={styles.metricGrid} accessibilityLabel={individualAccount ? 'Sua atividade' : 'Seu turno'}>
+                      <MetricCard
+                        icon="clipboard"
+                        label="Hoje"
+                        value={metricsLoading ? '—' : metrics.today}
+                        unit={metricsLoading ? undefined : plural(metrics.today, 'vistoria', 'vistorias')}
+                        detail={agendaHoje.length ? `${agendaHoje.length} na agenda` : 'Nada na agenda'}
+                        tone="primary"
+                        style={styles.metricHalf}
+                      />
+                      <MetricCard
+                        icon="upload-cloud"
+                        label="Para enviar"
+                        value={pendingSync}
+                        unit="na fila"
+                        detail={pendingSync > 0 ? 'Envia ao conectar' : 'Tudo enviado'}
+                        tone={pendingSync > 0 ? 'warning' : 'success'}
+                        style={styles.metricHalf}
+                      />
                       {metrics.returned !== null ? (
-                        <MetricCard value={metricsLoading ? '—' : metrics.returned} label="Devolvidas" detail="Pela qualidade" tone={metrics.returned > 0 ? 'warning' : 'success'} style={styles.metricHalf} />
+                        <MetricCard
+                          icon="corner-up-left"
+                          label="Devolvidas"
+                          value={metricsLoading ? '—' : metrics.returned}
+                          unit="pelo QE"
+                          detail={metrics.returnedSample?.endereco || (metrics.returned > 0 ? 'Para corrigir' : 'Nenhuma para corrigir')}
+                          tone={metrics.returned > 0 ? 'danger' : 'success'}
+                          onPress={metrics.returnedSample ? () => router.push(`/(panel)/inspecoes/${metrics.returnedSample!.id}`) : undefined}
+                          style={styles.metricHalf}
+                        />
                       ) : null}
-                      <MetricCard value={metricsLoading ? '—' : metrics.weekHighRisk} label="Semana R3–R4" detail="Últimos 7 dias" tone="danger" style={styles.metricHalf} />
+                      <MetricCard
+                        icon="alert-triangle"
+                        label="Semana"
+                        value={metricsLoading ? '—' : metrics.weekHighRisk}
+                        unit="R3–R4"
+                        detail="Risco médio ou alto"
+                        tone="r3"
+                        style={styles.metricHalf}
+                      />
                     </View>
                   )}
+                  {syncCard}
                 </View>
               );
 
@@ -262,11 +306,6 @@ export default function DashboardScreen() {
                     title="Nova vistoria"
                     subtitle="Funciona sem sinal"
                     leading={<IconTile icon="plus" color="blue" />}
-                    trailing={(
-                      <View style={[styles.pill, { backgroundColor: theme.primarySubtle }]}>
-                        <Text style={[styles.pillText, { color: theme.primaryText }]}>Principal</Text>
-                      </View>
-                    )}
                     onPress={() => router.push('/(panel)/inspecoes/dados-iniciais')}
                   />
                 </InsetGroup>
@@ -276,36 +315,56 @@ export default function DashboardScreen() {
             case 'acesso_rapido':
               return (
                 <View key={item.widget} style={styles.stack}>
-                  <InsetGroup header="Agenda de hoje" separatorInset={58} style={styles.group}>
-                    {agendaHoje.length ? agendaHoje.map(ag => (
-                      <InsetRow
-                        key={ag.id}
-                        title={ag.titulo}
-                        subtitle={[new Date(ag.data_agendada).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }), ag.endereco].filter(Boolean).join(' · ')}
-                        leading={<IconTile icon="calendar" color="red" />}
-                        onPress={() => router.push(`/(panel)/agendamentos/${ag.id}` as any)}
-                      />
-                    )) : (
-                      <InsetRow title="Nada agendado para hoje" leading={<IconTile icon="calendar" color="gray" />} />
-                    )}
-                    <InsetRow title="Abrir agenda" tone="action" onPress={() => router.push('/(panel)/agendamentos')} />
-                  </InsetGroup>
-                  {recentes.length ? (
-                    <InsetGroup header="Recentes" separatorInset={64} style={styles.group}>
-                      {recentes.map(v => {
-                        const arvore = v.formularioId === 'avaliacao_arvore_cbmmg_v1';
-                        const codigo = !arvore && /^r[1-4]$/i.test(v.nivelRisco || '') ? String(v.nivelRisco).toUpperCase() as RiskCode : null;
-                        return (
-                          <InsetRow
-                            key={v.id}
-                            title={v.endereco || 'Endereço não informado'}
-                            subtitle={[codigo ? RISK_LABELS[codigo] : null, tempoRelativo(v.dataVistoria)].filter(Boolean).join(' · ')}
-                            leading={codigo ? <RiskBadge code={codigo} /> : <IconTile icon={arvore ? 'feather' : 'clipboard'} color={arvore ? 'green' : 'gray'} size={36} />}
-                            onPress={() => router.push(`/(panel)/inspecoes/${v.id}`)}
-                          />
-                        );
-                      })}
+                  <View>
+                    <View style={styles.sectionBar}>
+                      <Text accessibilityRole="header" style={[TextStyles.title3, { color: theme.text }]}>Agenda de hoje</Text>
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel={pendingAppointments > 0 ? `Ver toda a agenda, ${pendingAppointments} pendentes` : 'Ver toda a agenda'}
+                        onPress={() => router.push('/(panel)/agendamentos')}
+                        hitSlop={8}
+                        style={styles.sectionAction}
+                      >
+                        <Text style={[TextStyles.body, { color: theme.primaryText }]}>Ver tudo</Text>
+                      </Pressable>
+                    </View>
+                    <InsetGroup separatorInset={78} style={styles.group}>
+                      {agendaHoje.length ? agendaHoje.map(ag => (
+                        <InsetRow
+                          key={ag.id}
+                          title={ag.titulo}
+                          subtitle={ag.endereco || undefined}
+                          leading={(
+                            <Text style={[styles.hour, TabularNums, { color: theme.text }]} maxFontSizeMultiplier={1.3}>
+                              {new Date(ag.data_agendada).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}
+                            </Text>
+                          )}
+                          onPress={() => router.push(`/(panel)/agendamentos/${ag.id}` as any)}
+                        />
+                      )) : (
+                        <InsetRow title="Nada agendado para hoje" leading={<IconTile icon="calendar" color="gray" />} />
+                      )}
                     </InsetGroup>
+                  </View>
+                  {recentes.length ? (
+                    <View>
+                      <Text accessibilityRole="header" style={[TextStyles.title3, styles.sectionTitle, { color: theme.text }]}>Recentes</Text>
+                      <InsetGroup separatorInset={64} style={styles.group} footer="Toque numa vistoria para ver os detalhes.">
+                        {recentes.map(v => {
+                          const arvore = v.formularioId === 'avaliacao_arvore_cbmmg_v1';
+                          const codigo = !arvore && /^r[1-4]$/i.test(v.nivelRisco || '') ? String(v.nivelRisco).toUpperCase() as RiskCode : null;
+                          return (
+                            <InsetRow
+                              key={v.id}
+                              title={v.endereco || 'Endereço não informado'}
+                              subtitle={[codigo ? RISK_LABELS[codigo] : null, tempoRelativo(v.dataVistoria)].filter(Boolean).join(' · ')}
+                              leading={codigo ? <RiskBadge code={codigo} /> : <IconTile icon={arvore ? 'feather' : 'clipboard'} color={arvore ? 'green' : 'gray'} size={36} />}
+                              onPress={() => router.push(`/(panel)/inspecoes/${v.id}`)}
+                            />
+                          );
+                        })}
+                      </InsetGroup>
+                    </View>
                   ) : null}
                 </View>
               );
@@ -319,21 +378,31 @@ export default function DashboardScreen() {
   );
 }
 
+/** Duas iniciais do nome (prancha: "AS"), como no Mais e no Perfil. */
+function iniciais(nome?: string | null): string {
+  const partes = (nome ?? '').trim().split(/\s+/).filter(Boolean);
+  if (!partes.length) return '?';
+  return ((partes[0][0] ?? '') + (partes.length > 1 ? partes[partes.length - 1][0] : '')).toUpperCase();
+}
+
 const styles = StyleSheet.create({
   headerActions: { flexDirection: 'row', alignItems: 'center' },
   headerButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   avatar: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
-  notificationText: { fontSize: 11, fontWeight: FontWeight.semibold },
+  avatarText: { ...TextStyles.footnote, fontWeight: FontWeight.bold, color: '#FFFFFF' },
   largeTitle: { paddingHorizontal: 0 },
   stack: { gap: Spacing[5] },
-  pill: { borderRadius: 999, paddingHorizontal: 10, minHeight: 24, justifyContent: 'center' },
-  pillText: { ...TextStyles.footnote, fontWeight: '600' },
   group: { marginHorizontal: 0 },
   loading: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   safeArea: { flex: 1 },
-  avatarText: { ...TextStyles.headline },
-  notification: { position: 'absolute', top: -4, right: -4, minWidth: 17, height: 17, borderRadius: 9, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 3 },
-  content: { paddingHorizontal: Spacing[5], gap: Spacing[8] },
+  content: { paddingHorizontal: Spacing[4], gap: Spacing[6] },
   metricGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing[3] },
   metricHalf: { width: '48%', flexGrow: 1, minHeight: 96 },
+  syncRow: { minHeight: 60, flexDirection: 'row', alignItems: 'center', gap: 12, paddingLeft: 16, paddingRight: 12, paddingVertical: 10 },
+  syncCopy: { flex: 1, minWidth: 0 },
+  syncAction: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 4 },
+  sectionBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: Spacing[1], marginBottom: Spacing[2] },
+  sectionAction: { minHeight: 44, justifyContent: 'center' },
+  sectionTitle: { paddingHorizontal: Spacing[1], marginBottom: Spacing[2] },
+  hour: { ...TextStyles.title3, width: 50 },
 });

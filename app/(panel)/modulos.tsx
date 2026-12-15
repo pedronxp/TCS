@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { router } from 'expo-router';
@@ -16,6 +16,9 @@ import { useNotifications } from '../../context/NotificationContext';
 import { FontSize, TextStyles } from '../../constants/Typography';
 import { HitSlop, Spacing, SpacingAlias } from '../../constants/Spacing';
 import { useOwnerExperience } from '../../context/OwnerExperienceContext';
+import { resolveInstitutionalIdentity } from '../../utils/institutionalIdentity';
+import { supabase } from '../../utils/supabase';
+import { tcTile } from '../../constants/tokens';
 
 type FeatherName = React.ComponentProps<typeof Feather>['name'];
 
@@ -53,7 +56,7 @@ const PERSONALIZAR = item('Personalizar painel', 'Ordem e blocos do painel do ag
 const MUNICIPIOS = item('Municípios', 'Consultar a rede municipal', 'map', 'teal', '/master/municipios');
 const PERFIL = item('Meu perfil', 'Dados pessoais e preferências', 'user', 'gray', '/perfil');
 const ASSINATURA = item('Minha assinatura', 'Plano, consumo e situação da conta', 'credit-card', 'green', '/assinatura');
-const TREINAMENTO = item('Treinamento', 'Entrar em uma turma com código', 'book-open', 'orange', '/treinamento/acesso');
+const TREINAMENTO = item('Treinamento', 'Entrar em uma turma com código', 'award', 'brown', '/treinamento/acesso');
 const PAINEL = item('Painel interno', 'Indicadores do seu perfil', 'activity', 'blue', '/internal');
 const ADMINISTRAR = item('Administrar TCS', 'Clientes, contas, equipe e auditoria', 'shield', 'indigo', '/internal/administracao');
 const MODO = item('Modo de uso', 'Acompanhar ou administrar e operar', 'sliders', 'gray', '/internal/modo');
@@ -135,6 +138,19 @@ export default function ModulosScreen() {
       }),
     }))
     .filter(section => section.items.length > 0), [hasFeature, organizationId, subscriptionContext?.features, userProfile?.permissions, userProfile?.role, ownerMode, inBar]);
+  // Selo de pendência na linha "Qualidade (QE)" quando ela está aqui (e não na barra): mesmo RPC da barra.
+  const qeInMore = sections.some(section => section.items.some(entry => entry.route === QE.route));
+  const [qeCount, setQeCount] = useState(0);
+  useEffect(() => {
+    if (!qeInMore) return;
+    let active = true;
+    Promise.resolve(supabase.rpc('qe_fila'))
+      .then(({ data, error }) => { if (active && !error && Array.isArray(data)) setQeCount(data.length); })
+      .catch(() => null);
+    return () => { active = false; };
+  }, [qeInMore]);
+  const moduleCount = sections.reduce((total, section) => total + section.items.length, 0);
+  const organizationName = resolveInstitutionalIdentity(subscriptionContext)?.organizationName || userProfile?.municipio || null;
   const normalizedQuery = query.trim().toLocaleLowerCase('pt-BR');
   const visibleSections = useMemo(() => {
     if (!normalizedQuery) return sections;
@@ -163,7 +179,7 @@ export default function ModulosScreen() {
         contentContainerStyle={[styles.content, { paddingBottom: bottomPadding + Spacing[4] }]}
         keyboardShouldPersistTaps="handled"
       >
-        <LargeTitle title="Mais" subtitle={roleLabel} />
+        <LargeTitle title="Mais" subtitle={`${roleLabel} · ${moduleCount} ${moduleCount === 1 ? 'módulo' : 'módulos'}`} />
 
         <View style={[styles.search, { backgroundColor: theme.sunken }]}>
           <Feather name="search" size={18} color={theme.textSecondary} />
@@ -187,10 +203,10 @@ export default function ModulosScreen() {
           <InsetGroup>
             <InsetRow
               title={userProfile.name || 'Meu perfil'}
-              subtitle={['Perfil', userProfile.municipio].filter(Boolean).join(' · ')}
+              subtitle={[roleLabel, organizationName].filter(Boolean).join(' · ')}
               leading={(
-                <View style={[styles.avatar, { backgroundColor: theme.primarySubtle }]}>
-                  <Text style={[styles.avatarText, { color: theme.primaryText }]}>{iniciais(userProfile.name)}</Text>
+                <View style={[styles.avatar, { backgroundColor: tcTile.indigo }]}>
+                  <Text style={styles.avatarText} maxFontSizeMultiplier={1.2}>{iniciais(userProfile.name)}</Text>
                 </View>
               )}
               accessibilityHint="Abre o seu perfil"
@@ -218,22 +234,28 @@ export default function ModulosScreen() {
           </View>
         ) : null}
         {visibleSections.length ? visibleSections.map(section => (
-          <InsetGroup key={section.key} header={section.title} footer={normalizedQuery ? undefined : SECTION_FOOTER[section.key]} separatorInset={58}>
-            {section.items.map(entry => (
-              <InsetRow
-                key={entry.route}
-                title={entry.title}
-                subtitle={entry.description}
-                leading={<IconTile icon={entry.icon} color={entry.color} />}
-                value={entry.title === 'Avisos' && badgeCount > 0 ? badgeText(badgeCount) : undefined}
-                trailing={entry.route === NOVA.route ? (
-                  <View style={[styles.pill, { backgroundColor: theme.primarySubtle }]}>
-                    <Text style={[styles.pillText, { color: theme.primaryText }]}>Principal</Text>
-                  </View>
-                ) : undefined}
-                onPress={() => router.push(entry.route as any)}
-              />
-            ))}
+          <InsetGroup key={section.key} header={`${section.title} · ${section.items.length}`} footer={normalizedQuery ? undefined : SECTION_FOOTER[section.key]} separatorInset={58}>
+            {section.items.map(entry => {
+              const pending = entry.title === 'Avisos' ? badgeCount : entry.route === QE.route ? qeCount : 0;
+              return (
+                <InsetRow
+                  key={entry.route}
+                  title={entry.title}
+                  subtitle={entry.description}
+                  leading={<IconTile icon={entry.icon} color={entry.color} />}
+                  trailing={entry.route === NOVA.route ? (
+                    <View style={[styles.pill, { backgroundColor: theme.primarySubtle }]}>
+                      <Text style={[styles.pillText, { color: theme.primaryText }]}>Principal</Text>
+                    </View>
+                  ) : pending > 0 ? (
+                    <View style={[styles.countBadge, { backgroundColor: theme.error }]} accessibilityLabel={`${pending} pendentes`}>
+                      <Text style={[styles.countText, { color: theme.onError }]} maxFontSizeMultiplier={1.2}>{badgeText(pending)}</Text>
+                    </View>
+                  ) : undefined}
+                  onPress={() => router.push(entry.route as any)}
+                />
+              );
+            })}
           </InsetGroup>
         )) : (
           <View style={styles.banner}>
@@ -256,8 +278,10 @@ const styles = StyleSheet.create({
   content: { gap: Spacing[5] },
   pill: { borderRadius: 999, paddingHorizontal: 10, minHeight: 24, justifyContent: 'center' },
   pillText: { ...TextStyles.footnote, fontWeight: '600' },
-  avatar: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
-  avatarText: { ...TextStyles.headline },
+  avatar: { width: 60, height: 60, borderRadius: 30, alignItems: 'center', justifyContent: 'center', marginVertical: 4 },
+  avatarText: { ...TextStyles.title2, fontWeight: '600', color: '#FFFFFF' },
+  countBadge: { minWidth: 22, height: 22, borderRadius: 11, paddingHorizontal: 6, alignItems: 'center', justifyContent: 'center' },
+  countText: { ...TextStyles.footnote, fontWeight: '600' },
   search: { minHeight: 36, marginHorizontal: 16, borderRadius: SpacingAlias.radiusMd, paddingHorizontal: Spacing[3], flexDirection: 'row', alignItems: 'center', gap: Spacing[2] },
   searchInput: { flex: 1, fontSize: FontSize.md, paddingVertical: Spacing[2] },
   banner: { marginHorizontal: 16 },

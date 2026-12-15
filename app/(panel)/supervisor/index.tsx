@@ -17,14 +17,15 @@ import { VistoriaNormalizada } from '../../../types/vistoria';
 import { useConnectivity } from '../../../context/ConnectivityContext';
 import { useSubscription } from '../../../context/SubscriptionContext';
 import { resolveMobileOrganizationAccess } from '../../../services/MobileAccessService';
-import { DashboardGuide } from '../../../components/DashboardGuide';
 import { buscarLayoutDashboard, DEFAULT_LAYOUTS, LayoutItem } from '../../../utils/dashboardLayout';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useBottomTabPadding } from '../../../utils/useBottomTabPadding';
-import { IconTile, InsetGroup, InsetRow, LargeTitle, MetricCard, RISK_LABELS, RiskBadge, SectionHeader, Segmented, StateBanner, badgeText, type RiskCode } from '../../../components/ui';
-import { TextStyles } from '../../../constants/Typography';
+import { IconTile, InsetGroup, InsetRow, LargeTitle, MetricCard, RISK_LABELS, RiskBadge, Segmented, StateBanner, type RiskCode } from '../../../components/ui';
+import { TabularNums, TextStyles } from '../../../constants/Typography';
+import { tcRisk, tcTile } from '../../../constants/tokens';
 
 type Periodo = 'hoje' | 'semana' | 'mes';
+const RISK_FILL: Record<RiskCode, string> = { R1: tcRisk.r1.fill, R2: tcRisk.r2.fill, R3: tcRisk.r3.fill, R4: tcRisk.r4.fill };
 const NIVEIS: RiskCode[] = ['R1', 'R2', 'R3', 'R4'];
 interface FilaQe { revisao_id: string; vistoria_id: string; agente_nome: string | null; endereco: string | null; nivel_risco: string | null; criado_em: string }
 
@@ -139,7 +140,6 @@ export default function SupervisorDashboardScreen() {
     }
   }, [profile?.municipio]));
 
-  const totalVistorias = totais.vistorias;
   const altoRisco = totais.altoRisco;
 
   // Ranking de agentes (mês atual)
@@ -166,6 +166,17 @@ export default function SupervisorDashboardScreen() {
     );
   }
 
+  const hora = (iso: string) => {
+    const d = new Date(iso);
+    return d.toDateString() === new Date().toDateString()
+      ? d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
+      : d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
+  };
+  const maisAntiga = fila && fila.length ? fila.reduce((a, b) => (a.criado_em < b.criado_em ? a : b)).criado_em : null;
+  const totalPeriodo = distribuicao ? NIVEIS.reduce((soma, nivel) => soma + distribuicao[nivel], 0) : 0;
+  const maiorNivel = distribuicao ? Math.max(1, ...NIVEIS.map(nivel => distribuicao[nivel])) : 1;
+  const dataHoje = new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
+
   return (
     <View style={[styles.container, { backgroundColor: theme.background, paddingTop: insets.top }]}>
       <ScrollView
@@ -175,25 +186,15 @@ export default function SupervisorDashboardScreen() {
         <LargeTitle
           style={styles.largeTitle}
           title="Início"
-          subtitle={`${new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' })} · ${profile?.municipio ?? '—'} · Supervisor · ${isConnected ? 'Conectado' : 'Offline'}`}
+          subtitle={[dataHoje.charAt(0).toUpperCase() + dataHoje.slice(1), profile?.municipio].filter(Boolean).join(' · ')}
           trailing={(
-            <View style={styles.headerActions}>
-              <Pressable style={styles.iconBtn} onPress={() => router.push('/(panel)/agendamentos')} accessibilityRole="button" accessibilityLabel="Abrir agenda">
-                <Feather name="calendar" size={22} color={theme.primary} />
-                {pendingAgendamentos > 0 && (
-                  <View style={[styles.badge, { backgroundColor: theme.error }]}>
-                    <Text style={[styles.badgeText, { color: theme.onError }]} maxFontSizeMultiplier={1}>{badgeText(pendingAgendamentos)}</Text>
-                  </View>
-                )}
-              </Pressable>
-              <Pressable style={styles.iconBtn} onPress={() => router.push('/(panel)/perfil')} accessibilityRole="button" accessibilityLabel="Abrir perfil">
-                <Feather name="user" size={22} color={theme.primary} />
-              </Pressable>
-            </View>
+            <Pressable style={styles.iconBtn} onPress={() => router.push('/(panel)/perfil')} accessibilityRole="button" accessibilityLabel="Abrir perfil">
+              <View style={[styles.avatar, { backgroundColor: tcTile.green }]}>
+                <Text style={styles.avatarText} maxFontSizeMultiplier={1.2}>{iniciais(profile?.name)}</Text>
+              </View>
+            </Pressable>
           )}
         />
-
-        <DashboardGuide role="supervisor" inline />
 
         {access.requiresOrganizationLink ? (
           <StateBanner
@@ -211,84 +212,116 @@ export default function SupervisorDashboardScreen() {
           />
         ) : null}
 
-        {/* Alerta alto risco */}
-        {altoRisco > 0 ? (
-          <StateBanner
-            title={`${altoRisco} ${altoRisco > 1 ? 'vistorias R3 ou R4' : 'vistoria R3 ou R4'}`}
-            description="Vistorias R3 e R4 requerem atenção imediata."
-            variant="danger"
-            actionLabel="Ver mapa"
-            onAction={() => router.push('/(panel)/mapas')}
-          />
-        ) : null}
-
         {layout.filter(w => w.visivel).map(item => {
           switch (item.widget) {
             case 'kpis_gerais':
               return (
                 <View key={item.widget} style={styles.stack}>
-                  <View>
-                    <SectionHeader title="Hoje" subtitle={profile?.municipio ?? undefined} />
-                    <View style={styles.metricGrid}>
-                      {hoje ? <MetricCard value={hoje.vistorias} label="Vistorias hoje" tone="primary" style={styles.metricHalf} /> : null}
-                      {hoje ? <MetricCard value={hoje.emCampo} label="Em campo" detail="Agentes com vistoria hoje" tone="success" style={styles.metricHalf} /> : null}
-                      {fila ? <MetricCard value={fila.length} label="Fila do QE" detail="Aguardando revisão" tone={fila.length > 0 ? 'warning' : 'success'} style={styles.metricHalf} /> : null}
-                      <MetricCard value={altoRisco} label="R3 e R4" detail="Total do município" tone="danger" style={styles.metricHalf} />
-                      <MetricCard value={totalVistorias} label="Vistorias" detail="Total do município" tone="primary" style={styles.metricHalf} />
-                      <MetricCard value={agentesAtivos} label="Agentes ativos" tone="success" style={styles.metricHalf} />
-                    </View>
+                  <View style={styles.metricGrid}>
+                    {hoje ? (
+                      <MetricCard icon="clipboard" label="Hoje" value={hoje.vistorias} unit={hoje.vistorias === 1 ? 'vistoria' : 'vistorias'} detail="No município" tone="primary" style={styles.metricHalf} />
+                    ) : null}
+                    {hoje ? (
+                      <MetricCard
+                        icon="users"
+                        label="Em campo"
+                        value={hoje.emCampo}
+                        unit={agentesAtivos ? `de ${agentesAtivos}` : undefined}
+                        detail="Agentes com vistoria hoje"
+                        tone="success"
+                        style={styles.metricHalf}
+                      />
+                    ) : null}
+                    {fila ? (
+                      <MetricCard
+                        icon="check-square"
+                        label="Fila do QE"
+                        value={fila.length}
+                        unit="para revisar"
+                        detail={maisAntiga ? `Mais antiga: ${hora(maisAntiga)}` : 'Nada aguardando'}
+                        tone={fila.length > 0 ? 'warning' : 'success'}
+                        onPress={() => router.push('/(panel)/qe')}
+                        style={styles.metricHalf}
+                      />
+                    ) : null}
+                    {/* "R4 aberto" da prancha depende de definir "sem desfecho"; o app conta R3 e R4 do município. */}
+                    <MetricCard
+                      icon="alert-triangle"
+                      label="R3 e R4"
+                      value={altoRisco}
+                      unit={altoRisco === 1 ? 'vistoria' : 'vistorias'}
+                      detail="Total do município"
+                      tone="danger"
+                      onPress={() => router.push('/(panel)/mapas')}
+                      style={styles.metricHalf}
+                    />
                   </View>
 
-                  <View style={styles.stackSm}>
-                    <SectionHeader title="Distribuição de risco" />
-                    <Segmented<Periodo>
-                      options={[{ value: 'hoje', label: 'Hoje' }, { value: 'semana', label: '7 dias' }, { value: 'mes', label: '30 dias' }]}
-                      value={periodo}
-                      onChange={setPeriodo}
-                      accessibilityLabel="Período da distribuição de risco"
-                    />
-                    {distribuicao ? (
-                      <InsetGroup separatorInset={64} style={styles.group}>
-                        {NIVEIS.map(nivel => (
-                          <InsetRow key={nivel} title={RISK_LABELS[nivel]} value={String(distribuicao[nivel])} leading={<RiskBadge code={nivel} />} />
-                        ))}
-                      </InsetGroup>
-                    ) : (
-                      <Text style={[TextStyles.footnote, { color: theme.textSecondary }]}>Distribuição indisponível agora.</Text>
-                    )}
+                  <View>
+                    <View style={styles.sectionBar}>
+                      <Text accessibilityRole="header" style={[TextStyles.title3, { color: theme.text }]}>Risco</Text>
+                      {distribuicao ? (
+                        <Text style={[TextStyles.subhead, TabularNums, { color: theme.textSecondary }]}>{totalPeriodo} {totalPeriodo === 1 ? 'vistoria' : 'vistorias'}</Text>
+                      ) : null}
+                    </View>
+                    <View style={[styles.card, { backgroundColor: theme.surface }]}>
+                      <Segmented<Periodo>
+                        options={[{ value: 'semana', label: 'Últimos 7 dias' }, { value: 'mes', label: 'Últimos 30 dias' }]}
+                        value={periodo}
+                        onChange={setPeriodo}
+                        accessibilityLabel="Período da distribuição de risco"
+                      />
+                      {distribuicao ? NIVEIS.map(nivel => (
+                        <View key={nivel} style={styles.riskRow} accessible accessibilityLabel={`${RISK_LABELS[nivel]}: ${distribuicao[nivel]}`}>
+                          <RiskBadge code={nivel} size={24} />
+                          <Text style={[TextStyles.body, styles.riskName, { color: theme.text }]} numberOfLines={1}>{RISK_LABELS[nivel]}</Text>
+                          <View style={[styles.track, { backgroundColor: theme.sunken }]}>
+                            <View style={[styles.fill, { width: `${(distribuicao[nivel] / maiorNivel) * 100}%`, backgroundColor: RISK_FILL[nivel] }]} />
+                          </View>
+                          <Text style={[TextStyles.body, TabularNums, styles.riskCount, { color: theme.text }]}>{distribuicao[nivel]}</Text>
+                        </View>
+                      )) : (
+                        <Text style={[TextStyles.footnote, { color: theme.textSecondary }]}>Distribuição indisponível agora.</Text>
+                      )}
+                    </View>
+                    <Text style={[styles.note, { color: theme.textSecondary }]}>Vistorias concluídas no período, pelo risco final.</Text>
                   </View>
 
                   {fila && fila.length ? (
-                    <InsetGroup header="Para revisar" separatorInset={64} style={styles.group}>
-                      {[
-                        ...fila.slice(0, 5).map(itemFila => {
+                    <View>
+                      <View style={styles.sectionBar}>
+                        <Text accessibilityRole="header" style={[TextStyles.title3, { color: theme.text }]}>Para revisar</Text>
+                        <Pressable accessibilityRole="button" accessibilityLabel={`Ver a fila inteira, ${fila.length}`} onPress={() => router.push('/(panel)/qe')} hitSlop={8} style={styles.sectionAction}>
+                          <Text style={[TextStyles.body, { color: theme.primaryText }]}>Ver fila</Text>
+                        </Pressable>
+                      </View>
+                      <InsetGroup separatorInset={64} style={styles.group}>
+                        {fila.slice(0, 5).map(itemFila => {
                           const codigo = /^r[1-4]$/i.test(itemFila.nivel_risco || '') ? String(itemFila.nivel_risco).toUpperCase() as RiskCode : null;
                           return (
                             <InsetRow
                               key={itemFila.revisao_id}
                               title={itemFila.endereco || 'Endereço não informado'}
-                              subtitle={[itemFila.agente_nome, tempoRelativo(itemFila.criado_em)].filter(Boolean).join(' · ')}
+                              subtitle={itemFila.agente_nome || undefined}
+                              value={hora(itemFila.criado_em)}
+                              chevron={false}
                               leading={codigo ? <RiskBadge code={codigo} /> : <IconTile icon="check-square" color="teal" size={36} />}
                               onPress={() => router.push(`/(panel)/qe/${itemFila.revisao_id}` as any)}
                             />
                           );
-                        }),
-                        <InsetRow key="fila" title={`Abrir fila${fila.length > 5 ? ` (${fila.length})` : ''}`} tone="action" onPress={() => router.push('/(panel)/qe')} />,
-                      ]}
-                    </InsetGroup>
+                        })}
+                      </InsetGroup>
+                    </View>
                   ) : null}
 
                   {semAgente.length ? (
-                    <InsetGroup header="Pedidos sem agente" footer="Agendamentos pendentes sincronizados neste aparelho." separatorInset={58} style={styles.group}>
-                      {semAgente.map(ag => (
-                        <InsetRow
-                          key={ag.id}
-                          title={ag.titulo}
-                          subtitle={[new Date(ag.data_agendada).toLocaleDateString('pt-BR'), ag.endereco].filter(Boolean).join(' · ')}
-                          leading={<IconTile icon="user-x" color="orange" />}
-                          onPress={() => router.push(`/(panel)/agendamentos/${ag.id}` as any)}
-                        />
-                      ))}
+                    <InsetGroup separatorInset={58} style={styles.group} footer="Pedidos sincronizados neste aparelho.">
+                      <InsetRow
+                        title={`${semAgente.length} ${semAgente.length === 1 ? 'pedido sem agente' : 'pedidos sem agente'}`}
+                        subtitle="Toque para atribuir"
+                        leading={<IconTile icon="user-x" color="orange" />}
+                        onPress={() => router.push(semAgente.length === 1 ? `/(panel)/agendamentos/${semAgente[0].id}` as any : '/(panel)/agendamentos')}
+                      />
                     </InsetGroup>
                   ) : null}
                 </View>
@@ -345,12 +378,27 @@ export default function SupervisorDashboardScreen() {
   );
 }
 
+/** Duas iniciais do nome (prancha: "ML"). */
+function iniciais(nome?: string | null): string {
+  const partes = (nome ?? '').trim().split(/\s+/).filter(Boolean);
+  if (!partes.length) return '?';
+  return ((partes[0][0] ?? '') + (partes.length > 1 ? partes[partes.length - 1][0] : '')).toUpperCase();
+}
+
 const styles = StyleSheet.create({
+  avatar: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
+  avatarText: { ...TextStyles.footnote, fontWeight: '700', color: '#FFFFFF' },
+  sectionBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 4, marginBottom: 8, minHeight: 32 },
+  sectionAction: { minHeight: 44, justifyContent: 'center' },
+  card: { borderRadius: 12, padding: 14, gap: 12 },
+  riskRow: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 32 },
+  riskName: { width: 104 },
+  track: { flex: 1, height: 6, borderRadius: 3, overflow: 'hidden' },
+  fill: { height: 6, borderRadius: 3 },
+  riskCount: { minWidth: 28, textAlign: 'right', fontWeight: '600' },
+  note: { ...TextStyles.footnote, paddingHorizontal: 16, marginTop: 6 },
   container: { flex: 1 },
-  headerActions: { flexDirection: 'row' },
   iconBtn: { width: 44, height: 44, justifyContent: 'center', alignItems: 'center' },
-  badge: { position: 'absolute', top: 2, right: 0, minWidth: 18, height: 18, borderRadius: 9, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 4 },
-  badgeText: { ...TextStyles.caption2, fontWeight: '600' },
   scrollContent: { paddingHorizontal: 16, paddingTop: 8, gap: 20 },
   metricGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
   stack: { gap: 20 },

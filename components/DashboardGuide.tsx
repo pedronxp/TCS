@@ -240,9 +240,11 @@ const GUIDE_CONTENT: Record<string, GuideSection[]> = {
 interface DashboardGuideProps {
   role: string;
   inline?: boolean;
+  /** Gatilho próprio (ex.: linha "Guia do app" no Perfil), no lugar do botão de ajuda. */
+  renderTrigger?: (open: () => void) => React.ReactNode;
 }
 
-export function DashboardGuide({ role, inline }: DashboardGuideProps) {
+export function DashboardGuide({ role, inline, renderTrigger }: DashboardGuideProps) {
   const { theme } = useTheme();
   const reduzirMovimento = useReducedMotion();
   const insets = useSafeAreaInsets();
@@ -256,7 +258,7 @@ export function DashboardGuide({ role, inline }: DashboardGuideProps) {
     return theme.primary;
   };
 
-  const trigger = inline ? (
+  const trigger = renderTrigger ? renderTrigger(() => setVisible(true)) : inline ? (
     <TouchableOpacity
       style={[
         styles.inlineTrigger,

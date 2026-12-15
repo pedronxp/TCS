@@ -6,10 +6,9 @@ import {
   ScrollView,
   StyleSheet,
   Text,
-  TextInput,
-  TouchableOpacity,
   View,
 } from 'react-native';
+import Constants from 'expo-constants';
 import { Feather } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -20,10 +19,13 @@ import { useNotifications } from '../../context/NotificationContext';
 import { useSubscription } from '../../context/SubscriptionContext';
 import { resolveMobileOrganizationAccess } from '../../services/MobileAccessService';
 import { supabase } from '../../utils/supabase';
-import { AppHeader, Card, IconTile, InsetGroup, InsetRow, Badge, OptionSheet, StateBanner } from '../../components/ui';
+import { FormField, FormSheet, IconTile, InsetGroup, InsetRow, LargeTitle, OptionSheet, Segmented, StateBanner, Switch } from '../../components/ui';
+import { DashboardGuide } from '../../components/DashboardGuide';
+import { tcTile } from '../../constants/tokens';
+import { resolveInstitutionalIdentity } from '../../utils/institutionalIdentity';
 import { useBottomTabPadding } from '../../utils/useBottomTabPadding';
 import { getVistoriasNaoSincronizadas } from '../../utils/database';
-import { TabularNums, TextStyles } from '../../constants/Typography';
+import { FontWeight, TabularNums, TextStyles } from '../../constants/Typography';
 import {
   linkCustomerGoogleIdentity,
   requestCustomerPasswordRecovery,
@@ -32,7 +34,7 @@ import {
 import { GoogleMark } from '../../components/brand';
 
 const ROLE_LABELS: Record<string, string> = {
-  agent: 'Agente de Campo',
+  agent: 'Agente',
   supervisor: 'Supervisor',
   admin: 'Administrador',
   master_admin: 'Master Admin',
@@ -42,19 +44,32 @@ const ROLE_LABELS: Record<string, string> = {
   auditor: 'Auditoria TCS',
 };
 
-const THEME_OPTIONS: {
+/** Os três temas da prancha ficam no segmentado; os outros quatro, que o app já tinha, seguem numa folha. */
+const BASE_THEMES: { value: ThemeMode; label: string }[] = [
+  { value: 'system', label: 'Sistema' },
+  { value: 'light', label: 'Claro' },
+  { value: 'dark', label: 'Escuro' },
+];
+
+const EXTRA_THEMES: {
   value: ThemeMode;
   label: string;
   icon: React.ComponentProps<typeof Feather>['name'];
 }[] = [
-  { value: 'system', label: 'Sistema', icon: 'smartphone' },
-  { value: 'light', label: 'Claro', icon: 'sun' },
-  { value: 'dark', label: 'Escuro', icon: 'moon' },
   { value: 'orca', label: 'Orca', icon: 'activity' },
   { value: 'dracula', label: 'Dracula', icon: 'zap' },
   { value: 'nord', label: 'Nord', icon: 'wind' },
   { value: 'gruvbox', label: 'Gruvbox', icon: 'coffee' },
 ];
+
+/** Guia do app por perfil (saiu da barra do Início; fica aqui, junto do suporte). */
+const GUIDE_ROLE: Record<string, string> = { agent: 'agent', supervisor: 'supervisor', admin: 'admin', master_admin: 'master_admin' };
+
+function iniciais(nome?: string | null): string {
+  const partes = (nome ?? '').trim().split(/\s+/).filter(Boolean);
+  if (!partes.length) return '?';
+  return ((partes[0][0] ?? '') + (partes.length > 1 ? partes[partes.length - 1][0] : '')).toUpperCase();
+}
 
 function formatarTelefone(phone: string): string {
   const digits = phone.replace(/\D/g, '');
@@ -92,12 +107,11 @@ export default function PerfilScreen() {
   const { context: subscriptionContext } = useSubscription();
   const access = resolveMobileOrganizationAccess(authProfile, subscriptionContext);
 
-  const [saving, setSaving] = useState(false);
-  const [editingName, setEditingName] = useState(false);
-  const [newName, setNewName] = useState(authProfile?.name || '');
-  const [editingPhone, setEditingPhone] = useState(false);
+  const [dataSheetVisible, setDataSheetVisible] = useState(false);
+  const [nameInput, setNameInput] = useState('');
   const [phoneInput, setPhoneInput] = useState('');
-  const [savingPhone, setSavingPhone] = useState(false);
+  const [savingData, setSavingData] = useState(false);
+  const [dataError, setDataError] = useState<string | undefined>(undefined);
   const [lgpdExpanded, setLgpdExpanded] = useState(false);
   const [resetSent, setResetSent] = useState(false);
   const [resetLoading, setResetLoading] = useState(false);
@@ -105,6 +119,14 @@ export default function PerfilScreen() {
   const [googleLinkedLocally, setGoogleLinkedLocally] = useState(false);
   const [notificationUpdating, setNotificationUpdating] = useState(false);
   const [themeSheetVisible, setThemeSheetVisible] = useState(false);
+  const [naoEnviadasAparelho, setNaoEnviadasAparelho] = useState(0);
+
+  // Vistorias deste aparelho ainda não enviadas, para a linha "Sincronização" e o alerta de sair.
+  useEffect(() => {
+    const uid = authProfile?.uid;
+    if (!uid) { setNaoEnviadasAparelho(0); return; }
+    try { setNaoEnviadasAparelho(getVistoriasNaoSincronizadas().filter(v => v.agente_uid === uid).length); } catch { setNaoEnviadasAparelho(0); }
+  }, [authProfile?.uid]);
 
   // Números do perfil (agente e supervisor): vistorias no servidor, média da nota do QE na revisão mais recente
   // de cada vistoria e vistorias deste aparelho ainda não enviadas. Sem dado confiável, o número não aparece.
@@ -137,47 +159,39 @@ export default function PerfilScreen() {
     return () => { ativo = false; };
   }, [authProfile?.uid, authProfile?.role, isOnlineReal]);
 
-  useEffect(() => {
-    setNewName(authProfile?.name || '');
-  }, [authProfile?.name]);
-
-  const saveName = async () => {
-    if (!newName.trim() || !authProfile) return;
-    setSaving(true);
-    try {
-      const { error } = await supabase.rpc('update_my_display_name', {
-        p_name: newName.trim(),
-      });
-      if (error) throw error;
-      await refreshProfile();
-      setEditingName(false);
-    } catch {
-      Alert.alert('Não foi possível salvar', 'Confira sua conexão e tente novamente.');
-    } finally {
-      setSaving(false);
-    }
+  const openPersonalData = () => {
+    setNameInput(authProfile?.name || '');
+    setPhoneInput(authProfile?.phone ? formatarTelefone(authProfile.phone) : '');
+    setDataError(undefined);
+    setDataSheetVisible(true);
   };
 
-  const savePhone = async () => {
+  // Mesmos RPCs de antes (update_my_display_name e update_my_phone), agora numa folha só.
+  const savePersonalData = async () => {
     if (!authProfile) return;
-    const normalized = normalizarTelefone(phoneInput);
-    if (!normalized) {
-      Alert.alert('Número inválido', 'Informe um número brasileiro com DDD.');
-      return;
-    }
-    setSavingPhone(true);
+    const name = nameInput.trim();
+    if (!name) { setDataError('Informe o seu nome.'); return; }
+    const currentPhone = authProfile.phone ? formatarTelefone(authProfile.phone) : '';
+    const phoneChanged = phoneInput.trim() !== currentPhone && phoneInput.trim() !== '';
+    const normalized = phoneChanged ? normalizarTelefone(phoneInput) : null;
+    if (phoneChanged && !normalized) { setDataError('Informe um número brasileiro com DDD.'); return; }
+    setSavingData(true);
+    setDataError(undefined);
     try {
-      const { error } = await supabase.rpc('update_my_phone', {
-        p_phone: normalized,
-      });
-      if (error) throw error;
+      if (name !== (authProfile.name || '')) {
+        const { error } = await supabase.rpc('update_my_display_name', { p_name: name });
+        if (error) throw error;
+      }
+      if (normalized) {
+        const { error } = await supabase.rpc('update_my_phone', { p_phone: normalized });
+        if (error) throw error;
+      }
       await refreshProfile();
-      setEditingPhone(false);
-      setPhoneInput('');
+      setDataSheetVisible(false);
     } catch {
-      Alert.alert('Não foi possível salvar', 'Confira sua conexão e tente novamente.');
+      setDataError('Não foi possível salvar. Confira sua conexão e tente novamente.');
     } finally {
-      setSavingPhone(false);
+      setSavingData(false);
     }
   };
 
@@ -210,8 +224,13 @@ export default function PerfilScreen() {
     }
   };
 
+  // Com vistorias não enviadas, o alerta da prancha: elas ficam no aparelho e só são enviadas quando a mesma
+  // pessoa entrar de novo (conferido no SyncService). Sem pendências, o alerta de sempre.
   const handleLogout = () => {
-    Alert.alert('Sair da conta?', 'Você precisará entrar novamente para acessar o aplicativo.', [
+    const message = naoEnviadasAparelho > 0
+      ? 'Há vistorias não enviadas. Elas ficam neste aparelho até você entrar de novo.'
+      : 'Você precisará entrar novamente para acessar o aplicativo.';
+    Alert.alert('Sair da conta?', message, [
       { text: 'Cancelar', style: 'cancel' },
       { text: 'Sair', style: 'destructive', onPress: async () => signOut() },
     ]);
@@ -239,6 +258,18 @@ export default function PerfilScreen() {
     }
   };
 
+  // Desligar depende do sistema: o app não guarda essa preferência, então leva às configurações do aparelho.
+  const desligarNotificacoes = () => {
+    Alert.alert(
+      'Desligar avisos no celular?',
+      'Os avisos são desligados nas configurações do aparelho.',
+      [
+        { text: 'Cancelar', style: 'cancel' },
+        { text: 'Abrir configurações', onPress: () => void Linking.openSettings() },
+      ],
+    );
+  };
+
   if (authLoading) {
     return (
       <View style={[styles.loadingContainer, { backgroundColor: theme.background }]}>
@@ -247,34 +278,24 @@ export default function PerfilScreen() {
     );
   }
 
-  const initial = authProfile?.name?.[0]?.toUpperCase() || '?';
   const roleLabel = ROLE_LABELS[authProfile?.role ?? ''] || authProfile?.role || 'Usuário';
-  const roleBadgeVariant = authProfile?.role === 'admin'
-    ? 'error'
-    : authProfile?.role === 'agent'
-      ? 'success'
-      : 'warning';
-  const hasPhone = Boolean(authProfile?.phone);
-  const phoneDisplay = hasPhone ? formatarTelefone(authProfile!.phone!) : null;
+  const organizationName = resolveInstitutionalIdentity(subscriptionContext)?.organizationName || authProfile?.municipio || null;
   const googleLinked = googleLinkedLocally
     || (session?.user.identities?.some(identity => identity.provider === 'google') ?? false);
+  const pushOn = pushSupported && hasPermission;
+  const isBaseTheme = BASE_THEMES.some(option => option.value === themeMode);
+  const extraTheme = EXTRA_THEMES.find(option => option.value === themeMode);
+  const guideRole = GUIDE_ROLE[authProfile?.role ?? ''];
+  const version = Constants.expoConfig?.version ?? '1.0.0';
 
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>
-      <View style={{ paddingTop: insets.top }}>
-        <AppHeader
-          title="Perfil"
-          onBack={() => router.back()}
-          actionIcon="help-circle"
-          actionLabel="Abrir suporte"
-          onAction={() => router.push('/(panel)/suporte')}
-        />
-      </View>
-
       <ScrollView
-        contentContainerStyle={[styles.scrollContent, { paddingBottom: bottomPad }]}
+        contentContainerStyle={[styles.scrollContent, { paddingTop: insets.top, paddingBottom: bottomPad }]}
         showsVerticalScrollIndicator={false}
       >
+        <LargeTitle title="Perfil" style={styles.largeTitle} />
+
         {access.requiresOrganizationLink ? (
           <StateBanner
             variant="warning"
@@ -282,96 +303,36 @@ export default function PerfilScreen() {
             description="Solicite ao responsável a vinculação da sua conta pelo painel web para liberar os avisos e recursos municipais."
           />
         ) : null}
-        <Card style={styles.profileCard}>
-          <View style={[styles.avatar, { backgroundColor: theme.primary }]}>
-            <Text style={[styles.avatarText, { color: theme.onPrimary }]}>{initial}</Text>
+
+        <View style={styles.identity}>
+          <View style={[styles.avatar, { backgroundColor: tcTile.indigo }]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+            <Text style={styles.avatarText} maxFontSizeMultiplier={1.2}>{iniciais(authProfile?.name)}</Text>
           </View>
-
-          <View style={styles.profileContent}>
-            {editingName ? (
-              <View style={styles.editRow}>
-                <TextInput
-                  style={[
-                    styles.nameInput,
-                    { color: theme.text, borderColor: theme.primary, backgroundColor: theme.background },
-                  ]}
-                  value={newName}
-                  onChangeText={setNewName}
-                  placeholder="Seu nome"
-                  placeholderTextColor={theme.textSecondary}
-                  autoFocus
-                />
-                <TouchableOpacity
-                  accessibilityLabel="Salvar nome"
-                  style={[styles.smallButton, { backgroundColor: theme.primary }]}
-                  onPress={saveName}
-                  disabled={saving}
-                >
-                  {saving
-                    ? <ActivityIndicator size="small" color={theme.onPrimary} />
-                    : <Feather name="check" size={18} color={theme.onPrimary} />}
-                </TouchableOpacity>
-                <TouchableOpacity
-                  accessibilityLabel="Cancelar edição"
-                  style={[styles.smallButton, { borderColor: theme.border, borderWidth: 1 }]}
-                  onPress={() => {
-                    setEditingName(false);
-                    setNewName(authProfile?.name || '');
-                  }}
-                >
-                  <Feather name="x" size={18} color={theme.textSecondary} />
-                </TouchableOpacity>
-              </View>
-            ) : (
-              <TouchableOpacity
-                accessibilityRole="button"
-                accessibilityLabel="Editar nome"
-                style={styles.nameRow}
-                onPress={() => setEditingName(true)}
-              >
-                <Text style={[styles.name, { color: theme.text }]} numberOfLines={1}>
-                  {authProfile?.name || 'Nome não definido'}
-                </Text>
-                <Feather name="edit-2" size={14} color={theme.textSecondary} />
-              </TouchableOpacity>
-            )}
-
-            <Text style={[styles.email, { color: theme.textSecondary }]} numberOfLines={1}>
-              {authProfile?.email || 'E-mail não informado'}
-            </Text>
-
-            <View style={styles.profileMeta}>
-              <Badge variant={roleBadgeVariant} label={roleLabel} />
-              {authProfile?.municipio ? (
-                <Text style={[styles.municipality, { color: theme.textSecondary }]} numberOfLines={1}>
-                  {authProfile.municipio}
-                </Text>
-              ) : null}
-            </View>
-          </View>
-
-          <View
-            accessibilityLabel={authProfile?.isApproved ? 'Conta ativa' : 'Conta pendente'}
-            style={[
-              styles.statusDot,
-              { backgroundColor: authProfile?.isApproved ? theme.success : theme.warning },
-            ]}
-          />
-        </Card>
+          <Text style={[styles.name, { color: theme.text }]} numberOfLines={2} accessibilityRole="header">
+            {authProfile?.name || 'Nome não definido'}
+          </Text>
+          <Text style={[TextStyles.subhead, styles.center, { color: theme.textSecondary }]}>
+            {[roleLabel, organizationName].filter(Boolean).join(' · ')}
+          </Text>
+        </View>
 
         {numeros ? (
-          <View style={styles.numeros} accessibilityRole="summary">
-            <View style={[styles.numero, { backgroundColor: theme.surface }]}>
+          <View style={[styles.numeros, { backgroundColor: theme.surface }]} accessibilityRole="summary">
+            <View style={styles.numero}>
               <Text style={[styles.numeroValor, { color: theme.text }]}>{numeros.vistorias ?? '—'}</Text>
               <Text style={[styles.numeroRotulo, { color: theme.textSecondary }]}>Vistorias</Text>
             </View>
             {numeros.nota !== null ? (
-              <View style={[styles.numero, { backgroundColor: theme.surface }]}>
-                <Text style={[styles.numeroValor, { color: theme.text }]}>{numeros.nota.toLocaleString('pt-BR', { maximumFractionDigits: 1 })}</Text>
-                <Text style={[styles.numeroRotulo, { color: theme.textSecondary }]}>Nota do QE</Text>
-              </View>
+              <>
+                <View style={[styles.divisor, { backgroundColor: theme.divider }]} />
+                <View style={styles.numero}>
+                  <Text style={[styles.numeroValor, { color: theme.text }]}>{numeros.nota.toLocaleString('pt-BR', { maximumFractionDigits: 1 })}</Text>
+                  <Text style={[styles.numeroRotulo, { color: theme.textSecondary }]}>Nota do QE</Text>
+                </View>
+              </>
             ) : null}
-            <View style={[styles.numero, { backgroundColor: theme.surface }]}>
+            <View style={[styles.divisor, { backgroundColor: theme.divider }]} />
+            <View style={styles.numero}>
               <Text style={[styles.numeroValor, { color: numeros.naoEnviadas ? theme.warningText : theme.text }]}>{numeros.naoEnviadas}</Text>
               <Text style={[styles.numeroRotulo, { color: theme.textSecondary }]}>Não enviadas</Text>
             </View>
@@ -379,181 +340,182 @@ export default function PerfilScreen() {
         ) : null}
 
         <InsetGroup header="Conta" separatorInset={58} style={styles.group}>
-          {editingPhone ? (
-            <View style={styles.phoneEditor}>
-              <Text style={[styles.editorLabel, { color: theme.text }]}>WhatsApp</Text>
-              <View style={styles.editRow}>
-                <TextInput
-                  style={[
-                    styles.nameInput,
-                    { color: theme.text, borderColor: theme.primary, backgroundColor: theme.background },
-                  ]}
-                  value={phoneInput}
-                  onChangeText={setPhoneInput}
-                  placeholder="(11) 98765-4321"
-                  placeholderTextColor={theme.textSecondary}
-                  keyboardType="phone-pad"
-                  maxLength={16}
-                  autoFocus
-                />
-                <TouchableOpacity
-                  accessibilityLabel="Salvar WhatsApp"
-                  style={[styles.smallButton, { backgroundColor: theme.primary }]}
-                  onPress={savePhone}
-                  disabled={savingPhone}
-                >
-                  {savingPhone
-                    ? <ActivityIndicator size="small" color={theme.onPrimary} />
-                    : <Feather name="check" size={18} color={theme.onPrimary} />}
-                </TouchableOpacity>
-                <TouchableOpacity
-                  accessibilityLabel="Cancelar edição"
-                  style={[styles.smallButton, { borderColor: theme.border, borderWidth: 1 }]}
-                  onPress={() => {
-                    setEditingPhone(false);
-                    setPhoneInput('');
-                  }}
-                >
-                  <Feather name="x" size={18} color={theme.textSecondary} />
-                </TouchableOpacity>
-              </View>
-            </View>
-          ) : (
-            <SettingsRow
-              icon="message-circle"
-              title="WhatsApp"
-              description={phoneDisplay || 'Adicionar número'}
-              onPress={() => {
-                setPhoneInput(phoneDisplay || '');
-                setEditingPhone(true);
-              }}
-              theme={theme}
-            />
-          )}
+          <InsetRow
+            title="Dados pessoais"
+            subtitle="Nome, e-mail e WhatsApp"
+            leading={<IconTile icon="user" color="blue" />}
+            onPress={openPersonalData}
+          />
           {authProfile?.role === 'owner' ? (
-            <SettingsRow
-              icon="sliders"
+            <InsetRow
               title="Modo do proprietário"
-              description="Escolher entre acompanhar e administrar pelo aplicativo"
+              subtitle="Escolher entre acompanhar e administrar pelo aplicativo"
+              leading={<IconTile icon="sliders" color="gray" />}
               onPress={() => router.push('/(panel)/internal/modo')}
-              theme={theme}
             />
           ) : null}
         </InsetGroup>
 
-        <InsetGroup header="Aparência" separatorInset={58} style={styles.group}>
-          <SettingsRow
-            icon="sun"
-            title="Aparência"
-            description={`Tema atual: ${THEME_OPTIONS.find(o => o.value === themeMode)?.label ?? 'Sistema'}`}
+        <View style={styles.group}>
+          <Text accessibilityRole="header" style={[styles.sectionHeader, { color: theme.textSecondary }]}>Aparência</Text>
+          <Segmented<ThemeMode>
+            accessibilityLabel="Tema do aplicativo"
+            options={BASE_THEMES}
+            value={themeMode}
+            onChange={setThemeMode}
+          />
+          <Text style={[styles.sectionFooter, { color: theme.textSecondary }]}>
+            Sistema segue o ajuste do aparelho. Wizard, fotos e mapa ficam sempre no claro para ler no sol.
+          </Text>
+        </View>
+        <InsetGroup style={styles.group} separatorInset={16}>
+          <InsetRow
+            title="Outros temas"
+            value={extraTheme && !isBaseTheme ? extraTheme.label : undefined}
             onPress={() => setThemeSheetVisible(true)}
-            trailingIcon="chevron-down"
-            theme={theme}
           />
         </InsetGroup>
 
-        <InsetGroup header="Notificações" separatorInset={58} style={styles.group}>
-          <SettingsRow
-            icon="bell"
-            title="Notificações do aplicativo"
-            description={
-              !pushSupported
-                ? 'Disponíveis na versão instalada do aplicativo'
-                : hasPermission
-                  ? 'Ativadas neste aparelho'
-                  : 'Toque para ativar os avisos'
-            }
-            onPress={ativarNotificacoes}
-            loading={notificationUpdating}
-            disabled={!pushSupported || hasPermission || notificationUpdating}
-            success={hasPermission && pushSupported}
-            theme={theme}
+        <InsetGroup
+          header="Notificações"
+          separatorInset={58}
+          style={styles.group}
+          footer={pushSupported ? undefined : 'Disponíveis na versão instalada do aplicativo.'}
+        >
+          <InsetRow
+            title="Avisos no celular"
+            subtitle="Devoluções do QE, agenda e sincronização."
+            leading={<IconTile icon="bell" color="red" />}
+            trailing={notificationUpdating ? <ActivityIndicator size="small" color={theme.primary} /> : (
+              <Switch
+                accessibilityLabel="Avisos no celular"
+                value={pushOn}
+                disabled={!pushSupported}
+                onValueChange={(next) => (next ? void ativarNotificacoes() : desligarNotificacoes())}
+              />
+            )}
           />
         </InsetGroup>
 
         <InsetGroup header="Segurança e dados" separatorInset={58} style={styles.group}>
-          <SettingsRow
-            icon="lock"
-            title="Senha"
-            description={resetSent ? 'Link enviado por e-mail' : 'Enviar link de redefinição'}
-            onPress={resetPassword}
-            loading={resetLoading}
+          <InsetRow
+            title="Alterar senha"
+            subtitle={resetSent ? 'Link enviado por e-mail' : 'Enviar link de redefinição'}
+            leading={<IconTile icon="lock" color="gray" />}
+            trailing={resetLoading ? <ActivityIndicator size="small" color={theme.primary} /> : undefined}
+            chevron={!resetSent && !resetLoading}
             disabled={resetLoading || resetSent}
-            theme={theme}
+            onPress={resetPassword}
           />
-          <SettingsRow
-            icon={googleLinked ? 'check-circle' : 'link-2'}
-            iconElement={googleLinked ? undefined : <GoogleMark size={20} />}
+          <InsetRow
+            title="Sincronização"
+            value={naoEnviadasAparelho ? `${naoEnviadasAparelho} na fila` : 'Em dia'}
+            leading={<IconTile icon="refresh-cw" color={naoEnviadasAparelho ? 'orange' : 'green'} />}
+          />
+          <InsetRow
             title="Conta Google"
-            description={
-              googleLinked
-                ? 'Vinculada'
-                : !isOnlineReal
-                  ? 'Sem conexão'
-                  : 'Vincular a este acesso'
-            }
-            onPress={linkGoogle}
-            loading={googleLinking}
-            disabled={googleLinked || googleLinking || !isOnlineReal}
-            success={googleLinked}
-            theme={theme}
+            subtitle={googleLinked ? 'Vinculada' : !isOnlineReal ? 'Sem conexão' : 'Vincular a este acesso'}
+            leading={googleLinked
+              ? <IconTile icon="check-circle" color="green" />
+              : <View style={[styles.brandIcon, { backgroundColor: '#FFFFFF', borderColor: theme.border }]}>{googleLinking ? <ActivityIndicator size="small" color={theme.primary} /> : <GoogleMark size={18} />}</View>}
+            chevron={!googleLinked}
+            disabled={!googleLinked && (googleLinking || !isOnlineReal)}
+            onPress={googleLinked ? undefined : linkGoogle}
           />
-          <SettingsRow
-            icon="shield"
+          <InsetRow
             title="Privacidade e LGPD"
-            description="Como seus dados são protegidos"
+            subtitle="Como seus dados são protegidos"
+            leading={<IconTile icon="shield" color="teal" />}
+            trailing={<Feather name={lgpdExpanded ? 'chevron-up' : 'chevron-down'} size={20} color={theme.textTertiary} />}
+            chevron={false}
             onPress={() => setLgpdExpanded(value => !value)}
-            trailingIcon={lgpdExpanded ? 'chevron-up' : 'chevron-down'}
-            theme={theme}
           />
         </InsetGroup>
-
-        <InsetGroup header="Suporte" separatorInset={58} style={styles.group}>
-          <SettingsRow
-            icon="help-circle"
-            title="Ajuda e suporte"
-            description="Fale com a equipe TCS"
-            onPress={() => router.push('/(panel)/suporte')}
-            theme={theme}
-          />
-        </InsetGroup>
-
 
         {resetSent ? (
-          <StateBanner
-            variant="success"
-            title="Link enviado"
-            description="Abra o e-mail para criar uma nova senha."
-          />
+          <StateBanner variant="success" title="Link enviado" description="Abra o e-mail para criar uma nova senha." />
         ) : null}
 
-
         {lgpdExpanded ? (
-          <Card style={styles.privacyCard}>
-            <Text style={[styles.privacyTitle, { color: theme.text }]}>Seus dados no TCS</Text>
-            <Text style={[styles.privacyText, { color: theme.textSecondary }]}>
+          <View style={[styles.privacyCard, { backgroundColor: theme.surface }]}>
+            <Text style={[TextStyles.headline, { color: theme.text }]}>Seus dados no TCS</Text>
+            <Text style={[TextStyles.subhead, { color: theme.textSecondary }]}>
               Usamos dados de identificação, contato, localização e evidências somente para autenticação,
               vistorias e comunicação operacional da Defesa Civil.
             </Text>
             <View style={[styles.privacyNotice, { backgroundColor: theme.successLight }]}>
-              <Feather name="check-circle" size={16} color={theme.success} />
-              <Text style={[styles.privacyNoticeText, { color: theme.success }]}>
+              <Feather name="check-circle" size={16} color={theme.successText} />
+              <Text style={[TextStyles.footnote, styles.flex, { color: theme.successText }]}>
                 Nenhum dado pessoal é vendido. Você pode solicitar correção ou exclusão pelo suporte.
               </Text>
             </View>
-          </Card>
+          </View>
         ) : null}
+
+        <InsetGroup header="Suporte" separatorInset={58} style={styles.group}>
+          <InsetRow
+            title="Ajuda e suporte"
+            subtitle="Fale com a equipe TCS"
+            leading={<IconTile icon="help-circle" color="blue" />}
+            onPress={() => router.push('/(panel)/suporte')}
+          />
+          {guideRole ? (
+            <DashboardGuide
+              role={guideRole}
+              renderTrigger={(open) => (
+                <InsetRow
+                  title="Guia do app"
+                  subtitle="Como usar cada módulo"
+                  leading={<IconTile icon="book-open" color="indigo" />}
+                  onPress={open}
+                />
+              )}
+            />
+          ) : null}
+        </InsetGroup>
 
         <InsetGroup style={styles.group}>
           <InsetRow title="Sair da conta" tone="danger" onPress={handleLogout} />
         </InsetGroup>
+
+        <Text style={[TextStyles.footnote, styles.center, styles.version, { color: theme.textSecondary }]}>
+          {[`TCS ${version}`, authProfile?.municipio].filter(Boolean).join(' · ')}
+        </Text>
       </ScrollView>
+
+      <FormSheet
+        visible={dataSheetVisible}
+        title="Dados pessoais"
+        onCancel={() => setDataSheetVisible(false)}
+        onSubmit={() => void savePersonalData()}
+        submitLabel="Salvar"
+        submitting={savingData}
+        submitDisabled={!nameInput.trim()}
+        error={dataError}
+      >
+        <InsetGroup style={styles.sheetGroup}>
+          <FormField variant="settings" label="Nome" value={nameInput} onChangeText={setNameInput} autoCapitalize="words" autoComplete="name" />
+          <FormField variant="settings" label="E-mail" value={authProfile?.email ?? ''} editable={false} />
+          <FormField
+            variant="settings"
+            label="WhatsApp"
+            value={phoneInput}
+            onChangeText={setPhoneInput}
+            placeholder="(11) 98765-4321"
+            keyboardType="phone-pad"
+            maxLength={16}
+          />
+        </InsetGroup>
+        <Text style={[TextStyles.footnote, styles.sheetNote, { color: theme.textSecondary }]}>
+          O e-mail é a sua credencial de acesso e não é alterado pelo app. O WhatsApp nunca é compartilhado.
+        </Text>
+      </FormSheet>
 
       <OptionSheet
         visible={themeSheetVisible}
-        title="Aparência"
-        description="Escolha o tema do aplicativo neste aparelho."
-        options={THEME_OPTIONS.map(option => ({
+        title="Outros temas"
+        description="Temas extras do aplicativo neste aparelho."
+        options={EXTRA_THEMES.map(option => ({
           key: option.value,
           title: option.label,
           icon: option.icon,
@@ -569,110 +531,29 @@ export default function PerfilScreen() {
   );
 }
 
-function SettingsRow({
-  icon,
-  title,
-  description,
-  onPress,
-  theme,
-  disabled = false,
-  loading = false,
-  success = false,
-  trailingIcon = 'chevron-right',
-  iconElement,
-}: {
-  icon: React.ComponentProps<typeof Feather>['name'];
-  title: string;
-  description: string;
-  onPress: () => void;
-  theme: any;
-  disabled?: boolean;
-  loading?: boolean;
-  success?: boolean;
-  trailingIcon?: React.ComponentProps<typeof Feather>['name'];
-  iconElement?: React.ReactNode;
-}) {
-  const color = success ? 'green' : 'blue';
-  return (
-    <InsetRow
-      title={title}
-      subtitle={description}
-      leading={iconElement
-        ? <View style={[styles.rowIcon, styles.brandIcon]}>{loading ? <ActivityIndicator size="small" color={theme.primary} /> : iconElement}</View>
-        : <IconTile icon={icon} color={color} />}
-      trailing={loading && !iconElement
-        ? <ActivityIndicator size="small" color={theme.primary} />
-        : !success && !loading ? <Feather name={trailingIcon} size={20} color={theme.textTertiary} /> : undefined}
-      chevron={false}
-      disabled={disabled}
-      // Vinculado/ativado não é ação: vira linha informativa, sem o esmaecido de desabilitado.
-      onPress={success ? undefined : onPress}
-    />
-  );
-}
-
 const styles = StyleSheet.create({
-  numeros: { flexDirection: 'row', gap: 10, marginBottom: 20 },
-  numero: { flex: 1, borderRadius: 12, paddingVertical: 12, alignItems: 'center' },
-  numeroValor: { ...TextStyles.title2, ...TabularNums },
-  numeroRotulo: { ...TextStyles.footnote, marginTop: 2 },
-  profileCard: { flexDirection: 'row', alignItems: 'center', marginBottom: 20 },
-  group: { marginHorizontal: 0, marginBottom: 20 },
-  rowIcon: { width: 30, height: 30, borderRadius: 7, alignItems: 'center', justifyContent: 'center' },
-  brandIcon: { backgroundColor: '#FFFFFF', borderColor: '#E5E7EB', borderWidth: 1 },
-  privacyCard: { marginTop: -8, marginBottom: 20 },
   container: { flex: 1 },
+  flex: { flex: 1 },
   loadingContainer: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  scrollContent: { paddingHorizontal: 20, paddingTop: 16, paddingBottom: 100 },
-
-  avatar: {
-    width: 58,
-    height: 58,
-    borderRadius: 18,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: 14,
-  },
-  avatarText: { fontSize: 24, fontWeight: '800' },
-  profileContent: { flex: 1, minWidth: 0 },
-  nameRow: { flexDirection: 'row', alignItems: 'center', gap: 8, alignSelf: 'flex-start' },
-  name: { flexShrink: 1, fontSize: 19, lineHeight: 24, fontWeight: '700' },
-  email: { fontSize: 12, lineHeight: 17, marginTop: 2 },
-  profileMeta: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 8 },
-  municipality: { flexShrink: 1, fontSize: 11, fontWeight: '600' },
-  statusDot: { width: 9, height: 9, borderRadius: 5, marginLeft: 10, alignSelf: 'flex-start' },
-
-
-  editRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  nameInput: {
-    flex: 1,
-    minWidth: 0,
-    height: 42,
-    borderRadius: 12,
-    borderWidth: 1,
-    paddingHorizontal: 12,
-    fontSize: 14,
-  },
-  smallButton: {
-    width: 42,
-    height: 42,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  phoneEditor: { padding: 15 },
-  editorLabel: { fontSize: 13, fontWeight: '700', marginBottom: 9 },
-
-  privacyTitle: { fontSize: 15, fontWeight: '700', marginBottom: 6 },
-  privacyText: { fontSize: 12, lineHeight: 19 },
-  privacyNotice: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 8,
-    borderRadius: 12,
-    padding: 11,
-    marginTop: 13,
-  },
-  privacyNoticeText: { flex: 1, fontSize: 11, lineHeight: 17, fontWeight: '600' },
-
+  scrollContent: { paddingHorizontal: 16, gap: 24 },
+  largeTitle: { paddingHorizontal: 4 },
+  identity: { alignItems: 'center', gap: 4 },
+  avatar: { width: 84, height: 84, borderRadius: 42, alignItems: 'center', justifyContent: 'center', marginBottom: 8 },
+  avatarText: { fontSize: 32, fontWeight: FontWeight.semibold, color: '#FFFFFF' },
+  name: { fontSize: 22, lineHeight: 28, fontWeight: FontWeight.bold, textAlign: 'center' },
+  center: { textAlign: 'center' },
+  numeros: { flexDirection: 'row', borderRadius: 12, paddingVertical: 12 },
+  numero: { flex: 1, alignItems: 'center' },
+  divisor: { width: StyleSheet.hairlineWidth, marginVertical: 4 },
+  numeroValor: { fontSize: 22, lineHeight: 28, fontWeight: FontWeight.bold, ...TabularNums },
+  numeroRotulo: { ...TextStyles.footnote, marginTop: 2 },
+  group: { marginHorizontal: 0 },
+  sectionHeader: { ...TextStyles.footnote, textTransform: 'uppercase', marginLeft: 16, marginBottom: 6 },
+  sectionFooter: { ...TextStyles.footnote, marginHorizontal: 16, marginTop: 6 },
+  brandIcon: { width: 30, height: 30, borderRadius: 7, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  privacyCard: { borderRadius: 12, padding: 16, gap: 8, marginTop: -12 },
+  privacyNotice: { flexDirection: 'row', alignItems: 'flex-start', gap: 8, borderRadius: 10, padding: 10, marginTop: 4 },
+  version: { marginTop: -8 },
+  sheetGroup: { marginHorizontal: 0 },
+  sheetNote: { marginHorizontal: 16, marginTop: 6 },
 });
