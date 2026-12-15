@@ -20,6 +20,7 @@ import { ChangePasswordDialog } from '@/components/account/ChangePasswordDialog'
 import { ThemePickerModal } from '@/components/ThemePickerModal';
 import type { Theme } from '@/hooks/useTheme';
 import { ptBrLabel } from '@/lib/ptBrLabels';
+import { useBillingActive } from '@/hooks/useBillingActive';
 import { InboxBell } from '@/components/inbox/InboxBell';
 
 type AppHeaderProps = {
@@ -96,6 +97,7 @@ function resolvePageContext(pathname: string, role: 'owner' | 'developer' | unde
 
 export function AppHeader({ onOpenMobile, density, onDensityChange, theme, onThemeChange, onOpenPalette }: AppHeaderProps) {
   const { pathname } = useLocation();
+  const billingActive = useBillingActive();
   const { profile, can, signOut } = useAuth();
   const [changePasswordOpen, setChangePasswordOpen] = useState(false);
   const [themePickerOpen, setThemePickerOpen] = useState(false);
@@ -177,7 +179,7 @@ export function AppHeader({ onOpenMobile, density, onDensityChange, theme, onThe
               <Download />
               Exportar trilha
             </Button>
-          ) : pathname.startsWith('/app/assinaturas') && can('commercial.write') ? (
+          ) : pathname.startsWith('/app/assinaturas') && can('commercial.write') && billingActive ? (
             <Button
               type="submit"
               form="subscription-create-form"

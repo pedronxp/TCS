@@ -114,8 +114,8 @@ export default function PrivateApp() {
             <Route path="clientes/:customerId/:section?" element={<ProtectedRoute requirePermission="customer.read"><LegacyCustomerDetailRedirect /></ProtectedRoute>} />
             <Route path="planos" element={<ProtectedRoute requirePermission="commercial.read"><PlansPage /></ProtectedRoute>} />
             <Route path="negocio/indicadores" element={<ProtectedRoute requirePermission="commercial.read"><CommercialMetricsPage /></ProtectedRoute>} />
-            <Route path="assinaturas" element={<ProtectedRoute requirePermission="commercial.read"><SubscriptionsPage /></ProtectedRoute>} />
-            <Route path="faturas" element={<ProtectedRoute requirePermission="commercial.read"><BillingGate><FaturasPage /></BillingGate></ProtectedRoute>} />
+            <Route path="assinaturas" element={<ProtectedRoute requirePermission="commercial.read"><BillingGate title="Assinaturas"><SubscriptionsPage /></BillingGate></ProtectedRoute>} />
+            <Route path="faturas" element={<ProtectedRoute requirePermission="commercial.read"><BillingGate title="Faturas"><FaturasPage /></BillingGate></ProtectedRoute>} />
             <Route path="analytics" element={<ProtectedRoute requirePermission="commercial.read"><AnalyticsPage /></ProtectedRoute>} />
             <Route path="protocolos" element={<ProtectedRoute requirePermission="protocol.read"><ProtocolsPage /></ProtectedRoute>} />
             <Route path="protocolos/:inspectionId/laudo" element={<ProtectedRoute requirePermission="protocol.read"><ProtocolDocumentWorkspacePage kind="laudo" /></ProtectedRoute>} />
