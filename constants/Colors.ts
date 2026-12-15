@@ -8,7 +8,7 @@
  * Regra de cor: azul = ação; R1–R4 = risco; âmbar = pendência; vermelho = erro/destrutivo.
  * Documentação: docs/design-system/00-fonte-de-verdade.md
  */
-import { tcDark, tcLight, tcRisk, TcRiskLevel } from './tokens';
+import { tcDark, tcLight, tcRisk, tcTile, TcRiskLevel } from './tokens';
 
 type SemanticPalette = { [K in keyof typeof tcLight]: string };
 
@@ -149,6 +149,10 @@ function createTheme(p: SemanticPalette, isDark: boolean) {
     riscoR4Outline: r4.outline,
     riscoR4Light: r4.subtle,
     riscoR4Text: r4.ink,
+
+    // Roxo (índigo) para cartões que somam níveis de risco: não usa a cor de nenhum nível.
+    // Claro: tile índigo (7,6:1 sobre branco). Escuro: tom claro do mesmo matiz (≈8:1 sobre #1C1C1E).
+    indigoText: isDark ? '#A9A7FF' : tcTile.indigo,
   };
 }
 
