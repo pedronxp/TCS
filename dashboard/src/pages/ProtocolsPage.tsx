@@ -1,9 +1,12 @@
 import { useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowLeft, ArrowRight, FileText, Search, ShieldCheck, SlidersHorizontal, UserRound } from 'lucide-react';
+import { ArrowLeft, ArrowRight, FileText, Plus, Search, ShieldCheck, SlidersHorizontal, UserRound } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { AsyncBoundary } from '@/components/states/AsyncBoundary';
 import { Card, CardContent, CardHeader } from '@/components/ui/Card';
+import { PageHeader } from '@/components/domain/PageHeader';
+import { RiskBadge, StatusBadge } from '@/components/domain/Badges';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/Dialog';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/Select';
@@ -77,6 +80,11 @@ function parseSeries(data: Json | null): SeriesRecord[] {
     organization: jsonString(row?.organization) || 'Organização', municipality: jsonString(row?.municipality),
     code: jsonString(row?.code) || '—', active: row?.active === true, currentSequence: jsonNumber(row?.current_sequence) || 0,
   }));
+}
+
+function asRisk(value: string | null): 'R1' | 'R2' | 'R3' | 'R4' | null {
+  const upper = value?.toUpperCase();
+  return upper === 'R1' || upper === 'R2' || upper === 'R3' || upper === 'R4' ? upper : null;
 }
 
 const dateFormat = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
@@ -160,11 +168,25 @@ export function ProtocolsPage() {
   const activeFilterCount = useMemo(() => [status !== 'all', Boolean(uf), Boolean(municipality), agent !== 'all', order !== 'recent'].filter(Boolean).length, [agent, municipality, order, status, uf]);
   return (
     <section className="page-stack mx-auto w-full max-w-[1160px]">
-      <header>
-        <p className="text-xs font-semibold text-muted-foreground">Rastreabilidade</p>
-        <h1 className="mt-1 text-[28px] font-bold leading-[34px] tracking-[-0.01em]">Protocolos</h1>
-        <p className="mt-1 text-sm text-muted-foreground">Encontre uma vistoria e abra seu histórico, resultados, documentos e eventos de emissão.</p>
-      </header>
+      <PageHeader
+        eyebrow="Clientes"
+        title="Protocolos"
+        description="Encontre uma vistoria e abra seu histórico, resultados, documentos e eventos de emissão."
+        actions={canRotate && rows.some((item) => item.active) ? <Button onClick={() => { setSelectedSeries(rows.find((item) => item.active) ?? null); setNextCode(''); }}><Plus aria-hidden="true" />Nova série</Button> : undefined}
+      />
+
+      <section aria-labelledby="series-title" className="space-y-3">
+        <h2 id="series-title" className="text-[17px] font-semibold">Séries municipais</h2>
+        <AsyncBoundary loading={series.isLoading} error={series.error} onRetry={() => void series.refetch()}>
+          {rows.length === 0 ? <p className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">Nenhuma série municipal cadastrada ainda.</p> : <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{rows.map((item) => <article key={item.id} className="rounded-lg border border-border bg-card p-4">
+            <div className="flex items-start justify-between gap-2"><p className="min-w-0 truncate text-sm font-semibold">{item.organization}</p><span className={item.active ? 'shrink-0 rounded-full bg-primary/10 px-2 py-0.5 text-xs font-semibold text-primary' : 'shrink-0 rounded-full bg-muted px-2 py-0.5 text-xs font-semibold text-muted-foreground'}>{item.active ? 'Ativa' : 'Histórica'}</span></div>
+            <p className="mt-0.5 text-xs text-muted-foreground">{item.municipality || 'Município não informado'}</p>
+            <p className="mt-3 font-mono text-sm font-bold">TCS-{item.code}-AAAA-000001</p>
+            <p className="mt-1 text-xs text-muted-foreground">{item.currentSequence} {item.currentSequence === 1 ? 'emitido' : 'emitidos'} neste ano</p>
+            {canRotate && item.active && <Button variant="outline" size="sm" className="mt-3" onClick={() => { setSelectedSeries(item); setNextCode(''); }}><ShieldCheck aria-hidden="true" />Trocar código</Button>}
+          </article>)}</div>}
+        </AsyncBoundary>
+      </section>
 
       <Card className="shadow-none">
         <CardHeader className="flex-row items-center justify-between gap-3 space-y-0">
@@ -182,20 +204,13 @@ export function ProtocolsPage() {
           </div>
           <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground"><p>{registry.data ? `${registry.data.total} registro(s) encontrado(s) · página ${page} de ${totalPages}.` : 'Carregando registros...'}</p>{(activeFilterCount > 0 || search) && <Button size="sm" variant="ghost" onClick={() => { setSearch(''); setSearchParams({}, { replace: true }); }}>Limpar filtros</Button>}</div>
           <AsyncBoundary loading={registry.isLoading} error={registry.error} onRetry={() => void registry.refetch()}>
-            {records.length === 0 ? <p className="mt-4 rounded-xl border border-dashed p-8 text-center text-sm text-muted-foreground">Nenhuma vistoria corresponde aos filtros selecionados.</p> : <>
-              <div className="mt-4 hidden overflow-x-auto md:block"><table className="w-full min-w-[900px] text-left text-sm"><thead className="border-b text-xs text-muted-foreground"><tr><th className="p-3">Protocolo</th><th className="p-3">Origem</th><th className="p-3">Vistoria</th><th className="p-3">Responsável</th><th className="p-3">Estado</th><th className="p-3 text-right">Ação</th></tr></thead><tbody>{records.map((record) => <tr key={record.id} className="border-b last:border-0 hover:bg-muted/40"><td className="p-3 font-mono text-xs font-semibold">{record.protocol}<p className="mt-1 flex gap-1">{record.riskLevel && <span className="rounded bg-warning-soft px-1.5 py-0.5 text-[10px] font-bold text-warning-foreground">{record.riskLevel.toUpperCase()}</span>}{record.hasLaudo && <span title="Laudo gerado"><FileText className="h-3.5 w-3.5 text-primary" /></span>}</p></td><td className="p-3"><p>{record.city}</p><p className="mt-1 text-xs text-muted-foreground">{record.subjectKind === 'municipal' ? 'Municipal' : 'Agente individual'} · série {record.series}</p></td><td className="p-3 text-muted-foreground">{record.inspectedAt ? dateFormat.format(new Date(record.inspectedAt)) : 'Sem data'}</td><td className="p-3">{record.agentName || '—'}</td><td className="p-3 text-xs capitalize text-muted-foreground">{record.status || '—'}</td><td className="p-3 text-right"><Button asChild size="sm" variant="outline"><Link to={`/app/protocolos/${record.id}`}>Ver vistoria<ArrowRight className="h-4 w-4" /></Link></Button></td></tr>)}</tbody></table></div>
-              <ul className="mt-4 divide-y rounded-xl border md:hidden">{records.map((record) => <li key={record.id} className="space-y-3 p-4"><div className="flex items-start justify-between gap-3"><div><p className="font-mono text-xs font-semibold">{record.protocol}</p><p className="mt-1 text-sm font-medium">{record.city}</p></div><span className="rounded-full bg-secondary px-2 py-1 text-[10px] capitalize">{record.status || '—'}</span></div><dl className="grid grid-cols-2 gap-2 text-xs"><div><dt className="text-muted-foreground">Responsável</dt><dd className="mt-1 font-medium">{record.agentName || '—'}</dd></div><div><dt className="text-muted-foreground">Vistoria</dt><dd className="mt-1">{record.inspectedAt ? dateFormat.format(new Date(record.inspectedAt)) : 'Sem data'}</dd></div></dl><Button asChild size="sm" variant="outline" className="w-full"><Link to={`/app/protocolos/${record.id}`}>Ver vistoria<ArrowRight /></Link></Button></li>)}</ul>
+            {records.length === 0 ? <div className="mt-4 rounded-lg border border-dashed p-8 text-center"><p className="text-sm font-semibold">Nenhuma vistoria corresponde aos filtros</p><p className="mt-1 text-sm text-muted-foreground">Busque pelo protocolo, cidade, prefeitura ou agente, ou limpe os filtros.</p>{(activeFilterCount > 0 || search) && <Button size="sm" variant="outline" className="mt-4" onClick={() => { setSearch(''); setSearchParams({}, { replace: true }); }}>Limpar filtros</Button>}</div> : <>
+              <div className="mt-4 hidden overflow-x-auto md:block"><table className="w-full min-w-[900px] text-left text-sm"><thead className="border-b text-xs text-muted-foreground"><tr><th className="p-3 font-medium">Protocolo</th><th className="p-3 font-medium">Município</th><th className="p-3 font-medium">Responsável</th><th className="p-3 font-medium">Risco</th><th className="p-3 font-medium">Estado</th><th className="p-3 font-medium">Data</th><th className="p-3 text-right font-medium"><span className="sr-only">Ação</span></th></tr></thead><tbody>{records.map((record) => <tr key={record.id} className="border-b last:border-0 hover:bg-muted/40"><td className="p-3 font-mono text-xs font-semibold"><span className="inline-flex items-center gap-1.5">{record.protocol}{record.hasLaudo && <span title="Laudo gerado"><FileText className="h-3.5 w-3.5 text-primary" aria-label="Laudo gerado" /></span>}</span></td><td className="p-3"><p>{record.city}</p><p className="mt-0.5 text-xs text-muted-foreground">{record.subjectKind === 'municipal' ? 'Municipal' : 'Agente individual'} · série {record.series}</p></td><td className="p-3">{record.agentName || '—'}</td><td className="p-3"><RiskBadge risk={asRisk(record.riskLevel)} /></td><td className="p-3"><StatusBadge value={record.status} /></td><td className="p-3 text-muted-foreground">{record.inspectedAt ? dateFormat.format(new Date(record.inspectedAt)) : 'Sem data'}</td><td className="p-3 text-right"><Button asChild size="sm" variant="outline"><Link to={`/app/protocolos/${record.id}`}>Ver vistoria<ArrowRight className="h-4 w-4" /></Link></Button></td></tr>)}</tbody></table></div>
+              <ul className="mt-4 divide-y rounded-xl border md:hidden">{records.map((record) => <li key={record.id} className="space-y-3 p-4"><div className="flex items-start justify-between gap-3"><div><p className="font-mono text-xs font-semibold">{record.protocol}</p><p className="mt-1 text-sm font-medium">{record.city}</p></div><StatusBadge value={record.status} /></div><dl className="grid grid-cols-2 gap-2 text-xs"><div><dt className="text-muted-foreground">Responsável</dt><dd className="mt-1 font-medium">{record.agentName || '—'}</dd></div><div><dt className="text-muted-foreground">Vistoria</dt><dd className="mt-1">{record.inspectedAt ? dateFormat.format(new Date(record.inspectedAt)) : 'Sem data'}</dd></div></dl><Button asChild size="sm" variant="outline" className="w-full"><Link to={`/app/protocolos/${record.id}`}>Ver vistoria<ArrowRight /></Link></Button></li>)}</ul>
             </>}
           </AsyncBoundary>
           {totalPages > 1 && <nav className="mt-5 flex items-center justify-between gap-3" aria-label="Paginação de protocolos"><Button size="sm" variant="outline" disabled={page <= 1} onClick={() => updateFilter('pagina', String(page - 1), '', false)}><ArrowLeft />Anterior</Button><span className="text-xs text-muted-foreground">{page} de {totalPages}</span><Button size="sm" variant="outline" disabled={page >= totalPages} onClick={() => updateFilter('pagina', String(page + 1), '', false)}>Próxima<ArrowRight /></Button></nav>}
         </CardContent>
-      </Card>
-
-      <Card className="shadow-none">
-        <CardHeader><h2 className="text-[17px] font-semibold">Séries municipais</h2></CardHeader>
-        <CardContent><AsyncBoundary loading={series.isLoading} error={series.error} onRetry={() => void series.refetch()}>
-          <div className="grid gap-3 md:grid-cols-2">{rows.map((item) => <article key={item.id} className="rounded-xl border p-4"><div className="flex items-start justify-between gap-3"><div><p className="font-semibold">{item.organization}</p><p className="mt-1 text-xs text-muted-foreground">{item.municipality || 'Município não informado'}</p></div><span className={item.active ? 'rounded-full bg-primary/10 px-2 py-1 text-[10px] font-bold text-primary' : 'rounded-full bg-muted px-2 py-1 text-[10px] font-bold text-muted-foreground'}>{item.active ? 'ATIVA' : 'HISTÓRICA'}</span></div><p className="mt-4 font-mono text-sm font-bold">TCS-{item.code}-AAAA-000001</p><p className="mt-2 text-xs text-muted-foreground">Sequência atual do ano: {item.currentSequence}</p>{canRotate && item.active && <Button variant="outline" className="mt-4" onClick={() => { setSelectedSeries(item); setNextCode(''); }}><ShieldCheck className="h-4 w-4" />Trocar código</Button>}</article>)}</div>
-        </AsyncBoundary></CardContent>
       </Card>
 
       <HighRiskDialog open={confirmingRotation} title="Trocar código do protocolo" description={`A série atual de ${selectedSeries?.organization || 'esta prefeitura'} será preservada como histórica. Nenhum protocolo emitido será alterado.`} confirmLabel="Trocar código" onClose={() => setConfirmingRotation(false)} onConfirm={async (reason) => {
@@ -205,7 +220,32 @@ export function ProtocolsPage() {
         setConfirmingRotation(false);
         setSelectedSeries(null);
       }} />
-      {selectedSeries && !confirmingRotation && <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/35 p-4"><Card className="w-full max-w-md"><CardHeader><h2 className="text-lg font-semibold">Novo código do protocolo</h2></CardHeader><CardContent><Input value={nextCode} onChange={(event) => setNextCode(sanitizeProtocolCode(event.target.value))} placeholder="Ex.: CAT" maxLength={5} aria-label="Novo código do protocolo" /><p className="mt-3 text-xs text-muted-foreground">De 3 a 5 letras. Depois, confirme com sua senha e uma justificativa.</p><div className="mt-5 flex justify-end gap-2"><Button variant="ghost" onClick={() => setSelectedSeries(null)}>Cancelar</Button><Button disabled={!PROTOCOL_CODE_PATTERN.test(nextCode)} onClick={() => setConfirmingRotation(true)}>Continuar</Button></div></CardContent></Card></div>}
+      <Dialog open={Boolean(selectedSeries) && !confirmingRotation} onOpenChange={(open) => { if (!open) setSelectedSeries(null); }}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Criar nova série de protocolo</DialogTitle>
+            <DialogDescription>A série atual continua válida para vistorias já iniciadas e nenhum protocolo emitido é alterado.</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div className="space-y-1.5">
+              <label htmlFor="serie-municipio" className="text-sm font-medium">Município</label>
+              <Select value={selectedSeries?.id ?? ''} onValueChange={(value) => setSelectedSeries(rows.find((item) => item.id === value) ?? null)}>
+                <SelectTrigger id="serie-municipio"><SelectValue placeholder="Selecionar município" /></SelectTrigger>
+                <SelectContent>{rows.filter((item) => item.active).map((item) => <SelectItem key={item.id} value={item.id}>{item.municipality || item.organization} · {item.code}</SelectItem>)}</SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-1.5">
+              <label htmlFor="serie-codigo" className="text-sm font-medium">Código da nova série</label>
+              <Input id="serie-codigo" value={nextCode} onChange={(event) => setNextCode(sanitizeProtocolCode(event.target.value))} placeholder="Ex.: CAT" maxLength={5} aria-label="Novo código do protocolo" />
+              <p className="text-xs text-muted-foreground">De 3 a 5 letras. Depois de informar o código, confirme a operação com a sua senha e uma justificativa.</p>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="ghost" onClick={() => setSelectedSeries(null)}>Cancelar</Button>
+            <Button disabled={!selectedSeries || !PROTOCOL_CODE_PATTERN.test(nextCode)} onClick={() => setConfirmingRotation(true)}>Continuar</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </section>
   );
 }
