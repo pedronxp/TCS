@@ -235,6 +235,26 @@ describe('Vínculos', () => {
     }));
   });
 
+  it('oferece Trocar senha só para conta sem organização e fora da equipe interna, com customer.write', () => {
+    const { unmount } = render(<MemoryRouter><VinculosPage /></MemoryRouter>);
+    openAccount('Ana Individual');
+    fireEvent.click(screen.getByRole('button', { name: 'Trocar senha' }));
+    expect(screen.getByRole('dialog', { name: 'Trocar senha do cliente' })).toBeVisible();
+    unmount();
+    cleanup();
+
+    render(<MemoryRouter><VinculosPage /></MemoryRouter>);
+    fireEvent.click(screen.getByRole('button', { name: 'Distribuir conta de Dono' }));
+    expect(screen.queryByRole('button', { name: 'Trocar senha' })).not.toBeInTheDocument();
+  });
+
+  it('esconde Trocar senha sem customer.write', () => {
+    state.permissions = new Set(['customer.read']);
+    render(<MemoryRouter><VinculosPage /></MemoryRouter>);
+    openAccount('Ana Individual');
+    expect(screen.queryByRole('button', { name: 'Trocar senha' })).not.toBeInTheDocument();
+  });
+
   it('sem customer.write só consulta, e erro de carga permite tentar de novo', () => {
     state.permissions = new Set(['customer.read']);
     const view = render(<MemoryRouter><VinculosPage /></MemoryRouter>);

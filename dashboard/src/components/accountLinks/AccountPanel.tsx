@@ -1,5 +1,9 @@
+import { useState } from 'react';
 import type { LucideIcon } from 'lucide-react';
-import { Archive, Ban, Building2, CreditCard, FileInput, ShieldPlus, Unlock } from 'lucide-react';
+import { Archive, Ban, Building2, CreditCard, FileInput, KeyRound, ShieldPlus, Unlock } from 'lucide-react';
+import { ChangeClientPasswordDialog } from '@/components/domain/ChangeClientPasswordDialog';
+import { Button } from '@/components/ui/Button';
+import { useCanChangeClientPassword } from '@/hooks/useCanChangeClientPassword';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/Sheet';
 import { SITUATION_LABEL, type LinkAccount } from '@/hooks/useAccountLinks';
 
@@ -48,6 +52,9 @@ export function AccountPanel({ account, accounts, permissions, onClose, onSelect
   onOpen: (userId: string) => void;
 }) {
   const duplicates = accounts.filter((item) => account.duplicate_ids.includes(item.user_id));
+  const [changingPassword, setChangingPassword] = useState(false);
+  // Conta sem organização e fora da equipe interna: a troca vale como `user:<id>`. Membros usam a Equipe do cliente.
+  const canChangePassword = useCanChangeClientPassword(account.user_id) && account.situation !== 'internal' && account.situation !== 'member';
   const facts = [
     ['Situação', SITUATION_LABEL[account.situation]],
     ['Vínculo', account.organization_name ?? account.staff_role ?? account.plan_name ?? 'Nenhum'],
@@ -102,6 +109,18 @@ export function AccountPanel({ account, accounts, permissions, onClose, onSelect
             </li>
           ))}
         </ul>
+        {canChangePassword && (
+          <div className="mt-6 border-t border-border pt-4">
+            <p className="text-xs font-semibold text-muted-foreground">Acesso da conta</p>
+            <Button type="button" variant="outline" className="mt-2" onClick={() => setChangingPassword(true)}><KeyRound />Trocar senha</Button>
+          </div>
+        )}
+        <ChangeClientPasswordDialog
+          open={changingPassword}
+          customerId={`user:${account.user_id}`}
+          person={{ userId: account.user_id, name: account.name, email: account.email }}
+          onClose={() => setChangingPassword(false)}
+        />
       </SheetContent>
     </Sheet>
   );
