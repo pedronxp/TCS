@@ -1,17 +1,16 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import {
-  ActivityIndicator,
   Alert,
   KeyboardAvoidingView,
   Modal,
   Platform,
+  Pressable,
   RefreshControl,
   ScrollView,
   Share,
   StyleSheet,
   Text,
   TextInput,
-  TouchableOpacity,
   View,
 } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
@@ -22,7 +21,11 @@ import { useTheme } from '../../../context/ThemeContext';
 import { useAuth } from '../../../context/AuthContext';
 import { useBottomTabPadding } from '../../../utils/useBottomTabPadding';
 import { TCSTheme } from '../../../constants/Colors';
-import { AppHeader, EmptyState, MetricCard, StateBanner } from '../../../components/ui';
+import {
+  AppHeader, Button, EmptyState, FormField, InsetGroup, InsetRow, LoadingState, MetricCard, StateBanner,
+} from '../../../components/ui';
+import { HitSlop, SpacingAlias } from '../../../constants/Spacing';
+import { FontWeight, TabularNums, TextStyles } from '../../../constants/Typography';
 import {
   closeTrainingClass,
   createTrainingClass,
@@ -76,9 +79,9 @@ function fmtDateTime(iso: string) {
 
 function getStatus(item: TrainingClass, theme: TCSTheme) {
   const now = Date.now();
-  if (isTrainingClassEnded(item)) return { label: 'Encerrado', color: theme.muted, background: theme.mutedBackground, icon: 'lock' as const };
-  if (now < new Date(item.inicio_em).getTime()) return { label: 'Agendado', color: theme.primary, background: theme.secondary, icon: 'clock' as const };
-  return { label: 'Ativo', color: theme.success, background: theme.successLight, icon: 'radio' as const };
+  if (isTrainingClassEnded(item)) return { label: 'Encerrado', color: theme.textSecondary, background: theme.sunken, icon: 'lock' as const };
+  if (now < new Date(item.inicio_em).getTime()) return { label: 'Agendado', color: theme.primaryText, background: theme.primarySubtle, icon: 'clock' as const };
+  return { label: 'Ativo', color: theme.successText, background: theme.successLight, icon: 'radio' as const };
 }
 
 export default function MasterTreinamentosScreen() {
@@ -229,9 +232,8 @@ export default function MasterTreinamentosScreen() {
 
   if (loading) {
     return (
-      <View style={[styles.center, { backgroundColor: theme.background }]}>
-        <ActivityIndicator size="large" color={theme.primary} />
-        <Text style={[styles.loadingText, { color: theme.textSecondary }]}>Carregando treinamentos...</Text>
+      <View style={[styles.container, { backgroundColor: theme.background, paddingTop: insets.top }]}>
+        <LoadingState message="Carregando treinamentos..." />
       </View>
     );
   }
@@ -255,7 +257,7 @@ export default function MasterTreinamentosScreen() {
       >
         <View style={styles.summaryRow}>
           <MetricCard value={summary.abertas} label="Turmas abertas" style={styles.summaryBox} />
-          <MetricCard value={`${summary.participantes}/${summary.limite}`} label="Participantes" tone="success" style={styles.summaryBox} />
+          <MetricCard value={`${summary.participantes} de ${summary.limite}`} label="Participantes" tone="success" style={styles.summaryBox} />
         </View>
 
         {classes.length === 0 ? (
@@ -263,54 +265,57 @@ export default function MasterTreinamentosScreen() {
         ) : (
           classes.map(item => {
             const status = getStatus(item, theme);
+            const encerrada = isTrainingClassEnded(item);
             return (
-              <View key={item.id} style={[styles.classCard, { backgroundColor: theme.surface, borderColor: theme.cardBorder }]}>
+              <InsetGroup key={item.id}>
                 <View style={styles.classHeader}>
-                  <View style={{ flex: 1 }}>
-                    <Text style={[styles.className, { color: theme.text }]} numberOfLines={2}>{item.nome}</Text>
-                    <Text style={[styles.classMeta, { color: theme.textSecondary }]}>
+                  <View style={styles.flex}>
+                    <Text accessibilityRole="header" style={[styles.className, { color: theme.text }]} numberOfLines={2}>{item.nome}</Text>
+                    <Text style={[styles.classMeta, TabularNums, { color: theme.textSecondary }]}>
                       {fmtDateTime(item.inicio_em)} até {fmtDateTime(item.fim_em)}
                     </Text>
                   </View>
-                  <View style={[styles.statusBadge, { backgroundColor: status.background, borderColor: status.background }]}>
-                    <Feather name={status.icon} size={12} color={status.color} />
+                  <View style={[styles.statusBadge, { backgroundColor: status.background }]} accessible accessibilityLabel={`Situação: ${status.label}`}>
+                    <Feather name={status.icon} size={13} color={status.color} />
                     <Text style={[styles.statusText, { color: status.color }]}>{status.label}</Text>
                   </View>
                 </View>
 
-                <View style={[styles.tokenBox, { backgroundColor: theme.iconBackground, borderColor: theme.border }]}>
-                  <View>
-                    <Text style={[styles.tokenLabel, { color: theme.textSecondary }]}>TOKEN DA TURMA</Text>
-                    <Text style={[styles.tokenText, { color: theme.text }]}>{item.token}</Text>
+                <View style={styles.tokenRow}>
+                  <View style={styles.flex}>
+                    <Text style={[styles.tokenLabel, { color: theme.textSecondary }]}>Token da turma</Text>
+                    <Text style={[styles.tokenText, { color: theme.text }]} selectable>{item.token}</Text>
                   </View>
-                  <View style={styles.tokenActions}>
-                    <TouchableOpacity style={styles.smallIconBtn} onPress={() => copiarToken(item.token)}>
-                      <Feather name="copy" size={17} color={theme.primary} />
-                    </TouchableOpacity>
-                    <TouchableOpacity style={styles.smallIconBtn} onPress={() => compartilharToken(item)}>
-                      <Feather name="share-2" size={17} color={theme.primary} />
-                    </TouchableOpacity>
-                  </View>
+                  <Pressable
+                    style={({ pressed }) => [styles.iconBtn, pressed && { backgroundColor: theme.sunken }]}
+                    onPress={() => copiarToken(item.token)}
+                    hitSlop={HitSlop}
+                    accessibilityRole="button"
+                    accessibilityLabel="Copiar token"
+                  >
+                    <Feather name="copy" size={20} color={theme.primaryText} />
+                  </Pressable>
+                  <Pressable
+                    style={({ pressed }) => [styles.iconBtn, pressed && { backgroundColor: theme.sunken }]}
+                    onPress={() => compartilharToken(item)}
+                    hitSlop={HitSlop}
+                    accessibilityRole="button"
+                    accessibilityLabel="Compartilhar token"
+                  >
+                    <Feather name="share" size={20} color={theme.primaryText} />
+                  </Pressable>
                 </View>
 
-                <View style={styles.metricRow}>
-                  <Metric label="Participantes" value={`${item.participant_count || 0}/${item.limite_participantes}`} color={theme.success} />
-                  <Metric label="Criado por" value={item.criado_por_nome || 'Master'} color={theme.primary} />
-                </View>
-
-                <View style={styles.actionsRow}>
-                  <TouchableOpacity style={[styles.secondaryBtn, { borderColor: theme.border }]} onPress={() => abrirParticipantes(item)}>
-                    <Feather name="list" size={16} color={theme.textSecondary} />
-                    <Text style={[styles.secondaryBtnText, { color: theme.textSecondary }]}>Participantes</Text>
-                  </TouchableOpacity>
-                  {!isTrainingClassEnded(item) && (
-                    <TouchableOpacity style={[styles.dangerBtn, { borderColor: theme.error, backgroundColor: theme.errorLight }]} onPress={() => encerrarTurma(item)}>
-                      <Feather name="x-circle" size={16} color={theme.error} />
-                      <Text style={[styles.dangerBtnText, { color: theme.error }]}>Encerrar</Text>
-                    </TouchableOpacity>
-                  )}
-                </View>
-              </View>
+                <InsetRow
+                  title="Participantes"
+                  value={`${item.participant_count || 0} de ${item.limite_participantes}`}
+                  onPress={() => abrirParticipantes(item)}
+                />
+                <InsetRow title="Criado por" value={item.criado_por_nome || 'Master'} />
+                {!encerrada ? (
+                  <InsetRow title="Encerrar turma" tone="danger" onPress={() => encerrarTurma(item)} />
+                ) : null}
+              </InsetGroup>
             );
           })
         )}
@@ -318,53 +323,72 @@ export default function MasterTreinamentosScreen() {
 
       <Modal visible={showCreate} animationType="slide" transparent onRequestClose={() => setShowCreate(false)}>
         <KeyboardAvoidingView style={[styles.modalOverlay, { backgroundColor: theme.overlay }]} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-          <View style={[styles.modalCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
-            <View style={[styles.modalHeader, { borderBottomColor: theme.border }]}>
-              <Text style={[styles.modalTitle, { color: theme.text }]}>Criar treinamento</Text>
-              <TouchableOpacity onPress={() => setShowCreate(false)} disabled={creating}>
+          <View style={[styles.modalCard, { backgroundColor: theme.background }]}>
+            <View style={[styles.sheetHandle, { backgroundColor: theme.border }]} />
+            <View style={styles.modalHeader}>
+              <Text accessibilityRole="header" style={[styles.modalTitle, { color: theme.text }]}>Criar treinamento</Text>
+              <Pressable
+                onPress={() => setShowCreate(false)}
+                disabled={creating}
+                hitSlop={HitSlop}
+                accessibilityRole="button"
+                accessibilityLabel="Fechar"
+                style={({ pressed }) => [styles.iconBtn, pressed && { backgroundColor: theme.sunken }]}
+              >
                 <Feather name="x" size={22} color={theme.textSecondary} />
-              </TouchableOpacity>
+              </Pressable>
             </View>
 
             <ScrollView contentContainerStyle={styles.modalScroll} keyboardShouldPersistTaps="handled">
-              <FormInput label="Nome da turma" value={form.nome} onChangeText={nome => setForm(prev => ({ ...prev, nome }))} theme={theme} placeholder="Ex: Turma Defesa Civil - manhã" />
-              <FormInput label="Limite de participantes" value={form.limite} onChangeText={limite => setForm(prev => ({ ...prev, limite: limite.replace(/\D/g, '') }))} theme={theme} keyboardType="numeric" />
+              <FormField label="Nome da turma" value={form.nome} onChangeText={nome => setForm(prev => ({ ...prev, nome }))} placeholder="Ex: Turma Defesa Civil - manhã" />
+              <FormField label="Limite de participantes" value={form.limite} onChangeText={limite => setForm(prev => ({ ...prev, limite: limite.replace(/\D/g, '') }))} keyboardType="numeric" />
 
               <View style={styles.formRow}>
-                <FormInput label="Data inicial" value={form.dataInicio} onChangeText={dataInicio => setForm(prev => ({ ...prev, dataInicio }))} theme={theme} placeholder="dd/mm/aaaa" />
-                <FormInput label="Hora inicial" value={form.horaInicio} onChangeText={horaInicio => setForm(prev => ({ ...prev, horaInicio }))} theme={theme} placeholder="hh:mm" />
+                <FormField label="Data inicial" containerStyle={styles.flex} value={form.dataInicio} onChangeText={dataInicio => setForm(prev => ({ ...prev, dataInicio }))} placeholder="dd/mm/aaaa" />
+                <FormField label="Hora inicial" containerStyle={styles.flex} value={form.horaInicio} onChangeText={horaInicio => setForm(prev => ({ ...prev, horaInicio }))} placeholder="hh:mm" />
               </View>
               <View style={styles.formRow}>
-                <FormInput label="Data final" value={form.dataFim} onChangeText={dataFim => setForm(prev => ({ ...prev, dataFim }))} theme={theme} placeholder="dd/mm/aaaa" />
-                <FormInput label="Hora final" value={form.horaFim} onChangeText={horaFim => setForm(prev => ({ ...prev, horaFim }))} theme={theme} placeholder="hh:mm" />
+                <FormField label="Data final" containerStyle={styles.flex} value={form.dataFim} onChangeText={dataFim => setForm(prev => ({ ...prev, dataFim }))} placeholder="dd/mm/aaaa" />
+                <FormField label="Hora final" containerStyle={styles.flex} value={form.horaFim} onChangeText={horaFim => setForm(prev => ({ ...prev, horaFim }))} placeholder="hh:mm" />
               </View>
 
-              <Text style={[styles.inputLabel, { color: theme.textSecondary }]}>Token coletivo</Text>
-              <View style={[styles.tokenInputRow, { backgroundColor: theme.background, borderColor: theme.border }]}>
-                <TextInput
-                  style={[styles.tokenInput, { color: theme.text }]}
-                  value={form.token}
-                  onChangeText={updateToken}
-                  autoCapitalize="characters"
-                  placeholder="XXXX-XXXX-XXXX"
-                  placeholderTextColor={theme.textSecondary}
-                />
-                <TouchableOpacity onPress={() => setForm(prev => ({ ...prev, token: generateTrainingToken() }))}>
-                  <Feather name="refresh-cw" size={18} color={theme.primary} />
-                </TouchableOpacity>
+              <View>
+                <Text style={[styles.inputLabel, { color: theme.textSecondary }]}>Token coletivo</Text>
+                <View style={[styles.tokenInputRow, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+                  <TextInput
+                    style={[styles.tokenInput, { color: theme.text }]}
+                    value={form.token}
+                    onChangeText={updateToken}
+                    autoCapitalize="characters"
+                    placeholder="XXXX-XXXX-XXXX"
+                    placeholderTextColor={theme.textSecondary}
+                    accessibilityLabel="Token coletivo"
+                  />
+                  <Pressable
+                    onPress={() => setForm(prev => ({ ...prev, token: generateTrainingToken() }))}
+                    hitSlop={HitSlop}
+                    accessibilityRole="button"
+                    accessibilityLabel="Gerar outro token"
+                    style={({ pressed }) => [styles.iconBtn, pressed && { backgroundColor: theme.sunken }]}
+                  >
+                    <Feather name="refresh-cw" size={20} color={theme.primaryText} />
+                  </Pressable>
+                </View>
               </View>
 
               <StateBanner title="Formulários liberados" description="Vistoria de deslizamento e risco estrutural novo." variant="info" />
             </ScrollView>
 
-            <View style={[styles.modalActions, { borderTopColor: theme.border }]}>
-              <TouchableOpacity style={[styles.cancelBtn, { borderColor: theme.border }]} onPress={() => setShowCreate(false)} disabled={creating}>
-                <Text style={[styles.cancelBtnText, { color: theme.textSecondary }]}>Cancelar</Text>
-              </TouchableOpacity>
-              <TouchableOpacity style={[styles.saveBtn, { backgroundColor: theme.primary, opacity: creating ? 0.7 : 1 }]} onPress={criarTurma} disabled={creating}>
-                {creating ? <ActivityIndicator size="small" color="#FFF" /> : <Feather name="check" size={18} color="#FFF" />}
-                <Text style={styles.saveBtnText}>Criar turma</Text>
-              </TouchableOpacity>
+            <View style={[styles.modalActions, { paddingBottom: Math.max(insets.bottom, 16) }]}>
+              <Button label="Cancelar" variant="ghost" onPress={() => setShowCreate(false)} disabled={creating} style={styles.flex} />
+              <Button
+                label="Criar turma"
+                onPress={criarTurma}
+                loading={creating}
+                disabled={creating}
+                iconLeft={<Feather name="check" size={18} color={theme.onPrimary} />}
+                style={styles.saveBtn}
+              />
             </View>
           </View>
         </KeyboardAvoidingView>
@@ -372,37 +396,38 @@ export default function MasterTreinamentosScreen() {
 
       <Modal visible={!!participantsClass} animationType="slide" transparent onRequestClose={() => setParticipantsClass(null)}>
         <View style={[styles.modalOverlay, { backgroundColor: theme.overlay }]}>
-          <View style={[styles.participantsCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
-            <View style={[styles.modalHeader, { borderBottomColor: theme.border }]}>
-              <View style={{ flex: 1 }}>
-                <Text style={[styles.modalTitle, { color: theme.text }]}>Participantes</Text>
+          <View style={[styles.participantsCard, { backgroundColor: theme.background, paddingBottom: Math.max(insets.bottom, 16) }]}>
+            <View style={[styles.sheetHandle, { backgroundColor: theme.border }]} />
+            <View style={styles.modalHeader}>
+              <View style={styles.flex}>
+                <Text accessibilityRole="header" style={[styles.modalTitle, { color: theme.text }]}>Participantes</Text>
                 <Text style={[styles.subtitle, { color: theme.textSecondary }]}>{participantsClass?.nome}</Text>
               </View>
-              <TouchableOpacity onPress={() => setParticipantsClass(null)}>
+              <Pressable
+                onPress={() => setParticipantsClass(null)}
+                hitSlop={HitSlop}
+                accessibilityRole="button"
+                accessibilityLabel="Fechar"
+                style={({ pressed }) => [styles.iconBtn, pressed && { backgroundColor: theme.sunken }]}
+              >
                 <Feather name="x" size={22} color={theme.textSecondary} />
-              </TouchableOpacity>
+              </Pressable>
             </View>
             {participantsLoading ? (
-              <ActivityIndicator size="large" color={theme.primary} style={{ marginVertical: 40 }} />
+              <LoadingState mode="inline" message="Carregando participantes..." />
             ) : participants.length === 0 ? (
-              <View style={styles.participantsEmpty}>
-                <Text style={[styles.emptyText, { color: theme.textSecondary }]}>Nenhum participante conectado ainda.</Text>
-              </View>
+              <EmptyState icon="users" title="Nenhum participante" description="Ninguém entrou nesta turma ainda." />
             ) : (
               <ScrollView contentContainerStyle={styles.participantsList}>
-                {participants.map((p, index) => (
-                  <View key={p.id} style={[styles.participantRow, { borderBottomColor: theme.border }]}>
-                    <View style={[styles.participantIndex, { backgroundColor: theme.iconBackground }]}>
-                      <Text style={[styles.participantIndexText, { color: theme.textSecondary }]}>{index + 1}</Text>
-                    </View>
-                    <View style={{ flex: 1 }}>
-                      <Text style={[styles.participantName, { color: theme.text }]}>{p.nome}</Text>
-                      <Text style={[styles.participantMeta, { color: theme.textSecondary }]}>
-                        {p.status} - entrou em {fmtDateTime(p.entrou_em)}
-                      </Text>
-                    </View>
-                  </View>
-                ))}
+                <InsetGroup>
+                  {participants.map((p, index) => (
+                    <InsetRow
+                      key={p.id}
+                      title={`${index + 1}. ${p.nome}`}
+                      subtitle={`${p.status} · entrou em ${fmtDateTime(p.entrou_em)}`}
+                    />
+                  ))}
+                </InsetGroup>
               </ScrollView>
             )}
           </View>
@@ -412,162 +437,57 @@ export default function MasterTreinamentosScreen() {
   );
 }
 
-function Metric({ label, value, color }: { label: string; value: string; color: string }) {
-  const { theme } = useTheme();
-  return (
-    <View style={styles.metric}>
-      <Text style={[styles.metricValue, { color }]} numberOfLines={1}>{value}</Text>
-      <Text style={[styles.metricLabel, { color: theme.textSecondary }]}>{label}</Text>
-    </View>
-  );
-}
-
-function FormInput({ label, theme, style, ...props }: {
-  label: string;
-  theme: any;
-  style?: any;
-} & React.ComponentProps<typeof TextInput>) {
-  return (
-    <View style={[styles.inputGroup, style]}>
-      <Text style={[styles.inputLabel, { color: theme.textSecondary }]}>{label}</Text>
-      <TextInput
-        {...props}
-        style={[styles.input, { backgroundColor: theme.background, borderColor: theme.border, color: theme.text }]}
-        placeholderTextColor={theme.textSecondary}
-      />
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12 },
-  loadingText: { fontSize: 13, fontWeight: '600' },
-  subtitle: { fontSize: 12, marginTop: 2, fontWeight: '600' },
-  scroll: { padding: 20, gap: 14 },
-  summaryRow: { flexDirection: 'row', gap: 10, marginBottom: 4 },
+  flex: { flex: 1 },
+  subtitle: { ...TextStyles.subhead, marginTop: 2 },
+  scroll: { paddingVertical: 16, gap: 20 },
+  summaryRow: { flexDirection: 'row', gap: 10, paddingHorizontal: 16 },
   summaryBox: { flex: 1 },
-  emptyCard: { borderRadius: 18, borderWidth: 1, padding: 24, alignItems: 'center' },
-  emptyTitle: { fontSize: 18, fontWeight: '800', marginTop: 12 },
-  emptyText: { fontSize: 13, textAlign: 'center', lineHeight: 19, marginTop: 6 },
-  primaryBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    borderRadius: 13,
-    paddingHorizontal: 18,
-    paddingVertical: 12,
-    marginTop: 18,
-  },
-  primaryBtnText: { color: '#FFF', fontSize: 14, fontWeight: '800' },
-  classCard: { borderRadius: 18, borderWidth: 1, padding: 16, marginTop: 12 },
-  classHeader: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
-  className: { fontSize: 16, fontWeight: '800' },
-  classMeta: { fontSize: 11, marginTop: 5, lineHeight: 16 },
+  classHeader: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, paddingHorizontal: 16, paddingVertical: 12 },
+  className: { ...TextStyles.headline },
+  classMeta: { ...TextStyles.footnote, marginTop: 2 },
   statusBadge: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
     borderRadius: 999,
-    borderWidth: 1,
-    paddingHorizontal: 9,
-    paddingVertical: 5,
+    paddingHorizontal: 10,
+    minHeight: 26,
   },
-  statusText: { fontSize: 11, fontWeight: '800' },
-  tokenBox: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    borderRadius: 14,
-    borderWidth: 1,
-    padding: 12,
-    marginTop: 14,
-  },
-  tokenLabel: { fontSize: 9, fontWeight: '800', letterSpacing: 1 },
-  tokenText: { fontSize: 20, fontWeight: '900', letterSpacing: 1.5, marginTop: 2 },
-  tokenActions: { flexDirection: 'row', gap: 8 },
-  smallIconBtn: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center' },
-  metricRow: { flexDirection: 'row', gap: 10, marginTop: 12 },
-  metric: { flex: 1 },
-  metricValue: { fontSize: 16, fontWeight: '900' },
-  metricLabel: { fontSize: 10, fontWeight: '700', textTransform: 'uppercase', marginTop: 2 },
-  actionsRow: { flexDirection: 'row', gap: 10, marginTop: 14 },
-  secondaryBtn: {
-    flex: 1,
-    height: 44,
-    borderRadius: 13,
-    borderWidth: 1,
-    flexDirection: 'row',
-    gap: 8,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  secondaryBtnText: { fontSize: 13, fontWeight: '800' },
-  dangerBtn: {
-    flex: 1,
-    height: 44,
-    borderRadius: 13,
-    borderWidth: 1,
-    flexDirection: 'row',
-    gap: 8,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  dangerBtnText: { fontSize: 13, fontWeight: '800' },
+  statusText: { ...TextStyles.footnote, fontWeight: FontWeight.semibold },
+  tokenRow: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingLeft: 16, paddingRight: 6, paddingVertical: 8 },
+  tokenLabel: { ...TextStyles.footnote },
+  tokenText: { ...TextStyles.title3, ...TextStyles.mono, letterSpacing: 1.5, marginTop: 2 },
+  iconBtn: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   modalOverlay: { flex: 1, justifyContent: 'flex-end' },
-  modalCard: { maxHeight: '88%', borderTopLeftRadius: 24, borderTopRightRadius: 24, borderWidth: 1 },
-  participantsCard: { maxHeight: '80%', borderTopLeftRadius: 24, borderTopRightRadius: 24, borderWidth: 1 },
+  modalCard: { maxHeight: '88%', borderTopLeftRadius: SpacingAlias.radiusLg, borderTopRightRadius: SpacingAlias.radiusLg },
+  participantsCard: { maxHeight: '80%', borderTopLeftRadius: SpacingAlias.radiusLg, borderTopRightRadius: SpacingAlias.radiusLg },
+  sheetHandle: { alignSelf: 'center', width: 36, height: 5, borderRadius: 3, marginTop: 8 },
   modalHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    padding: 18,
-    borderBottomWidth: 1,
+    paddingLeft: 20,
+    paddingRight: 8,
+    paddingVertical: 4,
   },
-  modalTitle: { fontSize: 18, fontWeight: '800' },
-  modalScroll: { padding: 18, gap: 12 },
-  inputGroup: { flex: 1 },
-  inputLabel: { fontSize: 11, fontWeight: '800', marginBottom: 7, textTransform: 'uppercase' },
-  input: { minHeight: 48, borderRadius: 12, borderWidth: 1, paddingHorizontal: 12, fontSize: 14, fontWeight: '600' },
+  modalTitle: { ...TextStyles.title3 },
+  modalScroll: { padding: 16, gap: 12 },
+  inputLabel: { ...TextStyles.footnote, marginBottom: 6 },
   formRow: { flexDirection: 'row', gap: 10 },
   tokenInputRow: {
-    minHeight: 50,
+    minHeight: 52,
     borderRadius: 12,
     borderWidth: 1,
-    paddingHorizontal: 12,
+    paddingLeft: 12,
+    paddingRight: 4,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
-  },
-  tokenInput: { flex: 1, fontSize: 18, fontWeight: '900', letterSpacing: 1 },
-  allowedBox: { borderRadius: 13, borderWidth: 1, padding: 13 },
-  allowedTitle: { fontSize: 13, fontWeight: '800' },
-  allowedText: { fontSize: 12, marginTop: 4, lineHeight: 17 },
-  modalActions: { flexDirection: 'row', gap: 10, padding: 18, borderTopWidth: 1 },
-  cancelBtn: {
-    flex: 1,
-    height: 48,
-    borderRadius: 13,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  cancelBtnText: { fontSize: 14, fontWeight: '800' },
-  saveBtn: {
-    flex: 1.4,
-    height: 48,
-    borderRadius: 13,
-    flexDirection: 'row',
     gap: 8,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
-  saveBtnText: { color: '#FFF', fontSize: 14, fontWeight: '900' },
-  participantsEmpty: { padding: 28, alignItems: 'center' },
-  participantsList: { paddingHorizontal: 18, paddingBottom: 18 },
-  participantRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 13, borderBottomWidth: 1 },
-  participantIndex: { width: 32, height: 32, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
-  participantIndexText: { fontSize: 12, fontWeight: '900' },
-  participantName: { fontSize: 14, fontWeight: '800' },
-  participantMeta: { fontSize: 11, marginTop: 2, fontWeight: '600' },
+  tokenInput: { ...TextStyles.headline, ...TextStyles.mono, flex: 1, letterSpacing: 1 },
+  modalActions: { flexDirection: 'row', gap: 10, paddingHorizontal: 16, paddingTop: 12 },
+  saveBtn: { flex: 1.4 },
+  participantsList: { paddingBottom: 8 },
 });

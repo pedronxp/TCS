@@ -6,6 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '../../../context/AuthContext';
 import { useTheme } from '../../../context/ThemeContext';
 import { AppHeader, Button, ErrorState, StateBanner } from '../../../components/ui';
+import { TextStyles } from '../../../constants/Typography';
 import { buildOwnerConsoleUrl, classifyOwnerConsoleNavigation, OWNER_CONSOLE_SECTIONS } from '../../../services/OwnerConsoleService';
 
 /** Reuses the complete console with its own login; no native tokens are injected or put in URLs. */
@@ -33,7 +34,7 @@ export default function OwnerConsoleScreen() {
   };
   return <SafeAreaView edges={['top', 'bottom']} style={[styles.screen, { backgroundColor: theme.background }]}>
     <AppHeader title={OWNER_CONSOLE_SECTIONS.find(item => item.key === section)?.title ?? 'Console completo'} subtitle="Administração dentro do aplicativo" onBack={() => canGoBack ? web.current?.goBack() : router.back()} />
-    <View style={styles.notice}><Text style={{ color: theme.textSecondary, fontSize: 12 }}>O console mantém seu próprio login e confirmação de segurança. Ao fechar esta tela, a sessão isolada é encerrada.</Text></View>
+    <View style={styles.notice}><Text style={[TextStyles.footnote, { color: theme.textSecondary }]}>O console mantém seu próprio login e confirmação de segurança. Ao fechar esta tela, a sessão isolada é encerrada.</Text></View>
     {external && <View style={styles.notice}><StateBanner variant="info" title="Link externo" description={new URL(external).hostname} /><Button variant="secondary" label="Abrir no navegador" onPress={() => { void Linking.openURL(external); setExternal(null); }} /><Button variant="ghost" label="Continuar no console" onPress={() => setExternal(null)} /></View>}
     {Platform.OS === 'web' ? <View style={styles.notice}><Button label="Abrir console" onPress={() => { void Linking.openURL(url); }} /></View> : <>
       {loading && !failed && <ActivityIndicator accessibilityLabel="Carregando console" color={theme.primary} style={styles.loading} />}

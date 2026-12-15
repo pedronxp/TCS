@@ -1,6 +1,5 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import {
-  ActivityIndicator,
   Alert,
   Linking,
   Modal,
@@ -8,8 +7,6 @@ import {
   ScrollView,
   StyleSheet,
   Text,
-  TextInput,
-  TouchableOpacity,
   View,
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
@@ -22,7 +19,12 @@ import { isBillingActive } from '../../../utils/subscription';
 import { supabase } from '../../../utils/supabase';
 import { COMMERCIAL_PLANS, formatPlanPrice } from '../../../constants/CommercialPlans';
 import { useBottomTabPadding } from '../../../utils/useBottomTabPadding';
-import { AppHeader, Button, EmptyState, FormField, MetricCard } from '../../../components/ui';
+import {
+  AppHeader, Button, EmptyState, FormField, IconTile, InsetGroup, InsetRow, LoadingState, MetricCard, Segmented,
+} from '../../../components/ui';
+import type { TcTileColor } from '../../../constants/tokens';
+import { SpacingAlias } from '../../../constants/Spacing';
+import { FontWeight, TabularNums, TextStyles } from '../../../constants/Typography';
 
 type RequestStatus = 'pending' | 'contacted' | 'awaiting_account' | 'approved' | 'rejected' | 'canceled';
 type ReviewAction = 'contacted' | 'approve' | 'reject';
@@ -144,12 +146,24 @@ export default function ContractRequestsScreen() {
     }
   };
 
-  const filterOptions: { key: typeof filter; label: string }[] = [
-    { key: 'open', label: 'Em aberto' },
-    { key: 'approved', label: 'Ativadas' },
-    { key: 'rejected', label: 'Encerradas' },
-    { key: 'all', label: 'Todas' },
+  const filterOptions: { value: typeof filter; label: string }[] = [
+    { value: 'open', label: 'Em aberto' },
+    { value: 'approved', label: 'Ativadas' },
+    { value: 'rejected', label: 'Encerradas' },
+    { value: 'all', label: 'Todas' },
   ];
+  const statusVisual = (tone: (typeof STATUS_CONFIG)[RequestStatus]['tone']) => {
+    if (tone === 'success') return { ink: theme.successText, bg: theme.successLight };
+    if (tone === 'warning') return { ink: theme.warningText, bg: theme.warningLight };
+    if (tone === 'danger') return { ink: theme.errorText, bg: theme.errorLight };
+    if (tone === 'muted') return { ink: theme.textSecondary, bg: theme.sunken };
+    return { ink: theme.primaryText, bg: theme.primarySubtle };
+  };
+  const ACTION_TILE: Record<ReviewAction, { icon: keyof typeof Feather.glyphMap; color: TcTileColor }> = {
+    contacted: { icon: 'phone-call', color: 'blue' },
+    approve: { icon: 'check-circle', color: 'green' },
+    reject: { icon: 'x-circle', color: 'red' },
+  };
   const abertas = requests.filter(request => ['pending', 'contacted', 'awaiting_account'].includes(request.status)).length;
   const aprovadas = requests.filter(request => request.status === 'approved').length;
   const encerradas = requests.filter(request => ['rejected', 'canceled'].includes(request.status)).length;
@@ -166,22 +180,12 @@ export default function ContractRequestsScreen() {
         <MetricCard value={encerradas} label="Encerradas" tone="danger" style={styles.metricCard} />
       </ScrollView>
 
-      <View style={[styles.filters, { borderBottomColor: theme.border }]}>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
-          {filterOptions.map(option => (
-            <TouchableOpacity
-              key={option.key}
-              style={[styles.filter, { borderColor: filter === option.key ? theme.primary : theme.border, backgroundColor: filter === option.key ? theme.primaryLight : theme.surface }]}
-              onPress={() => setFilter(option.key)}
-            >
-              <Text style={[styles.filterText, { color: filter === option.key ? theme.primaryText : theme.textSecondary }]}>{option.label}</Text>
-            </TouchableOpacity>
-          ))}
-        </ScrollView>
+      <View style={styles.filters}>
+        <Segmented options={filterOptions} value={filter} onChange={setFilter} accessibilityLabel="Situação das solicitações" style={styles.segmented} />
       </View>
 
       {loading ? (
-        <ActivityIndicator style={{ marginTop: 50 }} color={theme.primary} />
+        <LoadingState message="Carregando solicitações..." />
       ) : (
         <ScrollView
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => loadRequests(true)} tintColor={theme.primary} />}
@@ -194,78 +198,72 @@ export default function ContractRequestsScreen() {
           {filtered.map(request => {
             const planRelation = Array.isArray(request.plans) ? request.plans[0] : request.plans;
             const plan = COMMERCIAL_PLANS.find(item => item.code === planRelation?.code);
-            const baseStatus = STATUS_CONFIG[request.status];
-            const status = {
-              ...baseStatus,
-              color: baseStatus.tone === 'success' ? theme.success : baseStatus.tone === 'warning' ? theme.warning : baseStatus.tone === 'danger' ? theme.error : baseStatus.tone === 'muted' ? theme.muted : theme.primary,
-            };
+            const status = STATUS_CONFIG[request.status];
+            const visual = statusVisual(status.tone);
             const price = plan
               ? request.billing_cycle === 'annual' ? plan.annualPriceCents : plan.monthlyPriceCents
               : null;
             const open = ['pending', 'contacted', 'awaiting_account'].includes(request.status);
             return (
-              <View key={request.id} style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+              <InsetGroup
+                key={request.id}
+                separatorInset={16}
+                footer={request.review_note ? `Nota interna: ${request.review_note}` : undefined}
+              >
                 <View style={styles.cardTop}>
-                  <View style={{ flex: 1 }}>
-                    <Text style={[styles.planName, { color: theme.text }]}>{planRelation?.name || 'Plano TCS'}</Text>
-                    <Text style={[styles.date, { color: theme.textSecondary }]}>{new Date(request.created_at).toLocaleString('pt-BR')}</Text>
+                  <View style={styles.flex}>
+                    <Text accessibilityRole="header" style={[styles.planName, { color: theme.text }]}>{planRelation?.name || 'Plano TCS'}</Text>
+                    <Text style={[styles.date, TabularNums, { color: theme.textSecondary }]}>{new Date(request.created_at).toLocaleString('pt-BR')}</Text>
                   </View>
-                  <View style={[styles.status, { backgroundColor: `${status.color}18`, borderColor: `${status.color}55` }]}>
-                    <Feather name={status.icon} size={12} color={status.color} />
-                    <Text style={[styles.statusText, { color: status.color }]}>{status.label}</Text>
+                  <View style={[styles.status, { backgroundColor: visual.bg }]} accessible accessibilityLabel={`Situação: ${status.label}`}>
+                    <Feather name={status.icon} size={13} color={visual.ink} />
+                    <Text style={[styles.statusText, { color: visual.ink }]}>{status.label}</Text>
                   </View>
                 </View>
 
                 {billingActive ? (
-                  <View style={[styles.priceBox, { backgroundColor: theme.surfaceVariant }]}>
-                    <Text style={[styles.priceLabel, { color: theme.textSecondary }]}>CONDIÇÃO</Text>
-                    <Text style={[styles.priceValue, { color: theme.text }]}>
-                      {request.billing_cycle === 'custom' ? 'Sob contrato' : `${price ? formatPlanPrice(price) : '—'} / ${request.billing_cycle === 'annual' ? 'ano' : 'mês'}`}
-                    </Text>
+                  <InsetRow
+                    title="Condição"
+                    value={request.billing_cycle === 'custom' ? 'Sob contrato' : `${price ? formatPlanPrice(price) : '—'} / ${request.billing_cycle === 'annual' ? 'ano' : 'mês'}`}
+                  />
+                ) : null}
+
+                <InsetRow
+                  title={request.contact_name}
+                  subtitle={[request.organization_name, request.municipality_name].filter(Boolean).join(' · ') || undefined}
+                />
+                <InsetRow
+                  leading={<IconTile icon="mail" color="blue" />}
+                  title={request.contact_email}
+                  onPress={() => Linking.openURL(`mailto:${request.contact_email}`)}
+                  accessibilityHint="Abre o aplicativo de e-mail"
+                />
+                {request.contact_phone ? (
+                  <InsetRow
+                    leading={<IconTile icon="phone" color="green" />}
+                    title={request.contact_phone}
+                    onPress={() => Linking.openURL(`tel:${request.contact_phone}`)}
+                    accessibilityHint="Liga para o contato"
+                  />
+                ) : null}
+
+                {request.customer_message ? (
+                  <View style={styles.messageBlock}>
+                    <Text style={[styles.messageLabel, { color: theme.textSecondary }]}>Mensagem do contato</Text>
+                    <Text style={[styles.message, { color: theme.text }]}>{request.customer_message}</Text>
                   </View>
                 ) : null}
 
-                <View style={styles.contactBlock}>
-                  <Text style={[styles.contactName, { color: theme.text }]}>{request.contact_name}</Text>
-                  {(request.organization_name || request.municipality_name) && (
-                    <Text style={[styles.organization, { color: theme.textSecondary }]}>{[request.organization_name, request.municipality_name].filter(Boolean).join(' · ')}</Text>
-                  )}
-                  <View style={styles.contactActions}>
-                    <TouchableOpacity style={[styles.contactButton, { borderColor: theme.border }]} onPress={() => Linking.openURL(`mailto:${request.contact_email}`)}>
-                      <Feather name="mail" size={15} color={theme.primary} />
-                      <Text style={[styles.contactText, { color: theme.text }]} numberOfLines={1}>{request.contact_email}</Text>
-                    </TouchableOpacity>
-                    {request.contact_phone && (
-                      <TouchableOpacity style={[styles.contactButton, { borderColor: theme.border }]} onPress={() => Linking.openURL(`tel:${request.contact_phone}`)}>
-                        <Feather name="phone" size={15} color={theme.primary} />
-                        <Text style={[styles.contactText, { color: theme.text }]}>{request.contact_phone}</Text>
-                      </TouchableOpacity>
-                    )}
-                  </View>
-                </View>
-
-                {request.customer_message && <Text style={[styles.message, { color: theme.textSecondary, backgroundColor: theme.surfaceVariant }]}>{request.customer_message}</Text>}
-                {request.review_note && <Text style={[styles.reviewNote, { color: theme.textSecondary }]}>Nota interna: {request.review_note}</Text>}
-
-                {open && (
-                  <View style={styles.actions}>
-                    {request.status === 'pending' && (
-                      <TouchableOpacity style={[styles.action, { borderColor: theme.border }]} onPress={() => beginReview(request, 'contacted')}>
-                        <Feather name="phone-call" size={16} color={theme.primary} />
-                        <Text style={[styles.actionLabel, { color: theme.text }]}>Contato</Text>
-                      </TouchableOpacity>
-                    )}
-                    <TouchableOpacity style={[styles.action, { backgroundColor: theme.successLight, borderColor: theme.success }]} onPress={() => beginReview(request, 'approve')}>
-                      <Feather name="check" size={16} color={theme.success} />
-                      <Text style={[styles.actionLabel, { color: theme.successText }]}>Ativar</Text>
-                    </TouchableOpacity>
-                    <TouchableOpacity style={[styles.action, { backgroundColor: theme.errorLight, borderColor: theme.error }]} onPress={() => beginReview(request, 'reject')}>
-                      <Feather name="x" size={16} color={theme.error} />
-                      <Text style={[styles.actionLabel, { color: theme.errorText }]}>Recusar</Text>
-                    </TouchableOpacity>
-                  </View>
-                )}
-              </View>
+                {open && request.status === 'pending' ? (
+                  <InsetRow title="Marcar contato iniciado" tone="action" onPress={() => beginReview(request, 'contacted')} />
+                ) : null}
+                {open ? (
+                  <InsetRow title="Ativar plano" tone="action" onPress={() => beginReview(request, 'approve')} />
+                ) : null}
+                {open ? (
+                  <InsetRow title="Recusar solicitação" tone="danger" onPress={() => beginReview(request, 'reject')} />
+                ) : null}
+              </InsetGroup>
             );
           })}
         </ScrollView>
@@ -274,10 +272,8 @@ export default function ContractRequestsScreen() {
       <Modal visible={!!reviewTarget} transparent animationType="fade" onRequestClose={closeReview}>
         <View style={[styles.modalOverlay, { backgroundColor: theme.overlay }]}>
           <View style={[styles.modal, { backgroundColor: theme.surface }]}>
-            <View style={[styles.modalIcon, { backgroundColor: reviewAction === 'reject' ? theme.errorLight : theme.primaryLight }]}>
-              <Feather name={reviewAction === 'approve' ? 'check-circle' : reviewAction === 'reject' ? 'x-circle' : 'phone-call'} size={26} color={reviewAction === 'reject' ? theme.error : theme.primary} />
-            </View>
-            <Text style={[styles.modalTitle, { color: theme.text }]}>{ACTION_LABEL[reviewAction]}</Text>
+            <IconTile icon={ACTION_TILE[reviewAction].icon} color={ACTION_TILE[reviewAction].color} size={44} />
+            <Text accessibilityRole="header" style={[styles.modalTitle, { color: theme.text }]}>{ACTION_LABEL[reviewAction]}</Text>
             <Text style={[styles.modalText, { color: theme.textSecondary }]}>
               {reviewAction === 'approve'
                 ? 'A assinatura será ativada manualmente. Para uma prefeitura nova, a organização será criada automaticamente.'
@@ -304,37 +300,24 @@ export default function ContractRequestsScreen() {
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
+  flex: { flex: 1 },
   metricsRow: { gap: 10, padding: 16 },
   metricCard: { width: 120 },
-  filters: { paddingHorizontal: 16, paddingVertical: 11, borderBottomWidth: 1 },
-  filter: { borderWidth: 1, borderRadius: 99, paddingHorizontal: 14, paddingVertical: 8 },
-  filterText: { fontSize: 11, fontWeight: '800' },
-  content: { padding: 16, gap: 13 },
-  card: { borderWidth: 1, borderRadius: 18, padding: 17 },
-  cardTop: { flexDirection: 'row', gap: 10, alignItems: 'flex-start' },
-  planName: { fontSize: 18, fontWeight: '900' },
-  date: { fontSize: 10, marginTop: 3 },
-  status: { flexDirection: 'row', gap: 5, alignItems: 'center', borderRadius: 99, borderWidth: 1, paddingHorizontal: 9, paddingVertical: 6 },
-  statusText: { fontSize: 9, fontWeight: '900' },
-  priceBox: { borderRadius: 11, padding: 11, marginTop: 14 },
-  priceLabel: { fontSize: 8, letterSpacing: 1, fontWeight: '900' },
-  priceValue: { fontSize: 14, fontWeight: '900', marginTop: 3 },
-  contactBlock: { marginTop: 15 },
-  contactName: { fontSize: 15, fontWeight: '900' },
-  organization: { fontSize: 11, marginTop: 2 },
-  contactActions: { gap: 7, marginTop: 10 },
-  contactButton: { minHeight: 39, borderWidth: 1, borderRadius: 10, paddingHorizontal: 11, flexDirection: 'row', gap: 8, alignItems: 'center' },
-  contactText: { flex: 1, fontSize: 12, fontWeight: '600' },
-  message: { borderRadius: 10, padding: 11, fontSize: 12, lineHeight: 18, marginTop: 12 },
-  reviewNote: { fontSize: 11, fontStyle: 'italic', marginTop: 10 },
-  actions: { flexDirection: 'row', gap: 8, marginTop: 16 },
-  action: { minHeight: 42, flex: 1, borderWidth: 1, borderRadius: 11, flexDirection: 'row', gap: 6, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8 },
-  actionLabel: { fontSize: 11, fontWeight: '900' },
+  filters: { paddingHorizontal: 16, paddingBottom: 12 },
+  segmented: { minHeight: 44 },
+  content: { paddingTop: 8, gap: 20 },
+  cardTop: { flexDirection: 'row', gap: 10, alignItems: 'flex-start', paddingHorizontal: 16, paddingVertical: 12 },
+  planName: { ...TextStyles.headline },
+  date: { ...TextStyles.footnote, marginTop: 2 },
+  status: { flexDirection: 'row', gap: 5, alignItems: 'center', borderRadius: 999, paddingHorizontal: 10, minHeight: 26 },
+  statusText: { ...TextStyles.footnote, fontWeight: FontWeight.semibold },
+  messageBlock: { paddingHorizontal: 16, paddingVertical: 12, gap: 4 },
+  messageLabel: { ...TextStyles.footnote },
+  message: { ...TextStyles.subhead },
   modalOverlay: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 20 },
-  modal: { width: '100%', maxWidth: 500, borderRadius: 20, padding: 20 },
-  modalIcon: { width: 50, height: 50, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
-  modalTitle: { fontSize: 19, fontWeight: '900', marginTop: 14 },
-  modalText: { fontSize: 12, lineHeight: 18, marginTop: 5 },
+  modal: { width: '100%', maxWidth: 500, borderRadius: SpacingAlias.radiusLg, padding: 20 },
+  modalTitle: { ...TextStyles.title3, marginTop: 14 },
+  modalText: { ...TextStyles.subhead, marginTop: 6, marginBottom: 12 },
   modalActions: { flexDirection: 'row', gap: 10, marginTop: 16 },
   modalButton: { flex: 1 },
 });

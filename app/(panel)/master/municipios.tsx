@@ -1,10 +1,10 @@
 import React, { useCallback, useState } from 'react';
 import {
-  View, Text, StyleSheet, TouchableOpacity, ScrollView,
+  View, Text, StyleSheet, Pressable, ScrollView,
   ActivityIndicator, RefreshControl, TextInput, Alert
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
-import { router, useFocusEffect } from 'expo-router';
+import { useFocusEffect } from 'expo-router';
 import { useTheme } from '../../../context/ThemeContext';
 import { useAuth } from '../../../context/AuthContext';
 import { supabase } from '../../../utils/supabase';
@@ -12,7 +12,11 @@ import { logger } from '../../../utils/logger';
 import { ErrorState } from '../../../components/ui/ErrorState';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useBottomTabPadding } from '../../../utils/useBottomTabPadding';
-import { AppHeader, EmptyState, FormField, MetricCard, Button } from '../../../components/ui';
+import {
+  EmptyState, FormField, MetricCard, Button, IconTile, InsetGroup, InsetRow, LargeTitle, LoadingState,
+} from '../../../components/ui';
+import { HitSlop, SpacingAlias } from '../../../constants/Spacing';
+import { TextStyles } from '../../../constants/Typography';
 
 /*
   SQL to create the RPC in Supabase:
@@ -237,18 +241,19 @@ export default function MunicipiosScreen() {
 
   if (loading) {
     return (
-      <View style={[styles.container, { backgroundColor: theme.background, justifyContent: 'center', alignItems: 'center' }]}>
-        <ActivityIndicator size="large" color={theme.primary} />
+      <View style={[styles.container, { backgroundColor: theme.background, paddingTop: insets.top }]}>
+        <LoadingState message="Carregando municípios..." />
       </View>
     );
   }
 
   if (erro) {
     return (
-      <View style={[styles.container, { backgroundColor: theme.background }]}>
-        <View style={{ flex: 1, justifyContent: 'center', padding: 24 }}>
+      <View style={[styles.container, { backgroundColor: theme.background, paddingTop: insets.top }]}>
+        <LargeTitle title="Municípios" />
+        <View style={styles.errorWrap}>
           <ErrorState
-            title="Falha ao Carregar"
+            title="Falha ao carregar"
             message={erro}
             onRetry={() => carregar(true)}
           />
@@ -257,194 +262,205 @@ export default function MunicipiosScreen() {
     );
   }
 
+  const percentualR3R4 = (m: MunicipioData) =>
+    m.totalVistorias > 0 ? Math.round((m.altoRisco / m.totalVistorias) * 100) : 0;
+
+  const resumoMunicipio = (m: MunicipioData) => {
+    const partes = [
+      `${m.totalVistorias} ${m.totalVistorias === 1 ? 'vistoria' : 'vistorias'}`,
+      `${m.agentes} ${m.agentes === 1 ? 'agente' : 'agentes'}`,
+    ];
+    if (m.altoRisco > 0) partes.push(`${m.altoRisco} em R3 e R4 (${percentualR3R4(m)}%)`);
+    return partes.join(' · ');
+  };
+
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>
-      <View style={{ paddingTop: insets.top }}>
-        <AppHeader
-          title="Rede municipal"
-          subtitle={`${municipios.length} municípios registrados`}
-          onBack={() => router.canGoBack() ? router.back() : router.replace('/(panel)/modulos')}
-          {...(podeAdministrar ? {
-            actionIcon: criandoMunicipio ? 'x' as const : 'plus' as const,
-            actionLabel: criandoMunicipio ? 'Fechar criação' : 'Novo município',
-            onAction: () => setCriandoMunicipio(value => !value),
-          } : {})}
-        />
-      </View>
-
-      {/* Formulário inline para novo município */}
-      {criandoMunicipio && (
-        <View style={[styles.newMunForm, { backgroundColor: theme.surface, borderBottomColor: theme.border }]}>
-          <Text style={[styles.newMunTitle, { color: theme.text }]}>Cadastrar município</Text>
-          <Text style={[styles.newMunDescription, { color: theme.textSecondary }]}>Nome, estado e UF são obrigatórios para identificar o território.</Text>
-          <FormField
-              label="Município"
-              required
-              value={novoMunNome}
-              onChangeText={setNovoMunNome}
-              placeholder="Nome do município"
-              autoCapitalize="words"
-              autoFocus
-            />
-          <View style={styles.newMunRow}>
-            <FormField
-              label="Estado"
-              required
-              containerStyle={{ flex: 2 }}
-              value={novoMunEstado}
-              onChangeText={setNovoMunEstado}
-              placeholder="Estado (ex: São Paulo)"
-              autoCapitalize="words"
-            />
-            <FormField
-              label="UF"
-              required
-              containerStyle={{ width: 86 }}
-              value={novoMunUF}
-              onChangeText={t => setNovoMunUF(t.toUpperCase())}
-              placeholder="UF"
-              autoCapitalize="characters"
-              maxLength={2}
-            />
-          </View>
-          <Button label="Cadastrar município" variant="primary" onPress={criarMunicipio} loading={salvando} disabled={salvando} fullWidth />
-        </View>
-      )}
-
-      <View style={[styles.searchBar, { backgroundColor: theme.surfaceHighlight, borderBottomColor: theme.border }]}>
-        <View style={[styles.searchInput, { backgroundColor: theme.background, borderColor: theme.border }]}>
-          <Feather name="search" size={16} color={theme.textSecondary} />
-          <TextInput
-            style={[styles.searchText, { color: theme.text }]}
-            value={busca}
-            onChangeText={setBusca}
-            placeholder="Buscar município..."
-            placeholderTextColor={theme.textSecondary}
-          />
-        </View>
-      </View>
-
       <ScrollView
-        contentContainerStyle={[styles.scrollContent, { paddingBottom: bottomPad }]}
+        contentContainerStyle={[styles.scrollContent, { paddingTop: insets.top, paddingBottom: bottomPad }]}
+        keyboardShouldPersistTaps="handled"
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => carregar(true)} tintColor={theme.primary} />}
       >
+        <LargeTitle
+          title="Municípios"
+          subtitle={`${municipios.length} ${municipios.length === 1 ? 'município registrado' : 'municípios registrados'}`}
+          trailing={podeAdministrar ? (
+            <Pressable
+              onPress={() => setCriandoMunicipio(value => !value)}
+              hitSlop={HitSlop}
+              accessibilityRole="button"
+              accessibilityLabel={criandoMunicipio ? 'Fechar cadastro de município' : 'Novo município'}
+              accessibilityState={{ expanded: criandoMunicipio }}
+              style={({ pressed }) => [styles.barButton, pressed && { backgroundColor: theme.sunken }]}
+            >
+              <Feather name={criandoMunicipio ? 'x' : 'plus'} size={24} color={theme.primaryText} />
+            </Pressable>
+          ) : undefined}
+        />
+
+        {/* Formulário inline para novo município */}
+        {criandoMunicipio && (
+          <View style={styles.section}>
+            <Text accessibilityRole="header" style={[styles.groupHeader, { color: theme.textSecondary }]}>Novo município</Text>
+            <View style={[styles.newMunForm, { backgroundColor: theme.surface }]}>
+              <FormField
+                label="Município"
+                required
+                value={novoMunNome}
+                onChangeText={setNovoMunNome}
+                placeholder="Nome do município"
+                autoCapitalize="words"
+                autoFocus
+              />
+              <View style={styles.newMunRow}>
+                <FormField
+                  label="Estado"
+                  required
+                  containerStyle={styles.estadoField}
+                  value={novoMunEstado}
+                  onChangeText={setNovoMunEstado}
+                  placeholder="Estado (ex: São Paulo)"
+                  autoCapitalize="words"
+                />
+                <FormField
+                  label="UF"
+                  required
+                  containerStyle={styles.ufField}
+                  value={novoMunUF}
+                  onChangeText={t => setNovoMunUF(t.toUpperCase())}
+                  placeholder="UF"
+                  autoCapitalize="characters"
+                  maxLength={2}
+                />
+              </View>
+              <Button label="Cadastrar município" variant="primary" onPress={criarMunicipio} loading={salvando} disabled={salvando} fullWidth />
+            </View>
+            <Text style={[styles.groupFooter, { color: theme.textSecondary }]}>Nome, estado e UF são obrigatórios para identificar o território.</Text>
+          </View>
+        )}
+
+        <View style={styles.section}>
+          <View style={[styles.searchInput, { backgroundColor: theme.sunken }]}>
+            <Feather name="search" size={17} color={theme.textSecondary} />
+            <TextInput
+              style={[styles.searchText, { color: theme.text }]}
+              value={busca}
+              onChangeText={setBusca}
+              placeholder="Buscar município"
+              placeholderTextColor={theme.textSecondary}
+              accessibilityLabel="Buscar município"
+              returnKeyType="search"
+              clearButtonMode="while-editing"
+            />
+          </View>
+        </View>
+
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.metricsRow}>
           <MetricCard value={municipios.length} label="Municípios" style={styles.metricCard} />
           <MetricCard value={totalVistorias} label="Vistorias" style={styles.metricCard} />
           <MetricCard value={totalAgentes} label="Agentes" tone="success" style={styles.metricCard} />
-          <MetricCard value={totalAltoRisco} label="Alto risco" tone="danger" style={styles.metricCard} />
+          <MetricCard value={totalAltoRisco} label="R3 e R4" tone="danger" style={styles.metricCard} />
         </ScrollView>
+
         {filtrados.length === 0 ? (
           <EmptyState icon="map" title="Nenhum município" description={podeAdministrar ? 'Ajuste a busca ou cadastre o primeiro território.' : 'Ajuste a busca.'} />
         ) : (
-          filtrados.map((m, i) => {
-            const expanded = expandedMun === m.nome;
-            return (
-              <View key={m.nome} style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.cardBorder }]}>
-                <TouchableOpacity onPress={() => setExpandedMun(expanded ? null : m.nome)}>
-                  <View style={styles.cardHeader}>
-                    <Text style={[styles.pos, { color: i < 3 ? theme.primary : theme.textSecondary }]}>#{i + 1}</Text>
-                    <Text style={[styles.munNome, { color: theme.text }]}>{m.nome}</Text>
-                    {m.altoRisco > 0 && (
-                      <View style={[styles.alertBadge, { backgroundColor: theme.errorLight }]}>
-                        <Feather name="alert-triangle" size={12} color={theme.error} />
-                        <Text style={[styles.alertCount, { color: theme.error }]}>{m.altoRisco}</Text>
-                      </View>
-                    )}
-                    <Feather name={expanded ? 'chevron-up' : 'chevron-down'} size={16} color={theme.textSecondary} />
-                  </View>
-                  <View style={styles.statsRow}>
-                    <View style={styles.stat}>
-                      <Feather name="clipboard" size={14} color={theme.primary} />
-                      <Text style={[styles.statValue, { color: theme.text }]}>{m.totalVistorias}</Text>
-                      <Text style={[styles.statLabel, { color: theme.textSecondary }]}>Vistorias</Text>
-                    </View>
-                    <View style={styles.stat}>
-                      <Feather name="alert-triangle" size={14} color={theme.error} />
-                      <Text style={[styles.statValue, { color: theme.text }]}>{m.altoRisco}</Text>
-                      <Text style={[styles.statLabel, { color: theme.textSecondary }]}>Alto Risco</Text>
-                    </View>
-                    <View style={styles.stat}>
-                      <Feather name="users" size={14} color={theme.success} />
-                      <Text style={[styles.statValue, { color: theme.text }]}>{m.agentes}</Text>
-                      <Text style={[styles.statLabel, { color: theme.textSecondary }]}>Agentes</Text>
-                    </View>
-                  </View>
-                  {m.totalVistorias > 0 && (
-                    <View style={styles.riskBarWrap}>
-                      <View style={[styles.riskBarBg, { backgroundColor: `${theme.border}` }]}>
-                        <View
-                          style={[
-                            styles.riskBarFill,
-                            { backgroundColor: theme.error },
-                            { width: `${Math.round((m.altoRisco / m.totalVistorias) * 100)}%` },
-                          ]}
-                        />
-                      </View>
-                      <Text style={[styles.riskBarLabel, { color: theme.textSecondary }]}>
-                        {Math.round((m.altoRisco / m.totalVistorias) * 100)}% alto risco
-                      </Text>
-                    </View>
-                  )}
-                </TouchableOpacity>
+          <InsetGroup
+            header="Por número de vistorias"
+            footer="Toque em um município para ver os domínios de e-mail autorizados."
+            separatorInset={58}
+          >
+            {filtrados.map((m, i) => {
+              const expanded = expandedMun === m.nome;
+              const editando = editandoDominio === m.nome;
+              return (
+                <React.Fragment key={m.nome}>
+                  <InsetRow
+                    leading={<IconTile icon="map-pin" color={m.altoRisco > 0 ? 'orange' : 'blue'} />}
+                    title={m.nome}
+                    subtitle={resumoMunicipio(m)}
+                    value={`${i + 1}º`}
+                    chevron={false}
+                    trailing={<Feather name={expanded ? 'chevron-up' : 'chevron-down'} size={20} color={theme.textTertiary} />}
+                    onPress={() => setExpandedMun(expanded ? null : m.nome)}
+                    accessibilityHint={expanded ? 'Recolhe os domínios de e-mail' : 'Mostra os domínios de e-mail'}
+                  />
 
-                {expanded && (
-                  <View style={[styles.expandSection, { borderTopColor: theme.border }]}>
-                    <View style={styles.domainHeader}>
-                      <Feather name="mail" size={14} color={theme.primary} />
-                      <Text style={[styles.domainTitle, { color: theme.text }]}>Domínios de Email Autorizados</Text>
-                      {podeAdministrar ? (
-                        <TouchableOpacity onPress={() => setEditandoDominio(editandoDominio === m.nome ? null : m.nome)} accessibilityRole="button" accessibilityLabel="Adicionar domínio">
-                          <Feather name="plus" size={18} color={theme.primary} />
-                        </TouchableOpacity>
-                      ) : null}
-                    </View>
-
-                    {(!m.dominiosEmail || m.dominiosEmail.length === 0) && (
-                      <Text style={[styles.domainEmpty, { color: theme.textSecondary }]}>
-                        Sem restrição — qualquer email aceito
-                      </Text>
-                    )}
-
-                    {(m.dominiosEmail || []).map(dom => (
-                      <View key={dom} style={[styles.domainChip, { backgroundColor: `${theme.primary}10`, borderColor: `${theme.primary}30` }]}>
-                        <Text style={[styles.domainText, { color: theme.primary }]}>@{dom}</Text>
+                  {expanded && (
+                    <View style={[styles.expandSection, { borderTopColor: theme.divider }]}>
+                      <View style={styles.domainHeader}>
+                        <Text accessibilityRole="header" style={[styles.domainTitle, { color: theme.textSecondary }]}>Domínios de e-mail autorizados</Text>
                         {podeAdministrar ? (
-                          <TouchableOpacity onPress={() => removerDominio(m, dom)} accessibilityRole="button" accessibilityLabel={`Remover ${dom}`}>
-                            <Feather name="x" size={14} color={theme.error} />
-                          </TouchableOpacity>
+                          <Pressable
+                            onPress={() => setEditandoDominio(editando ? null : m.nome)}
+                            hitSlop={HitSlop}
+                            accessibilityRole="button"
+                            accessibilityLabel={editando ? 'Fechar novo domínio' : `Adicionar domínio a ${m.nome}`}
+                            accessibilityState={{ expanded: editando }}
+                            style={({ pressed }) => [styles.iconButton, pressed && { backgroundColor: theme.sunken }]}
+                          >
+                            <Feather name={editando ? 'x' : 'plus-circle'} size={22} color={theme.primaryText} />
+                          </Pressable>
                         ) : null}
                       </View>
-                    ))}
 
-                    {editandoDominio === m.nome && (
-                      <View style={styles.domainInputRow}>
-                        <TextInput
-                          style={[styles.domainInput, { backgroundColor: theme.background, borderColor: theme.border, color: theme.text }]}
-                          value={novoDominio}
-                          onChangeText={setNovoDominio}
-                          placeholder="prefeitura.sp.gov.br"
-                          placeholderTextColor={theme.textSecondary}
-                          autoCapitalize="none"
-                          keyboardType="email-address"
-                        />
-                        <TouchableOpacity
-                          style={[styles.domainAddBtn, { backgroundColor: salvando ? theme.textSecondary : theme.primary }]}
-                          onPress={() => adicionarDominio(m)}
-                          disabled={salvando}
-                        >
-                          {salvando
-                            ? <ActivityIndicator size="small" color="#FFF" />
-                            : <Feather name="check" size={18} color="#FFF" />
-                          }
-                        </TouchableOpacity>
-                      </View>
-                    )}
-                  </View>
-                )}
-              </View>
-            );
-          })
+                      {(!m.dominiosEmail || m.dominiosEmail.length === 0) && (
+                        <Text style={[styles.domainEmpty, { color: theme.textSecondary }]}>
+                          Sem restrição: qualquer e-mail é aceito.
+                        </Text>
+                      )}
+
+                      {(m.dominiosEmail || []).map(dom => (
+                        <View key={dom} style={[styles.domainRow, { borderTopColor: theme.divider }]}>
+                          <Text style={[styles.domainText, { color: theme.text }]} numberOfLines={1}>@{dom}</Text>
+                          {podeAdministrar ? (
+                            <Pressable
+                              onPress={() => removerDominio(m, dom)}
+                              hitSlop={HitSlop}
+                              accessibilityRole="button"
+                              accessibilityLabel={`Remover domínio ${dom}`}
+                              style={({ pressed }) => [styles.iconButton, pressed && { backgroundColor: theme.sunken }]}
+                            >
+                              <Feather name="minus-circle" size={22} color={theme.error} />
+                            </Pressable>
+                          ) : null}
+                        </View>
+                      ))}
+
+                      {editando && (
+                        <View style={styles.domainInputRow}>
+                          <TextInput
+                            style={[styles.domainInput, { backgroundColor: theme.sunken, color: theme.text }]}
+                            value={novoDominio}
+                            onChangeText={setNovoDominio}
+                            placeholder="prefeitura.sp.gov.br"
+                            placeholderTextColor={theme.textSecondary}
+                            accessibilityLabel="Novo domínio de e-mail"
+                            autoCapitalize="none"
+                            autoCorrect={false}
+                            keyboardType="email-address"
+                          />
+                          <Pressable
+                            style={[styles.domainAddBtn, { backgroundColor: theme.primary }, salvando && { opacity: theme.disabledOpacity }]}
+                            onPress={() => adicionarDominio(m)}
+                            disabled={salvando}
+                            accessibilityRole="button"
+                            accessibilityLabel="Salvar domínio"
+                            accessibilityState={{ disabled: salvando, busy: salvando }}
+                          >
+                            {salvando
+                              ? <ActivityIndicator size="small" color={theme.onPrimary} />
+                              : <Feather name="check" size={20} color={theme.onPrimary} />
+                            }
+                          </Pressable>
+                        </View>
+                      )}
+                    </View>
+                  )}
+                </React.Fragment>
+              );
+            })}
+          </InsetGroup>
         )}
       </ScrollView>
     </View>
@@ -453,56 +469,45 @@ export default function MunicipiosScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  newMunForm: {
-    paddingHorizontal: 20, paddingVertical: 16, borderBottomWidth: 1, gap: 14,
+  errorWrap: { flex: 1, justifyContent: 'center', padding: 24 },
+  scrollContent: { gap: 20 },
+  barButton: {
+    width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center',
   },
-  newMunTitle: { fontSize: 18, fontWeight: '800' },
-  newMunDescription: { fontSize: 13, lineHeight: 18, marginTop: -8 },
+  section: { marginHorizontal: 16 },
+  groupHeader: { ...TextStyles.footnote, textTransform: 'uppercase', marginLeft: 16, marginBottom: 6 },
+  groupFooter: { ...TextStyles.footnote, marginHorizontal: 16, marginTop: 6 },
+  newMunForm: { borderRadius: SpacingAlias.radiusLg, padding: 16, gap: 14 },
   newMunRow: { flexDirection: 'row', gap: 10 },
-  searchBar: { padding: 14, borderBottomWidth: 1 },
+  estadoField: { flex: 2 },
+  ufField: { width: 86 },
   searchInput: {
-    flexDirection: 'row', alignItems: 'center', gap: 10,
-    borderRadius: 12, borderWidth: 1, paddingHorizontal: 14, height: 44,
+    flexDirection: 'row', alignItems: 'center', gap: 8,
+    borderRadius: 10, paddingHorizontal: 10, minHeight: 44,
   },
-  searchText: { flex: 1, fontSize: 15 },
-  scrollContent: { padding: 20, paddingBottom: 100, gap: 12 },
-  metricsRow: { gap: 10, paddingBottom: 4 },
+  searchText: { ...TextStyles.body, flex: 1, paddingVertical: 8 },
+  metricsRow: { gap: 10, paddingHorizontal: 16 },
   metricCard: { width: 112 },
-  card: { borderRadius: 16, borderWidth: 1, padding: 16, marginBottom: 12 },
-  cardHeader: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 14 },
-  pos: { fontSize: 13, fontWeight: '800', width: 28 },
-  munNome: { flex: 1, fontSize: 16, fontWeight: '700' },
-  alertBadge: {
-    flexDirection: 'row', alignItems: 'center', gap: 4,
-    paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8,
+  expandSection: {
+    borderTopWidth: StyleSheet.hairlineWidth, marginLeft: 58, paddingRight: 16, paddingBottom: 12,
   },
-  alertCount: { fontSize: 12, fontWeight: '800' },
-  statsRow: { flexDirection: 'row', gap: 0 },
-  stat: { flex: 1, alignItems: 'center', gap: 4 },
-  statValue: { fontSize: 18, fontWeight: '800' },
-  statLabel: { fontSize: 10, fontWeight: '600' },
-  expandSection: { borderTopWidth: 1, marginTop: 14, paddingTop: 14, gap: 8 },
-  domainHeader: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 8 },
-  domainTitle: { flex: 1, fontSize: 13, fontWeight: '700' },
-  domainEmpty: { fontSize: 12, fontStyle: 'italic', paddingVertical: 4 },
-  domainChip: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-    borderRadius: 8, borderWidth: 1, paddingHorizontal: 12, paddingVertical: 8,
+  domainHeader: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44 },
+  domainTitle: { ...TextStyles.footnote, flex: 1, textTransform: 'uppercase' },
+  domainEmpty: { ...TextStyles.subhead, paddingBottom: 4 },
+  domainRow: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8,
+    minHeight: 44, borderTopWidth: StyleSheet.hairlineWidth,
   },
-  domainText: { fontSize: 13, fontWeight: '600' },
-  domainInputRow: { flexDirection: 'row', gap: 10, marginTop: 4 },
+  domainText: { ...TextStyles.body, flex: 1 },
+  iconButton: {
+    width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', marginRight: -10,
+  },
+  domainInputRow: { flexDirection: 'row', gap: 10, marginTop: 8 },
   domainInput: {
-    flex: 1, height: 44, borderRadius: 10, borderWidth: 1,
-    paddingHorizontal: 12, fontSize: 14,
+    ...TextStyles.body, flex: 1, minHeight: 44, borderRadius: 10, paddingHorizontal: 12,
   },
   domainAddBtn: {
     width: 44, height: 44, borderRadius: 10,
     justifyContent: 'center', alignItems: 'center',
   },
-  emptyCard: { borderRadius: 16, borderWidth: 1, padding: 40, alignItems: 'center' },
-  emptyText: { fontSize: 14, fontWeight: '600' },
-  riskBarWrap: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 12 },
-  riskBarBg: { flex: 1, height: 6, borderRadius: 3, overflow: 'hidden' },
-  riskBarFill: { height: 6, borderRadius: 3 },
-  riskBarLabel: { fontSize: 11, fontWeight: '600', minWidth: 80, textAlign: 'right' },
 });

@@ -10,6 +10,7 @@ import { safeBack } from '../../../utils/navigationUtils';
 import { logger } from '../../../utils/logger';
 import { useBottomTabPadding } from '../../../utils/useBottomTabPadding';
 import { AppHeader, Badge, Button, Card, FormField, LoadingState, ErrorState, StateBanner } from '../../../components/ui';
+import { FontWeight, TabularNums, TextStyles } from '../../../constants/Typography';
 
 const STATUS_LABEL: Record<string, string> = {
   open: 'Aberto',
@@ -136,14 +137,14 @@ export default function SuporteTicketScreen() {
         : <ScrollView contentContainerStyle={[styles.content, { paddingBottom: bottomPad }]}>
         <View style={styles.statusLinha}>
           <Badge label={STATUS_LABEL[ticket.status] ?? ticket.status} variant={fechado ? 'success' : 'warning'} size="sm" />
-          <Text style={[styles.data, { color: theme.textSecondary }]}>
+          <Text style={[styles.data, TabularNums, { color: theme.textSecondary }]}>
             Aberto em {new Date(ticket.created_at).toLocaleDateString('pt-BR')}
           </Text>
         </View>
 
         {/* Abertura */}
-        <View style={[styles.bolha, styles.bolhaCliente, { backgroundColor: theme.secondary }]}>
-          <Text style={[styles.bolhaAutor, { color: theme.primary }]}>Você</Text>
+        <View accessible style={[styles.bolha, styles.bolhaCliente, { backgroundColor: theme.primarySubtle }]}>
+          <Text style={[styles.bolhaAutor, { color: theme.primaryText }]}>Você</Text>
           <Text style={[styles.bolhaTexto, { color: theme.text }]}>{ticket.description}</Text>
           <Text style={[styles.bolhaHora, { color: theme.textSecondary }]}>
             {new Date(ticket.created_at).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}
@@ -163,14 +164,15 @@ export default function SuporteTicketScreen() {
           return (
             <View
               key={e.id}
+              accessible
               style={[
                 styles.bolha,
                 ehCliente
-                  ? [styles.bolhaCliente, { backgroundColor: theme.secondary }]
-                  : [styles.bolhaSuporte, { backgroundColor: theme.surface, borderColor: theme.border }],
+                  ? [styles.bolhaCliente, { backgroundColor: theme.primarySubtle }]
+                  : [styles.bolhaSuporte, { backgroundColor: theme.surface }],
               ]}
             >
-              <Text style={[styles.bolhaAutor, { color: ehCliente ? theme.primary : theme.textSecondary }]}>
+              <Text style={[styles.bolhaAutor, { color: ehCliente ? theme.primaryText : theme.textSecondary }]}>
                 {EVENTO_LABEL[e.event_type] ?? 'Atualização'}
               </Text>
               <Text style={[styles.bolhaTexto, { color: theme.text }]}>{e.message}</Text>
@@ -182,12 +184,11 @@ export default function SuporteTicketScreen() {
         })}
 
         {fechado ? (
-          <View style={[styles.avisoFechado, { borderColor: theme.border }]}>
-            <Feather name="check-circle" size={16} color={theme.success} />
-            <Text style={[styles.avisoFechadoTexto, { color: theme.textSecondary }]}>
-              Este chamado foi {STATUS_LABEL[ticket.status].toLowerCase()}. Se o problema voltar, responda abaixo para reabri-lo.
-            </Text>
-          </View>
+          <StateBanner
+            variant="success"
+            title={`Chamado ${STATUS_LABEL[ticket.status].toLowerCase()}`}
+            description="Se o problema voltar, responda abaixo para reabri-lo."
+          />
         ) : null}
 
         <Card style={styles.formResposta}>
@@ -205,7 +206,7 @@ export default function SuporteTicketScreen() {
             loading={enviando}
             disabled={resposta.trim().length < 2}
             fullWidth
-            iconLeft={<Feather name="send" size={16} color="#FFFFFF" />}
+            iconLeft={<Feather name="send" size={16} color={theme.onPrimary} />}
           />
         </Card>
       </ScrollView>}
@@ -217,14 +218,12 @@ const styles = StyleSheet.create({
   container: { flex: 1 },
   content: { padding: 16, gap: 12 },
   statusLinha: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  data: { fontSize: 12 },
-  bolha: { borderRadius: 14, padding: 12, gap: 4, maxWidth: '92%' },
+  data: { ...TextStyles.footnote },
+  bolha: { borderRadius: 18, paddingHorizontal: 14, paddingVertical: 10, gap: 2, maxWidth: '88%' },
   bolhaCliente: { alignSelf: 'flex-end' },
-  bolhaSuporte: { alignSelf: 'flex-start', borderWidth: 1 },
-  bolhaAutor: { fontSize: 11, fontWeight: '800', textTransform: 'uppercase', letterSpacing: 0.4 },
-  bolhaTexto: { fontSize: 14, lineHeight: 20 },
-  bolhaHora: { fontSize: 10, marginTop: 2 },
-  avisoFechado: { flexDirection: 'row', gap: 8, alignItems: 'flex-start', borderTopWidth: 1, paddingTop: 12 },
-  avisoFechadoTexto: { flex: 1, fontSize: 12, lineHeight: 17 },
+  bolhaSuporte: { alignSelf: 'flex-start' },
+  bolhaAutor: { ...TextStyles.footnote, fontWeight: FontWeight.semibold },
+  bolhaTexto: { ...TextStyles.body },
+  bolhaHora: { ...TextStyles.caption, ...TabularNums, marginTop: 2 },
   formResposta: { gap: 10, marginTop: 6 },
 });

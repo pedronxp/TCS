@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -9,7 +9,13 @@ import { useAuth } from '../../../context/AuthContext';
 import { supabase } from '../../../utils/supabase';
 import { riscoLabel } from '../../../utils/riscoUtils';
 import { useBottomTabPadding } from '../../../utils/useBottomTabPadding';
-import { AppHeader, Badge, Button, ConfirmSheet, FormField, StateBanner } from '../../../components/ui';
+import {
+  AppHeader, Button, ConfirmSheet, FormField, InsetGroup, InsetRow, LoadingState, RiskBadge, StateBanner,
+} from '../../../components/ui';
+import type { RiskCode } from '../../../components/ui';
+import { tcRisk } from '../../../constants/tokens';
+import { SpacingAlias } from '../../../constants/Spacing';
+import { TextStyles } from '../../../constants/Typography';
 
 const STORAGE_KEY = '@risco_config_v1';
 const CACHE_TTL_MS = 24 * 60 * 60 * 1000;
@@ -19,10 +25,10 @@ const comRotulosOficiais = <T extends { nivel: string }>(itens: T[]) =>
   itens.map(item => ({ ...item, label: riscoLabel(item.nivel) }));
 
 const DEFAULT_CONFIG = [
-  { nivel: 'r1', label: 'Sem risco', cor: '#2E7D5A', descricao: 'Monitoramento preventivo', minPontos: 0, maxPontos: 24 },
-  { nivel: 'r2', label: 'Risco baixo', cor: '#A66B22', descricao: 'Vistoria técnica necessária', minPontos: 25, maxPontos: 49 },
-  { nivel: 'r3', label: 'Risco médio', cor: '#C45F2A', descricao: 'Laudo de engenheiro obrigatório', minPontos: 50, maxPontos: 74 },
-  { nivel: 'r4', label: 'Risco alto', cor: '#B24A4A', descricao: 'Recomendar interdição imediata', minPontos: 75, maxPontos: 9999 },
+  { nivel: 'r1', label: 'Sem risco', cor: tcRisk.r1.fill as string, descricao: 'Monitoramento preventivo', minPontos: 0, maxPontos: 24 },
+  { nivel: 'r2', label: 'Risco baixo', cor: tcRisk.r2.fill as string, descricao: 'Vistoria técnica necessária', minPontos: 25, maxPontos: 49 },
+  { nivel: 'r3', label: 'Risco médio', cor: tcRisk.r3.fill as string, descricao: 'Laudo de engenheiro obrigatório', minPontos: 50, maxPontos: 74 },
+  { nivel: 'r4', label: 'Risco alto', cor: tcRisk.r4.fill as string, descricao: 'Recomendar interdição imediata', minPontos: 75, maxPontos: 9999 },
 ];
 
 export default function RiscoConfigScreen() {
@@ -126,17 +132,14 @@ export default function RiscoConfigScreen() {
     ));
   };
 
-  const riskVisual = (nivel: string) => {
-    if (nivel === 'r1') return { color: theme.riscoR1, background: theme.riscoR1Light };
-    if (nivel === 'r2') return { color: theme.riscoR2, background: theme.riscoR2Light };
-    if (nivel === 'r3') return { color: theme.riscoR3, background: theme.riscoR3Light };
-    return { color: theme.riscoR4, background: theme.riscoR4Light };
-  };
+  const codigoRisco = (nivel: string) => nivel.toUpperCase() as RiskCode;
+  const faixaTexto = (item: { minPontos: number; maxPontos: number }) =>
+    `${item.minPontos}–${item.maxPontos === 9999 ? '∞' : item.maxPontos} pts`;
 
   if (loading) {
     return (
       <View style={[styles.loading, { backgroundColor: theme.background }]}>
-        <ActivityIndicator size="large" color={theme.primary} />
+        <LoadingState message="Carregando regras de risco..." />
       </View>
     );
   }
@@ -166,62 +169,56 @@ export default function RiscoConfigScreen() {
           variant="warning"
         />
 
-        {config.map((item, index) => {
-          const visual = riskVisual(item.nivel);
-          return (
-            <View key={item.nivel} style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border }]}>
-              <View style={styles.cardHeader}>
-                <View style={[styles.riskIcon, { backgroundColor: visual.background }]}>
-                  <Feather name="alert-triangle" size={18} color={visual.color} />
-                </View>
-                <Text style={[styles.cardTitle, { color: theme.text }]}>{riscoLabel(item.nivel)}</Text>
-                <Badge label={item.nivel.toUpperCase()} variant={item.nivel as any} size="sm" />
-              </View>
-
-              {editMode ? (
-                <View style={styles.editorFields}>
-                  <FormField
-                    label="Orientação operacional"
-                    required
-                    value={item.descricao}
-                    onChangeText={value => updateField(item.nivel, 'descricao', value)}
-                    placeholder="Descreva a ação esperada"
-                  />
-                  <View style={styles.rangeRow}>
-                    <FormField
-                      label="Mínimo"
-                      required
-                      containerStyle={styles.rangeItem}
-                      value={String(item.minPontos)}
-                      onChangeText={value => updateField(item.nivel, 'minPontos', value)}
-                      keyboardType="numeric"
-                      editable={index > 0}
-                    />
-                    <Feather name="arrow-right" size={18} color={theme.textSecondary} style={styles.rangeArrow} />
-                    <FormField
-                      label="Máximo"
-                      required
-                      containerStyle={styles.rangeItem}
-                      value={item.maxPontos === 9999 ? '∞' : String(item.maxPontos)}
-                      onChangeText={value => updateField(item.nivel, 'maxPontos', value)}
-                      keyboardType="numeric"
-                      editable={index < config.length - 1}
-                    />
-                  </View>
-                </View>
-              ) : (
-                <>
-                  <Text style={[styles.cardDescription, { color: theme.textSecondary }]}>{item.descricao}</Text>
-                  <View style={[styles.rangeDisplay, { backgroundColor: visual.background }]}>
-                    <Text style={[styles.rangeText, { color: visual.color }]}>
-                      {item.minPontos} — {item.maxPontos === 9999 ? '∞' : item.maxPontos} pontos
-                    </Text>
-                  </View>
-                </>
-              )}
+        {editMode ? config.map((item, index) => (
+          <View key={item.nivel} style={[styles.card, { backgroundColor: theme.surface }]}>
+            <View style={styles.cardHeader}>
+              <RiskBadge code={codigoRisco(item.nivel)} size={30} />
+              <Text accessibilityRole="header" style={[styles.cardTitle, { color: theme.text }]}>{riscoLabel(item.nivel)}</Text>
             </View>
-          );
-        })}
+            <View style={styles.editorFields}>
+              <FormField
+                label="Orientação operacional"
+                required
+                value={item.descricao}
+                onChangeText={value => updateField(item.nivel, 'descricao', value)}
+                placeholder="Descreva a ação esperada"
+              />
+              <View style={styles.rangeRow}>
+                <FormField
+                  label="Mínimo"
+                  required
+                  containerStyle={styles.rangeItem}
+                  value={String(item.minPontos)}
+                  onChangeText={value => updateField(item.nivel, 'minPontos', value)}
+                  keyboardType="numeric"
+                  editable={index > 0}
+                />
+                <Feather name="arrow-right" size={18} color={theme.textSecondary} style={styles.rangeArrow} />
+                <FormField
+                  label="Máximo"
+                  required
+                  containerStyle={styles.rangeItem}
+                  value={item.maxPontos === 9999 ? '∞' : String(item.maxPontos)}
+                  onChangeText={value => updateField(item.nivel, 'maxPontos', value)}
+                  keyboardType="numeric"
+                  editable={index < config.length - 1}
+                />
+              </View>
+            </View>
+          </View>
+        )) : (
+          <InsetGroup header="Faixas de pontuação" separatorInset={58} style={styles.group}>
+            {config.map(item => (
+              <InsetRow
+                key={item.nivel}
+                leading={<RiskBadge code={codigoRisco(item.nivel)} size={30} />}
+                title={`${codigoRisco(item.nivel)} · ${riscoLabel(item.nivel)}`}
+                subtitle={item.descricao}
+                value={faixaTexto(item)}
+              />
+            ))}
+          </InsetGroup>
+        )}
 
         {editMode ? (
           <View style={styles.actions}>
@@ -247,15 +244,12 @@ export default function RiscoConfigScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  loading: { flex: 1, justifyContent: 'center', alignItems: 'center' },
+  loading: { flex: 1 },
   scroll: { padding: 16, paddingBottom: 60, gap: 14 },
-  card: { borderRadius: 16, borderWidth: 1, padding: 16 },
-  cardHeader: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 12 },
-  riskIcon: { width: 38, height: 38, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
-  cardTitle: { flex: 1, fontSize: 16, fontWeight: '700' },
-  cardDescription: { fontSize: 14, lineHeight: 20, marginBottom: 12 },
-  rangeDisplay: { alignSelf: 'flex-start', borderRadius: 10, paddingHorizontal: 14, paddingVertical: 8 },
-  rangeText: { fontSize: 14, fontWeight: '700' },
+  group: { marginHorizontal: 0 },
+  card: { borderRadius: SpacingAlias.radiusLg, padding: 16 },
+  cardHeader: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 12 },
+  cardTitle: { ...TextStyles.headline, flex: 1 },
   editorFields: { gap: 14 },
   rangeRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
   rangeItem: { flex: 1 },

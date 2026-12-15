@@ -1,7 +1,7 @@
 import React, { useCallback, useState } from 'react';
 import {
-  View, Text, StyleSheet, TouchableOpacity, ScrollView,
-  ActivityIndicator, RefreshControl, Modal, FlatList,
+  View, Text, StyleSheet, Pressable, ScrollView,
+  RefreshControl, Modal, FlatList,
 } from 'react-native';
 import { countAgendamentosPendentes } from '../../../utils/database';
 import { Feather } from '@expo/vector-icons';
@@ -22,8 +22,12 @@ import { VistoriaNormalizada } from '../../../types/vistoria';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useBottomTabPadding } from '../../../utils/useBottomTabPadding';
 import { isTrainingClassEnded, listTrainingClasses } from '../../../services/TrainingService';
-import { MetricCard, SectionHeader, StateBanner } from '../../../components/ui';
-import { TCSPalette } from '../../../constants/Colors';
+import {
+  EmptyState, IconTile, InsetGroup, InsetRow, LargeTitle, MetricCard, RiskBadge, RISK_LABELS, StateBanner, badgeText,
+} from '../../../components/ui';
+import type { RiskCode } from '../../../components/ui';
+import { HitSlop, SpacingAlias } from '../../../constants/Spacing';
+import { FontWeight, TabularNums, TextStyles } from '../../../constants/Typography';
 
 export default function MasterDashboardScreen() {
   const { theme } = useTheme();
@@ -155,88 +159,78 @@ export default function MasterDashboardScreen() {
     return <LoadingState message="Carregando painel principal..." />;
   }
 
+  const perfilTexto = access.hasOrganization ? 'Master municipal' : 'Master operacional';
+  const dataHoje = new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
+  const controladas = stats.totalVistorias - stats.altoRisco;
 
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>
-      {/* Header */}
-      <View style={[styles.header, { backgroundColor: theme.surfaceHighlight, borderBottomColor: theme.border, paddingTop: insets.top + 12 }]}>
-        <View style={{ flex: 1 }}>
-          <Text style={[styles.greeting, { color: theme.text }]} numberOfLines={1}>
-            Início
-          </Text>
-          <View style={styles.badgeRow}>
-            <View style={[styles.chipBadge, { backgroundColor: `${theme.primary}15`, borderColor: `${theme.primary}25` }]}>
-              <Feather name="shield" size={10} color={theme.primary} />
-              <Text style={[styles.chipText, { color: theme.primary }]}>
-                {access.hasOrganization ? 'Master municipal' : 'Master operacional'}
-              </Text>
-            </View>
-            {isConnected ? (
-              <View style={[styles.chipBadge, { backgroundColor: theme.successLight, borderColor: theme.success }]}>
-                <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: theme.success }} />
-                <Text style={[styles.chipText, { color: theme.success }]}>Conectado</Text>
-              </View>
-            ) : (
-              <View style={[styles.chipBadge, { backgroundColor: 'rgba(245,158,11,0.15)', borderColor: 'rgba(245,158,11,0.3)' }]}>
-                <Feather name="wifi-off" size={10} color={theme.warning} />
-                <Text style={[styles.chipText, { color: theme.warning }]}>Offline</Text>
-              </View>
-            )}
-          </View>
-        </View>
-
-        <View style={styles.headerActions}>
-          <View>
-            <TouchableOpacity
-              style={[styles.iconBtn, { backgroundColor: theme.iconBackground, borderColor: theme.border }]}
-              onPress={() => router.push('/(panel)/agendamentos')}
-            >
-              <Feather name="calendar" size={18} color={theme.textSecondary} />
-            </TouchableOpacity>
-            {pendingAgendamentos > 0 && (
-              <View style={styles.badge}>
-                <Text style={styles.badgeText}>{pendingAgendamentos > 9 ? '9+' : pendingAgendamentos}</Text>
-              </View>
-            )}
-          </View>
-          <TouchableOpacity
-            style={[styles.iconBtn, { backgroundColor: theme.iconBackground, borderColor: theme.border }]}
-            onPress={() => router.push('/(panel)/perfil')}
-          >
-            <Feather name="user" size={18} color={theme.textSecondary} />
-          </TouchableOpacity>
-        </View>
-      </View>
-
       <ScrollView
-        contentContainerStyle={[styles.scrollContent, { paddingBottom: bottomPad }]}
+        contentContainerStyle={[styles.scrollContent, { paddingTop: insets.top, paddingBottom: bottomPad }]}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => carregar(true)} tintColor={theme.primary} />}
       >
-        {access.requiresOrganizationLink ? (
-          <StateBanner
-            variant="info"
-            title="Avisos dependem de uma organização"
-            description="O acompanhamento global continua disponível. Para consultar comunicados municipais, vincule esta conta à organização pelo painel web."
-          />
-        ) : null}
-        {!isConnected && (
-          <StateBanner
-            variant="warning"
-            title="Modo offline ativo"
-            description="O painel global está indisponível, mas os dados locais continuam acessíveis."
-          />
-        )}
+        <LargeTitle
+          title="Início"
+          subtitle={`${dataHoje} · ${perfilTexto}`}
+          trailing={(
+            <View style={styles.headerActions}>
+              <Pressable
+                onPress={() => router.push('/(panel)/agendamentos')}
+                hitSlop={HitSlop}
+                accessibilityRole="button"
+                accessibilityLabel={pendingAgendamentos > 0 ? `Agenda, ${badgeText(pendingAgendamentos)} pendentes` : 'Agenda'}
+                style={({ pressed }) => [styles.iconBtn, pressed && { backgroundColor: theme.sunken }]}
+              >
+                <Feather name="calendar" size={22} color={theme.primaryText} />
+                {pendingAgendamentos > 0 && (
+                  <View style={[styles.badge, { backgroundColor: theme.error }]}>
+                    <Text style={[styles.badgeText, TabularNums, { color: theme.onError }]} maxFontSizeMultiplier={1}>
+                      {badgeText(pendingAgendamentos)}
+                    </Text>
+                  </View>
+                )}
+              </Pressable>
+              <Pressable
+                onPress={() => router.push('/(panel)/perfil')}
+                hitSlop={HitSlop}
+                accessibilityRole="button"
+                accessibilityLabel="Abrir perfil"
+                style={({ pressed }) => [styles.iconBtn, pressed && { backgroundColor: theme.sunken }]}
+              >
+                <Feather name="user" size={22} color={theme.primaryText} />
+              </Pressable>
+            </View>
+          )}
+        />
 
-        {/* Alerta global alto risco */}
-        {stats.altoRisco > 0 && (
-          <StateBanner
-            variant="danger"
-            title={`${stats.altoRisco} ${stats.altoRisco > 1 ? 'alertas globais de risco R3 e R4' : 'alerta global de risco R3 e R4'}`}
-            description="Existem vistorias de alto risco que exigem acompanhamento."
-            actionLabel="Ver vistorias"
-            onAction={() => router.push('/(panel)/inspecoes')}
-          />
-        )}
+        {(access.requiresOrganizationLink || !isConnected || stats.altoRisco > 0) ? (
+          <View style={styles.padded}>
+            {access.requiresOrganizationLink ? (
+              <StateBanner
+                variant="info"
+                title="Avisos dependem de uma organização"
+                description="O acompanhamento global continua disponível. Para consultar comunicados municipais, vincule esta conta à organização pelo painel web."
+              />
+            ) : null}
+            {!isConnected && (
+              <StateBanner
+                variant="warning"
+                title="Sem conexão"
+                description="O painel global está indisponível, mas os dados locais continuam acessíveis."
+              />
+            )}
+            {/* Alerta global R3 e R4 */}
+            {stats.altoRisco > 0 && (
+              <StateBanner
+                variant="danger"
+                title={`${stats.altoRisco} ${stats.altoRisco > 1 ? 'vistorias em R3 e R4' : 'vistoria em R3 e R4'}`}
+                description="Há vistorias de risco médio ou alto que exigem acompanhamento."
+                actionLabel="Ver"
+                onAction={() => router.push('/(panel)/inspecoes')}
+              />
+            )}
+          </View>
+        ) : null}
 
         {erro && !loading && stats.totalVistorias === 0 && (
           <ErrorState
@@ -245,465 +239,262 @@ export default function MasterDashboardScreen() {
             onRetry={() => carregar()}
           />
         )}
-        <SectionHeader
-          title="Visão global"
-          subtitle="Cobertura, pessoas e atividade da rede TCS"
-        />
-        <View style={styles.metricGrid}>
-          <MetricCard
-            value={stats.totalVistorias}
-            label="Vistorias da rede"
-            detail="Base consolidada"
-            tone="primary"
-            style={styles.metricWide}
-          />
-          <MetricCard value={stats.altoRisco} label="Alto risco" tone="danger" style={styles.metricHalf} />
-          <MetricCard value={stats.totalUsuarios} label="Usuários ativos" tone="success" style={styles.metricHalf} />
-          <MetricCard value={stats.totalMunicipios} label="Municípios" tone="primary" style={styles.metricHalf} />
+
+        <View style={styles.padded}>
+          <Text accessibilityRole="header" style={[styles.sectionTitle, { color: theme.text }]}>Visão global</Text>
+          <View style={styles.metricGrid}>
+            <MetricCard
+              value={stats.totalVistorias}
+              label="Vistorias da rede"
+              detail="Base consolidada"
+              tone="primary"
+              style={styles.metricWide}
+            />
+            <MetricCard value={stats.altoRisco} label="R3 e R4" tone="danger" style={styles.metricHalf} />
+            <MetricCard value={stats.totalUsuarios} label="Usuários ativos" tone="success" style={styles.metricHalf} />
+            <MetricCard value={stats.totalMunicipios} label="Municípios" tone="primary" style={styles.metricHalf} />
+            {trainingSummary.classes > 0 ? (
+              <MetricCard value={trainingSummary.classes} label="Turmas abertas" tone="warning" style={styles.metricHalf} />
+            ) : null}
+          </View>
+        </View>
+
+        <InsetGroup separatorInset={58}>
           {trainingSummary.classes > 0 ? (
-            <MetricCard value={trainingSummary.classes} label="Turmas abertas" tone="warning" style={styles.metricHalf} />
+            <InsetRow
+              leading={<IconTile icon="book-open" color="green" />}
+              title="Treinamentos"
+              subtitle={[
+                `${trainingSummary.participants} de ${trainingSummary.limit} alunos conectados`,
+                trainingSummary.nextEnd
+                  ? `expira em ${new Date(trainingSummary.nextEnd).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}`
+                  : null,
+              ].filter(Boolean).join(' · ')}
+              onPress={() => router.push('/(panel)/master/treinamentos')}
+            />
           ) : null}
-        </View>
+          <InsetRow
+            leading={<IconTile icon="users" color="indigo" />}
+            title="Equipe"
+            subtitle="Desempenho geral dos agentes"
+            onPress={() => router.push('/(panel)/equipe')}
+          />
+        </InsetGroup>
 
-        {trainingSummary.classes > 0 ? (
-          <TouchableOpacity
-            style={[styles.trainingCard, { backgroundColor: theme.surfaceHighlight, borderColor: theme.cardBorder }]}
-            onPress={() => router.push('/(panel)/master/treinamentos')}
-            activeOpacity={0.85}
-          >
-          <View style={[styles.trainingIcon, { backgroundColor: theme.successLight }]}>
-            <Feather name="users" size={20} color={theme.success} />
-          </View>
-          <View style={{ flex: 1 }}>
-            <Text style={[styles.trainingTitle, { color: theme.text }]}>Treinamentos</Text>
-            <Text style={[styles.trainingDesc, { color: theme.textSecondary }]}>
-              {trainingSummary.classes > 0
-                ? `${trainingSummary.participants}/${trainingSummary.limit} alunos conectados`
-                : 'Nenhuma turma ativa ou agendada'}
-            </Text>
-            {trainingSummary.nextEnd && (
-              <Text style={[styles.trainingDeadline, { color: theme.success }]}>
-                Expira em {new Date(trainingSummary.nextEnd).toLocaleString('pt-BR', {
-                  day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit',
-                })}
-              </Text>
-            )}
-          </View>
-          <Feather name="chevron-right" size={18} color={theme.textSecondary} />
-          </TouchableOpacity>
-        ) : null}
-
-        {/* Módulo de Equipe Unificado */}
-        <View style={[styles.sectionRow, { marginTop: 8 }]}>
-          <Text style={[styles.sectionTitle, { color: theme.textSecondary, marginBottom: 0 }]}>Desempenho Geral</Text>
-          <TouchableOpacity onPress={() => router.push('/(panel)/equipe')}>
-            <Text style={[styles.seeAll, { color: theme.primary }]}>Ver equipe completa</Text>
-          </TouchableOpacity>
-        </View>
-
-        {/* Atividade Recente */}
-        <Text style={[styles.sectionTitle, { color: theme.textSecondary, marginTop: 16 }]}>Registro de Operações</Text>
-        {recentLogs.length === 0 ? (
-          <View style={[styles.emptyCard, { backgroundColor: theme.surfaceHighlight, borderColor: theme.cardBorder }]}>
-            <Text style={[styles.emptyText, { color: theme.textSecondary }]}>Sem registros recentes.</Text>
-          </View>
-        ) : (
-          recentLogs.slice(0, 5).map(v => {
-            const apresentacao = resolverApresentacaoRisco({ formularioId: v.formularioId, pontuacao: v.pontuacaoTotal, nivelRisco: v.nivelRisco, calculoRisco: v.calculoRisco });
-            const nivel = String(v.nivelRisco || '').toLowerCase();
-            const cor = ['r3', 'r4', 'alto', 'critico', 'iminente'].includes(nivel)
-              ? theme.error
-              : ['r2', 'medio', 'médio'].includes(nivel) ? theme.warning : theme.success;
-            return (
-              <View
-                key={v.id}
-                style={[styles.vistoriaCard, { backgroundColor: theme.surfaceHighlight, borderColor: theme.cardBorder }]}
-              >
-                <TouchableOpacity
-                  style={{ flexDirection: 'row', alignItems: 'center', flex: 1 }}
+        {/* Atividade recente */}
+        <InsetGroup header="Registro de operações" separatorInset={recentLogs.length ? 64 : 16}>
+          {recentLogs.length === 0 ? (
+            <InsetRow title="Sem registros recentes." />
+          ) : (
+            recentLogs.slice(0, 5).map(v => {
+              const apresentacao = resolverApresentacaoRisco({ formularioId: v.formularioId, pontuacao: v.pontuacaoTotal, nivelRisco: v.nivelRisco, calculoRisco: v.calculoRisco });
+              const arvore = v.formularioId === 'avaliacao_arvore_cbmmg_v1';
+              const codigo = !arvore && /^r[1-4]$/i.test(v.nivelRisco || '') ? String(v.nivelRisco).toUpperCase() as RiskCode : null;
+              const risco = arvore ? apresentacao.label : codigo ? RISK_LABELS[codigo] : (v.nivelRisco?.toUpperCase() || 'Risco não informado');
+              return (
+                <InsetRow
+                  key={v.id}
+                  leading={codigo ? <RiskBadge code={codigo} /> : <IconTile icon="alert-circle" color="gray" size={36} />}
+                  title={v.endereco || 'Endereço não informado'}
+                  subtitle={`${v.agenteNome || '?'} · ${v.municipio} · ${tempoRelativo(v.dataVistoria)} · ${risco}`}
                   onPress={() => router.push(`/(panel)/inspecoes/${v.id}` as any)}
-                  activeOpacity={0.7}
-                >
-                  <View style={[styles.riscoDot, { backgroundColor: `${cor}20`, borderColor: `${cor}40` }]}>
-                    <Feather
-                      name={cor === theme.error ? 'alert-triangle' : cor === theme.warning ? 'alert-circle' : 'check-circle'}
-                      size={20} color={cor}
-                    />
-                  </View>
-                  <View style={{ flex: 1, marginLeft: 12 }}>
-                    <Text style={[styles.vistoriaEnd, { color: theme.text }]} numberOfLines={1}>
-                      {v.endereco || 'Endereço não informado'}
-                    </Text>
-                    <Text style={[styles.vistoriaInfo, { color: theme.textSecondary }]}>
-                      {v.agenteNome || '?'} • {v.municipio} • {tempoRelativo(v.dataVistoria)}
-                    </Text>
-                  </View>
-                  <View style={[styles.nivelBadge, { backgroundColor: `${cor}20` }]}>
-                    <Text style={[styles.nivelText, { color: cor }]}>
-                      {v.formularioId === 'avaliacao_arvore_cbmmg_v1' ? apresentacao.label : (v.nivelRisco?.toUpperCase() || '—')}
-                    </Text>
-                  </View>
-                </TouchableOpacity>
-              </View>
-            );
-          })
-        )}
+                />
+              );
+            })
+          )}
+        </InsetGroup>
 
-        {/* Barra de Risco Global */}
+        {/* Distribuição de risco global */}
         {(stats.totalVistorias > 0) && (
-          <TouchableOpacity
-            style={[styles.riskDistributionCard, { backgroundColor: theme.surfaceHighlight, borderColor: theme.cardBorder }]}
-            onPress={abrirRiskModal}
-            activeOpacity={0.85}
-          >
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 16 }}>
-              <Text style={[styles.riskCardTitle, { color: theme.text }]}>Distribuição de Risco</Text>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                <Text style={[styles.riskCardSubtitle, { color: theme.textSecondary }]}>{stats.totalVistorias} laudos</Text>
-                <Feather name="chevron-down" size={14} color={theme.textSecondary} />
+          <InsetGroup header="Distribuição de risco" footer={`${stats.totalVistorias} laudos na rede`}>
+            <View
+              style={styles.riskBlock}
+              accessible
+              accessibilityLabel={`${stats.altoRisco} em R3 e R4, ${controladas} em R1 e R2`}
+            >
+              <View style={[styles.riskBarContainer, { backgroundColor: theme.sunken }]}>
+                {stats.altoRisco > 0 && (
+                  <View style={[styles.riskSegment, { width: `${(stats.altoRisco / stats.totalVistorias) * 100}%`, backgroundColor: theme.error }]} />
+                )}
+              </View>
+              <View style={styles.riskLegend}>
+                <View style={styles.riskLegendItem}>
+                  <View style={[styles.riskDot, { backgroundColor: theme.error }]} />
+                  <Text style={[styles.riskLegendText, TabularNums, { color: theme.textSecondary }]}>R3 e R4 ({stats.altoRisco})</Text>
+                </View>
+                <View style={styles.riskLegendItem}>
+                  <View style={[styles.riskDot, { backgroundColor: theme.borderStrong }]} />
+                  <Text style={[styles.riskLegendText, TabularNums, { color: theme.textSecondary }]}>R1 e R2 ({controladas})</Text>
+                </View>
               </View>
             </View>
-            <View style={styles.riskBarContainer}>
-              {stats.altoRisco > 0 && (
-                <View style={[styles.riskSegment, { width: `${(stats.altoRisco / stats.totalVistorias) * 100}%`, backgroundColor: theme.error }]} />
-              )}
-              {stats.totalVistorias - stats.altoRisco > 0 && (
-                <View style={[styles.riskSegment, { width: `${((stats.totalVistorias - stats.altoRisco) / stats.totalVistorias) * 100}%`, backgroundColor: theme.border }]} />
-              )}
-            </View>
-            <View style={styles.riskLegend}>
-              <View style={styles.riskLegendItem}>
-                <View style={[styles.riskDot, { backgroundColor: theme.error }]} />
-                <Text style={[styles.riskLegendText, { color: theme.textSecondary }]}>R3/R4 Alto ({stats.altoRisco})</Text>
-              </View>
-              <View style={styles.riskLegendItem}>
-                <View style={[styles.riskDot, { backgroundColor: theme.border }]} />
-                <Text style={[styles.riskLegendText, { color: theme.textSecondary }]}>R1/R2 Controlado ({stats.totalVistorias - stats.altoRisco})</Text>
-              </View>
-            </View>
-            <Text style={[styles.riskTapHint, { color: theme.primary }]}>Toque para ver por município</Text>
-          </TouchableOpacity>
+            <InsetRow title="Ver por município" tone="action" onPress={abrirRiskModal} />
+          </InsetGroup>
         )}
 
-        {/* Modal de Distribuição por Município */}
+        {/* Sheet de distribuição por município */}
         <Modal
           visible={riskModalVisible}
           animationType="slide"
           transparent
           onRequestClose={() => setRiskModalVisible(false)}
         >
-          <View style={styles.riskModalOverlay}>
-            <View style={[styles.riskModalContainer, { backgroundColor: theme.surface, borderColor: theme.border }]}>
-              <View style={[styles.riskModalHeader, { borderBottomColor: theme.border }]}>
-                <Text style={[styles.riskModalTitle, { color: theme.text }]}>Risco por Município</Text>
-                <TouchableOpacity onPress={() => setRiskModalVisible(false)}>
+          <View style={[styles.riskModalOverlay, { backgroundColor: theme.overlay }]}>
+            <View style={[styles.riskModalContainer, { backgroundColor: theme.background, paddingBottom: Math.max(insets.bottom, 16) }]}>
+              <View style={[styles.sheetHandle, { backgroundColor: theme.border }]} />
+              <View style={styles.riskModalHeader}>
+                <Text accessibilityRole="header" style={[styles.riskModalTitle, { color: theme.text }]}>Risco por município</Text>
+                <Pressable
+                  onPress={() => setRiskModalVisible(false)}
+                  hitSlop={HitSlop}
+                  accessibilityRole="button"
+                  accessibilityLabel="Fechar"
+                  style={({ pressed }) => [styles.iconBtn, pressed && { backgroundColor: theme.sunken }]}
+                >
                   <Feather name="x" size={22} color={theme.textSecondary} />
-                </TouchableOpacity>
+                </Pressable>
               </View>
               {riskLoading ? (
-                <ActivityIndicator size="large" color={theme.primary} style={{ marginVertical: 40 }} />
+                <LoadingState mode="inline" message="Carregando distribuição..." />
               ) : riskByCidade.length === 0 ? (
-                <View style={{ padding: 32, alignItems: 'center' }}>
-                  <Feather name="bar-chart-2" size={36} color={theme.textSecondary} style={{ opacity: 0.4, marginBottom: 12 }} />
-                  <Text style={{ color: theme.textSecondary, fontSize: 14, fontWeight: '600' }}>Sem dados de risco disponíveis.</Text>
-                </View>
+                <EmptyState icon="bar-chart-2" title="Sem dados de risco" description="Nenhuma distribuição por município disponível." />
               ) : (
-                <>
-                  <View style={[styles.riskModalLegend, { borderBottomColor: theme.border }]}>
-                    <View style={styles.riskLegendItem}>
-                      <View style={[styles.riskDot, { backgroundColor: theme.error }]} />
-                      <Text style={{ color: theme.textSecondary, fontSize: 12, fontWeight: '600' }}>R3/R4 Alto risco</Text>
+                <FlatList
+                  data={riskByCidade}
+                  keyExtractor={(item) => item.municipio}
+                  contentContainerStyle={styles.riskList}
+                  ListHeaderComponent={(
+                    <View style={styles.riskModalLegend}>
+                      <View style={styles.riskLegendItem}>
+                        <View style={[styles.riskDot, { backgroundColor: theme.error }]} />
+                        <Text style={[styles.riskLegendText, { color: theme.textSecondary }]}>R3 e R4</Text>
+                      </View>
+                      <View style={styles.riskLegendItem}>
+                        <View style={[styles.riskDot, { backgroundColor: theme.borderStrong }]} />
+                        <Text style={[styles.riskLegendText, { color: theme.textSecondary }]}>R1 e R2</Text>
+                      </View>
                     </View>
-                    <View style={styles.riskLegendItem}>
-                      <View style={[styles.riskDot, { backgroundColor: theme.success }]} />
-                      <Text style={{ color: theme.textSecondary, fontSize: 12, fontWeight: '600' }}>R1/R2 Controlado</Text>
-                    </View>
-                  </View>
-                  <FlatList
-                    data={riskByCidade}
-                    keyExtractor={(item) => item.municipio}
-                    contentContainerStyle={{ padding: 16 }}
-                    renderItem={({ item, index }) => {
-                      const total = item.alto + item.baixo;
-                      const altoPercent = total > 0 ? (item.alto / total) * 100 : 0;
-                      return (
-                        <View style={[styles.riskCidadeRow, { borderBottomColor: theme.border }]}>
-                          <View style={{ flex: 1 }}>
-                            <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 6 }}>
-                              <Text style={[styles.riskCidadeNome, { color: theme.text }]} numberOfLines={1}>
-                                {index + 1}. {item.municipio || 'Não informado'}
-                              </Text>
-                              {item.alto > 0 && (
-                                <View style={[styles.riskCidadeAlertBadge, { backgroundColor: theme.errorLight }]}>
-                                  <Feather name="alert-triangle" size={10} color={theme.error} />
-                                  <Text style={[styles.riskCidadeAlertText, { color: theme.error }]}>{item.alto} alto</Text>
-                                </View>
-                              )}
-                            </View>
-                            <View style={[styles.riskBarContainer, { marginBottom: 4 }]}>
-                              {item.alto > 0 && (
-                                <View style={[styles.riskSegment, { width: `${altoPercent}%`, backgroundColor: theme.error }]} />
-                              )}
-                              {item.baixo > 0 && (
-                                <View style={[styles.riskSegment, { width: `${100 - altoPercent}%`, backgroundColor: theme.success }]} />
-                              )}
-                            </View>
-                            <Text style={{ color: theme.textSecondary, fontSize: 11 }}>
-                              {item.baixo} R1/R2 • {item.alto} R3/R4 • {total} total
-                            </Text>
-                          </View>
+                  )}
+                  renderItem={({ item, index }) => {
+                    const total = item.alto + item.baixo;
+                    const altoPercent = total > 0 ? (item.alto / total) * 100 : 0;
+                    return (
+                      <View
+                        style={[styles.riskCidadeRow, { backgroundColor: theme.surface }]}
+                        accessible
+                        accessibilityLabel={`${index + 1}º, ${item.municipio || 'Não informado'}: ${item.baixo} em R1 e R2, ${item.alto} em R3 e R4, ${total} no total`}
+                      >
+                        <Text style={[styles.riskCidadeNome, { color: theme.text }]} numberOfLines={1}>
+                          {index + 1}. {item.municipio || 'Não informado'}
+                        </Text>
+                        <View style={[styles.riskBarContainer, { backgroundColor: theme.sunken }]}>
+                          {item.alto > 0 && (
+                            <View style={[styles.riskSegment, { width: `${altoPercent}%`, backgroundColor: theme.error }]} />
+                          )}
                         </View>
-                      );
-                    }}
-                  />
-                </>
+                        <Text style={[styles.riskCidadeInfo, TabularNums, { color: theme.textSecondary }]}>
+                          {item.baixo} R1 e R2 · {item.alto} R3 e R4 · {total} no total
+                        </Text>
+                      </View>
+                    );
+                  }}
+                />
               )}
             </View>
           </View>
         </Modal>
 
-        {/* Top municípios */}
-        <Text style={[styles.sectionTitle, { color: theme.textSecondary }]}>Top Municípios</Text>
-        {municipios.slice(0, 4).map((m, i) => {
-          const maxCount = municipios[0]?.count || 1;
-          return (
-            <View key={m.nome} style={[styles.munCard, { backgroundColor: theme.surfaceHighlight, borderColor: theme.cardBorder }]}>
-              <Text style={[styles.munPos, { color: i < 3 ? theme.primary : theme.textSecondary }]}>#{i + 1}</Text>
-              <View style={{ flex: 1, marginLeft: 12 }}>
-                <View style={styles.munRow}>
-                  <Text style={[styles.munNome, { color: theme.text }]}>{m.nome}</Text>
-                  <Text style={[styles.munCount, { color: theme.primary }]}>{m.count}</Text>
-                </View>
-                <View style={[styles.munBarBg, { backgroundColor: theme.iconBackground }]}>
-                  <View style={[styles.munBarFill, { width: `${(m.count / maxCount) * 100}%`, backgroundColor: theme.primary }]} />
-                </View>
-              </View>
-            </View>
-          );
-        })}
+        {/* Municípios com mais vistorias */}
+        {municipios.length > 0 ? (
+          <InsetGroup header="Municípios com mais vistorias" separatorInset={58}>
+            {municipios.slice(0, 4).map((m, i) => (
+              <InsetRow
+                key={m.nome}
+                leading={<IconTile icon="map-pin" color={i < 3 ? 'blue' : 'gray'} />}
+                title={m.nome}
+                subtitle={`${i + 1}º lugar`}
+                value={String(m.count)}
+              />
+            ))}
+          </InsetGroup>
+        ) : null}
 
         {/* Ranking global de agentes */}
         {rankingGlobal.length > 0 && (
-          <>
-            <Text style={[styles.sectionTitle, { color: theme.textSecondary, marginTop: 12 }]}>Top Agentes do Mês</Text>
+          <InsetGroup header="Agentes do mês" separatorInset={58}>
             {rankingGlobal.slice(0, 4).map(({ nome, municipio, count }, i) => (
-              <View key={nome} style={[styles.rankCard, { backgroundColor: theme.surfaceHighlight, borderColor: theme.cardBorder }]}>
-                <Text style={[styles.rankPos, { color: i < 3 ? theme.primary : theme.textSecondary }]}>#{i + 1}</Text>
-                <View style={{ flex: 1, marginLeft: 12 }}>
-                  <Text style={[styles.rankName, { color: theme.text }]} numberOfLines={1}>{nome}</Text>
-                  <Text style={[styles.rankMun, { color: theme.textSecondary }]}>{municipio}</Text>
-                </View>
-                <Text style={[styles.rankCount, { color: theme.primary }]}>{count}</Text>
-              </View>
+              <InsetRow
+                key={nome}
+                leading={<IconTile icon="user" color={i < 3 ? 'indigo' : 'gray'} />}
+                title={nome}
+                subtitle={municipio ? `${i + 1}º · ${municipio}` : `${i + 1}º`}
+                value={String(count)}
+              />
             ))}
-          </>
+          </InsetGroup>
         )}
 
-        <DashboardGuide role="master_admin" inline />
-        
-        {/* Link para guia de protocolo */}
-        <TouchableOpacity
-          style={[styles.guiaBtn, { backgroundColor: theme.surfaceHighlight, borderColor: theme.cardBorder }]}
-          onPress={() => router.push('/(panel)/admin/protocolo-doc')}
-        >
-          <View style={[styles.guiaBtnIcon, { backgroundColor: `${theme.primary}15` }]}>
-            <Feather name="hash" size={18} color={theme.primary} />
-          </View>
-          <View style={{ flex: 1 }}>
-            <Text style={[styles.guiaBtnTitle, { color: theme.text }]}>Guia de Protocolo</Text>
-            <Text style={[styles.guiaBtnDesc, { color: theme.textSecondary }]}>Entenda os números dos laudos e vistorias</Text>
-          </View>
-          <Feather name="chevron-right" size={18} color={theme.textSecondary} />
-        </TouchableOpacity>
-      </ScrollView>
+        <View style={styles.padded}>
+          <DashboardGuide role="master_admin" inline />
+        </View>
 
+        {/* Link para guia de protocolo */}
+        <InsetGroup separatorInset={58}>
+          <InsetRow
+            leading={<IconTile icon="hash" color="gray" />}
+            title="Guia de protocolo"
+            subtitle="Entenda os números dos laudos e vistorias"
+            onPress={() => router.push('/(panel)/admin/protocolo-doc')}
+          />
+        </InsetGroup>
+      </ScrollView>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  header: {
-    paddingBottom: 20, paddingHorizontal: 24,
-    flexDirection: 'row', alignItems: 'center', borderBottomWidth: 1,
-  },
-  greeting: { fontSize: 22, fontWeight: '700', marginBottom: 2 },
-  badgeRow: { flexDirection: 'row', flexWrap: 'nowrap', alignItems: 'center', gap: 6, marginTop: 4 },
-  chipBadge: {
-    flexDirection: 'row', alignItems: 'center', gap: 4,
-    paddingHorizontal: 8, paddingVertical: 4, borderRadius: 12,
-    borderWidth: 1,
-  },
-  chipText: { fontSize: 10, fontWeight: '700', letterSpacing: 0.2 },
+  scrollContent: { gap: 24 },
+  padded: { paddingHorizontal: 16, gap: 12 },
+  headerActions: { flexDirection: 'row', gap: 4, marginRight: 12 },
   iconBtn: {
-    width: 40, height: 40, borderRadius: 10, borderWidth: 1,
+    width: 44, height: 44, borderRadius: 22,
     justifyContent: 'center', alignItems: 'center',
   },
-  headerActions: { flexDirection: 'row', gap: 8 },
   badge: {
-    position: 'absolute', top: -4, right: -4,
+    position: 'absolute', top: 2, right: 0,
     minWidth: 18, height: 18, borderRadius: 9,
-    backgroundColor: TCSPalette.danger, justifyContent: 'center', alignItems: 'center',
-    paddingHorizontal: 3,
+    justifyContent: 'center', alignItems: 'center',
+    paddingHorizontal: 4,
   },
-  badgeText: { color: '#FFF', fontSize: 10, fontWeight: '800' },
-  scrollContent: { padding: 20, paddingBottom: 100 },
-  metricGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginBottom: 28 },
+  badgeText: { ...TextStyles.caption2, fontWeight: FontWeight.semibold },
+  sectionTitle: { ...TextStyles.title3 },
+  metricGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
   metricWide: { width: '100%', minHeight: 102 },
   metricHalf: { width: '48%', flexGrow: 1, minHeight: 96 },
-  developerBanner: {
-    flexDirection: 'row', alignItems: 'flex-start', gap: 12,
-    borderRadius: 16, borderWidth: 1, padding: 14, marginBottom: 18,
-  },
-  developerBannerIcon: {
-    width: 38, height: 38, borderRadius: 11,
-    alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(124,58,237,0.18)',
-  },
-  developerBannerText: { fontSize: 12, lineHeight: 18, marginTop: 3, fontWeight: '500' },
-  sectionTitle: {
-    fontSize: 11, fontWeight: '700', textTransform: 'uppercase',
-    letterSpacing: 1, marginBottom: 14, marginTop: 4,
-  },
-  kpiGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginBottom: 28 },
-  kpiCard: {
-    width: '47%', flexGrow: 1, borderRadius: 16, borderWidth: 1,
-    padding: 16, alignItems: 'flex-start', justifyContent: 'space-between',
-  },
-  kpiIcon: {
-    width: 40, height: 40, borderRadius: 12,
-    justifyContent: 'center', alignItems: 'center', marginBottom: 12,
-  },
-  kpiValue: { fontSize: 26, fontWeight: '900' },
-  kpiLabel: { fontSize: 13, fontWeight: '600', marginTop: 2 },
-  trainingCard: {
-    flexDirection: 'row', alignItems: 'center', gap: 14,
-    borderRadius: 16, borderWidth: 1, padding: 16, marginBottom: 24,
-  },
-  trainingIcon: {
-    width: 44, height: 44, borderRadius: 13,
-    justifyContent: 'center', alignItems: 'center',
-  },
-  trainingTitle: { fontSize: 15, fontWeight: '800' },
-  trainingDesc: { fontSize: 12, marginTop: 2, fontWeight: '600' },
-  trainingDeadline: { fontSize: 11, marginTop: 4, fontWeight: '800' },
-  menuGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginBottom: 28 },
-  menuCard: {
-    width: '47%', flexGrow: 1, borderRadius: 18, borderWidth: 1,
-    padding: 18, alignItems: 'center', gap: 8,
-  },
-  menuIcon: {
-    width: 52, height: 52, borderRadius: 16,
-    justifyContent: 'center', alignItems: 'center',
-  },
-  menuLabel: { fontSize: 14, fontWeight: '700' },
-  menuDesc: { fontSize: 11, textAlign: 'center' },
-  munCard: {
-    flexDirection: 'row', alignItems: 'center', borderRadius: 14,
-    borderWidth: 1, padding: 14, marginBottom: 10,
-  },
-  munPos: { fontSize: 14, fontWeight: '900', width: 28 },
-  munRow: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 8 },
-  munNome: { fontSize: 15, fontWeight: '700' },
-  munCount: { fontSize: 15, fontWeight: '900' },
-  munBarBg: { height: 6, borderRadius: 3, overflow: 'hidden' },
-  munBarFill: { height: '100%', borderRadius: 3 },
-
-  // Nova Seção: Risk Distribution
-  riskDistributionCard: {
-    borderRadius: 18, borderWidth: 1, padding: 18, marginBottom: 28,
-  },
-  riskCardTitle: { fontSize: 14, fontWeight: '800' },
-  riskCardSubtitle: { fontSize: 13, fontWeight: '600' },
+  riskBlock: { paddingHorizontal: 16, paddingVertical: 14, gap: 10 },
   riskBarContainer: {
     height: 8, flexDirection: 'row', borderRadius: 4, overflow: 'hidden',
-    backgroundColor: '#333', marginBottom: 12, gap: 2,
   },
   riskSegment: { height: '100%' },
-  riskLegend: { flexDirection: 'row', gap: 16 },
+  riskLegend: { flexDirection: 'row', flexWrap: 'wrap', gap: 16 },
   riskLegendItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   riskDot: { width: 8, height: 8, borderRadius: 4 },
-  riskLegendText: { fontSize: 12, fontWeight: '600' },
-
-  // Nova Seção: Logs Restritos
-  emptyCard: { borderRadius: 16, borderWidth: 1, padding: 40, alignItems: 'center' },
-  emptyText: { fontSize: 14, fontWeight: '600' },
-  logCard: {
-    flexDirection: 'row', alignItems: 'center', borderRadius: 14,
-    borderWidth: 1, padding: 14, marginBottom: 10,
-  },
-  logIcon: {
-    width: 36, height: 36, borderRadius: 10,
-    justifyContent: 'center', alignItems: 'center',
-  },
-  logAcao: { fontSize: 13, fontWeight: '700' },
-  logMeta: { fontSize: 11, marginTop: 2, fontWeight: '500' },
-  alertBanner: {
-    flexDirection: 'row', alignItems: 'center',
-    borderRadius: 14, borderWidth: 1,
-    padding: 14, marginBottom: 20,
-  },
-  alertTitle: { color: TCSPalette.danger, fontSize: 13, fontWeight: '800' },
-  alertDesc: { color: TCSPalette.danger, fontSize: 12, opacity: 0.8, marginTop: 1 },
-  rankCard: {
-    flexDirection: 'row', alignItems: 'center',
-    borderRadius: 14, borderWidth: 1, padding: 14, marginBottom: 8,
-  },
-  rankPos: { fontSize: 16, fontWeight: '800', width: 28 },
-  rankName: { fontSize: 14, fontWeight: '700' },
-  rankMun: { fontSize: 11, marginTop: 1 },
-  rankCount: { fontSize: 18, fontWeight: '900' },
-  guiaBtn: {
-    flexDirection: 'row', alignItems: 'center', gap: 14,
-    borderRadius: 14, borderWidth: 1, padding: 14, marginTop: 20,
-  },
-  guiaBtnIcon: { width: 40, height: 40, borderRadius: 11, justifyContent: 'center', alignItems: 'center' },
-  guiaBtnTitle: { fontSize: 14, fontWeight: '700' },
-  guiaBtnDesc: { fontSize: 12, marginTop: 1 },
-  riskTapHint: {
-    fontSize: 11, fontWeight: '600', marginTop: 10, textAlign: 'right',
-  },
-  riskModalOverlay: {
-    flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.5)',
-  },
+  riskLegendText: { ...TextStyles.footnote },
+  riskModalOverlay: { flex: 1, justifyContent: 'flex-end' },
   riskModalContainer: {
-    borderTopLeftRadius: 28, borderTopRightRadius: 28,
-    borderWidth: 1, maxHeight: '80%',
+    borderTopLeftRadius: SpacingAlias.radiusLg, borderTopRightRadius: SpacingAlias.radiusLg,
+    maxHeight: '80%',
   },
+  sheetHandle: { alignSelf: 'center', width: 36, height: 5, borderRadius: 3, marginTop: 8 },
   riskModalHeader: {
     flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
-    padding: 20, paddingBottom: 16, borderBottomWidth: 1,
+    paddingLeft: 20, paddingRight: 8, paddingVertical: 4,
   },
-  riskModalTitle: { fontSize: 18, fontWeight: '800' },
-  riskModalLegend: {
-    flexDirection: 'row', gap: 16, padding: 14, paddingBottom: 10,
-    borderBottomWidth: 1,
-  },
-  riskCidadeRow: {
-    paddingVertical: 12, borderBottomWidth: 1,
-  },
-  riskCidadeNome: { fontSize: 14, fontWeight: '700', flex: 1 },
-  riskCidadeAlertBadge: {
-    flexDirection: 'row', alignItems: 'center', gap: 3,
-    paddingHorizontal: 6,
-    paddingVertical: 2, borderRadius: 6,
-  },
-  riskCidadeAlertText: { fontSize: 10, fontWeight: '700' },
-  sectionRow: {
-    flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end',
-    marginBottom: 12, marginTop: 12,
-  },
-  seeAll: { fontSize: 13, fontWeight: '700' },
-  
-  vistoriaCard: {
-    flexDirection: 'row', alignItems: 'center', borderRadius: 16,
-    borderWidth: 1, padding: 16, marginBottom: 12,
-  },
-  riscoDot: {
-    width: 48, height: 48, borderRadius: 14, borderWidth: 1,
-    justifyContent: 'center', alignItems: 'center',
-  },
-  vistoriaEnd: { fontSize: 15, fontWeight: '700' },
-  vistoriaInfo: { fontSize: 13, fontWeight: '500', marginTop: 2 },
-  nivelBadge: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8 },
-  nivelText: { fontSize: 10, fontWeight: '900' },
+  riskModalTitle: { ...TextStyles.title3 },
+  riskModalLegend: { flexDirection: 'row', gap: 16, paddingBottom: 4 },
+  riskList: { paddingHorizontal: 16, paddingBottom: 16, gap: 8 },
+  riskCidadeRow: { borderRadius: SpacingAlias.radiusLg, padding: 14, gap: 8 },
+  riskCidadeNome: { ...TextStyles.headline },
+  riskCidadeInfo: { ...TextStyles.footnote },
 });
