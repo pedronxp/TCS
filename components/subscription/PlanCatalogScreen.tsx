@@ -28,6 +28,7 @@ import {
   PlanAudience,
 } from '../../constants/CommercialPlans';
 import { supabase } from '../../utils/supabase';
+import { useReducedMotion } from '../ui/useReducedMotion';
 
 type Mode = 'public' | 'panel';
 
@@ -56,6 +57,7 @@ const normalizePhone = (value: string) => value.replace(/[^0-9+()\-\s]/g, '').sl
 
 export function PlanCatalogScreen({ mode }: PlanCatalogScreenProps) {
   const { theme, isDark } = useTheme();
+  const reduzirMovimento = useReducedMotion();
   const { session, profile } = useAuth();
   const { context } = useSubscription();
   // Sem contexto (inclusive visitante sem sessão) a cobrança conta como desligada.
@@ -183,7 +185,7 @@ export function PlanCatalogScreen({ mode }: PlanCatalogScreenProps) {
         {mode === 'public' && <View style={styles.identity}><ProductIdentity variant="compact" /></View>}
 
         <StateBanner
-          title="Contratação assistida"
+          title={billingActive ? 'Contratação assistida' : 'Acesso por solicitação'}
           description={billingActive
             ? 'A equipe TCS analisa a solicitação antes de configurar pagamento e ativação.'
             : 'A equipe TCS analisa a solicitação antes da ativação.'}
@@ -243,7 +245,7 @@ export function PlanCatalogScreen({ mode }: PlanCatalogScreenProps) {
               <View key={plan.code} style={[styles.planCard, { backgroundColor: theme.surface, borderColor: plan.featured ? theme.primary : theme.border }]}>
                 {plan.featured && (
                   <View style={[styles.featuredBadge, { backgroundColor: theme.primary }]}>
-                    <Text style={[styles.featuredText, { color: theme.onPrimary }]}>MAIS ESCOLHIDO</Text>
+                    <Text style={[styles.featuredText, { color: theme.onPrimary }]}>Mais escolhido</Text>
                   </View>
                 )}
                 <Text style={[styles.planName, { color: theme.text }]}>{plan.name}</Text>
@@ -266,7 +268,7 @@ export function PlanCatalogScreen({ mode }: PlanCatalogScreenProps) {
                   </View>
                 ))}
                 <Button
-                  label={plan.audience === 'organization' ? 'Solicitar proposta' : 'Solicitar contratação'}
+                  label={plan.audience === 'organization' ? 'Solicitar proposta' : billingActive ? 'Solicitar contratação' : 'Solicitar acesso'}
                   variant={plan.featured ? 'primary' : 'secondary'}
                   onPress={() => openRequest(plan)}
                   fullWidth
@@ -286,7 +288,7 @@ export function PlanCatalogScreen({ mode }: PlanCatalogScreenProps) {
         )}
       </ScrollView>
 
-      <Modal visible={!!selectedPlan} animationType="slide" transparent onRequestClose={closeRequest}>
+      <Modal visible={!!selectedPlan} animationType={reduzirMovimento ? 'fade' : 'slide'} transparent onRequestClose={closeRequest}>
         <KeyboardAvoidingView style={[styles.modalOverlay, { backgroundColor: theme.overlay }]} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
           <View style={[styles.modalSheet, { backgroundColor: theme.surface, paddingBottom: Math.max(insets.bottom, 18) }]}>
             <View style={[styles.modalHandle, { backgroundColor: theme.border }]} />

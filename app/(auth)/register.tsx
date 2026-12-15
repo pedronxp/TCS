@@ -209,7 +209,7 @@ export default function RegisterScreen() {
         const { error: claimError } = await supabase.rpc('prepare_organization_token_signup', { p_codigo: token.trim().toUpperCase(), p_email: email.trim().toLowerCase(), p_organization_id: organization?.id });
         if (claimError) throw claimError;
         setAccessSummary(`Acesso vinculado a ${organization?.name}. As permissões são definidas pelo convite.`);
-      } else setAccessSummary('Conta individual sem token. A contratação do plano é feita após o cadastro.');
+      } else setAccessSummary('Conta individual, sem token. O cadastro não pede plano nem pagamento.');
       setEtapa('termos');
     } catch (e: any) {
       setError(signupError(e));
@@ -325,7 +325,7 @@ export default function RegisterScreen() {
             Conta criada
           </Text>
           <Text style={[styles.sucessoTexto, { color: theme.textSecondary }]}>
-            {accountKind === 'individual' ? 'Conta criada. Confirme seu e-mail, se solicitado, e entre para continuar a contratação do plano.' : 'Conta criada com o token vinculado. Confirme seu e-mail, se solicitado, e entre. Convites administrativos podem depender de aprovação da organização.'}
+            {accountKind === 'individual' ? 'Conta criada. Confirme seu e-mail, se solicitado, e entre.' : 'Conta criada com o token vinculado. Confirme seu e-mail, se solicitado, e entre. Convites administrativos podem depender de aprovação da organização.'}
           </Text>
           <Button variant="primary" size="lg" fullWidth onPress={() => router.replace('/(auth)/login')} style={styles.sucessoBotao}>
             Ir para o login
@@ -532,7 +532,7 @@ export default function RegisterScreen() {
             <InsetGroup header="Tipo de conta" separatorInset={58} style={styles.group}>
               <ChoiceRow
                 title="Conta profissional"
-                description="Sem token: contratar plano após o cadastro."
+                description="Sem token. O cadastro não pede plano nem pagamento."
                 icon="user"
                 tile="blue"
                 selected={accountKind === 'individual'}
