@@ -1,12 +1,13 @@
 import React, { useCallback, useState } from 'react';
-import { Alert, KeyboardAvoidingView, Platform, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { router, useFocusEffect } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../context/ThemeContext';
 import { supabase } from '../../utils/supabase';
 import { useBottomTabPadding } from '../../utils/useBottomTabPadding';
-import { AppHeader, Badge, Button, Card, FormField, InsetGroup, InsetRow, SectionHeader, StateBanner } from '../../components/ui';
+import { AppHeader, Badge, FormField, FormSheet, IconTile, InsetGroup, InsetRow, Segmented } from '../../components/ui';
+import { TextStyles } from '../../constants/Typography';
 
 type TicketStatus = 'open' | 'in_progress' | 'waiting_customer' | 'resolved' | 'closed';
 
@@ -44,6 +45,8 @@ export default function SuporteScreen() {
   const [attempted, setAttempted] = useState(false);
   const [tickets, setTickets] = useState<MeuTicket[]>([]);
   const [carregando, setCarregando] = useState(false);
+  const [formAberto, setFormAberto] = useState(false);
+  const [aba, setAba] = useState<'andamento' | 'resolvidos'>('andamento');
 
   const subjectError = attempted && subject.trim().length < 5 ? 'Use pelo menos 5 caracteres.' : undefined;
   const descriptionError = attempted && description.trim().length < 10 ? 'Descreva o problema com pelo menos 10 caracteres.' : undefined;
@@ -79,6 +82,7 @@ export default function SuporteScreen() {
         p_priority: 'normal',
       });
       if (error) throw error;
+      setFormAberto(false);
       Alert.alert(
         'Chamado aberto',
         `Protocolo ${data?.public_code || 'registrado'}. A equipe TCS analisará sua solicitação.`,
@@ -94,45 +98,95 @@ export default function SuporteScreen() {
     }
   };
 
+  const resolvido = (t: MeuTicket) => t.status === 'resolved' || t.status === 'closed';
+  const lista = tickets.filter(t => (aba === 'resolvidos' ? resolvido(t) : !resolvido(t)));
+  const fecharFormulario = () => { setFormAberto(false); setAttempted(false); };
+
   return (
-    <KeyboardAvoidingView
-      style={[styles.container, { backgroundColor: theme.background }]}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-    >
+    <View style={[styles.container, { backgroundColor: theme.background }]}>
       <View style={{ paddingTop: insets.top }}>
-        <AppHeader title="Suporte" subtitle="Atendimento técnico e operacional" onBack={() => router.back()} />
+        <AppHeader
+          title="Suporte"
+          subtitle="Atendimento técnico e operacional"
+          onBack={() => router.back()}
+          backLabel="Mais"
+          large
+          actionIcon="plus"
+          actionLabel="Abrir novo chamado"
+          onAction={() => setFormAberto(true)}
+        />
       </View>
 
       <ScrollView
         contentContainerStyle={[styles.content, { paddingBottom: bottomPad }]}
-        keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
         refreshControl={<RefreshControl refreshing={carregando} onRefresh={() => void carregarTickets()} tintColor={theme.primary} />}
       >
-        {tickets.length > 0 && (
-          <InsetGroup header="Meus chamados" style={styles.group}>
-            {tickets.map(t => (
-              <InsetRow
-                key={t.id}
-                title={t.subject}
-                subtitle={`${t.public_code ?? '—'} · ${new Date(t.updated_at).toLocaleDateString('pt-BR')}`}
-                trailing={<Badge label={STATUS_LABEL[t.status] ?? t.status} variant={STATUS_VARIANT[t.status] ?? 'neutral'} size="sm" />}
-                chevron
-                accessibilityHint="Abre o chamado"
-                onPress={() => router.push({ pathname: '/(panel)/suporte/[id]', params: { id: t.id } })}
-              />
-            ))}
-          </InsetGroup>
-        )}
+        {tickets.length > 0 ? (
+          <>
+            <Segmented<'andamento' | 'resolvidos'>
+              accessibilityLabel="Filtrar chamados"
+              value={aba}
+              onChange={setAba}
+              options={[{ value: 'andamento', label: 'Em andamento' }, { value: 'resolvidos', label: 'Resolvidos' }]}
+              style={styles.segmented}
+            />
+            <InsetGroup
+              header={`${lista.length} chamado${lista.length === 1 ? '' : 's'}`}
+              footer={lista.length ? 'Toque em um chamado para ver a conversa e responder.' : undefined}
+            >
+              {lista.length === 0 ? (
+                <View style={styles.vazio}>
+                  <Text style={[TextStyles.body, { color: theme.textSecondary }]}>
+                    {aba === 'resolvidos' ? 'Nenhum chamado resolvido.' : 'Nenhum chamado em andamento.'}
+                  </Text>
+                </View>
+              ) : lista.map(t => (
+                <Pressable
+                  key={t.id}
+                  accessibilityRole="button"
+                  accessibilityLabel={[t.subject, STATUS_LABEL[t.status] ?? t.status, t.public_code].filter(Boolean).join(', ')}
+                  accessibilityHint="Abre o chamado"
+                  onPress={() => router.push({ pathname: '/(panel)/suporte/[id]', params: { id: t.id } })}
+                  style={({ pressed }) => [styles.ticket, pressed && { backgroundColor: theme.sunken }]}
+                >
+                  <View style={styles.ticketCopy}>
+                    <Text style={[TextStyles.body, { color: theme.text }]} numberOfLines={1}>{t.subject}</Text>
+                    <View style={styles.ticketMeta}>
+                      <Badge label={STATUS_LABEL[t.status] ?? t.status} variant={STATUS_VARIANT[t.status] ?? 'neutral'} size="sm" />
+                      <Text style={[TextStyles.footnote, TextStyles.mono, { color: theme.textSecondary, flexShrink: 1 }]} numberOfLines={1}>
+                        {[t.public_code, new Date(t.updated_at).toLocaleDateString('pt-BR')].filter(Boolean).join(' · ')}
+                      </Text>
+                    </View>
+                  </View>
+                  <Feather name="chevron-right" size={20} color={theme.textTertiary} />
+                </Pressable>
+              ))}
+            </InsetGroup>
+          </>
+        ) : null}
 
-        <SectionHeader title="Como podemos ajudar?" subtitle="Envie o contexto do problema para facilitar a análise da equipe." />
+        <InsetGroup footer="A equipe TCS responde pelo próprio chamado. Ao abrir, você recebe um protocolo para acompanhar.">
+          <InsetRow
+            title="Abrir novo chamado"
+            tone="action"
+            chevron={false}
+            leading={<IconTile icon="plus" />}
+            onPress={() => setFormAberto(true)}
+          />
+        </InsetGroup>
+      </ScrollView>
 
-        <StateBanner
-          title="Inclua detalhes úteis"
-          description="Informe a tela, o que você tentou fazer e a mensagem apresentada. Não envie senhas nem códigos de acesso."
-        />
-
-        <Card style={styles.formCard}>
+      <FormSheet
+        visible={formAberto}
+        title="Novo chamado"
+        onCancel={fecharFormulario}
+        onSubmit={() => void submit()}
+        submitLabel="Enviar"
+        submitting={busy}
+        footer="Informe a tela, o que você tentou fazer e a mensagem apresentada. Não envie senhas nem códigos de acesso."
+      >
+        <View style={styles.form}>
           <FormField
             label="Assunto"
             required
@@ -154,31 +208,20 @@ export default function SuporteScreen() {
             multiline
             inputStyle={styles.description}
           />
-          <Button
-            label="Abrir chamado"
-            onPress={() => void submit()}
-            loading={busy}
-            fullWidth
-            size="lg"
-            iconLeft={<Feather name="send" size={18} color={theme.onPrimary} />}
-          />
-        </Card>
-
-        <View style={[styles.protocolNote, { borderColor: theme.border }]}>
-          <Feather name="file-text" size={18} color={theme.primary} />
-          <Text style={[styles.protocolText, { color: theme.textSecondary }]}>Após o envio, você receberá um protocolo para acompanhar o atendimento.</Text>
         </View>
-      </ScrollView>
-    </KeyboardAvoidingView>
+      </FormSheet>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  group: { marginHorizontal: 0 },
-  formCard: { gap: 18 },
   container: { flex: 1 },
-  content: { padding: 20, gap: 16 },
+  content: { paddingTop: 8, gap: 20 },
+  segmented: { marginHorizontal: 16 },
+  ticket: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16, paddingVertical: 10, minHeight: 60 },
+  ticketCopy: { flex: 1, gap: 4 },
+  ticketMeta: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  vazio: { paddingHorizontal: 16, paddingVertical: 14 },
+  form: { gap: 18 },
   description: { minHeight: 150, paddingTop: 12, textAlignVertical: 'top' },
-  protocolNote: { borderTopWidth: 1, paddingTop: 16, flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
-  protocolText: { flex: 1, fontSize: 12, lineHeight: 18 },
 });

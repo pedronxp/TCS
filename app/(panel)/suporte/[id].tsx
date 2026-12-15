@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Alert, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -9,7 +9,7 @@ import { supabase } from '../../../utils/supabase';
 import { safeBack } from '../../../utils/navigationUtils';
 import { logger } from '../../../utils/logger';
 import { useBottomTabPadding } from '../../../utils/useBottomTabPadding';
-import { AppHeader, Badge, Button, Card, FormField, LoadingState, ErrorState, StateBanner } from '../../../components/ui';
+import { AppHeader, LoadingState, ErrorState, StateBanner } from '../../../components/ui';
 import { FontWeight, TabularNums, TextStyles } from '../../../constants/Typography';
 
 const STATUS_LABEL: Record<string, string> = {
@@ -119,6 +119,32 @@ export default function SuporteTicketScreen() {
 
   const fechado = ticket?.status === 'resolved' || ticket?.status === 'closed';
 
+  const quando = (iso: string) => {
+    const d = new Date(iso);
+    const dia = d.toLocaleDateString('pt-BR', { day: 'numeric', month: 'short' }).replace(/\.$/, '');
+    return `${dia} · ${d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`;
+  };
+  const hora = (iso: string) => new Date(iso).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+
+  const bolha = (key: string, ehCliente: boolean, texto: string, iso: string, autor?: string) => (
+    <View key={key} style={styles.mensagem}>
+      <Text style={[styles.quando, { color: theme.textSecondary }]}>{quando(iso)}</Text>
+      {!ehCliente && autor ? <Text style={[styles.autor, { color: theme.textSecondary }]}>{autor}</Text> : null}
+      <View
+        accessible
+        accessibilityLabel={`${ehCliente ? 'Você' : autor ?? 'Suporte TCS'}: ${texto}`}
+        style={[
+          styles.bolha,
+          ehCliente
+            ? [styles.bolhaCliente, { backgroundColor: theme.primary }]
+            : [styles.bolhaSuporte, { backgroundColor: theme.sunken }],
+        ]}
+      >
+        <Text style={[styles.bolhaTexto, { color: ehCliente ? theme.onPrimary : theme.text }]}>{texto}</Text>
+      </View>
+    </View>
+  );
+
   return (
     <KeyboardAvoidingView
       style={[styles.container, { backgroundColor: theme.background }]}
@@ -127,103 +153,106 @@ export default function SuporteTicketScreen() {
       <View style={{ paddingTop: insets.top }}>
         <AppHeader
           title={ticket?.public_code ?? 'Chamado'}
-          subtitle={ticket?.subject}
+          subtitle={ticket ? STATUS_LABEL[ticket.status] ?? ticket.status : undefined}
           onBack={() => safeBack('/(panel)/suporte')}
+          backLabel="Suporte"
         />
       </View>
 
       {carregando ? <LoadingState message="Abrindo chamado..." />
         : erro || !ticket ? <ErrorState message={erro ?? 'Chamado não encontrado.'} onRetry={id ? () => void carregar() : undefined} />
-        : <ScrollView contentContainerStyle={[styles.content, { paddingBottom: bottomPad }]}>
-        <View style={styles.statusLinha}>
-          <Badge label={STATUS_LABEL[ticket.status] ?? ticket.status} variant={fechado ? 'success' : 'warning'} size="sm" />
-          <Text style={[styles.data, TabularNums, { color: theme.textSecondary }]}>
-            Aberto em {new Date(ticket.created_at).toLocaleDateString('pt-BR')}
-          </Text>
-        </View>
-
-        {/* Abertura */}
-        <View accessible style={[styles.bolha, styles.bolhaCliente, { backgroundColor: theme.primarySubtle }]}>
-          <Text style={[styles.bolhaAutor, { color: theme.primaryText }]}>Você</Text>
-          <Text style={[styles.bolhaTexto, { color: theme.text }]}>{ticket.description}</Text>
-          <Text style={[styles.bolhaHora, { color: theme.textSecondary }]}>
-            {new Date(ticket.created_at).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}
-          </Text>
-        </View>
-
-        {/* Timeline */}
-        {historicoIndisponivel ? <StateBanner
-          title="Histórico indisponível"
-          description="O chamado está disponível. Tente carregar as atualizações novamente."
-          variant="warning"
-          actionLabel="Recarregar"
-          onAction={() => void carregar()}
-        /> : null}
-        {eventos.filter(e => e.message).map(e => {
-          const ehCliente = e.event_type === 'customer_reply' || e.actor_id === profile?.uid;
-          return (
-            <View
-              key={e.id}
-              accessible
-              style={[
-                styles.bolha,
-                ehCliente
-                  ? [styles.bolhaCliente, { backgroundColor: theme.primarySubtle }]
-                  : [styles.bolhaSuporte, { backgroundColor: theme.surface }],
-              ]}
-            >
-              <Text style={[styles.bolhaAutor, { color: ehCliente ? theme.primaryText : theme.textSecondary }]}>
-                {EVENTO_LABEL[e.event_type] ?? 'Atualização'}
-              </Text>
-              <Text style={[styles.bolhaTexto, { color: theme.text }]}>{e.message}</Text>
-              <Text style={[styles.bolhaHora, { color: theme.textSecondary }]}>
-                {new Date(e.created_at).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}
-              </Text>
+        : <>
+        <ScrollView contentContainerStyle={styles.content}>
+          <View style={styles.topo}>
+            <View style={[styles.marca, { backgroundColor: theme.primary }]}>
+              <Text style={[styles.marcaTexto, { color: theme.onPrimary }]} maxFontSizeMultiplier={1.2}>TCS</Text>
             </View>
-          );
-        })}
+            <Text style={[styles.topoTitulo, { color: theme.text }]}>Suporte TCS</Text>
+            <Text style={[styles.topoAssunto, { color: theme.textSecondary }]}>{ticket.subject}</Text>
+            <Text style={[styles.topoData, TabularNums, { color: theme.textSecondary }]}>
+              Aberto em {new Date(ticket.created_at).toLocaleDateString('pt-BR')}
+            </Text>
+          </View>
 
-        {fechado ? (
-          <StateBanner
-            variant="success"
-            title={`Chamado ${STATUS_LABEL[ticket.status].toLowerCase()}`}
-            description="Se o problema voltar, responda abaixo para reabri-lo."
-          />
-        ) : null}
+          {/* Abertura */}
+          {bolha('abertura', true, ticket.description, ticket.created_at)}
 
-        <Card style={styles.formResposta}>
-          <FormField
-            label="Responder"
-            value={resposta}
-            onChangeText={setResposta}
-            placeholder="Escreva sua mensagem para o suporte..."
-            multiline
-            inputStyle={{ minHeight: 80, textAlignVertical: 'top' }}
-          />
-          <Button
-            label="Enviar resposta"
-            onPress={() => void responder()}
-            loading={enviando}
-            disabled={resposta.trim().length < 2}
-            fullWidth
-            iconLeft={<Feather name="send" size={16} color={theme.onPrimary} />}
-          />
-        </Card>
-      </ScrollView>}
+          {historicoIndisponivel ? <StateBanner
+            title="Histórico indisponível"
+            description="O chamado está disponível. Tente carregar as atualizações novamente."
+            variant="warning"
+            actionLabel="Recarregar"
+            onAction={() => void carregar()}
+          /> : null}
+
+          {eventos.filter(e => e.message).map(e => {
+            if (e.event_type !== 'message' && e.event_type !== 'customer_reply') {
+              return (
+                <Text key={e.id} style={[styles.evento, { color: theme.textSecondary }]}>
+                  {`${e.event_type === 'status' ? 'Status alterado para' : EVENTO_LABEL[e.event_type] ?? 'Atualização'} ${e.message} · ${hora(e.created_at)}`}
+                </Text>
+              );
+            }
+            const ehCliente = e.event_type === 'customer_reply' || e.actor_id === profile?.uid;
+            return bolha(e.id, ehCliente, e.message ?? '', e.created_at, EVENTO_LABEL[e.event_type] ?? 'Suporte TCS');
+          })}
+
+          {fechado ? (
+            <StateBanner
+              variant="success"
+              title={`Chamado ${STATUS_LABEL[ticket.status].toLowerCase()}`}
+              description="Se o problema voltar, responda abaixo para reabri-lo."
+            />
+          ) : null}
+        </ScrollView>
+
+        <View style={[styles.composer, { paddingBottom: Math.max(bottomPad, 8), borderTopColor: theme.divider, backgroundColor: theme.background }]}>
+          <View style={[styles.campo, { borderColor: theme.border, backgroundColor: theme.surface }]}>
+            <TextInput
+              value={resposta}
+              onChangeText={setResposta}
+              placeholder="Mensagem"
+              placeholderTextColor={theme.textTertiary}
+              multiline
+              accessibilityLabel="Responder ao suporte"
+              style={[styles.input, { color: theme.text }]}
+            />
+            <Pressable
+              onPress={() => void responder()}
+              disabled={enviando || resposta.trim().length < 2}
+              accessibilityRole="button"
+              accessibilityLabel="Enviar resposta"
+              accessibilityState={{ disabled: enviando || resposta.trim().length < 2, busy: enviando }}
+              style={[styles.enviar, { backgroundColor: resposta.trim().length >= 2 ? theme.primary : theme.sunken }]}
+            >
+              <Feather name="arrow-up" size={18} color={resposta.trim().length >= 2 ? theme.onPrimary : theme.textSecondary} />
+            </Pressable>
+          </View>
+        </View>
+      </>}
     </KeyboardAvoidingView>
   );
 }
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  content: { padding: 16, gap: 12 },
-  statusLinha: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  data: { ...TextStyles.footnote },
-  bolha: { borderRadius: 18, paddingHorizontal: 14, paddingVertical: 10, gap: 2, maxWidth: '88%' },
+  content: { padding: 16, gap: 14 },
+  topo: { alignItems: 'center', gap: 4, paddingVertical: 8 },
+  marca: { width: 56, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center', marginBottom: 6 },
+  marcaTexto: { ...TextStyles.headline, fontWeight: FontWeight.bold },
+  topoTitulo: { ...TextStyles.headline },
+  topoAssunto: { ...TextStyles.subhead, textAlign: 'center' },
+  topoData: { ...TextStyles.footnote },
+  mensagem: { gap: 4 },
+  quando: { ...TextStyles.caption, ...TabularNums, textAlign: 'center', marginBottom: 4 },
+  autor: { ...TextStyles.caption, marginLeft: 14 },
+  bolha: { borderRadius: 18, paddingHorizontal: 14, paddingVertical: 9, maxWidth: '82%' },
   bolhaCliente: { alignSelf: 'flex-end' },
   bolhaSuporte: { alignSelf: 'flex-start' },
-  bolhaAutor: { ...TextStyles.footnote, fontWeight: FontWeight.semibold },
   bolhaTexto: { ...TextStyles.body },
-  bolhaHora: { ...TextStyles.caption, ...TabularNums, marginTop: 2 },
-  formResposta: { gap: 10, marginTop: 6 },
+  evento: { ...TextStyles.caption, ...TabularNums, textAlign: 'center' },
+  composer: { borderTopWidth: StyleSheet.hairlineWidth, paddingHorizontal: 12, paddingTop: 8 },
+  campo: { flexDirection: 'row', alignItems: 'flex-end', borderWidth: 1, borderRadius: 20, paddingLeft: 14, paddingRight: 4, paddingVertical: 4, minHeight: 40 },
+  input: { ...TextStyles.body, flex: 1, maxHeight: 120, paddingVertical: 6 },
+  enviar: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
 });
