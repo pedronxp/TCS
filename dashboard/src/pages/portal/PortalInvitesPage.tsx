@@ -7,6 +7,7 @@ import { PortalListCard, PortalListEmpty, PortalSegmented, PortalStat } from '@/
 import { Badge, type BadgeProps } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/Dialog';
+import { HighRiskDialog } from '@/components/ui/HighRiskDialog';
 import { Input } from '@/components/ui/Input';
 import { usePortalAuth } from '@/contexts/PortalAuthContext';
 import { fetchPortalWorkspace, portalHome, portalRestrictionMessage } from '@/lib/portal';
@@ -18,6 +19,27 @@ type InviteFilter = 'pending' | 'accepted' | 'closed' | 'all';
 const inviteRoleLabels: Record<string, string> = { agent: 'Agente', supervisor: 'Supervisor', admin: 'Administrador', master: 'Master' };
 const inviteStatusLabels: Record<string, string> = { pending: 'Ativo', accepted: 'Aceito', expired: 'Expirado', revoked: 'Revogado', canceled: 'Revogado', cancelled: 'Revogado' };
 const inviteStatusVariant: Record<string, BadgeProps['variant']> = { pending: 'info', accepted: 'success', expired: 'secondary', revoked: 'secondary', canceled: 'secondary', cancelled: 'secondary' };
+
+const revokeReasonMessages: Record<string, string> = {
+  accepted: 'Este convite já foi aceito; nada mudou. A lista foi atualizada.',
+  revoked: 'Este convite já estava revogado. A lista foi atualizada.',
+  expired: 'Este convite já tinha expirado. A lista foi atualizada.',
+};
+const revokeErrorMessages: Record<string, string> = {
+  invite_revoke_not_allowed: 'Seu papel não permite revogar este convite.',
+  password_confirmation_required: 'Confirme sua senha de novo para revogar o convite.',
+  invite_not_found: 'Convite não encontrado. Atualize a lista e tente de novo.',
+  authentication_required: 'Sua sessão expirou. Entre de novo para continuar.',
+};
+
+interface RevokeTarget { id: string; email: string; role: string }
+
+/** Revogar: só convite pendente, só master e admin; admin não revoga convite de administração. */
+function canRevokeInvite(viewerRole: string | null | undefined, inviteRole: string, status: string) {
+  if (status !== 'pending') return false;
+  if (viewerRole === 'master') return true;
+  return viewerRole === 'admin' && inviteRole !== 'admin' && inviteRole !== 'master';
+}
 
 function inviteGroup(status: string): Exclude<InviteFilter, 'all'> {
   if (status === 'pending') return 'pending';
@@ -41,6 +63,8 @@ export function PortalInvitesPage() {
   const [inviteUrl, setInviteUrl] = useState<string | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [revokeTarget, setRevokeTarget] = useState<RevokeTarget | null>(null);
+  const [revokeNotice, setRevokeNotice] = useState<string | null>(null);
   const allowedRoles = access?.role === 'master'
     ? ['agent', 'supervisor', 'admin']
     : access?.role === 'admin'
@@ -56,6 +80,7 @@ export function PortalInvitesPage() {
     return acc;
   }, {}), [all]);
   const items = filter === 'all' ? all : all.filter((item) => inviteGroup(String(item.status)) === filter);
+  const anyRevocable = items.some((item) => canRevokeInvite(access?.role, String(item.subtitle ?? ''), String(item.status)));
   const failed = query.isError || (query.isLoading && timedOut);
   const place = access?.organizationName ?? 'sua organização';
   const seatLimit = typeof access?.limits.users === 'number' ? access.limits.users : null;
@@ -91,6 +116,18 @@ export function PortalInvitesPage() {
     }
     setInviteUrl(`${window.location.origin}/convite/${result.token}`);
     setEmail('');
+    void query.refetch();
+  }
+
+  async function revoke(target: RevokeTarget) {
+    const { data, error } = await supabase.rpc('portal_revoke_organization_invite', { p_invite_id: target.id });
+    if (error) {
+      const code = Object.keys(revokeErrorMessages).find((key) => error.message?.includes(key));
+      throw new Error(code ? revokeErrorMessages[code] : 'Não foi possível revogar o convite. Tente novamente.');
+    }
+    const result = data as { revoked?: boolean; reason?: string } | null;
+    if (result?.revoked) setRevokeNotice(`Convite de ${target.email} revogado. O link deixou de funcionar.`);
+    else setRevokeNotice(revokeReasonMessages[result?.reason ?? ''] ?? 'Nada mudou neste convite. A lista foi atualizada.');
     void query.refetch();
   }
 
@@ -144,6 +181,8 @@ export function PortalInvitesPage() {
         ]}
       />
 
+      {revokeNotice && <p className="rounded-lg border border-border bg-card p-3 text-sm text-foreground" role="status">{revokeNotice}</p>}
+
       <PortalListCard footer="A pessoa abre o link recebido, entra com o e-mail convidado e passa a fazer parte da equipe.">
         {items.length > 0 && (
           <div role="table" aria-label="Convites">
@@ -151,6 +190,7 @@ export function PortalInvitesPage() {
               <span role="columnheader" className="min-w-0 flex-1">Destinatário</span>
               <span role="columnheader" className="w-48 shrink-0">Papel</span>
               <span role="columnheader" className="w-28 shrink-0">Situação</span>
+              {anyRevocable && <span role="columnheader" className="w-24 shrink-0"><span className="sr-only">Ações</span></span>}
             </div>
             {items.map((item) => {
               const status = String(item.status);
@@ -160,6 +200,21 @@ export function PortalInvitesPage() {
                   <span role="cell" className="min-w-0 basis-full break-all font-medium sm:flex-1 sm:basis-0">{String(item.title)}</span>
                   <span role="cell" className="text-muted-foreground sm:w-48 sm:shrink-0">{inviteRoleLabels[subtitle] ?? subtitle}</span>
                   <span role="cell" className="sm:w-28 sm:shrink-0"><Badge variant={inviteStatusVariant[status] ?? 'secondary'}>{inviteStatusLabels[status] ?? status}</Badge></span>
+                  {anyRevocable && (
+                    <span role="cell" className="ml-auto sm:ml-0 sm:w-24 sm:shrink-0 sm:text-right">
+                      {canRevokeInvite(access?.role, subtitle, status) && (
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="h-11 text-destructive hover:text-destructive sm:h-8"
+                          onClick={() => { setRevokeNotice(null); setRevokeTarget({ id: String(item.id), email: String(item.title), role: subtitle }); }}
+                          aria-label={`Revogar convite de ${String(item.title)}`}
+                        >
+                          Revogar
+                        </Button>
+                      )}
+                    </span>
+                  )}
                 </div>
               );
             })}
@@ -179,6 +234,23 @@ export function PortalInvitesPage() {
           />
         )}
       </PortalListCard>
+
+      <HighRiskDialog
+        open={revokeTarget !== null}
+        title="Revogar este convite?"
+        description="O link deixa de funcionar na hora e a pessoa não consegue mais entrar com ele. Para chamar de novo, emita outro convite."
+        confirmLabel="Revogar"
+        requireReason={false}
+        onClose={() => setRevokeTarget(null)}
+        onConfirm={async () => { if (revokeTarget) await revoke(revokeTarget); }}
+      >
+        {revokeTarget && (
+          <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 rounded-lg border border-border bg-muted/40 p-3 text-sm">
+            <dt className="text-muted-foreground">E-mail</dt><dd className="break-all font-medium">{revokeTarget.email}</dd>
+            <dt className="text-muted-foreground">Papel</dt><dd className="font-medium">{inviteRoleLabels[revokeTarget.role] ?? revokeTarget.role}</dd>
+          </dl>
+        )}
+      </HighRiskDialog>
 
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
         <DialogContent className="max-w-md">

@@ -580,3 +580,86 @@ describe('conta e administração do portal', () => {
     expect(screen.getByRole('radiogroup', { name: 'Situação do convite' })).toBeVisible();
   });
 });
+
+describe('revogar convite', () => {
+  const pendingAgent = { id: 'inv-1', title: 'agente@exemplo.com', subtitle: 'agent', status: 'pending' };
+  const pendingAdmin = { id: 'inv-2', title: 'admin@exemplo.com', subtitle: 'admin', status: 'pending' };
+  const acceptedAgent = { id: 'inv-3', title: 'aceito@exemplo.com', subtitle: 'agent', status: 'accepted' };
+
+  function mockRpc(revoke: { data: unknown; error: unknown }, passwordOk = true) {
+    state.rpc.mockImplementation(async (name: string) => {
+      if (name === 'confirm_sensitive_action') {
+        return passwordOk ? { data: { ok: true }, error: null } : { data: { ok: false, error: 'invalid_password' }, error: null };
+      }
+      if (name === 'portal_revoke_organization_invite') return revoke;
+      return { data: true, error: null };
+    });
+  }
+
+  async function revokeWithPassword(email: string) {
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: `Revogar convite de ${email}` }));
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog).toHaveTextContent(email);
+    expect(dialog).toHaveTextContent(/deixa de funcionar/);
+    await user.type(screen.getByLabelText('Sua senha'), 'senha-correta');
+    await user.click(screen.getByRole('button', { name: 'Revogar' }));
+    return user;
+  }
+
+  it('mostra Revogar só em convite pendente, para master e admin; admin não revoga convite de administração', () => {
+    state.workspaceItems = [pendingAgent, pendingAdmin, acceptedAgent];
+    state.access.role = 'master';
+    const master = render(<PortalInvitesPage />, { wrapper: MemoryRouter });
+    expect(screen.getByRole('button', { name: 'Revogar convite de agente@exemplo.com' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Revogar convite de admin@exemplo.com' })).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Revogar convite de aceito@exemplo.com' })).not.toBeInTheDocument();
+    master.unmount();
+
+    state.access.role = 'admin';
+    const admin = render(<PortalInvitesPage />, { wrapper: MemoryRouter });
+    expect(screen.getByRole('button', { name: 'Revogar convite de agente@exemplo.com' })).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Revogar convite de admin@exemplo.com' })).not.toBeInTheDocument();
+    admin.unmount();
+
+    for (const role of ['supervisor', 'agent'] as const) {
+      state.access.role = role;
+      const view = render(<PortalInvitesPage />, { wrapper: MemoryRouter });
+      expect(screen.queryByRole('button', { name: /Revogar convite de/ })).not.toBeInTheDocument();
+      view.unmount();
+    }
+  });
+
+  it('confirma a senha, revoga e atualiza a lista', async () => {
+    state.workspaceItems = [pendingAgent];
+    mockRpc({ data: { revoked: true, invite_id: 'inv-1' }, error: null });
+    render(<PortalInvitesPage />, { wrapper: MemoryRouter });
+    await revokeWithPassword('agente@exemplo.com');
+
+    await waitFor(() => expect(state.rpc).toHaveBeenCalledWith('portal_revoke_organization_invite', { p_invite_id: 'inv-1' }));
+    expect(state.rpc).toHaveBeenCalledWith('confirm_sensitive_action', { p_password: 'senha-correta' });
+    expect(await screen.findByText(/revogado\. O link deixou de funcionar/)).toBeVisible();
+    expect(state.refetch).toHaveBeenCalled();
+  });
+
+  it('explica quando o convite já foi aceito e atualiza a lista', async () => {
+    state.workspaceItems = [pendingAgent];
+    mockRpc({ data: { revoked: false, reason: 'accepted' }, error: null });
+    render(<PortalInvitesPage />, { wrapper: MemoryRouter });
+    await revokeWithPassword('agente@exemplo.com');
+
+    expect(await screen.findByText(/já foi aceito; nada mudou/)).toBeVisible();
+    expect(state.refetch).toHaveBeenCalled();
+  });
+
+  it('não revoga com senha errada e mantém o diálogo aberto', async () => {
+    state.workspaceItems = [pendingAgent];
+    mockRpc({ data: { revoked: true, invite_id: 'inv-1' }, error: null }, false);
+    render(<PortalInvitesPage />, { wrapper: MemoryRouter });
+    await revokeWithPassword('agente@exemplo.com');
+
+    expect(await screen.findByRole('dialog')).toBeVisible();
+    expect(state.rpc).not.toHaveBeenCalledWith('portal_revoke_organization_invite', expect.anything());
+    expect(screen.getByLabelText('Sua senha')).toHaveValue('');
+  });
+});

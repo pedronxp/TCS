@@ -6477,6 +6477,10 @@ export type Database = {
         }
         Returns: boolean
       }
+      portal_revoke_organization_invite: {
+        Args: { p_invite_id: string }
+        Returns: Json
+      }
       portal_update_organization_member: {
         Args: {
           p_confirmation: string

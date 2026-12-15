@@ -78,8 +78,9 @@ type PortalFunctionContract = {
   // Removidos do contrato (set/2026) por não existirem no backend atual e não
   // terem chamadores no frontend: portal_authorize_inspection_document (fluxo
   // de laudos migrou para acknowledgement links), portal_create_checkout e
-  // portal_process_payment_event (checkout Mercado Pago desligado) e
-  // portal_revoke_organization_invite (sem tela que o utilize).
+  // portal_process_payment_event (checkout Mercado Pago desligado). O
+  // portal_revoke_organization_invite voltou: o botão Revogar de Convites usa.
+  portal_revoke_organization_invite: { Args: { p_invite_id: string }; Returns: Json };
   portal_update_organization_member: {
     Args: {
       p_confirmation: string;
