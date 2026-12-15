@@ -11,6 +11,8 @@ export interface InspectionPhotoItem {
   busy?: boolean;
   detail?: string | null;
   error?: boolean;
+  /** Situação do arquivo: sincronizado (verde) ou só neste aparelho (âmbar). Sem valor, não mostra ponto. */
+  status?: 'synced' | 'local';
 }
 
 export interface InspectionPhotoGalleryProps {
@@ -88,36 +90,60 @@ export function InspectionPhotoViewer({ uri, onClose }: { uri: string | null; on
 export function InspectionPhotoGallery({ photos, totalCount = photos.length, busy = false, onAdd, onRemove, onReplace, onRetry }: InspectionPhotoGalleryProps) {
   const { theme } = useTheme();
   const [opened, setOpened] = useState<string | null>(null);
+  const dotColor = (photo: InspectionPhotoItem) => photo.error ? theme.error : photo.status === 'synced' ? theme.success : photo.status === 'local' ? theme.warning : null;
   return <View style={styles.gallery}>
-    <Text style={{ color: theme.textSecondary }}>{totalCount} de {MAX_INSPECTION_PHOTOS} fotos · toque para visualizar</Text>
-    {photos.map((photo, index) => <View key={photo.id} style={[styles.card, { backgroundColor: theme.surface, borderColor: photo.error ? theme.error : theme.border }]}>
-      <TouchableOpacity accessibilityRole="button" accessibilityLabel={`Visualizar foto ${index + 1}`} onPress={() => setOpened(photo.uri)}>
-        <Image source={{ uri: photo.uri }} resizeMode="contain" style={styles.thumbnail} />
-        <View style={styles.previewHint}><Feather name="maximize-2" size={18} color="#fff" /></View>
-      </TouchableOpacity>
-      {photo.busy && <View style={styles.metadata}><ActivityIndicator color={theme.primary} /><Text style={{ color: theme.textSecondary }}>Processando foto…</Text></View>}
-      {photo.detail && <Text style={[styles.detail, { color: theme.textSecondary }]}>{photo.detail}</Text>}
-      <View style={styles.actions}>
-        {photo.error && onRetry && <TouchableOpacity disabled={busy || photo.busy} onPress={() => onRetry(photo.id)} accessibilityRole="button" accessibilityLabel={`Reenviar foto ${index + 1}`} style={styles.action}><Text style={{ color: theme.error }}>Tentar novamente</Text></TouchableOpacity>}
-        {onReplace && <TouchableOpacity disabled={busy || photo.busy} onPress={() => onReplace(photo.id)} accessibilityRole="button" accessibilityLabel={`Substituir foto ${index + 1}`} style={styles.action}><Feather name="camera" size={17} color={theme.primary} /><Text style={{ color: theme.primary }}>Substituir</Text></TouchableOpacity>}
-        {onRemove && <TouchableOpacity disabled={busy || photo.busy} onPress={() => onRemove(photo.id)} accessibilityRole="button" accessibilityLabel={`Remover foto ${index + 1}`} style={styles.action}><Feather name="trash-2" size={17} color={theme.error} /><Text style={{ color: theme.error }}>Remover</Text></TouchableOpacity>}
-      </View>
-    </View>)}
-    {onAdd && totalCount < MAX_INSPECTION_PHOTOS && <TouchableOpacity disabled={busy} onPress={onAdd} accessibilityRole="button" accessibilityLabel="Adicionar foto" style={[styles.add, { borderColor: theme.border, backgroundColor: theme.surface }]}>
-      {busy ? <ActivityIndicator color={theme.primary} /> : <Feather name="camera" size={28} color={theme.primary} />}
-      <Text style={{ color: theme.primary }}>{photos.length ? 'Adicionar outra foto' : 'Tirar foto'}</Text>
-    </TouchableOpacity>}
+    <Text style={[styles.count, { color: theme.textSecondary }]}>{totalCount} de {MAX_INSPECTION_PHOTOS} fotos · toque para visualizar</Text>
+    <View style={styles.grid}>
+      {photos.map((photo, index) => {
+        const dot = dotColor(photo);
+        return <View key={photo.id} style={[styles.tile, { backgroundColor: theme.surface, borderColor: photo.error ? theme.error : theme.border }]}>
+          <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel={`Visualizar foto ${index + 1}`}
+            accessibilityHint={photo.detail ?? undefined}
+            onPress={() => setOpened(photo.uri)}
+          >
+            <Image source={{ uri: photo.uri }} resizeMode="cover" style={styles.thumbnail} />
+            {dot ? <View accessible={false} style={[styles.statusDot, { backgroundColor: dot, borderColor: theme.surface }]} /> : null}
+            {photo.busy ? <View style={styles.busyVeil}><ActivityIndicator color="#fff" /></View> : null}
+          </TouchableOpacity>
+          <View style={styles.tileActions}>
+            {photo.error && onRetry ? <TouchableOpacity disabled={busy || photo.busy} onPress={() => onRetry(photo.id)} accessibilityRole="button" accessibilityLabel={`Reenviar foto ${index + 1}`} style={styles.iconAction}><Feather name="refresh-cw" size={18} color={theme.error} /></TouchableOpacity> : null}
+            {onReplace ? <TouchableOpacity disabled={busy || photo.busy} onPress={() => onReplace(photo.id)} accessibilityRole="button" accessibilityLabel={`Substituir foto ${index + 1}`} style={styles.iconAction}><Feather name="camera" size={18} color={theme.primaryText} /></TouchableOpacity> : null}
+            {onRemove ? <TouchableOpacity disabled={busy || photo.busy} onPress={() => onRemove(photo.id)} accessibilityRole="button" accessibilityLabel={`Remover foto ${index + 1}`} style={styles.iconAction}><Feather name="trash-2" size={18} color={theme.errorText} /></TouchableOpacity> : null}
+          </View>
+        </View>;
+      })}
+      {onAdd && totalCount < MAX_INSPECTION_PHOTOS ? <TouchableOpacity disabled={busy} onPress={onAdd} accessibilityRole="button" accessibilityLabel="Adicionar foto" style={[styles.tile, styles.addTile, { borderColor: theme.border, backgroundColor: theme.surface }]}>
+        {busy ? <ActivityIndicator color={theme.primary} /> : <Feather name="plus" size={28} color={theme.primaryText} />}
+        <Text style={[styles.addText, { color: theme.primaryText }]}>{photos.length ? `Foto ${photos.length + 1}` : 'Tirar foto'}</Text>
+      </TouchableOpacity> : null}
+    </View>
+    {photos.some(photo => photo.detail) ? <View style={styles.details}>
+      {photos.map((photo, index) => photo.detail ? <Text key={photo.id} style={[styles.detail, { color: theme.textSecondary }]}>Foto {index + 1}: {photo.detail}</Text> : null)}
+    </View> : null}
     <InspectionPhotoViewer key={opened ?? 'closed'} uri={opened} onClose={() => setOpened(null)} />
   </View>;
 }
 
 const styles = StyleSheet.create({
-  gallery: { gap: 12 }, card: { borderWidth: 1, borderRadius: 14, overflow: 'hidden' },
-  thumbnail: { width: '100%', height: 210, backgroundColor: '#171717' }, previewHint: { position: 'absolute', right: 12, bottom: 12 },
-  metadata: { padding: 10, flexDirection: 'row', gap: 8, alignItems: 'center' }, detail: { fontSize: 12, padding: 12 },
-  actions: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', alignItems: 'center', gap: 12 }, action: { padding: 12, minHeight: 44, flexDirection: 'row', gap: 8, alignItems: 'center' },
-  add: { borderWidth: 1, borderStyle: 'dashed', borderRadius: 14, padding: 24, gap: 8, alignItems: 'center', minHeight: 110 },
+  gallery: { gap: 12 },
+  count: { fontSize: 13 },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  // Três colunas: 3 × 31% + 2 × 8 de espaço cabe em qualquer largura de celular.
+  tile: { width: '31.5%', borderWidth: 1, borderRadius: 12, overflow: 'hidden' },
+  thumbnail: { width: '100%', aspectRatio: 1, backgroundColor: '#171717' },
+  statusDot: { position: 'absolute', top: 6, right: 6, width: 12, height: 12, borderRadius: 6, borderWidth: 2 },
+  busyVeil: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(0,0,0,0.45)', alignItems: 'center', justifyContent: 'center' },
+  tileActions: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center' },
+  iconAction: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  addTile: { borderStyle: 'dashed', alignItems: 'center', justifyContent: 'center', gap: 4, aspectRatio: 0.8 },
+  addText: { fontSize: 13, fontWeight: '600' },
+  details: { gap: 2 },
+  detail: { fontSize: 13 },
+  actions: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', alignItems: 'center', gap: 12 },
   viewer: { flex: 1, backgroundColor: '#111' }, viewerHeader: { paddingHorizontal: 16, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   viewerText: { color: '#fff', fontSize: 16 }, viewerButton: { padding: 12, minHeight: 48, minWidth: 48 }, viewport: { flex: 1, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
-  viewerControls: { alignItems: 'center', gap: 8 }, viewerHint: { color: '#ddd', fontSize: 12, paddingHorizontal: 16 },
+  previewHint: { position: 'absolute', right: 12, bottom: 12 },
+  viewerControls: { alignItems: 'center', gap: 8 }, viewerHint: { color: '#ddd', fontSize: 13, paddingHorizontal: 16 },
 });

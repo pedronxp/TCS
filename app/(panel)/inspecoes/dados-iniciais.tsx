@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
   View, Text, StyleSheet, TextInput,
-  ScrollView, KeyboardAvoidingView, Platform, Alert,
+  ScrollView, KeyboardAvoidingView, Platform, Alert, AccessibilityInfo,
 } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
@@ -16,6 +16,7 @@ import { normalizeCoordinatePair } from '../../../utils/coordinateUtils';
 import {
   AppHeader,
   Button,
+  ConfirmSheet,
   FlowProgress,
   FormField,
   IconTile,
@@ -41,6 +42,9 @@ interface AddressForm {
 
 export default function DadosIniciaisScreen() {
   const { theme } = useTheme();
+  const [tentouAvancar, setTentouAvancar] = useState(false);
+  const [sairAberto, setSairAberto] = useState(false);
+  const faltando = (valor: string) => (tentouAvancar && !valor.trim() ? 'Obrigatório' : undefined);
   const insets = useSafeAreaInsets();
   const { profile } = useAuth();
   const { trainingProfile } = useTraining();
@@ -217,7 +221,9 @@ export default function DadosIniciaisScreen() {
 
   const avancar = () => {
     if (!form.rua.trim() || !form.numero.trim() || !form.bairro.trim()) {
-      Alert.alert('Campos obrigatórios', 'Preencha Logradouro, Número e Bairro para continuar.');
+      // Erro no próprio campo (e a mesma mensagem de antes para o leitor de tela).
+      setTentouAvancar(true);
+      AccessibilityInfo.announceForAccessibility('Preencha Logradouro, Número e Bairro para continuar.');
       return;
     }
     const municipioCheck = validarMunicipio(form.municipio);
@@ -257,6 +263,7 @@ export default function DadosIniciaisScreen() {
         title="Local e identificação"
         subtitle="Nova vistoria"
         onBack={() => safeBack(backFallback)}
+        onClose={() => setSairAberto(true)}
         style={{ paddingTop: insets.top + Spacing[2], minHeight: insets.top + 72 }}
       />
 
@@ -304,9 +311,10 @@ export default function DadosIniciaisScreen() {
           subtitle="Confira os dados preenchidos automaticamente antes de avançar"
         />
 
-        <View style={styles.cepRow}>
+        <InsetGroup style={styles.group}>
           <FormField
             ref={cepRef}
+            variant="settings"
             label="CEP"
             placeholder="00000-000"
             keyboardType="numeric"
@@ -317,61 +325,60 @@ export default function DadosIniciaisScreen() {
             onSubmitEditing={() => buscarCep()}
             error={erroCep ?? undefined}
             helperText="Opcional, mas ajuda no preenchimento"
-            containerStyle={styles.cepField}
           />
-          <Button
-            label="Buscar"
-            variant="secondary"
+          <InsetRow
+            title={buscandoCep ? 'Buscando…' : 'Buscar endereço pelo CEP'}
+            tone="action"
             onPress={() => buscarCep()}
-            loading={buscandoCep}
-            style={styles.cepButton}
+            disabled={buscandoCep}
+            chevron={false}
           />
-        </View>
-
-        <FormField
-          label="Logradouro"
-          required
-          placeholder="Rua, avenida ou travessa"
-          value={form.rua}
-          onChangeText={t => setForm(f => ({ ...f, rua: t }))}
-          autoCapitalize="words"
-        />
-
-        <View style={styles.fieldRow}>
           <FormField
+            variant="settings"
+            label="Logradouro"
+            required
+            placeholder="Rua, avenida ou travessa"
+            value={form.rua}
+            onChangeText={t => setForm(f => ({ ...f, rua: t }))}
+            autoCapitalize="words"
+            error={faltando(form.rua)}
+          />
+          <FormField
+            variant="settings"
             label="Número"
             required
             placeholder="Nº ou s/n"
             value={form.numero}
             onChangeText={t => setForm(f => ({ ...f, numero: t }))}
-            containerStyle={styles.numberField}
+            error={faltando(form.numero)}
           />
           <FormField
+            variant="settings"
             label="Bairro"
             required
             placeholder="Bairro"
             value={form.bairro}
             onChangeText={t => setForm(f => ({ ...f, bairro: t }))}
             autoCapitalize="words"
-            containerStyle={styles.neighborhoodField}
+            error={faltando(form.bairro)}
           />
-        </View>
-
-        <FormField
-          label="Município"
-          required
-          placeholder="Município da ocorrência"
-          value={form.municipio}
-          onChangeText={t => { setForm(f => ({ ...f, municipio: t })); setMunicipioOrigem('manual'); }}
-          autoCapitalize="words"
-          helperText={municipioOrigem === 'gps'
-            ? 'Detectado pelo GPS — você pode corrigir'
-            : municipioOrigem === 'cep'
-              ? 'Preenchido pelo CEP — você pode corrigir'
-              : municipioOrigem === 'perfil'
-                ? 'Preenchido com o município do seu perfil'
-                : 'Informado manualmente'}
-        />
+          <FormField
+            variant="settings"
+            label="Município"
+            required
+            placeholder="Município da ocorrência"
+            value={form.municipio}
+            onChangeText={t => { setForm(f => ({ ...f, municipio: t })); setMunicipioOrigem('manual'); }}
+            autoCapitalize="words"
+            helperText={municipioOrigem === 'gps'
+              ? 'Detectado pelo GPS — você pode corrigir'
+              : municipioOrigem === 'cep'
+                ? 'Preenchido pelo CEP — você pode corrigir'
+                : municipioOrigem === 'perfil'
+                  ? 'Preenchido com o município do seu perfil'
+                  : 'Informado manualmente'}
+          />
+        </InsetGroup>
         {municipioOrigem !== 'manual' && form.municipio && profile?.municipio && form.municipio !== profile.municipio && (
           <StateBanner
             variant="warning"
@@ -384,29 +391,43 @@ export default function DadosIniciaisScreen() {
           title="Solicitante ou responsável"
           subtitle="Identifica quem solicitou ou acompanhou o atendimento"
         />
-        <FormField
-          label="Nome do solicitante ou responsável"
-          required
-          placeholder="Informe o nome completo"
-          value={form.responsavelNome}
-          onChangeText={t => setForm(f => ({ ...f, responsavelNome: t }))}
-          autoCapitalize="words"
-          helperText="Obrigatório: será exibido no documento gerado. Não informe CPF ou outros documentos pessoais"
-        />
+        <InsetGroup style={styles.group} footer="Será exibido no documento gerado. Não informe CPF ou outros documentos pessoais.">
+          <FormField
+            variant="settings"
+            label="Nome"
+            required
+            placeholder="Nome completo"
+            accessibilityLabel="Nome do solicitante ou responsável"
+            value={form.responsavelNome}
+            onChangeText={t => setForm(f => ({ ...f, responsavelNome: t }))}
+            autoCapitalize="words"
+            error={faltando(form.responsavelNome)}
+          />
+        </InsetGroup>
 
       </ScrollView>
 
       <View style={[styles.footer, { backgroundColor: theme.background, borderTopColor: theme.border, paddingBottom: Math.max(insets.bottom, Spacing[4]) }]}>
-        <Button label="Cancelar" variant="ghost" onPress={() => safeBack(backFallback)} size="lg" style={styles.cancelButton} />
         <Button
           label="Escolher formulário"
           size="lg"
           onPress={avancar}
           disabled={buscandoCep}
+          fullWidth
           iconRight={<Feather name="arrow-right" size={18} color={theme.onPrimary} />}
-          style={styles.nextButton}
         />
       </View>
+
+      <ConfirmSheet
+        visible={sairAberto}
+        title="Sair da vistoria?"
+        description="Os dados desta etapa serão descartados."
+        onDismiss={() => setSairAberto(false)}
+        actions={[
+          { label: 'Descartar e sair', variant: 'danger', onPress: () => { setSairAberto(false); safeBack(backFallback); } },
+          { label: 'Continuar preenchendo', variant: 'ghost', onPress: () => setSairAberto(false) },
+        ]}
+      />
     </KeyboardAvoidingView>
   );
 }
@@ -416,13 +437,5 @@ const styles = StyleSheet.create({
   scrollContent: { padding: Spacing[4], paddingBottom: Spacing[8], gap: Spacing[4] },
   locationBlock: { gap: Spacing[3] },
   group: { marginHorizontal: 0 },
-  cepRow: { flexDirection: 'row', alignItems: 'flex-start', gap: Spacing[2] },
-  cepField: { flex: 1 },
-  cepButton: { marginTop: 24 },
-  fieldRow: { flexDirection: 'row', alignItems: 'flex-start', gap: Spacing[3] },
-  numberField: { flex: 2 },
-  neighborhoodField: { flex: 3 },
-  footer: { borderTopWidth: 1, padding: Spacing[4], flexDirection: 'row', gap: Spacing[2] },
-  cancelButton: { flex: 1 },
-  nextButton: { flex: 2 },
+  footer: { borderTopWidth: 1, padding: Spacing[4] },
 });

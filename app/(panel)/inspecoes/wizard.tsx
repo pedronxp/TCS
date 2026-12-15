@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Animated, View, Text, StyleSheet, TouchableOpacity, ScrollView, TextInput,
-  Alert, Keyboard, KeyboardAvoidingView, Platform, Image, Modal, type ImageSourcePropType
+  Alert, Keyboard, KeyboardAvoidingView, Platform, Image, Modal, Pressable, type ImageSourcePropType
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as ImagePicker from 'expo-image-picker';
@@ -56,7 +56,7 @@ import { DESL_SVGS } from '../../../utils/deslizamentoSvgs';
 import { AppHeader, Button, EmptyState, LoadingState, RiskBadge, type RiskCode } from '../../../components/ui';
 import { useReducedMotion } from '../../../components/ui/useReducedMotion';
 import { FontSize, FontWeight, TextStyles } from '../../../constants/Typography';
-import { Spacing, SpacingAlias } from '../../../constants/Spacing';
+import { ComponentSize, Spacing, SpacingAlias } from '../../../constants/Spacing';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 // Mapa estático de imagens locais dos formulários (require() deve ser estático no RN)
@@ -889,12 +889,14 @@ function WizardAvaliacaoConteudo() {
     <KeyboardAvoidingView style={[styles.container, { backgroundColor: theme.background }]} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <AppHeader
         title={params.formularioTitulo || 'Avaliação técnica'}
-        subtitle={testMode ? "Vistoria de teste · somente neste aparelho" : "Coleta de campo"}
+        subtitle={testMode
+          ? 'Vistoria de teste · somente neste aparelho'
+          : [params.rua, params.numero].filter(Boolean).join(', ') || 'Coleta de campo'}
         onBack={() => safeStep > 0 ? setStep(safeStep - 1) : safeBack(formalTrainingMode ? '/(panel)/treinamento' : '/(panel)/inspecoes/selecao-formulario')}
         style={{ paddingTop: insets.top + Spacing[2], minHeight: insets.top + 72 }}
       />
 
-      <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
+      <View style={styles.progressDock}>
         <View
           accessible
           accessibilityRole="progressbar"
@@ -909,6 +911,9 @@ function WizardAvaliacaoConteudo() {
             <View style={[styles.questionProgressFill, { backgroundColor: theme.primary, width: `${progress * 100}%` }]} />
           </View>
         </View>
+      </View>
+
+      <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
         {perguntaAtual && (
           <>
             {/* Phase group label */}
@@ -1119,12 +1124,14 @@ function WizardAvaliacaoConteudo() {
         )}
         <View style={styles.footerActions}>
           {step > 0 && (
-            <Button
-              label="Voltar"
-              variant="ghost"
+            <Pressable
               onPress={() => { Keyboard.dismiss(); setStep(Math.max(0, safeStep - 1)); }}
-              style={styles.backAction}
-            />
+              accessibilityRole="button"
+              accessibilityLabel="Pergunta anterior"
+              style={({ pressed }) => [styles.prevButton, { backgroundColor: theme.primaryLight }, pressed && { opacity: 0.72 }]}
+            >
+              <Feather name="chevron-left" size={26} color={theme.primaryText} />
+            </Pressable>
           )}
           <Button
             label={safeStep < totalPerguntas - 1 ? 'Próxima' : 'Ver resultado'}
@@ -1132,7 +1139,7 @@ function WizardAvaliacaoConteudo() {
             loading={salvando}
             disabled={capturandoFoto}
             iconRight={<Feather name={safeStep < totalPerguntas - 1 ? 'arrow-right' : 'check'} size={18} color={theme.onPrimary} />}
-            style={{ ...styles.nextAction, flex: step > 0 ? 2 : 1 }}
+            style={styles.nextAction}
           />
         </View>
       </View>
@@ -1239,7 +1246,9 @@ const styles = StyleSheet.create({
   footer: { padding: Spacing[4], borderTopWidth: 1 },
   footerActions: { flexDirection: 'row', gap: Spacing[2] },
   backAction: { flex: 1 },
-  nextAction: { flex: 2 },
+  nextAction: { flex: 1 },
+  prevButton: { width: ComponentSize.buttonLg, height: ComponentSize.buttonLg, borderRadius: SpacingAlias.radiusLg, alignItems: 'center', justifyContent: 'center' },
+  progressDock: { paddingHorizontal: Spacing[4], paddingTop: Spacing[2], paddingBottom: Spacing[1] },
   riscoBanner: {
     width: '100%',
     flexDirection: 'row',

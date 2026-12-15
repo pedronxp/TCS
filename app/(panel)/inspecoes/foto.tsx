@@ -481,7 +481,7 @@ function FotoConteudo() {
     <View style={[styles.container, { backgroundColor: theme.background }]}>
       <AppHeader
         title="Evidências fotográficas"
-        subtitle={[getVistoriaById(id || '')?.protocolo, `${fotos.length} disponíveis`, `${missingRemoteItems().length} pendentes`].filter(Boolean).join(' · ')}
+        subtitle={[getVistoriaById(id || '')?.protocolo, `${totalPhotos()} de ${MAX_FOTOS} fotos`, missingRemoteItems().length ? `${missingRemoteItems().length} pendentes` : ''].filter(Boolean).join(' · ')}
         onBack={() => safeBack(trainingMode ? '/(panel)/treinamento' : '/(panel)/inspecoes')}
         {...(!draftConflict && totalPhotos() < MAX_FOTOS && !loadingPhotos && !capturando && !salvando && !fotos.some(f => f.uploading) ? {
           actionIcon: 'camera' as const,
@@ -533,6 +533,7 @@ function FotoConteudo() {
             uri: foto.uri,
             busy: foto.uploading,
             error: foto.erro,
+            status: foto.url ? 'synced' as const : 'local' as const,
             detail: foto.proveniencia || (foto.url ? 'Sincronizada' : 'Neste aparelho · envio pendente'),
           }))}
           busy={draftConflict || loadingPhotos || capturando || salvando || fotos.some(f => f.uploading)}
@@ -544,15 +545,15 @@ function FotoConteudo() {
 
         <View style={styles.legenda}>
           <View style={styles.legendaItem}>
-            <IconTile icon="cloud" color="green" size={22} />
+            <View style={[styles.legendaDot, { backgroundColor: theme.success }]} />
             <Text style={[styles.legendaText, { color: theme.textSecondary }]}>Sincronizado</Text>
           </View>
           <View style={styles.legendaItem}>
-            <IconTile icon="smartphone" color="blue" size={22} />
-            <Text style={[styles.legendaText, { color: theme.textSecondary }]}>Local</Text>
+            <View style={[styles.legendaDot, { backgroundColor: theme.warning }]} />
+            <Text style={[styles.legendaText, { color: theme.textSecondary }]}>Só neste aparelho</Text>
           </View>
           <View style={styles.legendaItem}>
-            <IconTile icon="alert-circle" color="red" size={22} />
+            <View style={[styles.legendaDot, { backgroundColor: theme.error }]} />
             <Text style={[styles.legendaText, { color: theme.textSecondary }]}>Erro</Text>
           </View>
         </View>
@@ -590,5 +591,6 @@ const styles = StyleSheet.create({
   legenda: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing[4], justifyContent: 'center' },
   legendaItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   legendaText: { ...TextStyles.footnote },
+  legendaDot: { width: 12, height: 12, borderRadius: 6 },
   footer: { padding: Spacing[4], borderTopWidth: 1 },
 });

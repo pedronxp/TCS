@@ -342,7 +342,8 @@ export default function SelecaoFormularioScreen() {
     <View style={[styles.container, { backgroundColor: theme.background }]}>
       <AppHeader
         title="Tipo de vistoria"
-        subtitle="Nova vistoria"
+        subtitle={[params.rua, params.numero].filter(Boolean).join(', ') || 'Nova vistoria'}
+        backLabel="Local"
         onBack={voltar}
         style={{ paddingTop: insets.top + Spacing[2], minHeight: insets.top + 72 }}
       />
@@ -352,14 +353,14 @@ export default function SelecaoFormularioScreen() {
 
         {!isTrainingActive && (
           <StateBanner
-            variant="info"
-            title="Disponível também offline"
-            description="Os modelos técnicos do TCS permanecem acessíveis mesmo sem conexão."
+            variant="neutral"
+            title="Disponível offline"
+            description="Os modelos técnicos do TCS continuam acessíveis sem conexão."
           />
         )}
 
         <SectionHeader
-          title={isTrainingActive ? 'Escolha a atividade' : 'Modelos técnicos TCS'}
+          title={isTrainingActive ? 'Escolha a atividade' : `Modelos técnicos TCS · ${builtinForms.length}`}
           subtitle="Selecione o modelo adequado ao tipo de ocorrência"
         />
 
@@ -417,14 +418,16 @@ export default function SelecaoFormularioScreen() {
       </ScrollView>
 
       <View style={[styles.footer, { backgroundColor: theme.background, borderTopColor: theme.border, paddingBottom: Math.max(insets.bottom, Spacing[4]) }]}>
-        <Button label="Voltar" variant="ghost" onPress={voltar} size="lg" style={styles.backButton} />
+        {!selected ? (
+          <Text style={[styles.hint, { color: theme.textSecondary }]}>Escolha um modelo para continuar</Text>
+        ) : null}
         <Button
           label="Iniciar avaliação"
           size="lg"
           onPress={avancar}
           disabled={!selected}
+          fullWidth
           iconRight={<Feather name="arrow-right" size={18} color={theme.onPrimary} />}
-          style={styles.nextButton}
         />
       </View>
     </View>
@@ -449,7 +452,6 @@ const styles = StyleSheet.create({
   teamLabel: { ...TextStyles.footnote, marginTop: Spacing[1] },
   selectedMark: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   unselectedMark: { width: 28, height: 28, borderRadius: 14, borderWidth: 1.5 },
-  footer: { padding: Spacing[4], borderTopWidth: 1, flexDirection: 'row', gap: Spacing[2] },
-  backButton: { flex: 1 },
-  nextButton: { flex: 2 },
+  footer: { padding: Spacing[4], borderTopWidth: 1, gap: Spacing[2] },
+  hint: { ...TextStyles.footnote, textAlign: 'center' },
 });

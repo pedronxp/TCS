@@ -65,9 +65,18 @@ interface InspecaoCardProps {
   theme: any;
   onDeleteLocal: (item: VistoriaLocal) => void;
   trainingMode?: boolean;
+  /** uid de quem está usando o aparelho: o nome do agente só aparece nas vistorias de outras pessoas. */
+  currentUid?: string;
 }
 
-const InspecaoCard = React.memo(({ item, theme, onDeleteLocal, trainingMode = false }: InspecaoCardProps) => {
+/** Hora da coleta (HH:MM) quando o registro a tem; senão vazio. */
+function horaDaColeta(iso?: string | null): string {
+  if (!iso || !/[T ]\d{2}:\d{2}/.test(iso)) return '';
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? '' : d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+}
+
+const InspecaoCard = React.memo(({ item, theme, onDeleteLocal, trainingMode = false, currentUid }: InspecaoCardProps) => {
   const reduzirMovimento = useReducedMotion();
   const apresentacao = resolverApresentacaoRisco({
     formularioId: item.formulario_id,
@@ -113,7 +122,7 @@ const InspecaoCard = React.memo(({ item, theme, onDeleteLocal, trainingMode = fa
       <View style={styles.rowCopy}>
         <View style={styles.rowTop}>
           <Text style={[styles.level, { color: theme.text }]}>{apresentacao.label}</Text>
-          <Text style={[styles.points, TabularNums, { color: theme.textSecondary }]}>{item.pontuacao_total ?? 0} pts</Text>
+          <Text style={[styles.points, TabularNums, { color: theme.textSecondary }]}>{horaDaColeta(item.data_vistoria)}</Text>
         </View>
         <Text style={[styles.address, { color: theme.text }]} numberOfLines={2}>{address}</Text>
         <Text style={[styles.municipality, { color: theme.textSecondary }]} numberOfLines={1}>
@@ -121,7 +130,14 @@ const InspecaoCard = React.memo(({ item, theme, onDeleteLocal, trainingMode = fa
         </Text>
         {/* Linha própria: InspectionMetadata usa flex: 1 e precisa de um pai em linha. */}
         <View style={styles.metadataRow}>
-          <InspectionMetadata agent={item.agente_nome} date={item.data_vistoria} protocol={item.protocolo} id={item.id} color={theme.textSecondary} />
+          <InspectionMetadata
+            compact
+            agent={currentUid && item.agente_uid === currentUid ? null : item.agente_nome}
+            date={item.data_vistoria}
+            protocol={item.protocolo}
+            id={item.id}
+            color={theme.textSecondary}
+          />
         </View>
 
         <View style={styles.statusRow}>
@@ -419,7 +435,7 @@ export default function InspecoesListScreen() {
         ]}
       >
         {!linha.primeira ? <View style={[styles.separator, { backgroundColor: theme.divider }]} /> : null}
-        <InspecaoCard item={item} theme={theme} onDeleteLocal={handleDeleteLocal} trainingMode={isolatedMode} />
+        <InspecaoCard item={item} theme={theme} onDeleteLocal={handleDeleteLocal} trainingMode={isolatedMode} currentUid={activeProfile?.uid} />
         {profile?.role === 'owner' && !isolatedMode && (item.sincronizado === 1 || Boolean(item.protocolo)) ? (
           <OwnerInspectionArchiveAction inspectionId={item.id} archived={Boolean(item.owner_archived_at)} onUpdated={async () => { if (activeProfile) await fetchVistorias(activeProfile); }} />
         ) : null}
@@ -433,7 +449,7 @@ export default function InspecoesListScreen() {
         title="Vistorias"
         subtitle={isolatedMode
           ? 'Histórico do treinamento'
-          : `${vistorias.length} registro${vistorias.length === 1 ? '' : 's'} na operação`}
+          : `${vistorias.length} registro${vistorias.length === 1 ? '' : 's'} na operação${pendentesCount > 0 ? ` · ${pendentesCount} na fila` : ''}`}
         style={{ paddingTop: insets.top }}
         trailing={(
           <View style={styles.headerActions}>
@@ -640,7 +656,7 @@ const styles = StyleSheet.create({
   rowCopy: { flex: 1, minWidth: 0, gap: 2 },
   rowTop: { flexDirection: 'row', justifyContent: 'space-between', gap: Spacing[2] },
   level: { ...TextStyles.footnote, flexShrink: 1, fontWeight: FontWeight.semibold },
-  points: { ...TextStyles.footnote },
+  points: { ...TextStyles.footnote }, // hora da coleta, à direita
   address: { ...TextStyles.headline },
   municipality: { ...TextStyles.subhead },
   metadataRow: { flexDirection: 'row', marginTop: Spacing[1] },
