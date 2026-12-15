@@ -103,7 +103,7 @@ describe('agenda operacional do portal', () => {
     renderPage();
     expect(screen.getByRole('button', { name: 'Novo agendamento' })).toBeDisabled();
     expect(screen.getByText(/pendência de pagamento/i)).toBeVisible();
-    expect(screen.getByText('Reunião')).toBeVisible();
+    expect(screen.getAllByText('Reunião')[0]).toBeVisible();
   });
 
   it('normaliza ?novo=1 quando a permissão de criação está bloqueada', async () => {

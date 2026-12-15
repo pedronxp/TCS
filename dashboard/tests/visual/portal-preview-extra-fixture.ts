@@ -87,15 +87,118 @@ function ciencias(): Row[] {
   });
 }
 
+// Compromissos da semana corrente (o dia é contado a partir de domingo), com as situações que a agenda já trata.
+function agenda(): Row[] {
+  const domingo = new Date();
+  domingo.setDate(domingo.getDate() - domingo.getDay());
+  const em = (diaDaSemana: number, hora: number, minuto = 0) => {
+    const data = new Date(domingo);
+    data.setDate(domingo.getDate() + diaDaSemana);
+    data.setHours(hora, minuto, 0, 0);
+    return data.toISOString();
+  };
+  const lista = vistorias();
+  const base: Array<[number, number, number, string, string, string, number | null]> = [
+    [0, 9, 0, 'Plantão de fim de semana', 'Centro', 'confirmado', null],
+    [1, 8, 0, 'Vistoria · Rua das Acácias', 'Centro', 'agendado', 0],
+    [1, 14, 0, 'Alinhamento semanal da equipe', 'Sede da Defesa Civil', 'confirmado', null],
+    [2, 9, 0, 'Vistoria · Avenida Brasil', 'Vila Nova', 'agendado', 2],
+    [3, 10, 0, 'Retorno técnico · Rua das Mangueiras', 'Jardim Aurora', 'pendente', 1],
+    [3, 15, 0, 'Entrega de laudo à família', 'Praça Central, 100', 'confirmado', 3],
+    [4, 8, 30, 'Vistoria · Travessa São José', 'Vila Nova', 'agendado', 4],
+    [4, 13, 0, 'Treinamento: formulário estrutural', 'Sede da Defesa Civil', 'agendado', null],
+    [5, 9, 0, 'Vistoria · Rua Major Vieira', 'Jardim Aurora', 'agendado', 5],
+    [5, 16, 0, 'Reunião com a coordenação', 'Prefeitura', 'cancelado', null],
+    [6, 8, 30, 'Retorno técnico · Rua das Acácias', 'Centro', 'pendente', 0],
+    [6, 10, 0, 'Vistoria · Avenida Brasil', 'Vila Nova', 'agendado', 2],
+  ];
+  return base.map(([d, h, m, titulo, local, status, vistoria], index) => ({
+    id: `67000000-0000-4000-8000-0000000000${String(index + 1).padStart(2, '0')}`,
+    title: titulo,
+    subtitle: local,
+    status,
+    scheduled_at: em(d, h, m),
+    ...(vistoria === null ? {} : { inspection_id: lista[vistoria].id }),
+  }));
+}
+
+/** Equipe com as quatro situações que a página trata. member-3 mantém o user_id das vistorias. */
+function equipe() {
+  const pessoa = (n: number, title: string, subtitle: string, status: string) => ({
+    id: `member-${n}`,
+    user_id: `61000000-0000-4000-8000-${String(n).padStart(12, '0')}`,
+    title,
+    subtitle,
+    status,
+  });
+  return [
+    { ...pessoa(1, 'Marina Coordenadora', 'admin', 'active'), user_id: '61000000-0000-4000-8000-000000000001' },
+    pessoa(2, 'Carlos Supervisor', 'supervisor', 'active'),
+    pessoa(3, 'Joana Agente', 'agent', 'active'),
+    pessoa(4, 'Rafael Teixeira', 'agent', 'active'),
+    pessoa(5, 'Tatiane Costa', 'supervisor', 'invited'),
+    pessoa(6, 'Bruno Lima', 'agent', 'active'),
+    pessoa(7, 'Helena Prado', 'agent', 'suspended'),
+    pessoa(8, 'Otávio Reis', 'agent', 'removed'),
+  ];
+}
+
+function convites() {
+  return [
+    { id: 'invite-1', title: 'paulo.dias@aurora.sp.gov.br', subtitle: 'agent', status: 'pending' },
+    { id: 'invite-2', title: 'tatiane.costa@aurora.sp.gov.br', subtitle: 'supervisor', status: 'pending' },
+    { id: 'invite-3', title: 'jose.vieira@aurora.sp.gov.br', subtitle: 'agent', status: 'pending' },
+    { id: 'invite-4', title: 'rafael.teixeira@aurora.sp.gov.br', subtitle: 'agent', status: 'accepted' },
+    { id: 'invite-5', title: 'supervisao@aurora.sp.gov.br', subtitle: 'supervisor', status: 'accepted' },
+    { id: 'invite-6', title: 'antigo.agente@aurora.sp.gov.br', subtitle: 'agent', status: 'expired' },
+    { id: 'invite-7', title: 'contato.errado@aurora.sp.gov.br', subtitle: 'agent', status: 'revoked' },
+  ];
+}
+
+const BAIRROS = [
+  { id: '67000000-0000-4000-8000-000000000001', nome: 'Centro', ativo: true, em_uso: true, pode_gerenciar: true },
+  { id: '67000000-0000-4000-8000-000000000002', nome: 'Vila Reis', ativo: true, em_uso: true, pode_gerenciar: true },
+  { id: '67000000-0000-4000-8000-000000000003', nome: 'Jardim Paraíso', ativo: true, em_uso: false, pode_gerenciar: true },
+];
+
+/** Comunicados nas quatro situações, com leituras e destinos por bairro. */
+function comunicados() {
+  const base = (n: number, extra: Record<string, unknown>) => ({
+    id: `68000000-0000-4000-8000-${String(n).padStart(12, '0')}`,
+    autor_nome: 'Marina Coordenadora',
+    criado_em: dia(n),
+    destinos: [{ todo_municipio: true }],
+    total_leituras: 0,
+    lido: true,
+    pode_editar: true,
+    envios: [],
+    ...extra,
+  });
+  const bairro = (i: number) => ({ bairro_id: BAIRROS[i].id, bairro_nome: BAIRROS[i].nome, todo_municipio: false });
+  return [
+    base(1, { titulo: 'Chuva forte nas próximas 24 horas', conteudo: 'A Defesa Civil alerta para chuva forte a partir desta noite. Evite áreas de encosta e margens de córregos. Em emergência, ligue 199.', severidade: 'alerta', status: 'publicado', publicado_em: dia(0, 9, 12), expira_em: dia(-1, 9, 12), total_leituras: 214, lido: false }),
+    base(2, { titulo: 'Interdição parcial na Rua das Palmeiras', conteudo: 'O trecho entre os números 120 e 180 segue interditado para avaliação estrutural. Use as vias paralelas.', severidade: 'emergencia', status: 'publicado', publicado_em: dia(1, 16, 40), destinos: [bairro(0)], total_leituras: 87 }),
+    base(3, { titulo: 'Plantão de domingo da Defesa Civil', conteudo: 'A equipe de plantão atende Vila Reis e Centro no domingo, das 8h às 18h.', severidade: 'informacao', status: 'publicado', publicado_em: dia(3, 11, 5), destinos: [bairro(0), bairro(1)], total_leituras: 41 }),
+    base(4, { titulo: 'Limpeza de bueiros no Jardim Paraíso', conteudo: 'Mutirão de limpeza de bueiros na próxima semana.', severidade: 'informacao', status: 'agendado', publicar_em: dia(-3, 8, 0), destinos: [bairro(2)] }),
+    base(5, { titulo: 'Orientações para o período de estiagem', conteudo: 'Rascunho em revisão pela equipe.', severidade: 'informacao', status: 'rascunho' }),
+    base(6, { titulo: 'Fim do alerta de ventos fortes', conteudo: 'O alerta de ventos fortes foi encerrado.', severidade: 'alerta', status: 'arquivado', publicado_em: dia(12, 10, 0), total_leituras: 156 }),
+  ];
+}
+
 /** Resposta da prévia para o RPC, ou `undefined` para cair no fixture padrão. */
 export function portalExtraRpc(rpc: string, payload: Record<string, unknown>): unknown {
   if (rpc === 'portal_get_workspace') {
     const section = String(payload.p_section ?? '');
     if (section === 'vistorias') return { section, items: vistorias(), summary: { inspections: vistoriasBase.length, generated_at: dia(0) } };
+    if (section === 'agenda') return { section, items: agenda(), summary: {} };
+    if (section === 'equipe') return { section, items: equipe(), summary: {} };
+    if (section === 'convites') return { section, items: convites(), summary: {} };
     if (section === 'documentos') return { section, items: documentos(), summary: { inspections: vistoriasBase.length, generated_at: dia(0) } };
     return undefined;
   }
   if (rpc === 'portal_get_map_workspace') return { section: 'mapa', items: vistorias(), summary: {} };
   if (rpc === 'portal_list_acknowledgements') return ciencias();
+  if (rpc === 'portal_list_comunicados') return comunicados();
+  if (rpc === 'portal_list_bairros') return BAIRROS;
   return undefined;
 }

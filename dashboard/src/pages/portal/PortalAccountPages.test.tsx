@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // @vitest-environment-options {"url":"https://portal.tcs.test/"}
 import '@testing-library/jest-dom/vitest';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { axe } from 'vitest-axe';
@@ -247,6 +247,7 @@ describe('conta e administração do portal', () => {
   it('abre a gestão de uma pessoa em uma rota dedicada', () => {
     state.workspaceItems = [{ id: 'member-1', user_id: 'user-2', title: 'Agente Um', subtitle: 'agent', status: 'active' }];
     render(<MemoryRouter><PortalTeamPage /></MemoryRouter>);
+    fireEvent.click(screen.getByRole('button', { name: 'Ver resumo de Agente Um' }));
     expect(screen.getByRole('link', { name: 'Gerenciar' })).toHaveAttribute('href', '/portal/municipal/equipe/member-1');
   });
 

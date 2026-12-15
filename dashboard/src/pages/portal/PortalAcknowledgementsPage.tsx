@@ -299,14 +299,14 @@ export function PortalAcknowledgementsPage() {
           )}
           {visibleItems.length > 0 && (
             <div className="overflow-x-auto">
-              <table className="w-full text-sm">
+              <table className="w-full table-fixed text-sm">
                 <thead className="border-b border-hairline text-left text-xs text-muted-foreground">
                   <tr>
                     <th scope="col" className="h-9 px-4 font-semibold">Destinatário</th>
-                    <th scope="col" className="hidden h-9 px-3 font-semibold md:table-cell">Documento</th>
-                    <th scope="col" className="h-9 px-3 font-semibold">Situação</th>
-                    <th scope="col" className="hidden h-9 px-3 font-semibold lg:table-cell">Último registro</th>
-                    <th scope="col" className="h-9 px-4"><span className="sr-only">Ação</span></th>
+                    <th scope="col" className="hidden h-9 w-[28%] px-3 font-semibold md:table-cell">Documento</th>
+                    <th scope="col" className="h-9 w-[124px] px-3 font-semibold sm:w-[150px]">Situação</th>
+                    <th scope="col" className="hidden h-9 w-[180px] px-3 font-semibold lg:table-cell">Último registro</th>
+                    <th scope="col" className="h-9 w-[104px] px-4 sm:w-[120px]"><span className="sr-only">Ação</span></th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-hairline">

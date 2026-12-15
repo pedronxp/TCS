@@ -1,13 +1,16 @@
 import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { ChevronRight, Search, UserRoundPlus, X } from 'lucide-react';
+import { UserRoundPlus } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { PageHeader } from '@/components/domain/PageHeader';
-import { PortalAvatar, PortalListCard, PortalListEmpty, PortalSegmented } from '@/components/portal/PortalKit';
+import { PortalListCard, PortalListEmpty } from '@/components/portal/PortalKit';
+import { ToolbarActions, ToolbarSearch } from '@/components/layout/Toolbar';
+import { FilterSelect } from '@/components/ui/FilterSelect';
+import { PersonAvatar } from '@/components/ui/PersonAvatar';
+import { Segmented } from '@/components/ui/Segmented';
 import { Badge, type BadgeProps } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Inspector, InspectorField, InspectorSection } from '@/components/ui/Inspector';
-import { Input } from '@/components/ui/Input';
 import { usePortalAuth } from '@/contexts/PortalAuthContext';
 import { fetchPortalWorkspace, portalRestrictionMessage } from '@/lib/portal';
 import { cn } from '@/lib/utils';
@@ -74,50 +77,39 @@ export function PortalTeamPage() {
     ? `${access?.organizationName ? `${access.organizationName} · ` : ''}${all.length} ${all.length === 1 ? 'pessoa' : 'pessoas'}, ${counts.active ?? 0} ${(counts.active ?? 0) === 1 ? 'ativa' : 'ativas'}`
     : 'Pessoas da organização, papéis e situação de acesso.';
 
-  function actionLabel(item: Record<string, unknown>) {
-    return mayManage && String(item.user_id) !== access?.userId ? 'Gerenciar' : 'Visualizar';
-  }
-
   return (
-    <div className="page-stack mx-auto max-w-[1180px]">
-      <PageHeader
-        title="Equipe"
-        description={description}
-        actions={mayInvite ? (
+    <div className="page-stack">
+      <ToolbarActions>
+        <ToolbarSearch value={search} onChange={setSearch} label="Buscar pessoa" />
+        {mayInvite && (
           <Button asChild>
             <Link to="/portal/municipal/convites"><UserRoundPlus aria-hidden="true" />Convidar pessoa</Link>
           </Button>
-        ) : undefined}
-      />
-      {can('team.manage') && !access?.creationAllowed && <p className="rounded-lg border border-warning/30 bg-warning-soft p-3 text-sm" role="status">Gestão em consulta: {portalRestrictionMessage(access?.restrictionCause ?? null)}</p>}
+        )}
+      </ToolbarActions>
+      <PageHeader title="Equipe" description={description} />
+      {can('team.manage') && !access?.creationAllowed && <p className="rounded-lg bg-warning-soft p-3 text-sm" role="status">Gestão em consulta: {portalRestrictionMessage(access?.restrictionCause ?? null)}</p>}
 
-      <div className="flex flex-col gap-2 lg:flex-row lg:items-center">
-        <PortalSegmented
+      <div className="flex flex-wrap items-center gap-2">
+        <Segmented
           label="Situação"
           value={status}
           onChange={(value) => { setStatus(value); setSelectedId(null); }}
-          options={statusFilters.map((option) => ({ ...option, count: option.value === 'all' ? all.length : counts[option.value] ?? 0 }))}
-          className="w-full lg:max-w-[600px]"
+          options={statusFilters}
+          className="max-w-full sm:flex"
         />
-        <span className="hidden flex-1 lg:block" />
-        <div className="flex gap-2">
-          <label className="relative min-w-0 flex-1 lg:w-56 lg:flex-none">
-            <span className="sr-only">Buscar pessoa</span>
-            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-            <Input className="h-9 pl-8 pr-9 max-sm:h-11" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Buscar pessoa" />
-            {search && <Button type="button" variant="ghost" size="icon" onClick={() => setSearch('')} className="absolute right-1 top-1/2 h-8 w-8 -translate-y-1/2" aria-label="Limpar busca"><X className="h-4 w-4" /></Button>}
-          </label>
-          <label className="shrink-0">
-            <span className="sr-only">Filtrar por papel</span>
-            <select className="h-9 rounded-lg border border-border bg-card px-2.5 text-sm max-sm:h-11" value={role} onChange={(event) => setRole(event.target.value)}>
-              <option value="all">Todos os papéis</option>
-              <option value="master">Master</option>
-              <option value="admin">Administrador</option>
-              <option value="supervisor">Supervisor</option>
-              <option value="agent">Agente</option>
-            </select>
-          </label>
-        </div>
+        <FilterSelect
+          label="Filtrar por papel"
+          value={role}
+          onChange={setRole}
+          options={[
+            { value: 'all', label: 'Todos os papéis' },
+            { value: 'master', label: 'Master' },
+            { value: 'admin', label: 'Administrador' },
+            { value: 'supervisor', label: 'Supervisor' },
+            { value: 'agent', label: 'Agente' },
+          ]}
+        />
       </div>
 
       <div className="flex flex-col gap-4 xl:flex-row xl:items-start">
@@ -126,11 +118,10 @@ export function PortalTeamPage() {
           footer={query.data && !failed ? `${items.length} ${items.length === 1 ? 'pessoa' : 'pessoas'} nesta lista` : undefined}
         >
           <div role="table" aria-label="Pessoas da organização">
-            <div role="row" className="hidden h-[34px] items-center gap-4 border-b border-border px-4 text-xs font-semibold text-muted-foreground sm:flex">
+            <div role="row" className="hidden h-[34px] items-center gap-4 border-b border-hairline px-4 text-xs font-semibold text-muted-foreground sm:flex">
               <span role="columnheader" className="min-w-0 flex-1">Pessoa</span>
               <span role="columnheader" className="w-32 shrink-0">Papel</span>
               <span role="columnheader" className="w-28 shrink-0">Situação</span>
-              <span role="columnheader" className="w-28 shrink-0 text-right"><span className="sr-only">Ação</span></span>
             </div>
             {items.map((item) => {
               const id = String(item.id);
@@ -141,10 +132,10 @@ export function PortalTeamPage() {
                   role="row"
                   key={id}
                   onClick={() => setSelectedId(id === selectedId ? null : id)}
-                  className={cn('flex min-h-12 cursor-pointer flex-wrap items-center gap-x-4 gap-y-1 border-b border-border px-4 py-1.5 text-sm transition-colors last:border-b-0 hover:bg-muted/60 sm:flex-nowrap', id === selectedId && 'bg-muted')}
+                  className={cn('flex min-h-[52px] cursor-pointer flex-wrap items-center gap-x-4 gap-y-1 border-b border-hairline px-4 py-[7px] text-sm transition-colors last:border-b-0 hover:bg-fill/[0.07] sm:flex-nowrap', id === selectedId && 'bg-fill/[0.12] hover:bg-fill/[0.12]')}
                 >
                   <span role="cell" className="flex min-w-0 flex-1 items-center gap-3">
-                    <PortalAvatar name={name} size={32} />
+                    <PersonAvatar name={name} size={32} />
                     <span className="min-w-0">
                       <button
                         type="button"
@@ -161,11 +152,6 @@ export function PortalTeamPage() {
                   </span>
                   <span role="cell" className="w-32 shrink-0 truncate text-muted-foreground max-sm:hidden">{roleLabel(String(item.subtitle))}</span>
                   <span role="cell" className="w-28 shrink-0 max-sm:hidden"><Badge variant={statusVariant(String(item.status))}>{statusLabel(String(item.status))}</Badge></span>
-                  <span role="cell" className="shrink-0 text-right sm:w-28">
-                    <Button asChild variant="ghost" size="sm" className="text-primary" onClick={(event) => event.stopPropagation()}>
-                      <Link to={`/portal/municipal/equipe/${id}`}>{actionLabel(item)}<ChevronRight aria-hidden="true" /></Link>
-                    </Button>
-                  </span>
                 </div>
               );
             })}
@@ -190,13 +176,13 @@ export function PortalTeamPage() {
             title="Resumo da pessoa"
             onClose={() => setSelectedId(null)}
             footer={(
-              <Button asChild size="sm">
-                <Link to={`/portal/municipal/equipe/${String(selected.id)}`}>Abrir perfil completo</Link>
+              <Button asChild className="w-full">
+                <Link to={`/portal/municipal/equipe/${String(selected.id)}`}>{mayManage && String(selected.user_id) !== access?.userId ? 'Gerenciar' : 'Abrir perfil completo'}</Link>
               </Button>
             )}
           >
             <div className="flex flex-col items-center px-4 py-5 text-center">
-              <PortalAvatar name={String(selected.title)} size={56} />
+              <PersonAvatar name={String(selected.title)} size={72} />
               <p className="mt-3 text-[17px] font-semibold leading-[22px]">{String(selected.title)}</p>
               <p className="mt-0.5 text-[13px] text-muted-foreground">{roleLabel(String(selected.subtitle))}</p>
               <Badge className="mt-2" variant={statusVariant(String(selected.status))}>{statusLabel(String(selected.status))}</Badge>

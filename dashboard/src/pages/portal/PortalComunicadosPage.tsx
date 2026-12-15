@@ -1,14 +1,19 @@
 import { WHATSAPP_ENABLED } from '@/config/modules';
 import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Archive, Bot, CalendarClock, Check, Copy, ExternalLink, Megaphone, Pencil, Send, Smartphone, Trash2, Users } from 'lucide-react';
+import { Archive, Bot, CalendarClock, Check, Copy, ExternalLink, Eye, Megaphone, Pencil, Send, Smartphone, Trash2, Users } from 'lucide-react';
 import { toDateInput, toDateTimeInput } from '@/lib/dateInput';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/Dialog';
 import { PageHeader } from '@/components/domain/PageHeader';
-import { PortalListEmpty, PortalSegmented, PortalStat } from '@/components/portal/PortalKit';
+import { PortalListEmpty } from '@/components/portal/PortalKit';
+import { cn } from '@/lib/utils';
+import { ToolbarActions, ToolbarSearch } from '@/components/layout/Toolbar';
+import { Inspector, InspectorField, InspectorSection } from '@/components/ui/Inspector';
+import { KpiCard, KpiGrid } from '@/components/ui/KpiCard';
+import { Segmented } from '@/components/ui/Segmented';
 import { ComunicadoMessageField, WhatsAppDestinationPicker } from '@/components/domain/ComunicadoComposerFields';
 import { Input } from '@/components/ui/Input';
 import {
@@ -148,6 +153,7 @@ export function PortalComunicadosPage() {
   const confirmar = (titulo: string, descricao: string, acao: () => void) => setConfirmacao({ titulo, descricao, acao });
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [busca, setBusca] = useState('');
   const [novoBairro, setNovoBairro] = useState('');
   const [novaComunidade, setNovaComunidade] = useState({ nome: '', linkConvite: '' });
   const [destinosWhatsApp, setDestinosWhatsApp] = useState<string[]>([]);
@@ -409,6 +415,9 @@ export function PortalComunicadosPage() {
   }
 
   const leiturasPublicados = publicados.reduce((total, item) => total + item.totalLeituras, 0);
+  const termo = busca.trim().toLocaleLowerCase('pt-BR');
+  const publicadosVisiveis = publicados.filter((item) => !termo || `${item.titulo} ${item.conteudo}`.toLocaleLowerCase('pt-BR').includes(termo));
+  const publicadoSelecionado = publicados.find((item) => item.id === expandedId) ?? null;
   const viewOptions = [
     { value: 'publicados' as const, label: 'Publicados', count: publicados.length },
     ...(mayManage ? [
@@ -426,12 +435,9 @@ export function PortalComunicadosPage() {
   }
 
   return (
-    <div className="communications-compact page-stack mx-auto max-w-[1180px]">
-      <PageHeader
-        title="Comunicados"
-        description="Avisos oficiais da prefeitura para a equipe e a população, por bairro ou para todo o município."
-        actions={(
-          <>
+    <div className="communications-compact page-stack">
+      <ToolbarActions>
+            <ToolbarSearch value={busca} onChange={setBusca} label="Buscar comunicado" />
             <GuidedTutorial
               workspace="organization"
               organizationId={organizationId}
@@ -445,179 +451,218 @@ export function PortalComunicadosPage() {
               ]}
             />
             {mayManage && <Button data-tutorial="communication-composer" onClick={openComposer}><Megaphone aria-hidden="true" />Novo comunicado</Button>}
-          </>
-        )}
+      </ToolbarActions>
+      <PageHeader
+        title="Comunicados"
+        description="Avisos oficiais da prefeitura para a equipe e a população, por bairro ou para todo o município."
+        segments={<Segmented label="Situação dos comunicados" value={view} onChange={setView} options={viewOptions} className="max-w-full sm:flex" />}
       />
 
       {statusMessage && <p className="rounded-lg border border-success/25 bg-success-soft p-3 text-sm text-foreground" role="status">{statusMessage}</p>}
       {errorMessage && !composerOpen && <p className="rounded-lg border border-destructive/30 bg-destructive-soft p-3 text-sm text-destructive" role="alert">{errorMessage}</p>}
-      {!mayManage && <p className="rounded-lg border border-border bg-card p-3 text-sm text-muted-foreground" role="status">Modo leitura: seu papel acompanha os comunicados publicados. A emissão é restrita a administradores municipais.</p>}
+      {!mayManage && <p className="rounded-lg bg-fill/[0.06] p-3 text-sm text-muted-foreground" role="status">Modo leitura: seu papel acompanha os comunicados publicados. A emissão é restrita a administradores municipais.</p>}
 
       {!comunicadosQuery.isLoading && !comunicadosQuery.isError && (
-        <section aria-label="Resumo dos comunicados" className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-          <PortalStat label="Publicados" value={publicados.length} detail="Visíveis no app e no portal" />
-          <PortalStat label="Leituras" value={leiturasPublicados} detail="Somadas nos publicados" />
+        <KpiGrid label="Resumo dos comunicados" className="lg:grid-cols-3">
+          <KpiCard label="Publicados" icon={Megaphone} tone="blue" value={publicados.length} foot="Visíveis no app e no portal" />
+          <KpiCard label="Leituras" icon={Eye} tone="teal" value={leiturasPublicados} foot="Somadas nos publicados" />
           {WHATSAPP_ENABLED
-            ? <PortalStat label="Comunidades ativas" value={`${canaisAtivos.length} de ${canais.length}`} detail="Recebem pelo WhatsApp" />
-            : <PortalStat label="Arquivados" value={arquivados.length} detail="Guardados para consulta" />}
-        </section>
+            ? <KpiCard label="Comunidades ativas" icon={Users} tone="green" value={canaisAtivos.length} unit={`de ${canais.length}`} foot="Recebem pelo WhatsApp" />
+            : <KpiCard label="Arquivados" icon={Archive} tone="gray" value={arquivados.length} foot="Guardados para consulta" />}
+        </KpiGrid>
       )}
 
-      <PortalSegmented label="Situação dos comunicados" value={view} onChange={setView} options={viewOptions} className="w-full sm:max-w-[560px]" />
 
         <div className="space-y-4">
-          {view === 'publicados' && <div data-tutorial="communication-history" className="rounded-xl border border-border bg-card px-4 py-1">
-              {comunicadosQuery.isLoading && !comunicadosTimedOut && <p className="text-sm text-muted-foreground">Carregando…</p>}
-              {(comunicadosQuery.isError || (comunicadosQuery.isLoading && comunicadosTimedOut)) && (
-                <div className="space-y-3 text-sm text-destructive" role="alert">
-                  <p>Não foi possível carregar os comunicados.</p>
-                  <Button variant="outline" size="sm" onClick={() => void comunicadosQuery.refetch()}>Tentar novamente</Button>
-                </div>
-              )}
-              {!comunicadosQuery.isLoading && publicados.length === 0 && (
-                <PortalListEmpty title="Nenhum comunicado publicado" description="Comunicados publicados aparecem aqui com destino, validade e leituras." />
-              )}
-              <ul className="divide-y">
-                {publicados.map((comunicado) => {
-                  const enviosPorCanal = new Map(comunicado.envios.map((envio) => [envio.canalId, envio]));
-                  return (
-                    <li key={comunicado.id} className="py-4">
-                      <button
-                        type="button"
-                        className="w-full text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                        aria-expanded={expandedId === comunicado.id}
-                        onClick={() => expand(comunicado)}
+          {view === 'publicados' && (
+            <div className="flex flex-col gap-4 xl:flex-row xl:items-start">
+              <div data-tutorial="communication-history" className="min-w-0 flex-1 overflow-hidden rounded-lg bg-card shadow-card">
+                {comunicadosQuery.isLoading && !comunicadosTimedOut && <p className="px-4 py-6 text-sm text-muted-foreground">Carregando…</p>}
+                {(comunicadosQuery.isError || (comunicadosQuery.isLoading && comunicadosTimedOut)) && (
+                  <div className="space-y-3 px-4 py-6 text-sm text-destructive" role="alert">
+                    <p>Não foi possível carregar os comunicados.</p>
+                    <Button variant="outline" size="sm" onClick={() => void comunicadosQuery.refetch()}>Tentar novamente</Button>
+                  </div>
+                )}
+                {!comunicadosQuery.isLoading && publicados.length === 0 && (
+                  <PortalListEmpty title="Nenhum comunicado publicado" description="Comunicados publicados aparecem aqui com destino, validade e leituras." />
+                )}
+                {publicadosVisiveis.length > 0 && (
+                  <div className="overflow-x-auto">
+                    <table className="w-full table-fixed text-sm">
+                      <thead className="border-b border-hairline text-left text-xs text-muted-foreground">
+                        <tr>
+                          <th scope="col" className="h-9 px-4 font-semibold">Comunicado</th>
+                          <th scope="col" className="hidden h-9 w-[130px] px-3 font-semibold sm:table-cell">Severidade</th>
+                          <th scope="col" className="hidden h-9 w-[230px] px-3 font-semibold md:table-cell">Alcance</th>
+                          <th scope="col" className="hidden h-9 w-[150px] px-4 text-right font-semibold sm:table-cell">Data</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-hairline">
+                        {publicadosVisiveis.map((comunicado) => {
+                          const active = expandedId === comunicado.id;
+                          return (
+                            <tr key={comunicado.id} className={cn('h-[52px] cursor-pointer transition-colors hover:bg-fill/[0.07]', active && 'bg-fill/[0.12] hover:bg-fill/[0.12]')} onClick={() => expand(comunicado)}>
+                              <td className="px-4 py-[7px]">
+                                <button
+                                  type="button"
+                                  className="block w-full min-w-0 rounded text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                  aria-pressed={active}
+                                  onClick={(event) => { event.stopPropagation(); expand(comunicado); }}
+                                >
+                                  <span className="flex min-w-0 items-center gap-2">
+                                    {!comunicado.lido && <Badge variant="info" className="shrink-0">Não lido</Badge>}
+                                    <span className="min-w-0 truncate font-medium leading-[19px]">{comunicado.titulo}</span>
+                                  </span>
+                                  <span className="block truncate text-[13px] leading-[18px] text-muted-foreground">{comunicadoDestinosLabel(comunicado.destinos)}</span>
+                                </button>
+                              </td>
+                              <td className="hidden px-3 py-[7px] sm:table-cell"><Badge variant={severityBadgeVariant(comunicado.severidade)}>{comunicadoSeverityLabels[comunicado.severidade]}</Badge></td>
+                              <td className="hidden whitespace-nowrap px-3 py-[7px] text-[13px] text-muted-foreground md:table-cell">{`${comunicado.totalLeituras} leitura${comunicado.totalLeituras === 1 ? '' : 's'}`}{comunicado.expiraEm ? ` · expira ${formatDate(comunicado.expiraEm)}` : ''}</td>
+                              <td className="hidden whitespace-nowrap px-4 py-[7px] text-right text-xs tabular-nums text-muted-foreground sm:table-cell">{formatDate(comunicado.publicadoEm) ?? formatDate(comunicado.criadoEm) ?? ''}</td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+                {publicados.length > 0 && (
+                  <p className="border-t border-hairline px-4 py-2.5 text-[13px] text-muted-foreground">{publicadosVisiveis.length} de {publicados.length} {publicados.length === 1 ? 'comunicado' : 'comunicados'} · selecione um para ver os detalhes</p>
+                )}
+              </div>
+
+              {publicadoSelecionado && (() => {
+                const comunicado = publicadoSelecionado;
+                const enviosPorCanal = new Map(comunicado.envios.map((envio) => [envio.canalId, envio]));
+                return (
+                  <Inspector
+                    title="Detalhes do comunicado"
+                    onClose={() => setExpandedId(null)}
+                    footer={mayManage && comunicado.podeEditar ? (
+                      <Button variant="secondary" className="w-full text-destructive-ink" onClick={() => confirmar('Arquivar comunicado?', 'Ele deixa de aparecer para o público.', () => statusMutation.mutate({ id: comunicado.id, status: 'arquivado' }))}>
+                        <Archive />
+                        Arquivar…
+                      </Button>
+                    ) : undefined}
+                  >
+                    <InspectorSection>
+                      <Badge variant={severityBadgeVariant(comunicado.severidade)}>{comunicadoSeverityLabels[comunicado.severidade]}</Badge>
+                      <h3 className="mt-2 text-[20px] font-bold leading-[25px]">{comunicado.titulo}</h3>
+                      <p className="mt-0.5 text-[13px] text-muted-foreground">{comunicadoDestinosLabel(comunicado.destinos)} · {formatDate(comunicado.publicadoEm) ?? formatDate(comunicado.criadoEm) ?? ''}</p>
+                      <p className="mt-3 whitespace-pre-wrap break-words text-sm leading-6">{comunicado.conteudo}</p>
+                      {comunicado.lido && <span className="mt-2 inline-flex items-center gap-1 text-xs text-muted-foreground"><Check className="h-3 w-3" />Lido</span>}
+                    </InspectorSection>
+                    <InspectorSection title="Entrega">
+                      <dl className="space-y-2">
+                        <InspectorField label="Leituras">{comunicado.totalLeituras.toLocaleString('pt-BR')}</InspectorField>
+                        {comunicado.expiraEm && <InspectorField label="Expira">{formatDate(comunicado.expiraEm)}</InspectorField>}
+                        <InspectorField label="Publicado em">{formatDate(comunicado.publicadoEm) ?? formatDate(comunicado.criadoEm) ?? '—'}</InspectorField>
+                      </dl>
+                    </InspectorSection>
+            {WHATSAPP_ENABLED && mayManage && (
+              <div className="mt-4 rounded-md border bg-card p-3">
+                <p className="text-sm font-semibold">Replicar nas Comunidades WhatsApp</p>
+                {canaisAtivos.length === 0 ? (
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    Nenhuma comunidade ativa registrada. Cadastre na coluna ao lado após criar a comunidade no WhatsApp.
+                  </p>
+                ) : (
+                  <>
+                    <div className="mt-3">
+                      <WhatsAppDestinationPicker
+                        destinations={destinosDisponiveis}
+                        selectedIds={destinosPorComunicado[comunicado.id] ?? []}
+                        onChange={(selectedIds) => setDestinosPorComunicado((current) => ({
+                          ...current,
+                          [comunicado.id]: selectedIds,
+                        }))}
+                      />
+                    </div>
+                    <div className="mt-2 flex flex-wrap gap-2">
+                      <Button
+                        size="sm"
+                        disabled={botMutation.isPending}
+                        onClick={() => confirmar('Disparar pelo WhatsApp?', 'A mensagem é enviada ao canal e não pode ser recolhida.', () => botMutation.mutate({
+                          comunicadoId: comunicado.id,
+                          canalIds: destinosPorComunicado[comunicado.id] ?? [],
+                        }))}
                       >
-                        <span className="flex flex-wrap items-center gap-2">
-                          {!comunicado.lido && <Badge variant="info">Não lido</Badge>}
-                          <Badge variant={severityBadgeVariant(comunicado.severidade)}>{comunicadoSeverityLabels[comunicado.severidade]}</Badge>
-                          <span className="min-w-0 flex-1 break-words text-sm font-semibold">{comunicado.titulo}</span>
-                        </span>
-                        <span className="mt-1 block text-xs text-muted-foreground">
-                          {comunicadoDestinosLabel(comunicado.destinos)} · {formatDate(comunicado.publicadoEm) ?? formatDate(comunicado.criadoEm) ?? ''}
-                          {comunicado.expiraEm ? ` · expira ${formatDate(comunicado.expiraEm)}` : ''}
-                          {` · ${comunicado.totalLeituras} leitura${comunicado.totalLeituras === 1 ? '' : 's'}`}
-                        </span>
-                        {expandedId === comunicado.id && (
-                          <span className="mt-3 block whitespace-pre-wrap break-words rounded-md bg-secondary/60 p-3 text-sm">
-                            {comunicado.conteudo}
-                          </span>
-                        )}
-                        {expandedId === comunicado.id && comunicado.lido && (
-                          <span className="mt-2 inline-flex items-center gap-1 text-xs text-muted-foreground"><Check className="h-3 w-3" />Lido</span>
-                        )}
-                      </button>
-                      {mayManage && comunicado.podeEditar && expandedId === comunicado.id && (
-                        <div className="mt-2 flex flex-wrap gap-2">
-                          <Button variant="outline" size="sm" onClick={() => confirmar('Arquivar comunicado?', 'Ele deixa de aparecer para o público.', () => statusMutation.mutate({ id: comunicado.id, status: 'arquivado' }))}>
-                            <Archive />
-                            Arquivar
-                          </Button>
-                        </div>
-                      )}
-                      {WHATSAPP_ENABLED && mayManage && expandedId === comunicado.id && (
-                        <div className="mt-4 rounded-md border bg-card p-3">
-                          <p className="text-sm font-semibold">Replicar nas Comunidades WhatsApp</p>
-                          {canaisAtivos.length === 0 ? (
-                            <p className="mt-1 text-xs text-muted-foreground">
-                              Nenhuma comunidade ativa registrada. Cadastre na coluna ao lado após criar a comunidade no WhatsApp.
-                            </p>
-                          ) : (
-                            <>
-                              <div className="mt-3">
-                                <WhatsAppDestinationPicker
-                                  destinations={destinosDisponiveis}
-                                  selectedIds={destinosPorComunicado[comunicado.id] ?? []}
-                                  onChange={(selectedIds) => setDestinosPorComunicado((current) => ({
-                                    ...current,
-                                    [comunicado.id]: selectedIds,
-                                  }))}
-                                />
-                              </div>
-                              <div className="mt-2 flex flex-wrap gap-2">
+                        <Bot />
+                        Disparar pelo bot
+                      </Button>
+                      <Button variant="outline" size="sm" onClick={() => void copiarMensagem(comunicado)}>
+                        <Copy />
+                        Copiar mensagem
+                      </Button>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => window.open(whatsappShareUrl(mensagemWhatsApp(comunicado, access?.organizationName ?? null)), '_blank', 'noopener')}
+                      >
+                        <ExternalLink />
+                        Abrir WhatsApp
+                      </Button>
+                    </div>
+                    <ul className="mt-3 divide-y">
+                      {canaisAtivos.map((canal) => {
+                        const envio = enviosPorCanal.get(canal.id);
+                        return (
+                          <li key={canal.id} className="flex min-w-0 flex-wrap items-center justify-between gap-2 py-2">
+                            <span className="min-w-0 break-words text-sm">
+                              {canal.nome}
+                              {!canal.chatId && (
+                                <span className="ml-2 text-xs text-muted-foreground">(sem chat vinculado)</span>
+                              )}
+                            </span>
+                            <span className="flex flex-wrap items-center gap-2">
+                              {envio?.status === 'pendente' && <Badge variant="info">Na fila do bot</Badge>}
+                              {envio?.status === 'falhou' && (
+                                <span className="text-xs text-destructive" role="alert">Falhou: {envio.erro ?? 'erro desconhecido'}</span>
+                              )}
+                              {envio?.status === 'enviado' && (
+                                <span className="text-xs text-muted-foreground">
+                                  Enviado {envio.origem === 'bot' ? 'pelo bot' : 'manualmente'} {formatDate(envio.enviadoEm) ?? ''}
+                                  {envio.origem === 'manual' && envio.registradoPorNome ? ` por ${envio.registradoPorNome}` : ''}
+                                </span>
+                              )}
+                              {!envio && <Badge variant="warning">Pendente</Badge>}
+                              {canal.chatId && (
                                 <Button
+                                  variant="ghost"
                                   size="sm"
                                   disabled={botMutation.isPending}
-                                  onClick={() => confirmar('Disparar pelo WhatsApp?', 'A mensagem é enviada ao canal e não pode ser recolhida.', () => botMutation.mutate({
-                                    comunicadoId: comunicado.id,
-                                    canalIds: destinosPorComunicado[comunicado.id] ?? [],
-                                  }))}
+                                  onClick={() => confirmar('Disparar pelo WhatsApp?', 'A mensagem é enviada ao canal e não pode ser recolhida.', () => botMutation.mutate({ comunicadoId: comunicado.id, canalId: canal.id }))}
                                 >
-                                  <Bot />
-                                  Disparar pelo bot
+                                  Enviar
                                 </Button>
-                                <Button variant="outline" size="sm" onClick={() => void copiarMensagem(comunicado)}>
-                                  <Copy />
-                                  Copiar mensagem
-                                </Button>
-                                <Button
-                                  variant="outline"
-                                  size="sm"
-                                  onClick={() => window.open(whatsappShareUrl(mensagemWhatsApp(comunicado, access?.organizationName ?? null)), '_blank', 'noopener')}
-                                >
-                                  <ExternalLink />
-                                  Abrir WhatsApp
-                                </Button>
-                              </div>
-                              <ul className="mt-3 divide-y">
-                                {canaisAtivos.map((canal) => {
-                                  const envio = enviosPorCanal.get(canal.id);
-                                  return (
-                                    <li key={canal.id} className="flex min-w-0 flex-wrap items-center justify-between gap-2 py-2">
-                                      <span className="min-w-0 break-words text-sm">
-                                        {canal.nome}
-                                        {!canal.chatId && (
-                                          <span className="ml-2 text-xs text-muted-foreground">(sem chat vinculado)</span>
-                                        )}
-                                      </span>
-                                      <span className="flex flex-wrap items-center gap-2">
-                                        {envio?.status === 'pendente' && <Badge variant="info">Na fila do bot</Badge>}
-                                        {envio?.status === 'falhou' && (
-                                          <span className="text-xs text-destructive" role="alert">Falhou: {envio.erro ?? 'erro desconhecido'}</span>
-                                        )}
-                                        {envio?.status === 'enviado' && (
-                                          <span className="text-xs text-muted-foreground">
-                                            Enviado {envio.origem === 'bot' ? 'pelo bot' : 'manualmente'} {formatDate(envio.enviadoEm) ?? ''}
-                                            {envio.origem === 'manual' && envio.registradoPorNome ? ` por ${envio.registradoPorNome}` : ''}
-                                          </span>
-                                        )}
-                                        {!envio && <Badge variant="warning">Pendente</Badge>}
-                                        {canal.chatId && (
-                                          <Button
-                                            variant="ghost"
-                                            size="sm"
-                                            disabled={botMutation.isPending}
-                                            onClick={() => confirmar('Disparar pelo WhatsApp?', 'A mensagem é enviada ao canal e não pode ser recolhida.', () => botMutation.mutate({ comunicadoId: comunicado.id, canalId: canal.id }))}
-                                          >
-                                            Enviar
-                                          </Button>
-                                        )}
-                                        <Button
-                                          variant="ghost"
-                                          size="sm"
-                                          disabled={envioMutation.isPending}
-                                          onClick={() => envioMutation.mutate({ canalId: canal.id, comunicadoId: comunicado.id })}
-                                        >
-                                          Marcar enviado
-                                        </Button>
-                                      </span>
-                                    </li>
-                                  );
-                                })}
-                              </ul>
-                              <p className="mt-2 text-xs text-muted-foreground">
-                                O bot envia sozinho nas comunidades com chat vinculado; o envio manual (copiar/abrir/colar)
-                                continua disponível como contingência.
-                              </p>
-                            </>
-                          )}
-                        </div>
-                      )}
-                    </li>
-                  );
-                })}
-              </ul>
-          </div>}
+                              )}
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                disabled={envioMutation.isPending}
+                                onClick={() => envioMutation.mutate({ canalId: canal.id, comunicadoId: comunicado.id })}
+                              >
+                                Marcar enviado
+                              </Button>
+                            </span>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                    <p className="mt-2 text-xs text-muted-foreground">
+                      O bot envia sozinho nas comunidades com chat vinculado; o envio manual (copiar/abrir/colar)
+                      continua disponível como contingência.
+                    </p>
+                  </>
+                )}
+              </div>
+            )}
+                  </Inspector>
+                );
+              })()}
+            </div>
+          )}
 
           {view === 'agendados' && (
             <div className="rounded-xl border border-border bg-card px-4 py-1">

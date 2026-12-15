@@ -1,9 +1,14 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { useToolbarCrumb } from '@/components/layout/Toolbar';
+import { ToolbarActions, useToolbarCrumb } from '@/components/layout/Toolbar';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowLeft, Mail } from 'lucide-react';
+import { ArrowLeft, ClipboardCheck, Mail } from 'lucide-react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { PortalAvatar, PortalSegmented } from '@/components/portal/PortalKit';
+import { ActionMenu } from '@/components/ui/ActionMenu';
+import { KpiCard, KpiGrid } from '@/components/ui/KpiCard';
+import { PersonAvatar } from '@/components/ui/PersonAvatar';
+import { Segmented } from '@/components/ui/Segmented';
+import { Textarea } from '@/components/ui/Textarea';
+import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card, CardContent } from '@/components/ui/Card';
@@ -96,7 +101,7 @@ export function PortalTeamMemberPage() {
   }
 
   return (
-    <div className="page-stack mx-auto max-w-[920px]">
+    <div className="page-stack">
       <Link to="/portal/municipal/equipe" className="inline-flex w-fit items-center gap-1 rounded text-[13px] font-semibold text-primary outline-none focus-visible:ring-2 focus-visible:ring-ring sm:hidden"><ArrowLeft className="h-4 w-4" aria-hidden="true" />Equipe</Link>
       {query.isLoading && !timedOut && <Card><CardContent className="p-6 text-sm text-muted-foreground" role="status">Carregando pessoa…</CardContent></Card>}
       {(query.isError || (query.isLoading && timedOut)) && <Card><CardContent className="space-y-3 p-6 text-sm" role="alert"><p className="font-semibold text-destructive">Não foi possível carregar a equipe.</p><Button variant="outline" size="sm" onClick={() => void query.refetch()}>Tentar novamente</Button></CardContent></Card>}
@@ -108,8 +113,14 @@ export function PortalTeamMemberPage() {
         </CardContent></Card>
       )}
       {member && <>
-        <header className="flex flex-col gap-4 rounded-xl border border-border bg-card p-5 sm:flex-row sm:items-center">
-          <PortalAvatar name={name} size={64} />
+        <ToolbarActions>
+          {mayManage && <Button type="submit" form="member-access-form" disabled={submitting || invalidChoice || confirmation !== 'CONFIRMAR' || reason.trim().length < 10}>{submitting ? 'Salvando…' : 'Aplicar alteração'}</Button>}
+          {mayManage && currentStatus === 'active' && (
+            <ActionMenu label="Mais ações" items={[{ label: 'Desativar acesso…', destructive: true, onSelect: () => { setDeactivateError(null); setDeactivateOpen(true); } }]} className="h-[30px] w-[30px] bg-fill/[0.12] max-lg:h-11 max-lg:w-11" />
+          )}
+        </ToolbarActions>
+        <header className="flex flex-col gap-4 sm:flex-row sm:items-center">
+          <PersonAvatar name={name} size={72} />
           <div className="min-w-0 flex-1">
             <h1 className="truncate text-[28px] font-bold leading-[34px] tracking-[-0.01em]">{name}</h1>
             <p className="mt-0.5 text-[15px] text-muted-foreground">{roleLabel(currentRole)}</p>
@@ -127,7 +138,14 @@ export function PortalTeamMemberPage() {
         {error && <p className="rounded-lg border border-destructive/30 bg-destructive-soft p-3 text-sm text-destructive" role="alert">{error}</p>}
 
         {showActivity && activity && (
-          <section aria-labelledby="member-activity" className="overflow-hidden rounded-xl border border-border bg-card">
+          <KpiGrid label="Indicadores da pessoa">
+            <KpiCard label="Vistorias" icon={ClipboardCheck} tone="blue" value={activity.last30} unit="em 30 dias" foot="enviadas no seu escopo" />
+          </KpiGrid>
+        )}
+
+        <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_400px]">
+        {showActivity && activity && (
+          <section aria-labelledby="member-activity" className="overflow-hidden rounded-lg bg-card shadow-card">
             <div className="flex flex-wrap items-start justify-between gap-3 px-5 pb-2 pt-4">
               <div>
                 <h2 id="member-activity" className="text-[17px] font-semibold leading-[22px]">Vistorias recentes</h2>
@@ -137,23 +155,24 @@ export function PortalTeamMemberPage() {
               </div>
             </div>
             {activity.recent.length === 0 ? (
-              <p className="border-t border-border px-5 py-6 text-center text-sm text-muted-foreground">Nenhuma vistoria desta pessoa no seu escopo.</p>
+              <p className="border-t border-hairline px-5 py-6 text-center text-sm text-muted-foreground">Nenhuma vistoria desta pessoa no seu escopo.</p>
             ) : (
-              <ul className="divide-y divide-border border-t border-border">
+              <ul className="divide-y divide-hairline border-t border-hairline">
                 {activity.recent.map((inspection) => (
                   <li key={inspection.id}>
                     <Link
                       to={`/portal/municipal/vistorias/${encodeURIComponent(inspection.id)}`}
-                      className="flex min-h-12 items-center gap-3 px-5 py-2.5 text-sm transition-colors hover:bg-muted/60 focus-visible:bg-muted focus-visible:outline-none"
+                      className="flex min-h-[52px] items-center gap-4 px-5 py-[7px] text-sm transition-colors hover:bg-fill/[0.07] focus-visible:bg-fill/[0.12] focus-visible:outline-none"
                     >
-                      <RiskTag risk={inspection.risk} showLabel={false} />
+                      <span className="hidden w-32 shrink-0 truncate font-mono text-xs text-muted-foreground md:block">{officialProtocol(inspection.protocol)}</span>
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate font-semibold">{inspection.address ?? officialProtocol(inspection.protocol)}</span>
+                        <span className="block truncate font-medium">{inspection.address ?? officialProtocol(inspection.protocol)}</span>
                         <span className="block truncate text-[13px] text-muted-foreground">
-                          {[officialProtocol(inspection.protocol), inspection.neighborhood, inspection.formularioId ? formularioLabel(inspection.formularioId) : null].filter(Boolean).join(' · ')}
+                          <span className="md:hidden">{officialProtocol(inspection.protocol)} · </span>{[inspection.neighborhood, inspection.formularioId ? formularioLabel(inspection.formularioId) : null].filter(Boolean).join(' · ') || '—'}
                         </span>
                       </span>
-                      <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{shortDate(inspection.occurredAt) ?? '—'}</span>
+                      <RiskTag risk={inspection.risk} className="hidden shrink-0 sm:block" />
+                      <span className="w-12 shrink-0 text-right text-xs tabular-nums text-muted-foreground">{shortDate(inspection.occurredAt) ?? '—'}</span>
                     </Link>
                   </li>
                 ))}
@@ -162,8 +181,8 @@ export function PortalTeamMemberPage() {
           </section>
         )}
 
-        <section aria-labelledby="member-access" className="rounded-xl border border-border bg-card">
-          <div className="border-b border-border px-5 py-3.5">
+        <section aria-labelledby="member-access" className={cn('rounded-lg bg-card shadow-card', !(showActivity && activity) && 'xl:col-span-2')}>
+          <div className="border-b border-hairline px-5 py-3.5">
             <h2 id="member-access" className="text-[17px] font-semibold leading-[22px]">Papel e situação</h2>
             <p className="mt-0.5 text-[13px] text-muted-foreground">As permissões seguem o papel escolhido e são conferidas no servidor a cada sessão.</p>
           </div>
@@ -178,40 +197,31 @@ export function PortalTeamMemberPage() {
               <p className="mt-3 text-sm text-muted-foreground">{isSelf ? 'Você não altera o próprio acesso. Peça a outra pessoa da administração.' : 'Você pode consultar este perfil. Alterações exigem permissão de gestão e assinatura regular.'}</p>
               </>
             ) : (
-              <form className="grid gap-5" onSubmit={submit}>
-                <div className="grid gap-4 md:grid-cols-2">
+              <form id="member-access-form" className="grid gap-5" onSubmit={submit}>
+                <div className="grid gap-4">
                   <div>
                     <p className="mb-1.5 text-sm font-medium">Papel</p>
-                    <PortalSegmented<string> label="Papel" value={role} onChange={setRole} options={roleOptions.map((value) => ({ value, label: roleLabel(value) }))} />
+                    <Segmented label="Papel" value={role} onChange={setRole} options={roleOptions.map((value) => ({ value, label: roleLabel(value) }))} className="w-full" />
                     {!(roleOptions as string[]).includes(role) && <p className="mt-1.5 text-[13px] text-muted-foreground">Papel atual: {roleLabel(role)}. Só a conta master do município altera este papel.</p>}
                   </div>
                   <div>
                     <p className="mb-1.5 text-sm font-medium">Situação</p>
-                    <PortalSegmented<string> label="Situação" value={status} onChange={setStatus} options={statusOptions.map((value) => ({ value, label: statusLabel(value) }))} />
+                    <Segmented label="Situação" value={status} onChange={setStatus} options={statusOptions.map((value) => ({ value, label: statusLabel(value) }))} className="w-full" />
                     {!(statusOptions as string[]).includes(status) && <p className="mt-1.5 text-[13px] text-muted-foreground">Situação atual: {statusLabel(status)}.</p>}
                   </div>
                 </div>
-                <label className="text-sm font-medium">Justificativa<textarea className="mt-1.5 min-h-20 w-full rounded-lg border border-input bg-card p-3 text-sm" value={reason} onChange={(event) => setReason(event.target.value)} minLength={10} required placeholder="Explique por que o acesso será alterado" /></label>
+                <label className="text-sm font-medium">Justificativa<Textarea className="mt-1.5 min-h-20" value={reason} onChange={(event) => setReason(event.target.value)} minLength={10} required placeholder="Explique por que o acesso será alterado" /></label>
                 <label className="text-sm font-medium">Confirmação<Input className="mt-1.5" value={confirmation} onChange={(event) => setConfirmation(event.target.value)} placeholder="Digite CONFIRMAR" autoComplete="off" required /></label>
                 <p className="text-[13px] text-muted-foreground">Alterações pedem justificativa e ficam na auditoria. A pessoa recebe um aviso na Caixa de mensagens.</p>
-                <div className="flex flex-wrap gap-2">
-                  <Button disabled={submitting || invalidChoice || confirmation !== 'CONFIRMAR' || reason.trim().length < 10}>{submitting ? 'Salvando…' : 'Aplicar alteração'}</Button>
-                  <Button type="button" variant="outline" onClick={() => navigate('/portal/municipal/equipe')}>Cancelar</Button>
+                <div className="flex flex-wrap gap-2 lg:hidden">
+                  <Button type="button" variant="secondary" onClick={() => navigate('/portal/municipal/equipe')}>Cancelar</Button>
                 </div>
               </form>
             )}
           </div>
         </section>
 
-        {mayManage && currentStatus === 'active' && (
-          <section aria-labelledby="member-deactivate" className="flex flex-col gap-3 rounded-xl border border-border bg-card p-5 sm:flex-row sm:items-center">
-            <div className="min-w-0 flex-1">
-              <h2 id="member-deactivate" className="text-[17px] font-semibold leading-[22px]">Desativar acesso</h2>
-              <p className="mt-0.5 text-[13px] text-muted-foreground">{firstName} deixa de entrar no app e no portal. As vistorias feitas continuam no histórico.</p>
-            </div>
-            <Button type="button" variant="outline" className="shrink-0 text-destructive" onClick={() => { setDeactivateError(null); setDeactivateOpen(true); }}>Desativar acesso…</Button>
-          </section>
-        )}
+        </div>
 
         <Dialog open={deactivateOpen} onOpenChange={setDeactivateOpen}>
           <DialogContent className="max-w-md">

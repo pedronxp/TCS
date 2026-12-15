@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom';
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { CircleHelp, ChevronLeft, ChevronRight } from 'lucide-react';
@@ -76,7 +77,7 @@ export function GuidedTutorial({
       <Button variant="outline" size="sm" onClick={() => void handleOpenChange(true)}>
         <CircleHelp /> Ajuda
       </Button>
-      {open && (
+      {open && createPortal(
         <aside
           aria-label={`Tutorial: ${title}`}
           className="fixed bottom-4 right-4 z-50 w-[min(22rem,calc(100vw-2rem))] rounded-lg border bg-background p-4 shadow-2xl sm:bottom-6 sm:right-6"
@@ -111,7 +112,8 @@ export function GuidedTutorial({
               <Button disabled={save.isPending} onClick={() => void finish()}>{save.isPending ? 'Salvando…' : 'Concluir tutorial'}</Button>
             )}
           </div>
-        </aside>
+        </aside>,
+        document.body,
       )}
     </>
   );

@@ -1,9 +1,12 @@
 import { useMemo, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { Check, Copy, UserRoundPlus } from 'lucide-react';
+import { Check, CircleCheck, Copy, KeyRound, Mail, Trash2, UserRoundPlus, Users } from 'lucide-react';
 import { PageHeader } from '@/components/domain/PageHeader';
-import { PortalListCard, PortalListEmpty, PortalSegmented, PortalStat } from '@/components/portal/PortalKit';
+import { PortalListCard, PortalListEmpty } from '@/components/portal/PortalKit';
+import { ToolbarActions, ToolbarSearch } from '@/components/layout/Toolbar';
+import { KpiCard, KpiGrid } from '@/components/ui/KpiCard';
+import { Segmented } from '@/components/ui/Segmented';
 import { Badge, type BadgeProps } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/Dialog';
@@ -65,6 +68,7 @@ export function PortalInvitesPage() {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [revokeTarget, setRevokeTarget] = useState<RevokeTarget | null>(null);
   const [revokeNotice, setRevokeNotice] = useState<string | null>(null);
+  const [search, setSearch] = useState('');
   const allowedRoles = access?.role === 'master'
     ? ['agent', 'supervisor', 'admin']
     : access?.role === 'admin'
@@ -79,7 +83,9 @@ export function PortalInvitesPage() {
     acc[key] = (acc[key] ?? 0) + 1;
     return acc;
   }, {}), [all]);
-  const items = filter === 'all' ? all : all.filter((item) => inviteGroup(String(item.status)) === filter);
+  const term = search.trim().toLocaleLowerCase('pt-BR');
+  const items = (filter === 'all' ? all : all.filter((item) => inviteGroup(String(item.status)) === filter))
+    .filter((item) => !term || [item.title, inviteRoleLabels[String(item.subtitle)] ?? item.subtitle].some((value) => String(value ?? '').toLocaleLowerCase('pt-BR').includes(term)));
   const anyRevocable = items.some((item) => canRevokeInvite(access?.role, String(item.subtitle ?? ''), String(item.status)));
   const failed = query.isError || (query.isLoading && timedOut);
   const place = access?.organizationName ?? 'sua organização';
@@ -138,11 +144,10 @@ export function PortalInvitesPage() {
   }
 
   return (
-    <div className="page-stack mx-auto max-w-[1120px]">
-      <PageHeader
-        title="Convites"
-        description={`Cada convite vale para uma pessoa e um papel em ${place}.`}
-        actions={mayInvite ? (
+    <div className="page-stack">
+      <ToolbarActions>
+        <ToolbarSearch value={search} onChange={setSearch} label="Buscar convite" />
+        {mayInvite && (
           <Button
             onClick={openDialog}
             disabled={subscriptionBlocksCreation}
@@ -150,7 +155,24 @@ export function PortalInvitesPage() {
           >
             <UserRoundPlus aria-hidden="true" />Novo convite
           </Button>
-        ) : undefined}
+        )}
+      </ToolbarActions>
+      <PageHeader
+        title="Convites"
+        description={`Cada convite vale para uma pessoa e um papel em ${place}.`}
+        segments={(
+          <Segmented
+            label="Situação do convite"
+            value={filter}
+            onChange={setFilter}
+            options={[
+              { value: 'pending', label: 'Ativos' },
+              { value: 'accepted', label: 'Aceitos' },
+              { value: 'closed', label: 'Encerrados' },
+              { value: 'all', label: 'Todos' },
+            ]}
+          />
+        )}
       />
       {subscriptionBlocksCreation && mayInvite && (
         <p className="rounded-lg border border-warning/30 bg-warning-soft p-3 text-sm text-foreground" role="status">
@@ -161,32 +183,32 @@ export function PortalInvitesPage() {
       {!mayInvite && <p className="rounded-lg border border-border bg-card p-3 text-sm text-muted-foreground" role="status">Seu papel pode consultar o histórico, mas não emitir convites.</p>}
 
       {query.data && !failed && (
-        <section aria-label="Resumo dos convites" className={seatLimit !== null ? 'grid grid-cols-2 gap-3 sm:grid-cols-3' : 'grid grid-cols-2 gap-3'}>
-          <PortalStat label="Convites ativos" value={counts.pending ?? 0} detail="Expiram sozinhos em 72 horas" />
-          <PortalStat label="Aceitos" value={counts.accepted ?? 0} detail="Pessoas que já entraram na equipe" />
-          {seatLimit !== null && <PortalStat label="Vagas do plano" value={`${seatsUsed ?? 0} de ${seatLimit}`} detail="Pessoas na equipe" />}
-        </section>
+        <KpiGrid label="Resumo dos convites" className={seatLimit !== null ? 'lg:grid-cols-3' : 'lg:grid-cols-2'}>
+          <KpiCard label="Convites ativos" icon={KeyRound} tone="blue" value={counts.pending ?? 0} foot="Expiram sozinhos em 72 horas" />
+          <KpiCard label="Aceitos" icon={CircleCheck} tone="green" value={counts.accepted ?? 0} foot="Pessoas que já entraram na equipe" />
+          {seatLimit !== null && (
+            <KpiCard
+              label="Vagas do plano"
+              icon={Users}
+              tone="indigo"
+              value={seatsUsed ?? 0}
+              unit={`de ${seatLimit} pessoas`}
+              foot={(
+                <span className="mt-2 block h-1.5 overflow-hidden rounded-full bg-fill/[0.12]" role="progressbar" aria-label="Vagas do plano em uso" aria-valuemin={0} aria-valuemax={seatLimit} aria-valuenow={seatsUsed ?? 0}>
+                  <span className="block h-full rounded-full bg-tile-indigo" style={{ width: `${Math.min(100, Math.round(((seatsUsed ?? 0) / Math.max(1, seatLimit)) * 100))}%` }} />
+                </span>
+              )}
+            />
+          )}
+        </KpiGrid>
       )}
-
-      <PortalSegmented
-        label="Situação do convite"
-        value={filter}
-        onChange={setFilter}
-        className="w-full sm:max-w-[520px]"
-        options={[
-          { value: 'pending', label: 'Ativos', count: counts.pending ?? 0 },
-          { value: 'accepted', label: 'Aceitos', count: counts.accepted ?? 0 },
-          { value: 'closed', label: 'Encerrados', count: counts.closed ?? 0 },
-          { value: 'all', label: 'Todos', count: all.length },
-        ]}
-      />
 
       {revokeNotice && <p className="rounded-lg border border-border bg-card p-3 text-sm text-foreground" role="status">{revokeNotice}</p>}
 
-      <PortalListCard footer="A pessoa abre o link recebido, entra com o e-mail convidado e passa a fazer parte da equipe.">
+      <PortalListCard footer={query.data && !failed ? `${items.length} ${items.length === 1 ? 'convite' : 'convites'} nesta lista` : undefined}>
         {items.length > 0 && (
           <div role="table" aria-label="Convites">
-            <div role="row" className="hidden h-[34px] items-center gap-4 border-b border-border px-4 text-xs font-semibold text-muted-foreground sm:flex">
+            <div role="row" className="hidden h-[34px] items-center gap-4 border-b border-hairline px-4 text-xs font-semibold text-muted-foreground sm:flex">
               <span role="columnheader" className="min-w-0 flex-1">Destinatário</span>
               <span role="columnheader" className="w-48 shrink-0">Papel</span>
               <span role="columnheader" className="w-28 shrink-0">Situação</span>
@@ -196,8 +218,11 @@ export function PortalInvitesPage() {
               const status = String(item.status);
               const subtitle = String(item.subtitle ?? '');
               return (
-                <div role="row" key={String(item.id)} className="flex min-h-12 flex-wrap items-center gap-x-4 gap-y-1 border-b border-border px-4 py-2 text-sm last:border-b-0 sm:flex-nowrap">
-                  <span role="cell" className="min-w-0 basis-full break-all font-medium sm:flex-1 sm:basis-0">{String(item.title)}</span>
+                <div role="row" key={String(item.id)} className="flex min-h-[52px] flex-wrap items-center gap-x-4 gap-y-1 border-b border-hairline px-4 py-[7px] text-sm last:border-b-0 sm:flex-nowrap">
+                  <span role="cell" className="flex min-w-0 basis-full items-center gap-3 sm:flex-1 sm:basis-0">
+                    <span className="grid h-[30px] w-[30px] shrink-0 place-items-center rounded-[7px] bg-fill/[0.1] text-muted-foreground" aria-hidden="true"><Mail className="h-4 w-4" /></span>
+                    <span className="min-w-0 break-all font-medium">{String(item.title)}</span>
+                  </span>
                   <span role="cell" className="text-muted-foreground sm:w-48 sm:shrink-0">{inviteRoleLabels[subtitle] ?? subtitle}</span>
                   <span role="cell" className="sm:w-28 sm:shrink-0"><Badge variant={inviteStatusVariant[status] ?? 'secondary'}>{inviteStatusLabels[status] ?? status}</Badge></span>
                   {anyRevocable && (
@@ -205,12 +230,13 @@ export function PortalInvitesPage() {
                       {canRevokeInvite(access?.role, subtitle, status) && (
                         <Button
                           variant="ghost"
-                          size="sm"
-                          className="h-11 text-destructive hover:text-destructive sm:h-8"
+                          size="icon"
+                          className="h-11 w-11 text-destructive-ink hover:text-destructive-ink sm:h-8 sm:w-8"
                           onClick={() => { setRevokeNotice(null); setRevokeTarget({ id: String(item.id), email: String(item.title), role: subtitle }); }}
                           aria-label={`Revogar convite de ${String(item.title)}`}
+                          title="Revogar convite"
                         >
-                          Revogar
+                          <Trash2 className="h-4 w-4" aria-hidden="true" />
                         </Button>
                       )}
                     </span>
@@ -234,6 +260,7 @@ export function PortalInvitesPage() {
           />
         )}
       </PortalListCard>
+      <p className="text-[13px] text-muted-foreground">A pessoa abre o link recebido, entra com o e-mail convidado e passa a fazer parte da equipe.</p>
 
       <HighRiskDialog
         open={revokeTarget !== null}
@@ -273,7 +300,7 @@ export function PortalInvitesPage() {
               <label className="block text-sm font-medium">E-mail<Input className="mt-1.5" type="email" value={email} onChange={(event) => setEmail(event.target.value)} autoComplete="off" required /></label>
               <div>
                 <p className="mb-1.5 text-sm font-medium">Papel</p>
-                <PortalSegmented<string> label="Papel" value={role} onChange={setRole} options={allowedRoles.map((value) => ({ value, label: inviteRoleLabels[value] ?? value }))} />
+                <Segmented label="Papel" value={role} onChange={setRole} options={allowedRoles.map((value) => ({ value, label: inviteRoleLabels[value] ?? value }))} className="w-full" />
                 {access?.role !== 'master' && <p className="mt-1.5 text-[13px] text-muted-foreground">Administração só pode ser convidada pela conta master do município.</p>}
               </div>
               {errorMessage && <p className="rounded-lg border border-destructive/30 bg-destructive-soft p-3 text-sm text-destructive" role="alert">{errorMessage}</p>}

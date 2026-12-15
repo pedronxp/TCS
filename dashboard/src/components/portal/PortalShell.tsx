@@ -165,7 +165,7 @@ export function PortalShell() {
           </div>
         )}
 
-        <main id="portal-content" tabIndex={-1} className={cn(/\/(mensagens|mapa)$/.test(location.pathname.replace(/\/+$/, '')) ? 'pb-20 lg:pb-0' : 'mx-auto max-w-[1440px] px-4 pb-24 pt-5 sm:px-8 sm:pt-7 lg:pb-10')}>
+        <main id="portal-content" tabIndex={-1} className={cn(/\/(mensagens|mapa|agenda)$/.test(location.pathname.replace(/\/+$/, '')) ? 'pb-20 lg:pb-0' : 'mx-auto max-w-[1440px] px-4 pb-24 pt-5 sm:px-8 sm:pt-7 lg:pb-10')}>
           <Outlet />
         </main>
       </div>
