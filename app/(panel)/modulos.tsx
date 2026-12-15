@@ -55,7 +55,8 @@ const ESTATISTICAS = item('Estatísticas', 'Métricas municipais', 'bar-chart-2'
 const PERSONALIZAR = item('Personalizar painel', 'Ordem e blocos do painel do agente', 'sliders', 'gray', '/admin/personalizar-dashboard');
 const MUNICIPIOS = item('Municípios', 'Consultar a rede municipal', 'map', 'teal', '/master/municipios');
 const PERFIL = item('Meu perfil', 'Dados pessoais e preferências', 'user', 'gray', '/perfil');
-const ASSINATURA = item('Minha assinatura', 'Plano, consumo e situação da conta', 'credit-card', 'green', '/assinatura');
+const ASSINATURA = item('Plano', 'Consumo e situação da conta', 'credit-card', 'green', '/assinatura');
+const SUPORTE = item('Suporte', 'Fale com a equipe TCS', 'help-circle', 'blue', '/suporte');
 const TREINAMENTO = item('Treinamento', 'Entrar em uma turma com código', 'award', 'brown', '/treinamento/acesso');
 const PAINEL = item('Painel interno', 'Indicadores do seu perfil', 'activity', 'blue', '/internal');
 const ADMINISTRAR = item('Administrar TCS', 'Clientes, contas, equipe e auditoria', 'shield', 'indigo', '/internal/administracao');
@@ -68,7 +69,7 @@ const fieldOperationItems: Record<MobileFieldOperation, ModuleItem> = {
   'tactical-map': MAPA,
 };
 
-const CONTA = [TREINAMENTO, ASSINATURA, PERFIL];
+const CONTA = [ASSINATURA, SUPORTE, TREINAMENTO, PERFIL];
 
 function iniciais(nome?: string | null): string {
   const partes = (nome ?? '').trim().split(/\s+/).filter(Boolean);
@@ -82,7 +83,7 @@ const SECTION_FOOTER: Record<string, string> = {
   qualidade: 'Revisão técnica das vistorias.',
   equipe: 'Pessoas e grupos da operação.',
   gestao: 'Indicadores e ajustes do município.',
-  conta: 'Seus dados, treinamento e suporte.',
+  conta: 'Seu plano, ajuda e treinamento.',
 };
 
 function sectionsForRole(role: string | undefined, permissions: readonly string[] | undefined, ownerMode?: string | null): ModuleSection[] {
@@ -220,7 +221,7 @@ export default function ModulosScreen() {
             <StateBanner
               variant="info"
               title="Administração no painel web"
-              description="Ativação de módulos, permissões, contratações e configurações administrativas não são feitas pelo aplicativo."
+              description="Ativação de módulos, permissões, contratações e configurações não são feitas pelo aplicativo."
             />
           </View>
         ) : null}
@@ -241,7 +242,8 @@ export default function ModulosScreen() {
                 <InsetRow
                   key={entry.route}
                   title={entry.title}
-                  subtitle={entry.description}
+                  // Linha de uma linha só, como na prancha; a descrição serve à busca e ao leitor de tela.
+                  accessibilityHint={entry.description}
                   leading={<IconTile icon={entry.icon} color={entry.color} />}
                   trailing={entry.route === NOVA.route ? (
                     <View style={[styles.pill, { backgroundColor: theme.primarySubtle }]}>

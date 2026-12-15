@@ -251,7 +251,8 @@ export default function SupervisorDashboardScreen() {
                       value={altoRisco}
                       unit={altoRisco === 1 ? 'vistoria' : 'vistorias'}
                       detail="Total do município"
-                      tone="danger"
+                      // Soma dois níveis: não usa a cor de um nível só (a prancha usa roxo; tom pedido ao kit).
+                      tone="primary"
                       onPress={() => router.push('/(panel)/mapas')}
                       style={styles.metricHalf}
                     />

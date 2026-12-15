@@ -380,11 +380,10 @@ export default function PerfilScreen() {
           header="Notificações"
           separatorInset={58}
           style={styles.group}
-          footer={pushSupported ? undefined : 'Disponíveis na versão instalada do aplicativo.'}
+          footer={pushSupported ? 'Devoluções do QE, agenda e sincronização.' : 'Disponíveis na versão instalada do aplicativo.'}
         >
           <InsetRow
             title="Avisos no celular"
-            subtitle="Devoluções do QE, agenda e sincronização."
             leading={<IconTile icon="bell" color="red" />}
             trailing={notificationUpdating ? <ActivityIndicator size="small" color={theme.primary} /> : (
               <Switch

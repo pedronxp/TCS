@@ -1,9 +1,9 @@
 import React, { useEffect, useState } from 'react';
-import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { Feather } from '@expo/vector-icons';
+import { StyleSheet } from 'react-native';
 import { router } from 'expo-router';
 import { supabase } from '../../utils/supabase';
-import { useTheme } from '../../context/ThemeContext';
+import { IconTile, InsetGroup, InsetRow, RISK_LABELS, RiskBadge } from '../ui';
+import type { RiskCode } from '../ui/RiskBadge';
 
 // ─── Widget: alertas de risco (R3/R4 recentes do agente) ────────────────────
 
@@ -15,7 +15,6 @@ interface Alerta {
 }
 
 export function AlertasRiscoWidget({ agenteUid }: { agenteUid?: string }) {
-  const { theme } = useTheme();
   const [itens, setItens] = useState<Alerta[]>([]);
 
   useEffect(() => {
@@ -36,37 +35,29 @@ export function AlertasRiscoWidget({ agenteUid }: { agenteUid?: string }) {
 
   if (itens.length === 0) return null;
 
+  // Lista agrupada do kit, igual a "Recentes": selo de risco, endereço e data.
   return (
-    <View style={{ gap: 10 }}>
-      <Text style={[styles.titulo, { color: theme.text }]}>Alertas de risco recentes</Text>
-      {itens.map(a => (
-        <TouchableOpacity
-          key={a.id}
-          style={[styles.item, { backgroundColor: theme.surface, borderColor: theme.error }]}
-          onPress={() => router.push(`/(panel)/inspecoes/${a.id}`)}
-          accessibilityRole="button"
-          accessibilityLabel={`Abrir vistoria ${a.nivelRisco?.toUpperCase()}`}
-        >
-          <View style={[styles.dot, { backgroundColor: theme.error }]} />
-          <View style={{ flex: 1 }}>
-            <Text style={[styles.itemTitulo, { color: theme.text }]} numberOfLines={1}>
-              {a.endereco ?? 'Endereço não informado'}
-            </Text>
-            <Text style={[styles.itemMeta, { color: theme.textSecondary }]}>
-              {a.nivelRisco?.toUpperCase()} · {new Date(a.dataVistoria).toLocaleDateString('pt-BR')}
-            </Text>
-          </View>
-          <Feather name="chevron-right" size={16} color={theme.textSecondary} />
-        </TouchableOpacity>
-      ))}
-    </View>
+    <InsetGroup header="Alertas de risco" separatorInset={64} style={styles.group}>
+      {itens.map(a => {
+        const codigo = (a.nivelRisco ?? '').toUpperCase() as RiskCode;
+        const valido = codigo in RISK_LABELS;
+        return (
+          <InsetRow
+            key={a.id}
+            title={a.endereco ?? 'Endereço não informado'}
+            subtitle={[valido ? RISK_LABELS[codigo] : null, new Date(a.dataVistoria).toLocaleDateString('pt-BR')].filter(Boolean).join(' · ')}
+            leading={valido ? <RiskBadge code={codigo} /> : undefined}
+            onPress={() => router.push(`/(panel)/inspecoes/${a.id}`)}
+          />
+        );
+      })}
+    </InsetGroup>
   );
 }
 
 // ─── Widget: pendências de QE (supervisor/admin) ────────────────────────────
 
 export function QePendenciasWidget() {
-  const { theme } = useTheme();
   const [pendentes, setPendentes] = useState<number | null>(null);
 
   useEffect(() => {
@@ -80,32 +71,21 @@ export function QePendenciasWidget() {
     return () => { ativo = false; };
   }, []);
 
-  if (pendentes === null) return null;
+  // Fila vazia não vira bloco: "nenhuma aguardando" só ocupava espaço no Início.
+  if (pendentes === null || pendentes === 0) return null;
 
   return (
-    <TouchableOpacity
-      style={[styles.qe, { backgroundColor: pendentes > 0 ? theme.warning + '18' : theme.secondary, borderColor: theme.border }]}
-      onPress={() => router.push('/(panel)/qe')}
-      accessibilityRole="button"
-      accessibilityLabel="Abrir fila de qualidade"
-    >
-      <Feather name="check-square" size={18} color={pendentes > 0 ? theme.warning : theme.success} />
-      <Text style={[styles.qeTexto, { color: theme.text }]}>
-        {pendentes === 0
-          ? 'Qualidade: nenhuma vistoria aguardando revisão'
-          : `Qualidade: ${pendentes} vistoria${pendentes === 1 ? '' : 's'} aguardando revisão`}
-      </Text>
-      <Feather name="chevron-right" size={16} color={theme.textSecondary} />
-    </TouchableOpacity>
+    <InsetGroup style={styles.group}>
+      <InsetRow
+        title="Qualidade (QE)"
+        subtitle={`${pendentes} vistoria${pendentes === 1 ? '' : 's'} aguardando revisão`}
+        leading={<IconTile icon="check-square" color="teal" />}
+        onPress={() => router.push('/(panel)/qe')}
+      />
+    </InsetGroup>
   );
 }
 
 const styles = StyleSheet.create({
-  titulo: { fontSize: 13, fontWeight: '800', letterSpacing: 0.4, textTransform: 'uppercase' },
-  item: { flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 1, borderRadius: 12, padding: 12 },
-  dot: { width: 8, height: 8, borderRadius: 4 },
-  itemTitulo: { fontSize: 13, fontWeight: '700' },
-  itemMeta: { fontSize: 11, marginTop: 2 },
-  qe: { flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 1, borderRadius: 12, padding: 12 },
-  qeTexto: { flex: 1, fontSize: 13, fontWeight: '600' },
+  group: { marginHorizontal: 0 },
 });

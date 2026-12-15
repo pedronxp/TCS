@@ -284,7 +284,8 @@ export default function DashboardScreen() {
                         value={metricsLoading ? '—' : metrics.weekHighRisk}
                         unit="R3–R4"
                         detail="Risco médio ou alto"
-                        tone="r3"
+                        // Soma R3 e R4: não usa a cor de um nível só (a prancha usa roxo; tom pedido ao kit).
+                        tone="primary"
                         style={styles.metricHalf}
                       />
                     </View>
@@ -404,5 +405,5 @@ const styles = StyleSheet.create({
   sectionBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: Spacing[1], marginBottom: Spacing[2] },
   sectionAction: { minHeight: 44, justifyContent: 'center' },
   sectionTitle: { paddingHorizontal: Spacing[1], marginBottom: Spacing[2] },
-  hour: { ...TextStyles.title3, width: 50 },
+  hour: { ...TextStyles.title3, minWidth: 56 },
 });
