@@ -3,7 +3,9 @@ import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, T
 import { Feather } from '@expo/vector-icons';
 import { router, useFocusEffect } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { countAgendamentosPendentesAgente, getVistoriasNaoSincronizadas } from '../../utils/database';
+import { countAgendamentosPendentesAgente, getAgendamentosByAgente, getVistoriasNaoSincronizadas } from '../../utils/database';
+import type { AgendamentoLocal } from '../../types/agendamento';
+import { tempoRelativo } from '../../utils/htmlUtils';
 import { verificarLaudosExpirando } from '../../utils/laudoExpiracaoNotif';
 import { supabase } from '../../utils/supabase';
 import { logger } from '../../utils/logger';
@@ -20,9 +22,9 @@ import { DashboardGuide } from '../../components/DashboardGuide';
 import BillingBanner from '../../components/billing/BillingBanner';
 import { AlertasRiscoWidget, QePendenciasWidget } from '../../components/dashboard/widgets';
 import { buscarLayoutDashboard, DEFAULT_LAYOUTS, LayoutItem } from '../../utils/dashboardLayout';
-import { Button, Card, ErrorState, IconTile, InsetGroup, InsetRow, LargeTitle, MetricCard, SectionHeader, StateBanner, badgeText } from '../../components/ui';
+import { ErrorState, IconTile, InsetGroup, InsetRow, LargeTitle, MetricCard, RISK_LABELS, RiskBadge, SectionHeader, StateBanner, badgeText, type RiskCode } from '../../components/ui';
 import { useBottomTabPadding } from '../../utils/useBottomTabPadding';
-import { FontSize, FontWeight } from '../../constants/Typography';
+import { FontWeight, TextStyles } from '../../constants/Typography';
 import { Spacing } from '../../constants/Spacing';
 
 const WEEKDAYS = ['Domingo', 'Segunda-feira', 'Terça-feira', 'Quarta-feira', 'Quinta-feira', 'Sexta-feira', 'Sábado'];
@@ -35,7 +37,9 @@ export default function DashboardScreen() {
   const { isTrainingActive } = useTraining();
   const { isConnected, isOnlineReal } = useConnectivity();
   const { context: subscriptionContext } = useSubscription();
-  const [metrics, setMetrics] = useState({ today: 0, attention: 0, total: 0 });
+  const [metrics, setMetrics] = useState<{ today: number; weekHighRisk: number; returned: number | null }>({ today: 0, weekHighRisk: 0, returned: null });
+  const [recentes, setRecentes] = useState<{ id: string; endereco: string | null; nivelRisco: string | null; dataVistoria: string; formularioId: string | null }[]>([]);
+  const [agendaHoje, setAgendaHoje] = useState<AgendamentoLocal[]>([]);
   const [metricsLoading, setMetricsLoading] = useState(true);
   const [metricsError, setMetricsError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
@@ -55,12 +59,25 @@ export default function DashboardScreen() {
     setMetricsError(null);
     try {
       const today = new Date().toISOString().split('T')[0];
-      const [{ count: countToday }, { count: countAttention }, { count: countTotal }] = await Promise.all([
+      const semana = new Date(Date.now() - 7 * 86400000).toISOString();
+      const [{ count: countToday }, { count: countWeek }, recentRes, qeRes] = await Promise.all([
         supabase.from('vistorias').select('*', { count: 'exact', head: true }).eq('agenteUid', uid).gte('dataVistoria', `${today}T00:00:00.000Z`),
-        supabase.from('vistorias').select('*', { count: 'exact', head: true }).eq('agenteUid', uid).in('nivelRisco', ['r3', 'r4']),
-        supabase.from('vistorias').select('*', { count: 'exact', head: true }).eq('agenteUid', uid),
+        supabase.from('vistorias').select('*', { count: 'exact', head: true }).eq('agenteUid', uid).in('nivelRisco', ['r3', 'r4']).gte('dataVistoria', semana),
+        supabase.from('vistorias').select('id, endereco, "nivelRisco", "dataVistoria", "formularioId"').eq('agenteUid', uid).order('dataVistoria', { ascending: false }).limit(5),
+        // Devolvidas = vistorias do agente cuja revisão de qualidade mais recente foi devolvida.
+        supabase.from('revisoes_qe').select('vistoria_id, ciclo, status, vistorias!inner("agenteUid")').eq('vistorias.agenteUid', uid),
       ]);
-      setMetrics({ today: countToday || 0, attention: countAttention || 0, total: countTotal || 0 });
+      let returned: number | null = null;
+      if (!qeRes.error && Array.isArray(qeRes.data)) {
+        const ultima = new Map<string, { ciclo: number; status: string }>();
+        for (const row of qeRes.data as { vistoria_id: string; ciclo: number; status: string }[]) {
+          const atual = ultima.get(row.vistoria_id);
+          if (!atual || row.ciclo > atual.ciclo) ultima.set(row.vistoria_id, { ciclo: row.ciclo, status: row.status });
+        }
+        returned = [...ultima.values()].filter(item => item.status === 'devolvida').length;
+      }
+      setMetrics({ today: countToday || 0, weekHighRisk: countWeek || 0, returned });
+      setRecentes(recentRes.error ? [] : (recentRes.data ?? []) as typeof recentes);
       cacheTimestamp.current = Date.now();
     } catch (error) {
       logger.error('system', 'Erro ao carregar métricas', { erro: String(error) });
@@ -82,6 +99,12 @@ export default function DashboardScreen() {
     if (profile.role === 'admin') { router.replace('/(panel)/admin'); return; }
     if (profile.role === 'supervisor') { router.replace('/(panel)/supervisor'); return; }
     setPendingAppointments(countAgendamentosPendentesAgente(profile.uid));
+    try {
+      const hoje = new Date().toDateString();
+      setAgendaHoje(getAgendamentosByAgente(profile.uid, profile.municipio)
+        .filter(item => item.status === 'pendente' && new Date(item.data_agendada).toDateString() === hoje)
+        .slice(0, 5));
+    } catch { setAgendaHoje([]); }
     verificarLaudosExpirando().catch(() => null);
     if (Date.now() - cacheTimestamp.current >= 60_000 && isOnlineReal) fetchMetrics(profile.uid);
     buscarLayoutDashboard('agent').then(setLayout).catch(() => null);
@@ -137,44 +160,45 @@ export default function DashboardScreen() {
 
   return (
     <SafeAreaView style={[styles.safeArea, { backgroundColor: theme.background }]} edges={['top']}>
-      <LargeTitle
-        title="Início"
-        subtitle={[dateLabel, organizationLabel, individualAccount ? 'Conta profissional' : 'Agente'].filter(Boolean).join(' · ')}
-        trailing={(
-          <View style={styles.headerActions}>
-            <DashboardGuide role="agent" />
-            <Pressable
-              onPress={() => router.push('/(panel)/agendamentos')}
-              style={styles.headerButton}
-              accessibilityRole="button"
-              accessibilityLabel="Abrir agenda"
-            >
-              <Feather name="calendar" size={22} color={theme.primary} />
-              {pendingAppointments > 0 ? (
-                <View style={[styles.notification, { backgroundColor: theme.error }]}>
-                  <Text style={[styles.notificationText, { color: theme.onError }]} maxFontSizeMultiplier={1}>{badgeText(pendingAppointments)}</Text>
-                </View>
-              ) : null}
-            </Pressable>
-            <Pressable
-              onPress={() => router.push('/(panel)/perfil')}
-              style={styles.headerButton}
-              accessibilityRole="button"
-              accessibilityLabel="Abrir perfil"
-            >
-              <View style={[styles.avatar, { backgroundColor: theme.primary }]}>
-                <Text style={[styles.avatarText, { color: theme.onPrimary }]}>{initial}</Text>
-              </View>
-            </Pressable>
-          </View>
-        )}
-      />
-
       <ScrollView
         contentContainerStyle={[styles.content, { paddingBottom: bottomPadding + Spacing[4] }]}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.primary} />}
         showsVerticalScrollIndicator={false}
       >
+        <LargeTitle
+          style={styles.largeTitle}
+          title="Início"
+          subtitle={[dateLabel, organizationLabel, individualAccount ? 'Conta profissional' : 'Agente'].filter(Boolean).join(' · ')}
+          trailing={(
+            <View style={styles.headerActions}>
+              <DashboardGuide role="agent" />
+              <Pressable
+                onPress={() => router.push('/(panel)/agendamentos')}
+                style={styles.headerButton}
+                accessibilityRole="button"
+                accessibilityLabel="Abrir agenda"
+              >
+                <Feather name="calendar" size={22} color={theme.primary} />
+                {pendingAppointments > 0 ? (
+                  <View style={[styles.notification, { backgroundColor: theme.error }]}>
+                    <Text style={[styles.notificationText, { color: theme.onError }]} maxFontSizeMultiplier={1}>{badgeText(pendingAppointments)}</Text>
+                  </View>
+                ) : null}
+              </Pressable>
+              <Pressable
+                onPress={() => router.push('/(panel)/perfil')}
+                style={styles.headerButton}
+                accessibilityRole="button"
+                accessibilityLabel="Abrir perfil"
+              >
+                <View style={[styles.avatar, { backgroundColor: theme.primary }]}>
+                  <Text style={[styles.avatarText, { color: theme.onPrimary }]}>{initial}</Text>
+                </View>
+              </Pressable>
+            </View>
+          )}
+        />
+
         {!isConnected ? (
           <StateBanner title="Modo offline ativo" description="Você pode criar vistorias normalmente. A sincronização retorna com a conexão." variant="warning" />
         ) : null}
@@ -189,17 +213,19 @@ export default function DashboardScreen() {
           />
         ) : null}
 
-        {pendingSync > 0 ? (
-          <StateBanner
-            variant="warning"
-            title={`${pendingSync} vistoria${pendingSync === 1 ? '' : 's'} aguardando envio`}
-            description={isOnlineReal
-              ? 'Os registros locais podem ser enviados agora para o painel web.'
-              : 'Os registros permanecem protegidos no aparelho até a conexão retornar.'}
-            actionLabel={isOnlineReal ? syncing ? 'Sincronizando…' : 'Sincronizar' : undefined}
-            onAction={isOnlineReal && !syncing ? () => void syncNow() : undefined}
+        <InsetGroup separatorInset={58} style={styles.group}>
+          <InsetRow
+            title={pendingSync > 0 ? `${pendingSync} vistoria${pendingSync === 1 ? '' : 's'} para enviar` : 'Tudo sincronizado'}
+            subtitle={pendingSync > 0
+              ? (isOnlineReal ? 'Toque para enviar agora.' : 'Ficam guardadas no aparelho até a conexão voltar.')
+              : 'Nenhuma vistoria esperando envio neste aparelho.'}
+            leading={<IconTile icon={pendingSync > 0 ? 'upload-cloud' : 'check-circle'} color={pendingSync > 0 ? 'orange' : 'green'} />}
+            value={syncing ? 'Enviando…' : undefined}
+            onPress={pendingSync > 0 && isOnlineReal && !syncing ? () => void syncNow() : undefined}
+            chevron={false}
+            accessibilityHint={pendingSync > 0 && isOnlineReal ? 'Envia as vistorias pendentes' : undefined}
           />
-        ) : null}
+        </InsetGroup>
 
         {layout.filter(w => w.visivel).map(item => {
           switch (item.widget) {
@@ -212,15 +238,12 @@ export default function DashboardScreen() {
                   />
                   {metricsError ? <ErrorState message={metricsError} onRetry={onRefresh} /> : (
                     <View style={styles.metricGrid}>
-                      <MetricCard
-                        value={metricsLoading ? '—' : metrics.today}
-                        label="Vistorias hoje"
-                        detail="Atividade do turno"
-                        tone="primary"
-                        style={styles.metricWide}
-                      />
-                      <MetricCard value={metricsLoading ? '—' : metrics.attention} label="Requer atenção" tone="danger" style={styles.metricHalf} />
-                      <MetricCard value={metricsLoading ? '—' : metrics.total} label="Total realizado" tone="success" style={styles.metricHalf} />
+                      <MetricCard value={metricsLoading ? '—' : metrics.today} label="Hoje" detail="Vistorias registradas" tone="primary" style={styles.metricHalf} />
+                      <MetricCard value={pendingSync} label="Para enviar" detail="Neste aparelho" tone={pendingSync > 0 ? 'warning' : 'success'} style={styles.metricHalf} />
+                      {metrics.returned !== null ? (
+                        <MetricCard value={metricsLoading ? '—' : metrics.returned} label="Devolvidas" detail="Pela qualidade" tone={metrics.returned > 0 ? 'warning' : 'success'} style={styles.metricHalf} />
+                      ) : null}
+                      <MetricCard value={metricsLoading ? '—' : metrics.weekHighRisk} label="Semana R3–R4" detail="Últimos 7 dias" tone="danger" style={styles.metricHalf} />
                     </View>
                   )}
                 </View>
@@ -234,38 +257,57 @@ export default function DashboardScreen() {
 
             case 'acao_principal':
               return (
-                <Card key={item.widget} style={styles.primaryPanel}>
-                  <View style={styles.primaryPanelTop}>
-                    <IconTile icon="clipboard" size={44} />
-                    <View style={styles.primaryCopy}>
-                      <Text style={[styles.primaryTitle, { color: theme.text }]}>Nova vistoria</Text>
-                      <Text style={[styles.primaryDescription, { color: theme.textSecondary }]}>{isOnlineReal ? 'Inicie uma coleta técnica completa.' : 'Disponível offline e salva localmente.'}</Text>
-                    </View>
-                  </View>
-                  <Button fullWidth onPress={() => router.push('/(panel)/inspecoes/dados-iniciais')}>Iniciar vistoria</Button>
-                </Card>
+                <InsetGroup key={item.widget} header="Coleta" separatorInset={58} style={styles.group}>
+                  <InsetRow
+                    title="Nova vistoria"
+                    subtitle="Funciona sem sinal"
+                    leading={<IconTile icon="plus" color="blue" />}
+                    trailing={(
+                      <View style={[styles.pill, { backgroundColor: theme.primarySubtle }]}>
+                        <Text style={[styles.pillText, { color: theme.primaryText }]}>Principal</Text>
+                      </View>
+                    )}
+                    onPress={() => router.push('/(panel)/inspecoes/dados-iniciais')}
+                  />
+                </InsetGroup>
               );
 
+            // "Acesso rápido" repetia a barra de abas; o bloco agora mostra a agenda de hoje e as vistorias recentes.
             case 'acesso_rapido':
               return (
-                <InsetGroup key={item.widget} header="Acesso rápido" separatorInset={58} style={styles.group}>
-                  {[
-                    { title: 'Vistorias', description: 'Histórico e laudos', icon: 'clipboard' as const, color: 'indigo' as const, route: '/(panel)/inspecoes' },
-                    { title: 'Mapa tático', description: 'Ocorrências no território', icon: 'map-pin' as const, color: 'green' as const, route: '/(panel)/mapas' },
-                    { title: 'Agenda', description: 'Tarefas atribuídas', icon: 'calendar' as const, color: 'orange' as const, route: '/(panel)/agendamentos' },
-                    ...(individualAccount || !access.hasOrganization
-                      ? [{ title: 'Minha conta', description: 'Plano e preferências', icon: 'user' as const, color: 'gray' as const, route: '/(panel)/perfil' }]
-                      : [{ title: 'Avisos', description: 'Comunicados da organização', icon: 'bell' as const, color: 'red' as const, route: '/(panel)/avisos' }]),
-                  ].map(mod => (
-                    <InsetRow
-                      key={mod.title}
-                      title={mod.title}
-                      subtitle={mod.description}
-                      leading={<IconTile icon={mod.icon} color={mod.color} />}
-                      onPress={() => router.push(mod.route as any)}
-                    />
-                  ))}
-                </InsetGroup>
+                <View key={item.widget} style={styles.stack}>
+                  <InsetGroup header="Agenda de hoje" separatorInset={58} style={styles.group}>
+                    {agendaHoje.length ? agendaHoje.map(ag => (
+                      <InsetRow
+                        key={ag.id}
+                        title={ag.titulo}
+                        subtitle={[new Date(ag.data_agendada).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }), ag.endereco].filter(Boolean).join(' · ')}
+                        leading={<IconTile icon="calendar" color="red" />}
+                        onPress={() => router.push(`/(panel)/agendamentos/${ag.id}` as any)}
+                      />
+                    )) : (
+                      <InsetRow title="Nada agendado para hoje" leading={<IconTile icon="calendar" color="gray" />} />
+                    )}
+                    <InsetRow title="Abrir agenda" tone="action" onPress={() => router.push('/(panel)/agendamentos')} />
+                  </InsetGroup>
+                  {recentes.length ? (
+                    <InsetGroup header="Recentes" separatorInset={64} style={styles.group}>
+                      {recentes.map(v => {
+                        const arvore = v.formularioId === 'avaliacao_arvore_cbmmg_v1';
+                        const codigo = !arvore && /^r[1-4]$/i.test(v.nivelRisco || '') ? String(v.nivelRisco).toUpperCase() as RiskCode : null;
+                        return (
+                          <InsetRow
+                            key={v.id}
+                            title={v.endereco || 'Endereço não informado'}
+                            subtitle={[codigo ? RISK_LABELS[codigo] : null, tempoRelativo(v.dataVistoria)].filter(Boolean).join(' · ')}
+                            leading={codigo ? <RiskBadge code={codigo} /> : <IconTile icon={arvore ? 'feather' : 'clipboard'} color={arvore ? 'green' : 'gray'} size={36} />}
+                            onPress={() => router.push(`/(panel)/inspecoes/${v.id}`)}
+                          />
+                        );
+                      })}
+                    </InsetGroup>
+                  ) : null}
+                </View>
               );
 
             default:
@@ -282,18 +324,16 @@ const styles = StyleSheet.create({
   headerButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   avatar: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
   notificationText: { fontSize: 11, fontWeight: FontWeight.semibold },
-  primaryPanel: { gap: Spacing[4] },
-  primaryPanelTop: { flexDirection: 'row', alignItems: 'center', gap: Spacing[3] },
-  primaryTitle: { fontSize: FontSize.lg, fontWeight: FontWeight.semibold },
-  primaryDescription: { fontSize: FontSize.sm, lineHeight: 18, marginTop: 2 },
+  largeTitle: { paddingHorizontal: 0 },
+  stack: { gap: Spacing[5] },
+  pill: { borderRadius: 999, paddingHorizontal: 10, minHeight: 24, justifyContent: 'center' },
+  pillText: { ...TextStyles.footnote, fontWeight: '600' },
   group: { marginHorizontal: 0 },
   loading: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   safeArea: { flex: 1 },
-  avatarText: { fontSize: FontSize.md, fontWeight: FontWeight.bold },
+  avatarText: { ...TextStyles.headline },
   notification: { position: 'absolute', top: -4, right: -4, minWidth: 17, height: 17, borderRadius: 9, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 3 },
   content: { paddingHorizontal: Spacing[5], gap: Spacing[8] },
   metricGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing[3] },
-  metricWide: { width: '100%', minHeight: 102 },
   metricHalf: { width: '48%', flexGrow: 1, minHeight: 96 },
-  primaryCopy: { flex: 1 },
 });

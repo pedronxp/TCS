@@ -6,8 +6,9 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '../../../context/AuthContext';
 import { useConnectivity } from '../../../context/ConnectivityContext';
 import { useTheme } from '../../../context/ThemeContext';
-import { LargeTitle, MetricCard, ModuleCard, SectionHeader, StateBanner, badgeText } from '../../../components/ui';
-import { FontSize, FontWeight } from '../../../constants/Typography';
+import { IconTile, InsetGroup, InsetRow, LargeTitle, MetricCard, SectionHeader, StateBanner, badgeText } from '../../../components/ui';
+import type { TcTileColor } from '../../../constants/tokens';
+import { FontSize, FontWeight, TextStyles } from '../../../constants/Typography';
 import { Spacing, SpacingAlias } from '../../../constants/Spacing';
 import { supabase } from '../../../utils/supabase';
 import { logger } from '../../../utils/logger';
@@ -132,6 +133,32 @@ export default function InternalDashboardScreen() {
       : getMobileFieldOperations(profile?.permissions),
   );
 
+  const operando = profile?.role === 'owner' && ownerMode === 'operate';
+  const atalhos: { title: string; subtitle: string; icon: React.ComponentProps<typeof Feather>['name']; color: TcTileColor; onPress: () => void }[] = [
+    ...(operando ? [
+      { title: 'Administrar TCS', subtitle: 'Contas, equipe e decisões', icon: 'shield' as const, color: 'indigo' as TcTileColor, onPress: () => router.push('/(panel)/internal/administracao') },
+      { title: 'Qualidade', subtitle: 'Revisar vistorias', icon: 'check-square' as const, color: 'teal' as TcTileColor, onPress: () => router.push('/(panel)/qe') },
+      { title: 'Vistorias', subtitle: 'Protocolos, fotos e laudos', icon: 'clipboard' as const, color: 'indigo' as TcTileColor, onPress: () => router.push('/(panel)/inspecoes') },
+      { title: 'Equipe interna', subtitle: 'Membros e permissões', icon: 'users' as const, color: 'orange' as TcTileColor, onPress: () => router.push('/(panel)/internal/equipe') },
+      { title: 'Tokens de acesso', subtitle: 'Consultar e gerenciar convites', icon: 'key' as const, color: 'gray' as TcTileColor, onPress: () => router.push('/(panel)/internal/tokens') },
+    ] : []),
+    ...(fieldOperations.has('new-inspection') ? [
+      { title: 'Nova vistoria', subtitle: 'Iniciar coleta técnica', icon: 'plus-circle' as const, color: 'blue' as TcTileColor, onPress: () => router.push('/(panel)/inspecoes/dados-iniciais') },
+    ] : []),
+    ...(['owner', 'support', 'developer'].includes(profile?.role ?? '') ? [
+      { title: 'Vistoria de teste', subtitle: 'Pratique neste aparelho · não entra na base', icon: 'clipboard' as const, color: 'green' as TcTileColor, onPress: () => router.push({ pathname: '/(panel)/inspecoes/selecao-formulario', params: { teste: '1' } }) },
+    ] : []),
+    ...(profile?.role === 'owner' ? [
+      { title: 'Modo do proprietário', subtitle: ownerModeError || (ownerMode === 'operate' ? 'Administrar e operar' : 'Acompanhar'), icon: 'sliders' as const, color: 'gray' as TcTileColor, onPress: () => router.push('/(panel)/internal/modo') },
+    ] : []),
+    { title: 'Minha conta', subtitle: 'Perfil, acesso e segurança', icon: 'user' as const, color: 'gray' as TcTileColor, onPress: () => router.push('/(panel)/perfil') },
+  ];
+  const iniciais = (() => {
+    const partes = (profile?.name ?? '').trim().split(/\s+/).filter(Boolean);
+    if (!partes.length) return '?';
+    return ((partes[0][0] ?? '') + (partes.length > 1 ? partes[partes.length - 1][0] : '')).toLocaleUpperCase('pt-BR');
+  })();
+
   return (
     <SafeAreaView style={[styles.safeArea, { backgroundColor: theme.background }]} edges={['top']}>
       <LargeTitle
@@ -154,11 +181,11 @@ export default function InternalDashboardScreen() {
             </Pressable>
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="Abrir perfil"
+              accessibilityLabel={`Abrir perfil${profile?.name ? ` de ${profile.name}` : ''}`}
               onPress={() => router.push('/(panel)/perfil')}
-              style={[styles.profileButton, { backgroundColor: theme.surface, borderColor: theme.border }]}
+              style={[styles.avatar, { backgroundColor: theme.primarySubtle }]}
             >
-              <Feather name="user" size={20} color={theme.text} />
+              <Text style={[styles.avatarText, { color: theme.primaryText }]} maxFontSizeMultiplier={1.2}>{iniciais}</Text>
             </Pressable>
           </View>
         )}
@@ -203,53 +230,29 @@ export default function InternalDashboardScreen() {
         </View>
 
         {attention.length ? (
-          <View>
-            <SectionHeader title="Exige atenção" subtitle="Acompanhamentos informados pelo backend" />
-            <View style={styles.attentionList}>
-              {attention.map((item, index) => (
-                <View key={`${item.label}-${index}`} style={[styles.attentionCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
-                  <Feather name="alert-circle" size={18} color={theme.warning} />
-                  <View style={styles.attentionCopy}>
-                    <Text style={[styles.attentionTitle, { color: theme.text }]}>{item.label}</Text>
-                    {item.detail ? <Text style={[styles.attentionDetail, { color: theme.textSecondary }]}>{item.detail}</Text> : null}
-                  </View>
-                </View>
-              ))}
-            </View>
-          </View>
+          <InsetGroup header="Exige atenção" separatorInset={58}>
+            {attention.map((item, index) => (
+              <InsetRow
+                key={`${item.label}-${index}`}
+                title={item.label}
+                subtitle={item.detail || undefined}
+                leading={<IconTile icon="alert-circle" color="orange" />}
+              />
+            ))}
+          </InsetGroup>
         ) : null}
 
-        <View>
-          <SectionHeader title="Acesso rápido" subtitle="Ferramentas disponíveis no aplicativo" />
-          <View style={styles.metricGrid}>
-            {profile?.role === 'owner' && ownerMode === 'operate' ? <>
-              <View style={styles.metricCard}><ModuleCard title="Administrar TCS" description="Contas, equipe e decisões" icon="shield" onPress={() => router.push('/(panel)/internal/administracao')} /></View>
-              <View style={styles.metricCard}><ModuleCard title="Qualidade" description="Revisar vistorias" icon="check-square" onPress={() => router.push('/(panel)/qe')} /></View>
-              <View style={styles.metricCard}><ModuleCard title="Vistorias" description="Consultar protocolos, fotos e laudos" icon="clipboard" onPress={() => router.push('/(panel)/inspecoes')} /></View>
-              <View style={styles.metricCard}><ModuleCard title="Equipe interna" description="Gerenciar membros e permissões" icon="users" onPress={() => router.push('/(panel)/internal/equipe')} /></View>
-              <View style={styles.metricCard}><ModuleCard title="Tokens de acesso" description="Consultar e gerenciar convites" icon="key" onPress={() => router.push('/(panel)/internal/tokens')} /></View>
-              <View style={styles.metricCard}><ModuleCard title="Caixa de entrada" description="Acompanhar avisos e revisões" icon="bell" onPress={() => router.push('/(panel)/avisos')} /></View>
-            </> : null}
-            {['owner', 'support', 'developer'].includes(profile?.role ?? '') ? <View style={styles.metricCard}><ModuleCard title="Vistoria de teste" description="Pratique neste aparelho · não entra na base" icon="clipboard" onPress={() => router.push({ pathname: '/(panel)/inspecoes/selecao-formulario', params: { teste: '1' } })} /></View> : null}
-            {profile?.role === 'owner' ? <View style={styles.metricCard}><ModuleCard title="Modo do proprietário" description={ownerModeError || (ownerMode === 'operate' ? 'Administrar e operar' : 'Acompanhar')} icon="sliders" onPress={() => router.push('/(panel)/internal/modo')} /></View> : null}
-            {fieldOperations.has('new-inspection') ? (
-              <View style={styles.metricCard}>
-                <ModuleCard title="Nova vistoria" description="Iniciar coleta técnica" icon="plus-circle" onPress={() => router.push('/(panel)/inspecoes/dados-iniciais')} />
-              </View>
-            ) : null}
-            {fieldOperations.has('tactical-map') ? (
-              <View style={styles.metricCard}>
-                <ModuleCard title="Mapa tático" description="Ocorrências georreferenciadas" icon="map-pin" onPress={() => router.push('/(panel)/mapas')} />
-              </View>
-            ) : null}
-            <View style={styles.metricCard}>
-              <ModuleCard title="Minha conta" description="Acesso e segurança" icon="user" onPress={() => router.push('/(panel)/perfil')} />
-            </View>
-            <View style={styles.metricCard}>
-              <ModuleCard title="Mais" description="Recursos autorizados" icon="grid" onPress={() => router.push('/(panel)/modulos')} />
-            </View>
-          </View>
-        </View>
+        <InsetGroup header={`Acesso rápido · ${atalhos.length} ${atalhos.length === 1 ? 'ferramenta' : 'ferramentas'}`} separatorInset={58}>
+          {atalhos.map(atalho => (
+            <InsetRow
+              key={atalho.title}
+              title={atalho.title}
+              subtitle={atalho.subtitle}
+              leading={<IconTile icon={atalho.icon} color={atalho.color} />}
+              onPress={atalho.onPress}
+            />
+          ))}
+        </InsetGroup>
 
         {!(profile?.role === 'owner' && ownerMode === 'operate') && <StateBanner
           variant="info"
@@ -262,6 +265,8 @@ export default function InternalDashboardScreen() {
 }
 
 const styles = StyleSheet.create({
+  avatar: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', margin: 2 },
+  avatarText: { ...TextStyles.subhead, fontWeight: '600' },
   safeArea: { flex: 1 },
   headerActions: { flexDirection: 'row', alignItems: 'center', gap: Spacing[3], marginRight: Spacing[3] },
   profileButton: { width: 44, height: 44, borderRadius: SpacingAlias.radiusMd, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
