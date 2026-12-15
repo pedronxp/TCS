@@ -278,8 +278,8 @@ export function PlansPage({ demo = false }: { demo?: boolean }) {
         )}
 
         {/* Grid de Planos e Histórico */}
-        <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_300px]">
-          <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
+        <div className="space-y-6">
+          <div className="grid gap-5 [grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr))]">
             {visiblePlans.map((plan) => (
               <PlanCard
                 key={plan.id}
@@ -292,19 +292,18 @@ export function PlansPage({ demo = false }: { demo?: boolean }) {
           </div>
 
           {/* Painel Lateral: Histórico de Versões */}
-          <Card className="rounded-lg border-border/80 bg-card shadow-xs h-fit">
+          <Card className="rounded-lg border-border/80 bg-card shadow-xs">
             <CardContent className="p-5">
               <div className="flex items-center justify-between gap-3 border-b border-border/60 pb-4">
                 <div>
-                  <p className="text-xs font-semiboldr text-muted-foreground">Histórico</p>
-                  <h2 className="text-base font-bold text-foreground mt-0.5">Versões Publicadas</h2>
+                  <h2 className="text-base font-bold text-foreground">Versões publicadas</h2>
                 </div>
                 <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-primary/10 text-primary">
                   <CalendarDays className="h-4 w-4" />
                 </div>
               </div>
 
-              <div className="mt-4 space-y-2.5">
+              <div className="mt-4 grid gap-2.5 sm:grid-cols-2 xl:grid-cols-3">
                 {publishedVersions.map(({ plan, version }) => (
                   <div key={`${plan.id}-${version.version}`} className="rounded-xl border border-border/60 bg-muted/30 p-3 hover:bg-muted/50 transition-colors">
                     <div className="flex items-center justify-between gap-2">
@@ -319,12 +318,12 @@ export function PlansPage({ demo = false }: { demo?: boolean }) {
                   </div>
                 ))}
                 {publishedVersions.length === 0 && (
-                  <p className="rounded-xl bg-muted/40 p-4 text-center text-xs text-muted-foreground">Ainda não há edições publicadas.</p>
+                  <p className="rounded-xl bg-muted/40 p-4 text-center text-xs text-muted-foreground sm:col-span-full">Ainda não há edições publicadas.</p>
                 )}
               </div>
 
               <div className="mt-5 border-t border-border/60 pt-4 flex items-center justify-between text-xs">
-                <span className="text-muted-foreground">Total de Planos</span>
+                <span className="text-muted-foreground">Total de planos</span>
                 <span className="font-bold text-foreground">{commercialPlans.length} cadastrados</span>
               </div>
             </CardContent>
@@ -335,8 +334,7 @@ export function PlansPage({ demo = false }: { demo?: boolean }) {
         <Card className="rounded-lg border-border/80 bg-card shadow-xs p-6">
           <div className="mb-5 flex items-center justify-between gap-4 border-b border-border/60 pb-4">
             <div>
-              <p className="text-xs font-semiboldr text-muted-foreground">Visão Rápida</p>
-              <h2 className="text-lg font-bold text-foreground mt-0.5">{billingActive ? 'Resumo de Recursos e Preços' : 'Resumo de Recursos'}</h2>
+              <h2 className="text-lg font-bold text-foreground">{billingActive ? 'Resumo de recursos e preços' : 'Resumo de recursos'}</h2>
             </div>
             <Badge variant="secondary" className="rounded-lg">{visiblePlans.length} exibidos</Badge>
           </div>
@@ -417,7 +415,7 @@ function PlanCard({ plan, features, featured, onEdit }: { plan: PlanRow; feature
                 v{plan.current_version}
               </span>
             </div>
-            <h2 className="text-xl font-bold tracking-tight">{plan.name}</h2>
+            <h2 className="text-lg font-bold leading-6 tracking-tight [text-wrap:balance]">{plan.name}</h2>
           </div>
           {featured && (
             <span className="rounded-full bg-primary-foreground px-2.5 py-0.5 text-[9px] font-extrabold uppercase text-primary tracking-wider">
