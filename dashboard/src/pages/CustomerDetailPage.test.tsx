@@ -116,13 +116,15 @@ const detail = {
   can_view_sensitive: true,
 };
 
+let detailData: unknown = detail;
+
 vi.mock('@/contexts/AuthContext', () => ({
   useAuth: () => ({ can: () => true }),
 }));
 
 vi.mock('@/hooks/useCustomerDetail', () => ({
   useCustomerDetail: () => ({
-    data: detail,
+    data: detailData,
     isLoading: false,
     isError: false,
     error: null,
@@ -217,6 +219,21 @@ describe('Detalhe do cliente', () => {
     expect(screen.getByText('Vistorias recentes')).toBeVisible();
     expect(screen.getByText('Atividade recente')).toBeVisible();
     expect(screen.getByText('Contato principal')).toBeVisible();
+  });
+
+  it('sem plano, a linha de Conta e plano oferece "Atribuir plano" e a cobrança aparece desativada', async () => {
+    detailData = { ...detail, subscription: null };
+    try {
+      const user = userEvent.setup();
+      renderPage();
+      expect(screen.getByText('Sem plano atribuído')).toBeVisible();
+      expect(screen.queryByText('Cliente sem plano atribuído')).toBeNull();
+      expect(await screen.findByText('Desativada')).toBeVisible();
+      await user.click(screen.getByRole('button', { name: 'Atribuir plano' }));
+      expect(await screen.findByRole('dialog')).toBeVisible();
+    } finally {
+      detailData = detail;
+    }
   });
 
   it('não apresenta violações automatizadas de acessibilidade', async () => {

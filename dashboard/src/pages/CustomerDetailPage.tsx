@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
-import { ToolbarActions, useToolbarCrumb } from '@/components/layout/Toolbar';
+import { ToolbarActions, useHideGlobalSearch, useToolbarCrumb } from '@/components/layout/Toolbar';
 import { Sym } from '@/components/icons/TcsSymbols';
+import { useBillingActive } from '@/hooks/useBillingActive';
 import { Badge } from '@/components/ui/Badge';
 import { KpiCard, KpiGrid } from '@/components/ui/KpiCard';
 import { Segmented } from '@/components/ui/Segmented';
@@ -90,7 +91,7 @@ import type { CustomerDetail, CustomerOperations, CustomerUsage, CustomerUser } 
 const individualPrimarySections = [
   ['resumo', 'Visão geral'],
   ['assinatura', 'Assinatura'],
-  ['consumo', 'Uso do plano'],
+  ['consumo', 'Uso'],
   ['vistorias', 'Vistorias'],
   ['auditoria', 'Histórico'],
 ] as const;
@@ -99,7 +100,7 @@ const organizationPrimarySections = [
   ['resumo', 'Visão geral'],
   ['equipe', 'Usuários'],
   ['assinatura', 'Assinatura'],
-  ['consumo', 'Uso do plano'],
+  ['consumo', 'Uso'],
   ['auditoria', 'Histórico'],
 ] as const;
 
@@ -183,6 +184,7 @@ export function CustomerDetailWorkspace({
   const navigate = useNavigate();
   const customer = detail.customer;
   useToolbarCrumb(customer.display_name);
+  useHideGlobalSearch();
   const primarySections = customer.kind === 'organization' ? organizationPrimarySections : individualPrimarySections;
   const requestedSection = section === 'usuarios' && customer.kind === 'organization' ? 'equipe' : section;
   const moreSections = customer.kind === 'organization' ? organizationMoreSections : individualMoreSections;
@@ -194,15 +196,6 @@ export function CustomerDetailWorkspace({
 
   return (
     <section className="page-stack mx-auto w-full max-w-[1240px]">
-      <form
-        id="customer-edit-form"
-        className="hidden"
-        onSubmit={(event) => {
-          event.preventDefault();
-          setEditing(true);
-        }}
-      />
-
       <ToolbarActions>
         {canEdit && customer.kind === 'individual' && detail.subscription && (
           <ActionMenu
@@ -212,7 +205,7 @@ export function CustomerDetailWorkspace({
         )}
       </ToolbarActions>
 
-      <div className="flex flex-wrap items-start gap-4">
+      <div className="flex flex-wrap items-center gap-4">
         <span className="grid h-14 w-14 shrink-0 place-items-center rounded-xl bg-primary text-primary-foreground" aria-hidden="true">
           {customer.kind === 'organization' ? <Sym.building className="h-7 w-7" /> : <Sym.person className="h-7 w-7" />}
         </span>
@@ -311,6 +304,14 @@ export function CustomerDetailWorkspace({
         onConverted={(nextCustomerId) => {
           setConverting(false);
           navigate(customerDetailPath(nextCustomerId));
+        }}
+      />
+      <form
+        id="customer-edit-form"
+        className="hidden"
+        onSubmit={(event) => {
+          event.preventDefault();
+          setEditing(true);
         }}
       />
     </section>
@@ -466,6 +467,7 @@ function CustomerSection({
 function Summary({ detail, canEdit = false, onSaved }: { detail: CustomerDetail; canEdit?: boolean; onSaved?: () => void }) {
   const { customer, subscription, onboarding } = detail;
   const [assigning, setAssigning] = useState(false);
+  const billingActive = useBillingActive();
   const openTickets = detail.tickets.filter((item) => !['resolved', 'closed'].includes(item.status));
   const breachedTickets = openTickets.filter((item) =>
     Boolean(item.response_due_at && new Date(item.response_due_at).getTime() < Date.now()),
@@ -516,35 +518,32 @@ function Summary({ detail, canEdit = false, onSaved }: { detail: CustomerDetail;
         />
       </KpiGrid>
 
-      <div className="grid gap-5 xl:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
+      <div className="grid items-start gap-5 xl:grid-cols-2">
         <Card className="shadow-card">
           <CardHeader className="pb-2">
             <CardTitle className="text-[17px]">Conta e plano</CardTitle>
           </CardHeader>
           <CardContent>
             <dl>
-              <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)] items-center gap-4 border-b border-hairline py-3 text-sm">
+              <div className="grid h-9 grid-cols-2 items-center gap-4 border-b border-hairline text-sm">
                 <dt className="text-muted-foreground">Plano atual</dt>
-                <dd className="flex flex-wrap items-center gap-2 font-medium">
+                <dd className="flex items-center gap-2">
                   {subscription?.plan_name || 'Sem plano atribuído'}
                   {!subscription && canEdit && (
-                    <Button type="button" variant="tinted" size="sm" onClick={() => setAssigning(true)}>Atribuir plano</Button>
+                    <Button type="button" variant="tinted" size="sm" className="h-6 px-2 text-xs" onClick={() => setAssigning(true)}>Atribuir plano</Button>
                   )}
                 </dd>
               </div>
-              <DefinitionRow label="Assinatura" value={ptBrLabel(subscription?.status, 'Não atribuída')} />
-              <DefinitionRow
-                label="Próxima renovação"
-                value={subscription?.current_period_end ? formatShortDate(subscription.current_period_end) : 'Não informada'}
-              />
-              <DefinitionRow
-                label="Contato principal"
-                value={customer.contact_name || 'Não informado'}
-              />
-              <DefinitionRow
-                label="E-mail"
-                value={detail.can_view_sensitive ? customer.contact_email || 'Não informado' : 'Dados protegidos por permissão'}
-              />
+              {billingActive ? (
+                <>
+                  <DefinitionRow label="Assinatura" value={ptBrLabel(subscription?.status, 'Não atribuída')} />
+                  <DefinitionRow label="Próxima renovação" value={subscription?.current_period_end ? formatShortDate(subscription.current_period_end) : 'Não informada'} />
+                </>
+              ) : (
+                <DefinitionRow label="Cobrança" value="Desativada" />
+              )}
+              <DefinitionRow label="Contato principal" value={customer.contact_name || 'Não informado'} />
+              <DefinitionRow label="E-mail" value={detail.can_view_sensitive ? customer.contact_email || 'Não informado' : 'Dados protegidos por permissão'} />
               <DefinitionRow label="Política de sessão" value={ptBrLabel(customer.session_policy, 'Não informada')} />
               <DefinitionRow
                 label="Uso do plano"
@@ -2143,9 +2142,9 @@ function DefinitionCard({ title, children }: { title: string; children: ReactNod
 
 function DefinitionRow({ label, value, last = false }: { label: string; value: string; last?: boolean }) {
   return (
-    <div className={cn('grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-4 py-3 text-sm', !last && 'border-b')}>
+    <div className={cn('grid h-9 grid-cols-2 items-center gap-4 text-sm', !last && 'border-b border-hairline')}>
       <dt className="text-muted-foreground">{label}</dt>
-      <dd className="font-medium">{value}</dd>
+      <dd>{value}</dd>
     </div>
   );
 }
