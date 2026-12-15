@@ -1,17 +1,15 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { ArrowLeft, CheckCircle2, Eye, EyeOff, KeyRound, Loader2, Mail, ShieldCheck } from 'lucide-react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { TcsMark } from '@/components/brand/TcsMark';
+import { CheckCircle2, Eye, EyeOff, KeyRound, Link2Off, Loader2, MailCheck, ShieldCheck } from 'lucide-react';
+import { Link, useLocation } from 'react-router-dom';
 import { Button } from '@/components/ui/Button';
-import { Card, CardContent, CardDescription, CardHeader } from '@/components/ui/Card';
 import { Input } from '@/components/ui/Input';
 import { TurnstileChallenge, turnstileEnabled } from '@/components/auth/TurnstileChallenge';
 import { supabase } from '@/lib/supabase';
+import { EntryCard, EntryFacts, EntryFrame, EntryHeading, EntryLoading, EntryStateIcon } from '@/pages/portal/EntryFrame';
 
 const RECOVERY_MARKER = 'tcs.portal.password-recovery';
 
 export function PortalPasswordRecoveryPage({ mode }: { mode: 'request' | 'reset' }) {
-  const navigate = useNavigate();
   const location = useLocation();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -22,6 +20,7 @@ export function PortalPasswordRecoveryPage({ mode }: { mode: 'request' | 'reset'
   const [submitting, setSubmitting] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [sent, setSent] = useState(false);
+  const [done, setDone] = useState(false);
   const [captchaToken, setCaptchaToken] = useState<string | null>(null);
   const [captchaRevision, setCaptchaRevision] = useState(0);
   const loginPath = `/entrar${location.search}`;
@@ -123,132 +122,112 @@ export function PortalPasswordRecoveryPage({ mode }: { mode: 'request' | 'reset'
     window.sessionStorage.removeItem(RECOVERY_MARKER);
     await supabase.auth.signOut({ scope: 'local' });
     setSubmitting(false);
-    navigate(loginPath, { replace: true });
+    setDone(true);
   }
 
   const isRequest = mode === 'request';
+  const fieldLabel = 'mb-1.5 block text-[13px] font-semibold leading-[18px]';
+  const fieldInput = 'h-[42px] rounded-[10px] text-[15px] max-lg:h-11';
+  const primary = 'h-11 w-full rounded-[10px] text-[15px] font-semibold';
+  const below = done ? undefined : <p><Link className="font-semibold text-primary hover:underline" to={loginPath}>Voltar ao login</Link></p>;
 
   return (
-    <main className="grid min-h-screen bg-background lg:grid-cols-[minmax(0,0.8fr)_minmax(460px,1fr)]">
-      <aside className="hidden border-r border-border bg-secondary/50 p-12 lg:flex lg:flex-col" aria-label="Segurança da recuperação de senha">
-        <Link to="/" className="flex items-center gap-3 font-bold"><TcsMark decorative />TCS</Link>
-        <div className="my-auto max-w-md">
-          <span className="grid h-11 w-11 place-items-center rounded-lg bg-primary text-primary-foreground">
-            <ShieldCheck className="h-5 w-5" aria-hidden="true" />
-          </span>
-          <p className="mt-6 text-xs font-bold uppercase tracking-[0.14em] text-primary">Recuperação protegida</p>
-          <p className="mt-4 text-3xl font-semibold leading-tight tracking-[-0.02em]">Recupere o acesso sem expor sua conta.</p>
-          <p className="mt-4 text-sm leading-6 text-muted-foreground">
-            O portal valida o link e a sessão antes de aceitar uma nova senha.
-          </p>
-        </div>
-        <p className="text-xs leading-5 text-muted-foreground">Por segurança, respostas de recuperação não confirmam se um e-mail está cadastrado.</p>
-      </aside>
-
-      <section className="flex min-h-screen flex-col p-4 sm:p-8">
-        <div>
-          <Button asChild variant="ghost"><Link to={loginPath}><ArrowLeft aria-hidden="true" /> Voltar ao login</Link></Button>
-        </div>
-        <div className="flex flex-1 items-center justify-center py-8">
-          <Card className="w-full max-w-[460px]">
-            <CardHeader>
-              <p className="text-xs font-bold uppercase tracking-[0.14em] text-primary">
-                {isRequest ? 'Recuperar acesso' : 'Link de recuperação'}
+    <EntryFrame width={420} below={below}>
+      <EntryCard>
+        {done ? (
+          <div className="text-center" role="status">
+            <EntryStateIcon icon={CheckCircle2} tone="success" />
+            <EntryHeading title="Senha alterada" description="Use a nova senha para entrar no portal e no aplicativo." />
+            {revokeOthers && <p className="mt-3 text-[13px] text-muted-foreground">As outras sessões foram encerradas.</p>}
+            <Button asChild className={`mt-5 ${primary}`}><Link to={loginPath}>Ir para o login</Link></Button>
+          </div>
+        ) : sent ? (
+          <RecoverySent email={email.trim().toLowerCase()} onRequestAgain={() => { setSent(false); setMessage(null); }} />
+        ) : isRequest ? (
+          <>
+            <EntryHeading title="Recuperar acesso" description="Informe o e-mail da sua conta. Enviaremos um link seguro para criar uma nova senha." />
+            <form className="mt-4 space-y-4" onSubmit={request} aria-busy={submitting}>
+              <div>
+                <label className={fieldLabel} htmlFor="recovery-email">E-mail</label>
+                <Input id="recovery-email" className={fieldInput} type="email" autoComplete="email" placeholder="nome@prefeitura.gov.br" value={email} onChange={(event) => setEmail(event.target.value)} required />
+              </div>
+              {message && <p className="rounded-xl border border-warning/30 bg-warning-soft p-3 text-sm text-foreground" role="alert">{message}</p>}
+              {turnstileEnabled && <TurnstileChallenge key={captchaRevision} onToken={setCaptchaToken} />}
+              <Button type="submit" className={primary} disabled={submitting || (turnstileEnabled && !captchaToken)}>
+                {submitting && <Loader2 className="animate-spin motion-reduce:animate-none" aria-hidden="true" />}
+                {submitting ? 'Enviando…' : 'Enviar link seguro'}
+              </Button>
+              <p className="flex items-start gap-2 text-xs leading-[17px] text-muted-foreground">
+                <ShieldCheck className="mt-px h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+                <span>Por segurança, a resposta não confirma se um e-mail está cadastrado. O link expira e só pode ser usado uma vez.</span>
               </p>
-              <h1 className="text-[28px] font-semibold leading-[1.3] tracking-[-0.02em]">
-                {isRequest ? 'Receba um link seguro' : 'Crie uma nova senha'}
-              </h1>
-              <CardDescription>
-                {isRequest
-                  ? 'Informe o e-mail da sua conta. O link será enviado se o acesso estiver elegível.'
-                  : 'Use pelo menos 8 caracteres. A alteração só funciona nesta sessão de recuperação.'}
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              {sent ? (
-                <RecoverySent loginPath={loginPath} />
-              ) : isRequest ? (
-                <form className="space-y-4" onSubmit={request} aria-busy={submitting}>
-                  <label className="block text-sm font-medium">
-                    E-mail
-                    <Input className="mt-2" type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} required />
-                  </label>
-                  {message && <p className="rounded-md border border-warning/30 bg-warning-soft p-3 text-sm text-foreground" role="alert">{message}</p>}
-                  {turnstileEnabled && <TurnstileChallenge key={captchaRevision} onToken={setCaptchaToken} />}
-                  <Button type="submit" className="w-full" disabled={submitting || (turnstileEnabled && !captchaToken)}>
-                    {submitting && <Loader2 className="animate-spin motion-reduce:animate-none" aria-hidden="true" />}
-                    {submitting ? 'Enviando…' : 'Enviar link seguro'}
-                  </Button>
-                  <p className="text-center text-xs leading-5 text-muted-foreground">O link expira e só pode ser usado em uma sessão válida.</p>
-                </form>
-              ) : validRecovery === null ? (
-                <div className="flex items-center gap-3 rounded-md bg-secondary p-4 text-sm text-muted-foreground" role="status">
-                  <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />
-                  Validando sua sessão de recuperação…
-                </div>
-              ) : !validRecovery ? (
-                <div className="space-y-4">
-                  <p className="rounded-md border border-warning/30 bg-warning-soft p-4 text-sm text-foreground" role="alert">Este link é inválido, expirou ou já foi utilizado.</p>
-                  <Button asChild className="w-full"><Link to={requestPath}>Solicitar outro link</Link></Button>
-                  <Button asChild variant="ghost" className="w-full"><Link to={loginPath}>Voltar ao login</Link></Button>
-                </div>
-              ) : (
-                <form className="space-y-4" onSubmit={reset} aria-busy={submitting}>
-                  <PasswordField label="Nova senha" value={password} show={showPasswords} onChange={setPassword} />
-                  <PasswordField label="Confirmar senha" value={confirmation} show={showPasswords} onChange={setConfirmation} />
-                  <button
-                    type="button"
-                    className="inline-flex min-h-10 items-center gap-2 text-sm font-semibold text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                    onClick={() => setShowPasswords((value) => !value)}
-                    aria-label={showPasswords ? 'Ocultar senhas' : 'Mostrar senhas'}
-                  >
-                    {showPasswords ? <EyeOff className="h-4 w-4" aria-hidden="true" /> : <Eye className="h-4 w-4" aria-hidden="true" />}
-                    {showPasswords ? 'Ocultar senhas' : 'Mostrar senhas'}
-                  </button>
-                  <label className="flex items-start gap-3 rounded-md border border-border p-3 text-sm text-muted-foreground">
-                    <input className="mt-1 h-4 w-4" type="checkbox" checked={revokeOthers} onChange={(event) => setRevokeOthers(event.target.checked)} />
-                    <span><span className="block font-medium text-foreground">Encerrar outras sessões</span>Recomendado se você não reconhece o motivo da troca.</span>
-                  </label>
-                  {message && <p className="rounded-md border border-warning/30 bg-warning-soft p-3 text-sm text-foreground" role="alert">{message}</p>}
-                  <Button type="submit" className="w-full" disabled={submitting}>
-                    {submitting && <Loader2 className="animate-spin motion-reduce:animate-none" aria-hidden="true" />}
-                    {submitting ? 'Alterando…' : 'Salvar nova senha'}
-                  </Button>
-                </form>
-              )}
-            </CardContent>
-          </Card>
-        </div>
-      </section>
-    </main>
+            </form>
+          </>
+        ) : validRecovery === null ? (
+          <EntryLoading label="Validando seu link de recuperação…" />
+        ) : !validRecovery ? (
+          <div className="text-center">
+            <EntryStateIcon icon={Link2Off} tone="neutral" />
+            <h1 className="text-2xl font-bold leading-[30px]">Link indisponível</h1>
+            <p className="mt-1.5 text-sm leading-5 text-muted-foreground" role="alert">Este link é inválido, expirou ou já foi utilizado. Solicite um novo para continuar.</p>
+            <Button asChild className={`mt-5 ${primary}`}><Link to={requestPath}>Solicitar outro link</Link></Button>
+          </div>
+        ) : (
+          <>
+            <EntryHeading title="Crie uma nova senha" description="Use pelo menos 8 caracteres. A alteração só vale nesta sessão de recuperação." />
+            <form className="mt-4 space-y-4" onSubmit={reset} aria-busy={submitting}>
+              <PasswordField id="recovery-password" label="Nova senha" value={password} show={showPasswords} onChange={setPassword} />
+              <PasswordField id="recovery-confirmation" label="Confirmar senha" value={confirmation} show={showPasswords} onChange={setConfirmation} />
+              <button
+                type="button"
+                className="-mt-1 inline-flex min-h-10 items-center gap-2 rounded-md text-[13px] font-semibold text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                onClick={() => setShowPasswords((value) => !value)}
+                aria-label={showPasswords ? 'Ocultar senhas' : 'Mostrar senhas'}
+              >
+                {showPasswords ? <EyeOff className="h-4 w-4" aria-hidden="true" /> : <Eye className="h-4 w-4" aria-hidden="true" />}
+                {showPasswords ? 'Ocultar senhas' : 'Mostrar senhas'}
+              </button>
+              <label className="flex min-h-11 cursor-pointer items-start gap-3 rounded-xl bg-background p-3.5 text-[13px] leading-[18px] text-muted-foreground">
+                <input className="mt-0.5 h-4 w-4 shrink-0 accent-primary" type="checkbox" checked={revokeOthers} onChange={(event) => setRevokeOthers(event.target.checked)} />
+                <span><span className="block text-[15px] font-semibold leading-5 text-foreground">Encerrar outras sessões</span>Recomendado se você não reconhece o motivo da troca.</span>
+              </label>
+              {message && <p className="rounded-xl border border-warning/30 bg-warning-soft p-3 text-sm text-foreground" role="alert">{message}</p>}
+              <Button type="submit" className={primary} disabled={submitting}>
+                {submitting && <Loader2 className="animate-spin motion-reduce:animate-none" aria-hidden="true" />}
+                {submitting ? 'Salvando…' : 'Salvar nova senha'}
+              </Button>
+            </form>
+          </>
+        )}
+      </EntryCard>
+    </EntryFrame>
   );
 }
 
-function PasswordField({ label, value, show, onChange }: { label: string; value: string; show: boolean; onChange: (value: string) => void }) {
+function PasswordField({ id, label, value, show, onChange }: { id: string; label: string; value: string; show: boolean; onChange: (value: string) => void }) {
   return (
-    <label className="block text-sm font-medium">
-      {label}
-      <Input className="mt-2" type={show ? 'text' : 'password'} autoComplete="new-password" minLength={8} value={value} onChange={(event) => onChange(event.target.value)} required />
-    </label>
+    <div>
+      <label className="mb-1.5 block text-[13px] font-semibold leading-[18px]" htmlFor={id}>{label}</label>
+      <Input id={id} className="h-[42px] rounded-[10px] text-[15px] max-lg:h-11" type={show ? 'text' : 'password'} autoComplete="new-password" minLength={8} value={value} onChange={(event) => onChange(event.target.value)} required />
+    </div>
   );
 }
 
-function RecoverySent({ loginPath }: { loginPath: string }) {
+function RecoverySent({ email, onRequestAgain }: { email: string; onRequestAgain: () => void }) {
   return (
-    <div className="space-y-5" role="status">
-      <div className="flex gap-3 rounded-md border border-primary/25 bg-success-soft p-4">
-        <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-primary" aria-hidden="true" />
-        <div>
-          <p className="font-semibold text-foreground">Verifique seu e-mail</p>
-          <p className="mt-1 text-sm leading-6 text-muted-foreground">Se existir uma conta elegível, o link será enviado para o endereço informado.</p>
-        </div>
+    <div className="text-center" role="status">
+      <EntryStateIcon icon={MailCheck} />
+      <EntryHeading title="Verifique seu e-mail" description="Se existir uma conta elegível, o link foi enviado para" />
+      {email && <p className="mt-1 break-all text-[15px] font-semibold">{email}</p>}
+      <div className="mt-4 text-left">
+        <EntryFacts rows={[
+          { label: 'Uso', value: 'Uma única vez' },
+          { label: 'Chegada', value: 'Pode levar alguns minutos' },
+        ]} />
       </div>
-      <div className="flex gap-3 text-sm leading-6 text-muted-foreground">
-        <Mail className="mt-1 h-4 w-4 shrink-0" aria-hidden="true" />
-        Confira também a caixa de spam. O envio pode levar alguns minutos.
-      </div>
-      <Button asChild className="w-full"><Link to={loginPath}>Voltar ao login</Link></Button>
-      <p className="flex items-center justify-center gap-2 text-xs text-muted-foreground"><KeyRound className="h-3.5 w-3.5" aria-hidden="true" />Não compartilhe o link recebido.</p>
+      <p className="mt-3 text-left text-[13px] leading-[18px] text-muted-foreground">Confira também a caixa de spam.</p>
+      <button type="button" className="mt-4 inline-flex min-h-11 items-center rounded-md px-2 text-sm font-semibold text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:min-h-9" onClick={onRequestAgain}>Solicitar outro link</button>
+      <p className="mt-2 flex items-start justify-center gap-2 text-xs leading-[17px] text-muted-foreground"><KeyRound className="mt-px h-3.5 w-3.5 shrink-0" aria-hidden="true" />Não compartilhe o link recebido. A equipe TCS nunca pede sua senha.</p>
     </div>
   );
 }

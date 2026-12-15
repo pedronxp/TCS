@@ -103,7 +103,7 @@ describe('entrada autenticada do portal', () => {
     );
 
     expect(screen.getByText('Console interno TCS')).toBeVisible();
-    expect(screen.queryByRole('heading', { name: 'Defina como você usará a TCS' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Defina como você usará o TCS' })).not.toBeInTheDocument();
   });
 
   it('apresenta o aceite jurídico em linguagem humana sem expor a versão técnica', () => {
@@ -138,7 +138,7 @@ describe('entrada autenticada do portal', () => {
     render(<MemoryRouter initialEntries={['/entrar']}><PortalAuthPage mode="sign-in" /></MemoryRouter>);
 
     const individual = screen.getByRole('radio', { name: /Profissional individual/ });
-    const municipal = screen.getByRole('radio', { name: /Tenho vínculo municipal/ });
+    const municipal = screen.getByRole('radio', { name: /Prefeitura ou órgão municipal/ });
     expect(individual).toBeChecked();
 
     await user.click(municipal);
@@ -166,7 +166,7 @@ describe('entrada autenticada do portal', () => {
     await user.click(screen.getByRole('button', { name: 'Sair e usar outra conta' }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Esta sessão continua aberta');
-    expect(screen.getByRole('heading', { name: 'Defina como você usará a TCS' })).toBeVisible();
+    expect(screen.getByRole('heading', { name: 'Defina como você usará o TCS' })).toBeVisible();
     expect(screen.getByRole('button', { name: 'Sair e usar outra conta' })).toBeEnabled();
   });
 });

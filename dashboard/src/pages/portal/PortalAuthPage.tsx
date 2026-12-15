@@ -1,24 +1,17 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
-import { CheckCircle2, Eye, EyeOff, Loader2 } from 'lucide-react';
+import { AlertCircle, Check, Eye, EyeOff, Loader2, MailCheck, UserX } from 'lucide-react';
 import { GoogleMark } from '@/components/brand/GoogleMark';
-import { AuthFrame, AuthLoadingCard } from '@/components/auth/AuthFrame';
+import { EntryCard, EntryFrame, EntryHeading, EntryLoading, EntryStateIcon } from '@/pages/portal/EntryFrame';
 import { TurnstileChallenge, turnstileEnabled } from '@/components/auth/TurnstileChallenge';
 import { TermsPrivacyDialog } from '@/components/auth/TermsPrivacyDialog';
 import { Button } from '@/components/ui/Button';
-import { Card, CardContent, CardDescription, CardHeader } from '@/components/ui/Card';
 import { Input } from '@/components/ui/Input';
 import { usePortalAuth } from '@/contexts/PortalAuthContext';
 import { safePortalDestination } from '@/lib/portal';
 import { calcularForcaSenha, FORCA_CORES, FORCA_LABELS, validarSenha, SENHA_MAX } from '@/lib/passwordValidation';
 
 
-const portalAside = {
-  asideLabel: 'Portal TCS',
-  asideHeadline: 'Seu trabalho de campo continua no portal.',
-  asideDescription: 'Entre no ambiente certo para acompanhar vistorias, documentos e operação conforme o seu vínculo.',
-  asideBullets: ['Acesso individual ou municipal', 'Permissões aplicadas ao seu vínculo', 'Continuidade da rota que você solicitou'],
-} as const;
 export function PortalAuthPage({ mode }: { mode: 'sign-in' | 'sign-up' }) {
   const {
     access, entryContext, session, loading, signIn, signUp, signInWithGoogle,
@@ -68,7 +61,11 @@ export function PortalAuthPage({ mode }: { mode: 'sign-in' | 'sign-up' }) {
   }
 
   if (loading) {
-    return <AuthLoadingCard />;
+    return (
+      <EntryFrame>
+        <EntryCard><EntryLoading label="Confirmando seu acesso" hint="Estamos identificando seu perfil e o destino solicitado." /></EntryCard>
+      </EntryFrame>
+    );
   }
 
   if (!loading && !submitting && session && (
@@ -86,27 +83,20 @@ export function PortalAuthPage({ mode }: { mode: 'sign-in' | 'sign-up' }) {
 
   if (!loading && session && access && status === 'vinculo-inativo') {
     return (
-      <AuthFrame {...portalAside}>
-        <Card className="w-full max-w-[460px]">
-          <CardHeader>
-            <p className="text-xs font-bold uppercase tracking-[0.14em] text-foreground">Acesso suspenso</p>
-            <h1 className="min-w-0 text-[24px] font-semibold leading-[1.3]">Vínculo municipal inativo</h1>
-            <CardDescription>
-              Seu acesso à organização está suspenso ou foi removido. Fale com a coordenação municipal antes de tentar novamente.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            <p className="rounded-md border border-warning/30 bg-warning-soft p-4 text-sm text-foreground" role="alert">
-              Nenhum dado municipal foi carregado para esta sessão.
-            </p>
-            {accountSwitchError && <p className="rounded-md border border-destructive/30 bg-destructive-soft p-3 text-sm text-destructive" role="alert">{accountSwitchError}</p>}
-            <Button className="w-full" disabled={switchingAccount} onClick={() => void handleUseAnotherAccount()}>
-              {switchingAccount ? 'Saindo…' : 'Sair e usar outra conta'}
-            </Button>
-            <Button asChild variant="ghost" className="w-full"><Link to="/">Voltar ao site</Link></Button>
-          </CardContent>
-        </Card>
-      </AuthFrame>
+      <EntryFrame width={420}>
+        <EntryCard className="text-center">
+          <EntryStateIcon icon={UserX} tone="neutral" />
+          <p className="text-xs font-semibold text-foreground">Acesso suspenso</p>
+          <div className="mt-1"><EntryHeading title="Vínculo municipal inativo" description="Seu acesso à organização está suspenso ou foi removido. Fale com a coordenação municipal antes de tentar novamente." /></div>
+          <p className="mt-5 rounded-xl border border-warning/30 bg-warning-soft p-3 text-left text-sm text-foreground" role="alert">
+            Nenhum dado municipal foi carregado para esta sessão.
+          </p>
+          {accountSwitchError && <p className="mt-3 rounded-xl border border-destructive/30 bg-destructive-soft p-3 text-left text-sm text-foreground" role="alert">{accountSwitchError}</p>}
+          <Button className="mt-5 h-11 w-full rounded-[10px] text-[15px] font-semibold" disabled={switchingAccount} onClick={() => void handleUseAnotherAccount()}>
+            {switchingAccount ? 'Saindo…' : 'Sair e usar outra conta'}
+          </Button>
+        </EntryCard>
+      </EntryFrame>
     );
   }
 
@@ -186,208 +176,225 @@ export function PortalAuthPage({ mode }: { mode: 'sign-in' | 'sign-up' }) {
 
   if (!loading && session && !access) {
     return (
-      <AuthFrame {...portalAside}>
-        <Card className="w-full max-w-[620px]">
-          <CardHeader>
-            <p className="text-xs font-bold uppercase tracking-[0.14em] text-primary">Etapa 2 de 2</p>
-            <h1 className="min-w-0 text-[26px] font-semibold leading-[1.3]">Defina como você usará a TCS</h1>
-            <CardDescription>Sua identidade já foi confirmada. Agora escolha o tipo de acesso para abrir o onboarding correto.</CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <p className="rounded-md border border-border bg-secondary p-4 text-sm text-muted-foreground" role="status">
-              {lifecycleMessage(entryContext?.lifecycleState)} Se você recebeu convite municipal, abra novamente o link recebido.
-            </p>
-            <fieldset className="grid gap-3 border-0 p-0 sm:grid-cols-2">
-              <legend className="sr-only">Tipo de cliente</legend>
-              <AccountKindOption
-                value="individual"
-                checked={accountKind === 'individual'}
-                disabled={entryContext?.individualBootstrapEnabled === false}
-                title="Profissional individual"
-                description="Acesso de avaliação para uso em nome próprio."
-                onChange={(nextKind) => {
-                  setAccountKind(nextKind);
-                  void recordOnboardingEvent('account_kind_selected');
-                }}
-              />
-              <AccountKindOption
-                value="municipal"
-                checked={accountKind === 'municipal'}
-                disabled={false}
-                title="Tenho vínculo municipal"
-                description="Informe o token recebido da prefeitura."
-                onChange={(nextKind) => {
-                  setAccountKind(nextKind);
-                  void recordOnboardingEvent('account_kind_selected');
-                }}
-              />
+      <EntryFrame width={460} below={<p><Link className="font-semibold text-primary hover:underline" to="/planos">Consultar planos</Link></p>}>
+        <EntryCard>
+          <EntryStep current={2} name="Tipo de acesso" />
+          <EntryHeading title="Defina como você usará o TCS" description="Sua identidade já foi confirmada. Escolha o tipo de acesso para abrir o ambiente certo." />
+          <p className="mt-4 rounded-xl bg-background px-3.5 py-3 text-[13px] leading-[18px] text-muted-foreground" role="status">
+            {lifecycleMessage(entryContext?.lifecycleState)} Se você recebeu convite municipal, abra novamente o link recebido.
+          </p>
+          <fieldset className="mt-4 grid gap-2.5 border-0 p-0">
+            <legend className="sr-only">Tipo de cliente</legend>
+            <AccountKindOption
+              value="municipal"
+              checked={accountKind === 'municipal'}
+              disabled={false}
+              title="Prefeitura ou órgão municipal"
+              description="Tenho o token de vínculo enviado pela coordenação."
+              onChange={(nextKind) => {
+                setAccountKind(nextKind);
+                void recordOnboardingEvent('account_kind_selected');
+              }}
+            />
+            <AccountKindOption
+              value="individual"
+              checked={accountKind === 'individual'}
+              disabled={entryContext?.individualBootstrapEnabled === false}
+              title="Profissional individual"
+              description="Vistorias em nome próprio."
+              onChange={(nextKind) => {
+                setAccountKind(nextKind);
+                void recordOnboardingEvent('account_kind_selected');
+              }}
+            />
+          </fieldset>
+          {accountKind === 'municipal' && (
+            <fieldset className="mt-4 grid gap-2 border-0 p-0">
+              <legend className="sr-only">Token municipal</legend>
+              <label className="block text-[13px] font-semibold leading-[18px]" htmlFor="portal-municipal-token">Token de vínculo</label>
+              <Input id="portal-municipal-token" className="h-[42px] rounded-[10px] font-mono uppercase tracking-wider" value={municipalToken} onChange={(event) => setMunicipalToken(event.target.value.toUpperCase())} required />
+              <p className="text-xs leading-[17px] text-muted-foreground">Sem um token válido, o cadastro fica em análise até a próxima tentativa. Sem vínculo, escolha profissional individual.</p>
             </fieldset>
-            {accountKind === 'municipal' && (
-              <fieldset className="grid gap-3 rounded-md border border-border p-4">
-                <legend className="px-1 text-sm font-semibold">Token municipal</legend>
-                <label className="text-sm font-medium">Token de vínculo<Input className="mt-2 uppercase" value={municipalToken} onChange={(event) => setMunicipalToken(event.target.value.toUpperCase())} required /></label>
-                <p className="text-xs leading-5 text-muted-foreground">Se você fechar esta etapa sem um token válido, o cadastro ficará em análise até a próxima tentativa. Sem vínculo, escolha a opção de agente individual.</p>
-              </fieldset>
+          )}
+          <label className="mt-4 flex min-h-11 cursor-pointer items-start gap-3 text-sm text-muted-foreground">
+            <input
+              type="checkbox"
+              className="mt-0.5 h-4 w-4 shrink-0 accent-primary"
+              checked={termsAccepted}
+              onChange={(event) => {
+                setTermsAccepted(event.target.checked);
+                if (event.target.checked) void recordOnboardingEvent('terms_accepted');
+              }}
+            />
+            Aceito os Termos de Uso e a Política de Privacidade vigentes.
+          </label>
+          {message && <p className="mt-3 rounded-xl border border-destructive/30 bg-destructive-soft p-3 text-sm text-foreground" role="alert">{message}</p>}
+          {accountSwitchError && <p className="mt-3 rounded-xl border border-destructive/30 bg-destructive-soft p-3 text-sm text-foreground" role="alert">{accountSwitchError}</p>}
+          <Button
+            className="mt-4 h-11 w-full rounded-[10px] text-[15px] font-semibold"
+            aria-busy={submitting}
+            disabled={!termsAccepted || submitting || (
+              accountKind === 'individual'
+                ? entryContext?.individualBootstrapEnabled === false
+                : false
             )}
-            <label className="flex items-start gap-3 text-sm text-muted-foreground">
-              <input
-                type="checkbox"
-                className="mt-1 h-4 w-4"
-                checked={termsAccepted}
-                onChange={(event) => {
-                  setTermsAccepted(event.target.checked);
-                  if (event.target.checked) void recordOnboardingEvent('terms_accepted');
-                }}
-              />
-              Aceito os Termos de Uso e a Política de Privacidade vigentes.
-            </label>
-            {message && <p className="rounded-md border border-destructive/30 bg-destructive-soft p-3 text-sm text-destructive" role="alert">{message}</p>}
-            {accountSwitchError && <p className="rounded-md border border-destructive/30 bg-destructive-soft p-3 text-sm text-destructive" role="alert">{accountSwitchError}</p>}
-            <Button
-              className="w-full"
-              aria-busy={submitting}
-              disabled={!termsAccepted || submitting || (
-                accountKind === 'individual'
-                  ? entryContext?.individualBootstrapEnabled === false
-                  : false
-              )}
-              onClick={() => void activateCustomer()}
-            >
-              {submitting && <Loader2 className="animate-spin motion-reduce:animate-none" aria-hidden="true" />}
-              {submitting ? 'Preparando…' : accountKind === 'individual' ? 'Continuar como agente individual' : 'Validar token municipal'}
-            </Button>
-            <p className="text-center text-xs leading-5 text-muted-foreground">Você poderá consultar os planos antes da contratação definitiva.</p>
-            <Button asChild variant="outline" className="w-full"><Link to="/#planos">Consultar planos</Link></Button>
-            <Button type="button" variant="ghost" className="w-full" disabled={submitting || switchingAccount} onClick={() => void handleUseAnotherAccount()}>
+            onClick={() => void activateCustomer()}
+          >
+            {submitting && <Loader2 className="animate-spin motion-reduce:animate-none" aria-hidden="true" />}
+            {submitting ? 'Preparando…' : accountKind === 'individual' ? 'Continuar como profissional individual' : 'Validar token municipal'}
+          </Button>
+          <div className="mt-3 text-center">
+            <button type="button" className="inline-flex min-h-11 items-center rounded-md px-2 text-sm font-semibold text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 lg:min-h-9" disabled={submitting || switchingAccount} onClick={() => void handleUseAnotherAccount()}>
               {switchingAccount ? 'Saindo…' : 'Sair e usar outra conta'}
-            </Button>
-          </CardContent>
-        </Card>
-      </AuthFrame>
+            </button>
+          </div>
+        </EntryCard>
+      </EntryFrame>
     );
   }
 
+  const isSignIn = mode === 'sign-in';
+  const below = success ? undefined : (
+    <>
+      <p>
+        {isSignIn ? 'Ainda não tem uma conta? ' : 'Já possui uma conta? '}
+        <Link className="font-semibold text-primary hover:underline" to={`${isSignIn ? '/criar-conta' : '/entrar'}${location.search}`}>
+          {isSignIn ? 'Criar conta' : 'Entrar'}
+        </Link>
+      </p>
+      {isSignIn && <p className="text-[13px]">Equipe TCS? <Link className="text-primary hover:underline" to="/login">Entrar no console</Link></p>}
+    </>
+  );
+
   return (
-    <AuthFrame {...portalAside}>
-      <Card className="w-full max-w-[460px] shadow-lg shadow-black/5">
-        <CardHeader className="px-5 pb-2 pt-5 sm:px-6 sm:pt-6 [@media(max-height:760px)]:pb-1 [@media(max-height:760px)]:pt-4">
-          <p className="text-xs font-bold uppercase tracking-[0.14em] text-primary">
-            {mode === 'sign-in' ? 'Portal TCS' : 'Etapa 1 de 2'}
-          </p>
-          <h1 className="min-w-0 text-[26px] font-semibold leading-[1.25] tracking-[-0.02em] [@media(max-height:760px)]:text-[23px]">
-            {mode === 'sign-in' ? 'Acesse seu portal' : 'Crie seu acesso'}
-          </h1>
-          <CardDescription className="max-[480px]:hidden [@media(max-height:760px)]:hidden">
-            {mode === 'sign-in'
-              ? 'Entre com sua conta individual ou com o e-mail do seu vínculo municipal.'
-              : 'Informe seus dados de acesso. Depois de confirmar o e-mail, você escolherá o tipo de uso.'}
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="px-5 pb-5 sm:px-6 sm:pb-6 [@media(max-height:760px)]:pb-4">
-          {success ? (
-            <div className="space-y-5" role="status">
-              <div className="flex gap-3 rounded-md border border-primary/25 bg-success-soft p-4">
-                <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-primary" aria-hidden="true" />
+    <EntryFrame width={isSignIn ? 400 : 460} below={below}>
+      <EntryCard>
+        {!isSignIn && !success && <EntryStep current={1} name="Dados de acesso" />}
+        {success ? (
+          <div className="text-center" role="status">
+            <EntryStateIcon icon={MailCheck} />
+            <EntryHeading title="Confirme seu e-mail" description={message ?? undefined} />
+            <p className="mt-4 rounded-xl bg-background px-3.5 py-3 text-left text-[13px] leading-[18px] text-muted-foreground">
+              Abra a mensagem do TCS no mesmo dispositivo. Se não aparecer, confira a caixa de spam antes de tentar novamente.
+            </p>
+            <Button asChild className="mt-5 h-11 w-full rounded-[10px] text-[15px] font-semibold"><Link to={`/entrar${location.search}`}>Ir para o login</Link></Button>
+          </div>
+        ) : (
+          <>
+            <EntryHeading
+              title={isSignIn ? 'Acesse seu portal' : 'Crie seu acesso'}
+              description={isSignIn
+                ? 'Entre com sua conta individual ou com o e-mail do seu vínculo municipal.'
+                : 'Informe seus dados. Depois de confirmar o e-mail, você escolhe como vai usar o TCS.'}
+            />
+            <form className="mt-4 space-y-4" onSubmit={submit} aria-busy={submitting}>
+              {!isSignIn && (
                 <div>
-                  <p className="font-semibold text-foreground">Confirme seu e-mail</p>
-                  <p className="mt-1 text-sm leading-6 text-muted-foreground">{message}</p>
+                  <label className={fieldLabel} htmlFor="portal-name">Nome completo</label>
+                  <Input id="portal-name" className={fieldInput} autoComplete="name" placeholder="Como aparece nos laudos" value={name} onChange={(event) => setName(event.target.value)} minLength={2} required />
                 </div>
+              )}
+              <div>
+                <label className={fieldLabel} htmlFor="portal-email">E-mail</label>
+                <Input id="portal-email" className={fieldInput} type="email" autoComplete="email" placeholder={isSignIn ? 'nome@prefeitura.gov.br' : 'nome@exemplo.com.br'} value={email} onChange={(event) => setEmail(event.target.value)} required />
               </div>
-              <p className="text-sm leading-6 text-muted-foreground">
-                Abra a mensagem da TCS no mesmo dispositivo. Se não aparecer, confira a caixa de spam antes de tentar novamente.
-              </p>
-              <Button asChild className="w-full"><Link to={`/entrar${location.search}`}>Ir para o login</Link></Button>
-            </div>
-          ) : (
-            <>
-              <form className="space-y-3" onSubmit={submit} aria-busy={submitting}>
-                {mode === 'sign-up' && (
-                  <label className="block text-sm font-medium" htmlFor="portal-name">
-                    Nome completo
-                    <Input id="portal-name" className="mt-2" autoComplete="name" value={name} onChange={(event) => setName(event.target.value)} minLength={2} required />
-                  </label>
-                )}
-                <label className="block text-sm font-medium" htmlFor="portal-email">
-                  E-mail
-                  <Input id="portal-email" className="mt-1.5 [@media(max-height:760px)]:h-10" type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} required />
-                </label>
+              <div className={isSignIn ? '' : 'grid gap-4 sm:grid-cols-2 sm:gap-3'}>
                 <div>
-                  <label className="block text-sm font-medium" htmlFor="portal-password">Senha</label>
-                  <span className="relative mt-1.5 block">
-                    <Input id="portal-password" className="[@media(max-height:760px)]:h-10" type={showPassword ? 'text' : 'password'} autoComplete={mode === 'sign-in' ? 'current-password' : 'new-password'} value={password} onChange={(event) => setPassword(event.target.value)} maxLength={SENHA_MAX} required />
-                    <button type="button" className="absolute right-1 top-1/2 grid h-10 w-10 -translate-y-1/2 place-items-center rounded-md text-muted-foreground hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring max-lg:h-11 max-lg:w-11" onClick={() => setShowPassword((value) => !value)} aria-label={showPassword ? 'Ocultar senha' : 'Mostrar senha'}>
-                      {showPassword ? <EyeOff className="h-4 w-4" aria-hidden="true" /> : <Eye className="h-4 w-4" aria-hidden="true" />}
-                    </button>
+                  <label className={fieldLabel} htmlFor="portal-password">Senha</label>
+                  <span className="relative block">
+                    <Input id="portal-password" className={`${fieldInput} pr-11`} type={showPassword ? 'text' : 'password'} autoComplete={isSignIn ? 'current-password' : 'new-password'} placeholder={isSignIn ? 'Sua senha' : 'Mínimo de 8'} value={password} onChange={(event) => setPassword(event.target.value)} maxLength={SENHA_MAX} required />
+                    <PasswordToggle shown={showPassword} onToggle={() => setShowPassword((value) => !value)} />
                   </span>
-                  {mode === 'sign-up' && (
-                    <>
-                      <span className="mt-2 block text-xs font-normal text-muted-foreground">Mínimo de 8 caracteres, com letra e número.</span>
-                      {password && (
-                        <span className="mt-2 flex items-center gap-2 text-xs font-medium" aria-live="polite">
-                          <span className="inline-block h-1.5 w-24 overflow-hidden rounded-full bg-secondary">
-                            <span className="block h-full rounded-full transition-all" style={{ width: `${((calcularForcaSenha(password) + 1) / 3) * 100}%`, backgroundColor: FORCA_CORES[calcularForcaSenha(password)] }} />
-                          </span>
-                          <span style={{ color: FORCA_CORES[calcularForcaSenha(password)] }}>{FORCA_LABELS[calcularForcaSenha(password)]}</span>
-                        </span>
-                      )}
-                    </>
-                  )}
                 </div>
-                {mode === 'sign-up' && (
+                {!isSignIn && (
                   <div>
-                    <label className="block text-sm font-medium" htmlFor="portal-confirm-password">Confirmar senha</label>
-                    <span className="relative mt-2 block">
-                      <Input id="portal-confirm-password" type={showPassword ? 'text' : 'password'} autoComplete="new-password" value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} maxLength={SENHA_MAX} required />
-                      <button type="button" className="absolute right-1 top-1/2 grid h-10 w-10 -translate-y-1/2 place-items-center rounded-md text-muted-foreground hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring max-lg:h-11 max-lg:w-11" onClick={() => setShowPassword((value) => !value)} aria-label={showPassword ? 'Ocultar senha' : 'Mostrar senha'}>
-                        {showPassword ? <EyeOff className="h-4 w-4" aria-hidden="true" /> : <Eye className="h-4 w-4" aria-hidden="true" />}
-                      </button>
+                    <label className={fieldLabel} htmlFor="portal-confirm-password">Confirmar senha</label>
+                    <span className="relative block">
+                      <Input id="portal-confirm-password" className={`${fieldInput} pr-11`} type={showPassword ? 'text' : 'password'} autoComplete="new-password" placeholder="Repita a senha" value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} maxLength={SENHA_MAX} required />
+                      <PasswordToggle shown={showPassword} onToggle={() => setShowPassword((value) => !value)} />
                     </span>
-                    {confirmPassword && password !== confirmPassword && <span className="mt-2 block text-xs font-normal text-destructive">As senhas não correspondem.</span>}
                   </div>
                 )}
-              {message && <div className="rounded-md border border-warning/30 bg-warning-soft p-3 text-sm text-foreground" role="alert">{message}</div>}
-                {mode === 'sign-up' && (
-                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
-                    <label htmlFor="portal-terms" className="inline-flex min-h-11 items-center gap-3 cursor-pointer lg:min-h-0">
-                      <input
-                        type="checkbox"
-                        id="portal-terms"
-                        aria-label="Li e aceito os Termos de Uso e a Política de Privacidade vigentes."
-                        className="h-4 w-4 shrink-0"
-                        checked={termsAccepted}
-                        onChange={(event) => setTermsAccepted(event.target.checked)}
-                      />
-                      <span>Li e aceito os</span>
-                    </label>
-                    <TermsPrivacyDialog document="terms" />
-                    <span className="cursor-default">e a</span>
-                    <TermsPrivacyDialog document="privacy" />
-                    <label htmlFor="portal-terms" className="inline-flex min-h-11 items-center cursor-pointer lg:min-h-0">vigentes.</label>
-                  </div>
-                )}
-                {turnstileEnabled && <TurnstileChallenge key={captchaRevision} onToken={setCaptchaToken} />}
-                <Button type="submit" className="w-full" disabled={submitting || (mode === 'sign-up' && !termsAccepted) || (turnstileEnabled && !captchaToken)}>
-                  {submitting && <Loader2 className="animate-spin motion-reduce:animate-none" aria-hidden="true" />}
-                  {submitting ? 'Aguarde…' : mode === 'sign-in' ? 'Entrar no portal' : 'Criar conta'}
-                </Button>
-                {mode === 'sign-in' && <Link className="inline-flex min-h-11 w-full items-center justify-center text-sm font-semibold text-primary hover:underline lg:min-h-0 [@media(max-height:760px)]:min-h-8" to={`/recuperar-senha${location.search}`}>Esqueci minha senha</Link>}
-              </form>
-              <div className="my-3 flex items-center gap-3 text-xs text-muted-foreground"><span className="h-px flex-1 bg-border" />ou<span className="h-px flex-1 bg-border" /></div>
-              <Button variant="outline" className="w-full" onClick={() => void google()} disabled={submitting || (mode === 'sign-up' && !termsAccepted)} aria-busy={submitting}>
-                <GoogleMark />
-                Continuar com Google
+              </div>
+              {!isSignIn && (
+                <div className="-mt-2 space-y-1.5 text-xs leading-[17px]">
+                  <p className="text-muted-foreground">Mínimo de 8 caracteres, com letra e número.</p>
+                  {password && (
+                    <p className="flex items-center gap-2 font-medium" aria-live="polite">
+                      <span className="inline-block h-1.5 w-24 overflow-hidden rounded-full bg-secondary">
+                        <span className="block h-full rounded-full transition-all" style={{ width: `${((calcularForcaSenha(password) + 1) / 3) * 100}%`, backgroundColor: FORCA_CORES[calcularForcaSenha(password)] }} />
+                      </span>
+                      <span className="text-foreground">{FORCA_LABELS[calcularForcaSenha(password)]}</span>
+                    </p>
+                  )}
+                  {confirmPassword && password !== confirmPassword && <p className="flex items-center gap-1.5 text-destructive"><AlertCircle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />As senhas não correspondem.</p>}
+                </div>
+              )}
+              {isSignIn && (
+                <div className="-mt-2 flex justify-end">
+                  <Link className="inline-flex min-h-11 items-center text-[13px] font-semibold text-primary hover:underline lg:min-h-8" to={`/recuperar-senha${location.search}`}>Esqueci minha senha</Link>
+                </div>
+              )}
+              {message && <div className="rounded-xl border border-warning/30 bg-warning-soft p-3 text-sm text-foreground" role="alert">{message}</div>}
+              {!isSignIn && (
+                <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-sm text-muted-foreground">
+                  <label htmlFor="portal-terms" className="inline-flex min-h-11 cursor-pointer items-center gap-3 lg:min-h-0">
+                    <input
+                      type="checkbox"
+                      id="portal-terms"
+                      aria-label="Li e aceito os Termos de Uso e a Política de Privacidade vigentes."
+                      className="h-4 w-4 shrink-0 accent-primary"
+                      checked={termsAccepted}
+                      onChange={(event) => setTermsAccepted(event.target.checked)}
+                    />
+                    <span>Li e aceito os</span>
+                  </label>
+                  <TermsPrivacyDialog document="terms" />
+                  <span className="cursor-default">e a</span>
+                  <TermsPrivacyDialog document="privacy" />
+                  <label htmlFor="portal-terms" className="inline-flex min-h-11 cursor-pointer items-center lg:min-h-0">vigentes.</label>
+                </div>
+              )}
+              {turnstileEnabled && <TurnstileChallenge key={captchaRevision} onToken={setCaptchaToken} />}
+              <Button type="submit" className="h-11 w-full rounded-[10px] text-[15px] font-semibold" disabled={submitting || (!isSignIn && !termsAccepted) || (turnstileEnabled && !captchaToken)}>
+                {submitting && <Loader2 className="animate-spin motion-reduce:animate-none" aria-hidden="true" />}
+                {submitting ? 'Aguarde…' : isSignIn ? 'Entrar no portal' : 'Criar conta'}
               </Button>
-              <p className="mt-3 text-center text-sm text-muted-foreground max-[480px]:hidden [@media(max-height:760px)]:hidden">
-                {mode === 'sign-in' ? 'Ainda não tem uma conta? ' : 'Já possui uma conta? '}
-                <Link className="font-semibold text-primary hover:underline" to={`${mode === 'sign-in' ? '/criar-conta' : '/entrar'}${location.search}`}>
-                  {mode === 'sign-in' ? 'Criar conta' : 'Entrar'}
-                </Link>
-              </p>
-            </>
-          )}
-        </CardContent>
-      </Card>
-    </AuthFrame>
+            </form>
+            <div className="my-4 flex items-center gap-3 text-xs text-muted-foreground"><span className="h-px flex-1 bg-border" />ou<span className="h-px flex-1 bg-border" /></div>
+            <Button variant="outline" className="h-11 w-full rounded-[10px] text-[15px] font-semibold" onClick={() => void google()} disabled={submitting || (!isSignIn && !termsAccepted)} aria-busy={submitting}>
+              <GoogleMark />
+              Continuar com Google
+            </Button>
+          </>
+        )}
+      </EntryCard>
+    </EntryFrame>
+  );
+}
+
+const fieldLabel = 'mb-1.5 block text-[13px] font-semibold leading-[18px]';
+const fieldInput = 'h-[42px] rounded-[10px] text-[15px] max-lg:h-11';
+
+function PasswordToggle({ shown, onToggle }: { shown: boolean; onToggle: () => void }) {
+  return (
+    <button type="button" className="absolute right-0.5 top-1/2 grid h-10 w-10 -translate-y-1/2 place-items-center rounded-md text-muted-foreground hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring max-lg:h-11 max-lg:w-11" onClick={onToggle} aria-label={shown ? 'Ocultar senha' : 'Mostrar senha'}>
+      {shown ? <EyeOff className="h-4 w-4" aria-hidden="true" /> : <Eye className="h-4 w-4" aria-hidden="true" />}
+    </button>
+  );
+}
+
+function EntryStep({ current, name }: { current: 1 | 2; name: string }) {
+  return (
+    <div className="mb-5">
+      <div className="mb-2 flex items-center justify-between text-xs font-semibold text-muted-foreground">
+        <span>Etapa {current} de 2</span>
+        <span>{name}</span>
+      </div>
+      <span className="block h-1 overflow-hidden rounded bg-secondary" aria-hidden="true">
+        <span className="block h-full rounded bg-primary" style={{ width: current === 1 ? '50%' : '100%' }} />
+      </span>
+    </div>
   );
 }
 
@@ -408,7 +415,7 @@ function AccountKindOption({
 }) {
   return (
     <label
-      className={`rounded-md border p-4 text-left outline-none focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2 ${checked ? 'border-primary bg-secondary' : 'border-border'} ${disabled ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'}`}
+      className={`flex min-h-11 items-start gap-3 rounded-xl border p-3.5 text-left outline-none focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2 ${checked ? 'border-primary bg-primary/10' : 'border-border bg-card'} ${disabled ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'}`}
     >
       <input
         type="radio"
@@ -419,11 +426,13 @@ function AccountKindOption({
         onChange={() => onChange(value)}
         className="sr-only"
       />
-      <span className="flex items-center justify-between gap-3 font-semibold">
-        {title}
-        {checked && <CheckCircle2 className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />}
+      <span className={`mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full border-2 ${checked ? 'border-primary bg-primary text-primary-foreground' : 'border-muted-foreground/60'}`} aria-hidden="true">
+        {checked && <Check className="h-3 w-3" strokeWidth={3} />}
       </span>
-      <span className="mt-1 block text-xs leading-5 text-muted-foreground">{description}</span>
+      <span className="min-w-0">
+        <span className="block text-[15px] font-semibold leading-5">{title}</span>
+        <span className="mt-0.5 block text-[13px] leading-[18px] text-muted-foreground">{description}</span>
+      </span>
     </label>
   );
 }
@@ -432,8 +441,8 @@ function lifecycleMessage(state?: string) {
   const messages: Record<string, string> = {
     creating: 'Finalize os dados iniciais para criar seu acesso.',
     under_review: 'Seu cadastro está em análise e pode ser retomado aqui.',
-    trial: 'Seu período de avaliação está ativo; a contratação definitiva é uma etapa separada.',
-    contracting_pending: 'A operação aguarda formalização comercial.',
+    trial: 'Seu acesso individual está ativo.',
+    contracting_pending: 'A operação aguarda a liberação pela equipe TCS.',
     active: 'Seu cliente está ativo.',
     blocked: 'O cadastro está bloqueado para novas alterações.',
   };

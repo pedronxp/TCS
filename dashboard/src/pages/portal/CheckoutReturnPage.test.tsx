@@ -10,7 +10,10 @@ const mocks = vi.hoisted(() => ({
   rpc: vi.fn(),
   refreshAccess: vi.fn(),
   access: { accountKind: 'individual', billingActive: true } as { accountKind: 'individual' | 'organization'; billingActive: boolean } | null,
+  billingSetting: true,
 }));
+
+vi.mock('@/hooks/useBillingActive', () => ({ useBillingActive: () => mocks.billingSetting }));
 
 vi.mock('@/lib/supabase', () => ({ supabase: { rpc: mocks.rpc } }));
 vi.mock('@/contexts/PortalAuthContext', () => ({
@@ -23,6 +26,7 @@ function renderPage(withCheckout = true) {
 
 beforeEach(() => {
   mocks.access = { accountKind: 'individual', billingActive: true };
+  mocks.billingSetting = true;
   mocks.rpc.mockReset();
   mocks.refreshAccess.mockReset().mockResolvedValue(undefined);
 });
@@ -69,6 +73,21 @@ describe('retorno público de checkout', () => {
     expect(screen.getByText(/servidor registrou a confirmação do provedor/i)).toBeVisible();
     expect(screen.queryByText(/contexto de acesso foi atualizado/i)).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Abrir portal' })).toHaveAttribute('href', '/entrar');
+  });
+
+  it.each([
+    ['com acesso no portal', { accountKind: 'individual', billingActive: false } as const, true, '/portal/individual'],
+    ['sem sessão', null, false, '/entrar'],
+  ])('com a cobrança desativada (%s) mostra só o aviso, sem consultar checkout nem prometer pagamento', async (_label, access, setting, destination) => {
+    mocks.access = access;
+    mocks.billingSetting = setting;
+    const { container } = renderPage();
+    expect(screen.getByRole('heading', { name: 'Cobrança desativada' })).toBeVisible();
+    expect(screen.getByText(/Nenhuma fatura é gerada/)).toBeVisible();
+    expect(screen.getByRole('link', { name: 'Ir para o portal' })).toHaveAttribute('href', destination);
+    expect(container.textContent).not.toMatch(/pagamento|R\$|checkout-123/i);
+    expect(mocks.rpc).not.toHaveBeenCalled();
+    expect((await axe(container)).violations).toEqual([]);
   });
 
   it('não apresenta violações automatizadas de acessibilidade', async () => {

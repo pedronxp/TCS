@@ -1,4 +1,4 @@
-import { FormEvent, KeyboardEvent, PointerEvent, useCallback, useEffect, useRef, useState } from 'react';
+import { FormEvent, KeyboardEvent, PointerEvent, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useParams } from 'react-router-dom';
 import {
   AlertCircle,
@@ -8,10 +8,10 @@ import {
   ExternalLink,
   FileCheck2,
   FileText,
+  Link2Off,
   LoaderCircle,
   PenLine,
   ShieldCheck,
-  UserRound,
   X,
 } from 'lucide-react';
 import { TcsMark } from '@/components/brand/TcsMark';
@@ -107,7 +107,7 @@ export function DocumentAcknowledgementLinkPage() {
       })
       .catch((cause: Error) => active && setError(cause.message === 'link_expired'
         ? 'Este link expirou. Solicite um novo ao agente responsável.'
-        : 'Este link não está disponível.'))
+        : 'Este link não está disponível. Solicite um novo ao agente responsável ou à Defesa Civil.'))
       .finally(() => active && setLoading(false));
     return () => { active = false; };
   }, [request]);
@@ -274,104 +274,146 @@ export function DocumentAcknowledgementLinkPage() {
   };
 
   if (loading) {
-    return <main className="flex min-h-screen items-center justify-center bg-muted/30 p-6 text-muted-foreground"><LoaderCircle className="mr-3 h-5 w-5 animate-spin motion-reduce:animate-none" />Carregando documento seguro…</main>;
+    return <AckShell><div className="flex min-h-[50vh] items-center justify-center text-muted-foreground"><LoaderCircle className="mr-3 h-5 w-5 animate-spin text-primary motion-reduce:animate-none" aria-hidden="true" />Carregando documento seguro…</div></AckShell>;
   }
 
   if (submissionResult) {
     const resultCopy = acknowledgementResultCopy(submissionResult.outcome);
-    return <main className="flex min-h-screen items-center justify-center bg-muted/30 p-4 sm:p-8"><section className="w-full max-w-lg rounded-lg border bg-card p-8 text-center shadow-sm" role="status"><div className="mx-auto flex h-14 w-14 items-center justify-center rounded-xl bg-primary/10"><CheckCircle2 className="h-8 w-8 text-primary" /></div><p className="mt-5 text-xs font-extrabold tracking-[0.14em] text-primary">TCS · DEFESA CIVIL</p><h1 className="mt-2 text-[28px] font-bold leading-[34px] tracking-[-0.01em]">{resultCopy.title}</h1><p className="mt-3 leading-6 text-muted-foreground">{resultCopy.text}</p><dl className="mt-6 rounded-xl border bg-muted/40 px-4 py-3 text-sm"><dt className="text-xs text-muted-foreground">Protocolo auditável</dt><dd className="mt-1 font-bold">{submissionResult.protocol}</dd></dl><p className="mt-5 text-xs leading-5 text-muted-foreground">O resultado foi vinculado à versão exibida do documento. Este link foi encerrado e não pode ser utilizado novamente.</p></section></main>;
+    return (
+      <AckShell>
+        <section className={`${cardClass} mt-6 text-center`} role="status">
+          <span className="mx-auto mb-4 grid h-16 w-16 place-items-center rounded-full bg-success text-success-foreground" aria-hidden="true"><CheckCircle2 className="h-8 w-8" /></span>
+          <h1 className="text-2xl font-bold leading-[30px]">{resultCopy.title}</h1>
+          <p className="mt-1.5 text-sm leading-5 text-muted-foreground">{resultCopy.text}</p>
+          <dl className="mt-5 overflow-hidden rounded-xl bg-background text-left">
+            <div className="flex min-h-10 flex-wrap items-center justify-between gap-x-3 px-3.5 py-2"><dt className="text-[13px] text-muted-foreground">Protocolo do registro</dt><dd className="font-mono text-sm font-semibold">{submissionResult.protocol}</dd></div>
+            {document?.protocol && <div className="flex min-h-10 flex-wrap items-center justify-between gap-x-3 border-t border-border/70 px-3.5 py-2"><dt className="text-[13px] text-muted-foreground">Documento</dt><dd className="text-right text-sm font-medium">{documentTypeLabel(document.type)} · <span className="font-mono">{document.protocol}</span></dd></div>}
+            {name.trim() && <div className="flex min-h-10 flex-wrap items-center justify-between gap-x-3 border-t border-border/70 px-3.5 py-2"><dt className="text-[13px] text-muted-foreground">Registrado por</dt><dd className="text-right text-sm font-medium">{name.trim()}</dd></div>}
+          </dl>
+          <p className="mt-4 text-xs leading-5 text-muted-foreground">O resultado foi vinculado à versão exibida do documento. Este link foi encerrado e não pode ser usado de novo. Guarde o protocolo; a Defesa Civil tem a mesma cópia.</p>
+        </section>
+      </AckShell>
+    );
   }
 
   if (error && !document) {
-    return <main className="flex min-h-screen items-center justify-center bg-muted/30 p-4 sm:p-8"><section className="w-full max-w-lg rounded-xl border border-destructive/30 bg-card p-8 text-center"><AlertCircle className="mx-auto h-10 w-10 text-destructive" /><h1 className="mt-4 text-xl font-bold">Link indisponível</h1><p className="mt-2 text-muted-foreground">{error}</p></section></main>;
+    return (
+      <AckShell>
+        <section className={`${cardClass} mt-6 text-center`}>
+          <span className="mx-auto mb-4 grid h-16 w-16 place-items-center rounded-full bg-muted-foreground text-background" aria-hidden="true"><Link2Off className="h-8 w-8" /></span>
+          <h1 className="text-2xl font-bold leading-[30px]">Link indisponível</h1>
+          <p className="mt-1.5 text-sm leading-5 text-muted-foreground">{error}</p>
+        </section>
+      </AckShell>
+    );
   }
 
-  const documentTitle = document?.type === 'interdiction_term' ? 'Termo de interdição' : 'Relatório de vistoria';
+  const documentTitle = documentTypeLabel(document?.type);
   const hasVisibleSignature = isVisibleSignature(signature);
 
-  return <main className="min-h-screen bg-muted/30">
-    <header className="border-b bg-card">
-      <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-4 sm:px-6 lg:px-8">
-        <div className="flex items-center gap-3">
-          <TcsMark decorative size={48} />
-          <div><p className="text-xs font-extrabold tracking-[0.14em] text-primary">TCS · DEFESA CIVIL</p><p className="mt-0.5 text-sm font-semibold text-muted-foreground">Recebimento seguro de documento</p></div>
+  return <AckShell>
+    <p className="text-[15px] font-semibold text-muted-foreground">Recebimento seguro de documento</p>
+    <h1 className="mt-1 text-[28px] font-bold leading-[34px] sm:text-[34px] sm:leading-[41px]">Ciência eletrônica</h1>
+    <p className="mt-2 text-[15px] leading-[22px] text-muted-foreground sm:text-base sm:leading-[23px]">Confira o documento apresentado pela Defesa Civil, identifique quem recebeu e registre ciência, recusa ou impossibilidade de assinatura. Não é preciso criar conta.</p>
+
+    <section className={`${cardClass} mt-6`} aria-labelledby="documento-apresentado">
+      <div className="flex items-start gap-3.5">
+        <span className="grid h-11 w-11 shrink-0 place-items-center rounded-[11px] bg-primary text-primary-foreground" aria-hidden="true"><FileText className="h-5 w-5" /></span>
+        <div className="min-w-0 flex-1">
+          <h2 id="documento-apresentado" className="text-[17px] font-semibold leading-[22px]">{documentTitle}</h2>
+          <p className="mt-0.5 font-mono text-[13px] text-muted-foreground">{document?.protocol || 'Sem protocolo'}</p>
         </div>
-        <div className="hidden items-center gap-2 text-xs font-semibold text-muted-foreground sm:flex"><ShieldCheck className="h-4 w-4 text-primary" />Link individual · uso único</div>
       </div>
-    </header>
-
-    <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
-      <div className="max-w-3xl">
-        <h1 className="text-[28px] font-bold leading-[34px] tracking-[-0.01em]">Ciência eletrônica</h1>
-        <p className="mt-2 text-sm leading-6 text-muted-foreground sm:text-base">Confira a versão apresentada, identifique quem recebeu e registre ciência, recusa ou impossibilidade de assinatura.</p>
+      {document?.address && (
+        <dl className="mt-5 overflow-hidden rounded-xl bg-background">
+          <div className="flex min-h-10 flex-wrap items-center justify-between gap-x-3 px-3.5 py-2"><dt className="text-[13px] text-muted-foreground">Endereço</dt><dd className="text-right text-sm font-medium">{document.address}</dd></div>
+        </dl>
+      )}
+      <div className="mt-4 flex flex-wrap gap-2">
+        <button type="button" onClick={() => setShowDocument((value) => !value)} aria-expanded={showDocument} aria-controls="document-preview" className="inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-secondary px-3 text-sm font-semibold outline-none ring-ring focus-visible:ring-2 lg:min-h-8"><ChevronDown className={`h-4 w-4 transition-transform motion-reduce:transition-none ${showDocument ? 'rotate-180' : ''}`} aria-hidden="true" />{showDocument ? 'Ocultar prévia' : 'Ver prévia aqui'}</button>
+        <a href={signedUrl || '#'} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-primary/10 px-3 text-sm font-semibold text-primary outline-none ring-ring focus-visible:ring-2 lg:min-h-8"><ExternalLink className="h-4 w-4" aria-hidden="true" />Abrir documento</a>
       </div>
+      <div id="document-preview" hidden={!showDocument} className="mt-4 rounded-[10px] bg-background p-2 sm:p-4">{signedUrl && <iframe className="h-[58vh] min-h-[390px] w-full rounded-lg border bg-white lg:h-[680px]" title="Documento apresentado" src={signedUrl} />}</div>
+      <p className="mt-3 text-xs leading-5 text-muted-foreground">A prévia e o formulário permanecem vinculados à mesma versão do documento durante todo o registro.</p>
+    </section>
 
-      <ol className="mt-6 grid grid-cols-3 overflow-hidden rounded-lg border bg-card" aria-label="Etapas da ciência eletrônica">
-        {[
-          { label: 'Documento', icon: FileText },
-          { label: 'Identificação', icon: UserRound },
-          { label: 'Assinatura', icon: PenLine },
-        ].map((step, index) => <li key={step.label} className={`flex items-center justify-center gap-2 px-2 py-3 text-xs font-bold sm:text-sm ${index < 2 ? 'border-r' : ''}`}><span className="flex h-6 w-6 items-center justify-center rounded-full bg-primary/10 text-primary">{index + 1}</span><step.icon className="hidden h-4 w-4 text-primary sm:block" /><span>{step.label}</span></li>)}
-      </ol>
+    <form onSubmit={submit} className="space-y-4">
+      <section className={`${cardClass} mt-4`}>
+        <StepTitle number={1} title="Identificação" subtitle="Dados de quem recebeu o documento" />
+        <label className="mt-4 block" htmlFor="ack-name"><span className={labelClass}>Nome completo <span className="text-destructive" aria-hidden="true">*</span></span></label>
+        <input id="ack-name" required autoComplete="name" value={name} onChange={(event) => setName(event.target.value)} placeholder="Digite o nome de quem recebeu" className={inputClass} />
+        <label className="mt-4 block" htmlFor="ack-relationship"><span className={labelClass}>Relação com o atendimento <span className="text-destructive" aria-hidden="true">*</span></span></label>
+        <input id="ack-relationship" required value={relationship} onChange={(event) => setRelationship(event.target.value)} className={inputClass} />
+      </section>
 
-      <div className="mt-6 grid items-start gap-6 lg:grid-cols-[minmax(0,1.18fr)_minmax(23rem,.82fr)]">
-        <section className="overflow-hidden rounded-lg border bg-card shadow-sm lg:sticky lg:top-6">
-          <div className="p-4 sm:p-5">
-            <div className="flex items-start gap-3">
-              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary"><FileText className="h-5 w-5" /></div>
-              <div className="min-w-0 flex-1"><p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Documento apresentado</p><h2 className="mt-1 text-lg font-bold">{documentTitle}</h2><p className="mt-1 text-sm text-muted-foreground">{document?.protocol || 'Sem protocolo'}</p></div>
-            </div>
-            {document?.address && <p className="mt-4 rounded-xl bg-muted/50 px-4 py-3 text-sm font-medium">{document.address}</p>}
-            <div className="mt-4 grid gap-2 sm:grid-cols-2">
-              <a href={signedUrl || '#'} target="_blank" rel="noreferrer" className="flex min-h-11 items-center justify-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-bold text-primary-foreground"><ExternalLink className="h-4 w-4" />Abrir documento</a>
-              <button type="button" onClick={() => setShowDocument((value) => !value)} aria-expanded={showDocument} aria-controls="document-preview" className="flex min-h-11 items-center justify-center gap-2 rounded-xl border bg-background px-4 py-2.5 text-sm font-bold"><ChevronDown className={`h-4 w-4 ${showDocument ? 'rotate-180' : ''}`} />{showDocument ? 'Ocultar prévia' : 'Ver prévia aqui'}</button>
-            </div>
-            <p className="mt-3 text-center text-xs leading-5 text-muted-foreground">A prévia e o formulário permanecem vinculados à mesma versão do documento durante todo o registro.</p>
+      <section className={cardClass}>
+        <StepTitle number={2} title="Resultado da apresentação" subtitle="Escolha o que aconteceu" />
+        <div className="mt-4 grid gap-2.5 sm:grid-cols-3">{OUTCOMES.map((option) => {
+          const Icon = option.icon;
+          const selected = outcome === option.value;
+          return <button key={option.value} type="button" onClick={() => { setOutcome(option.value); setError(null); }} aria-pressed={selected} className={`flex min-h-16 items-center gap-3 rounded-xl border p-3 text-left outline-none ring-ring focus-visible:ring-2 sm:block ${selected ? 'border-primary bg-primary/10' : 'border-border bg-card hover:bg-secondary/60'}`}><span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${selected ? 'bg-primary text-primary-foreground' : 'bg-secondary text-muted-foreground'}`} aria-hidden="true"><Icon className="h-4 w-4" /></span><span className="sm:mt-2 sm:block"><strong className={`block text-sm font-semibold ${selected ? 'text-primary' : ''}`}>{option.label}</strong><span className="mt-0.5 block text-xs leading-4 text-muted-foreground">{option.description}</span></span></button>;
+        })}</div>
+      </section>
+
+      <section className={cardClass}>
+        <StepTitle number={3} title={outcome === 'acknowledged' ? 'Declaração e assinatura' : 'Justificativa'} subtitle="Finalize o registro de recebimento" />
+        {outcome === 'acknowledged' ? <>
+          <label className="mt-4 flex cursor-pointer gap-3 rounded-xl bg-background p-3.5 text-[13px] leading-[18px] text-muted-foreground"><input type="checkbox" checked={accepted} onChange={(event) => setAccepted(event.target.checked)} className="mt-0.5 h-5 w-5 shrink-0 accent-primary" /><span><span className="block">{DECLARATION}</span><span className="mt-2 block font-semibold text-foreground">Li e aceito a declaração acima.</span></span></label>
+          <div className="mt-5 flex items-center justify-between gap-3"><div><p className="text-[13px] font-semibold">Assinatura manuscrita <span className="text-destructive" aria-hidden="true">*</span></p><p className="mt-0.5 text-xs text-muted-foreground">Use o dedo, caneta, mouse ou teclado</p></div>{hasVisibleSignature ? <span className="flex items-center gap-1 rounded-full bg-success-soft px-2.5 py-1 text-xs font-semibold text-success-soft-foreground"><Check className="h-3.5 w-3.5" aria-hidden="true" />Assinatura capturada</span> : null}</div>
+          <p id="keyboard-signature-instructions" className="mt-3 rounded-lg bg-background px-3 py-2 text-xs leading-5 text-muted-foreground">Pelo teclado: foque a área de assinatura, pressione Enter ou Espaço para iniciar, use as setas para estender o traço e pressione Enter ou Espaço novamente para finalizar. Delete ou Backspace limpa todos os traços.</p>
+          <div className="relative mt-3 overflow-hidden rounded-xl border-2 border-dashed border-primary/40 bg-white">
+            <canvas ref={canvasRef} role="application" tabIndex={0} aria-label="Área para assinatura manuscrita" aria-describedby="keyboard-signature-instructions" onKeyDown={handleSignatureKeyDown} onPointerDown={startSignature} onPointerMove={extendSignature} onPointerUp={finishSignature} onPointerCancel={finishSignature} className="block h-48 w-full cursor-crosshair touch-none outline-none ring-primary [touch-action:none] focus-visible:ring-2 focus-visible:ring-inset" />
+            {!hasVisibleSignature && <div className="pointer-events-none absolute inset-0 flex items-center justify-center"><div className="text-center text-[#5E5E66]"><PenLine className="mx-auto h-7 w-7" aria-hidden="true" /><p className="mt-2 text-sm font-semibold">Assine dentro desta área</p></div></div>}
+            <div className="pointer-events-none absolute bottom-8 left-8 right-8 border-b border-[#D1D1D6]" />
           </div>
-          <div id="document-preview" hidden={!showDocument} className="border-t bg-muted/30 p-2 sm:p-4">{signedUrl && <iframe className="h-[58vh] min-h-[390px] w-full rounded-xl border bg-white lg:h-[680px]" title="Documento apresentado" src={signedUrl} />}</div>
-        </section>
+          <p className="sr-only" role="status" aria-live="polite">{keyboardSignatureStatus}</p>
+          <button type="button" onClick={clearSignature} disabled={signature.length === 0} className="mt-1 inline-flex min-h-11 items-center rounded-md text-[13px] font-semibold text-destructive outline-none ring-ring focus-visible:ring-2 disabled:cursor-not-allowed disabled:opacity-40 lg:min-h-8">Limpar assinatura</button>
+        </> : <>
+          <label className="mt-4 block" htmlFor="ack-reason"><span className={labelClass}>Informe o motivo <span className="text-destructive" aria-hidden="true">*</span></span></label>
+          <textarea id="ack-reason" required value={reason} onChange={(event) => setReason(event.target.value)} placeholder="Descreva o motivo do registro" className="min-h-28 w-full resize-y rounded-[10px] border border-input bg-card px-3 py-2.5 text-[15px] outline-none ring-ring focus-visible:ring-2" />
+        </>}
 
-        <form onSubmit={submit} className="overflow-hidden rounded-lg border bg-card shadow-sm">
-          <section className="border-b p-4 sm:p-5">
-            <div className="flex items-center gap-3"><span className="flex h-8 w-8 items-center justify-center rounded-full bg-primary text-sm font-extrabold text-primary-foreground">2</span><div><h2 className="font-bold">Identificação do destinatário</h2><p className="text-xs text-muted-foreground">Dados de quem recebeu o documento</p></div></div>
-            <label className="mt-5 block text-sm font-bold">Nome completo <span className="text-destructive">*</span><input required autoComplete="name" value={name} onChange={(event) => setName(event.target.value)} placeholder="Digite o nome de quem recebeu" className="mt-2 min-h-12 w-full rounded-xl border bg-background px-4 font-normal outline-none ring-primary focus:ring-2" /></label>
-            <label className="mt-4 block text-sm font-bold">Relação com o atendimento <span className="text-destructive">*</span><input required value={relationship} onChange={(event) => setRelationship(event.target.value)} className="mt-2 min-h-12 w-full rounded-xl border bg-background px-4 font-normal outline-none ring-primary focus:ring-2" /></label>
-          </section>
+        {error && <p role="alert" className="mt-4 flex items-start gap-2 rounded-xl border border-destructive/30 bg-destructive-soft p-3 text-sm font-medium text-foreground"><AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-destructive" aria-hidden="true" />{error}</p>}
+        <button disabled={submitting} className="mt-5 flex h-11 w-full items-center justify-center gap-2 rounded-[10px] bg-primary px-4 text-[15px] font-semibold text-primary-foreground outline-none ring-ring ring-offset-2 hover:bg-primary-hover focus-visible:ring-2 disabled:opacity-60">{submitting ? <LoaderCircle className="h-5 w-5 animate-spin motion-reduce:animate-none" aria-hidden="true" /> : <><FileCheck2 className="h-5 w-5" aria-hidden="true" />{submissionActionLabel(outcome)}</>}</button>
+        <p className="mt-3 flex items-start gap-2 text-xs leading-5 text-muted-foreground"><ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden="true" />A assinatura e o resultado ficam vinculados exclusivamente à versão do documento exibida nesta página.</p>
+      </section>
+    </form>
+  </AckShell>;
+}
 
-          <section className="border-b p-4 sm:p-5">
-            <h2 className="font-bold">Resultado da apresentação</h2>
-            <div className="mt-3 grid gap-2 sm:grid-cols-3">{OUTCOMES.map((option) => {
-              const Icon = option.icon;
-              const selected = outcome === option.value;
-              return <button key={option.value} type="button" onClick={() => { setOutcome(option.value); setError(null); }} aria-pressed={selected} className={`flex min-h-20 items-center gap-3 rounded-xl border p-3 text-left sm:block ${selected ? 'border-primary bg-primary/10 text-primary' : 'bg-background hover:bg-muted/40'}`}><span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${selected ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground'}`}><Icon className="h-4 w-4" /></span><span className="sm:mt-2 sm:block"><strong className="block text-sm">{option.label}</strong><span className="mt-0.5 block text-[11px] leading-4 text-muted-foreground">{option.description}</span></span></button>;
-            })}</div>
-          </section>
+const cardClass = 'rounded-2xl border border-border/70 bg-card p-5 text-card-foreground sm:p-6';
+const labelClass = 'mb-1.5 block text-[13px] font-semibold leading-[18px]';
+const inputClass = 'h-[42px] w-full rounded-[10px] border border-input bg-card px-3 text-[15px] outline-none ring-ring focus-visible:ring-2 max-lg:h-11';
 
-          <section className="p-4 sm:p-5">
-            <div className="flex items-center gap-3"><span className="flex h-8 w-8 items-center justify-center rounded-full bg-primary text-sm font-extrabold text-primary-foreground">3</span><div><h2 className="font-bold">{outcome === 'acknowledged' ? 'Declaração e assinatura' : 'Justificativa'}</h2><p className="text-xs text-muted-foreground">Finalize o registro de recebimento</p></div></div>
-            {outcome === 'acknowledged' ? <>
-              <label className="mt-5 flex cursor-pointer gap-3 rounded-xl border bg-muted/35 p-4 text-sm leading-5 text-muted-foreground"><input type="checkbox" checked={accepted} onChange={(event) => setAccepted(event.target.checked)} className="mt-0.5 h-5 w-5 shrink-0 accent-primary" /><span>{DECLARATION}</span></label>
-              <div className="mt-5 flex items-center justify-between gap-3"><div><p className="text-sm font-bold">Assinatura manuscrita <span className="text-destructive">*</span></p><p className="mt-0.5 text-xs text-muted-foreground">Use o dedo, caneta, mouse ou teclado</p></div>{hasVisibleSignature && <span className="flex items-center gap-1 rounded-full bg-primary/10 px-2.5 py-1 text-xs font-bold text-primary"><Check className="h-3.5 w-3.5" />Assinatura capturada</span>}</div>
-              <p id="keyboard-signature-instructions" className="mt-3 rounded-lg bg-muted/50 px-3 py-2 text-xs leading-5 text-muted-foreground">Pelo teclado: foque a área de assinatura, pressione Enter ou Espaço para iniciar, use as setas para estender o traço e pressione Enter ou Espaço novamente para finalizar. Delete ou Backspace limpa todos os traços.</p>
-              <div className="relative mt-3 overflow-hidden rounded-xl border-2 border-dashed border-primary/40 bg-white">
-                <canvas ref={canvasRef} role="application" tabIndex={0} aria-label="Área para assinatura manuscrita" aria-describedby="keyboard-signature-instructions" onKeyDown={handleSignatureKeyDown} onPointerDown={startSignature} onPointerMove={extendSignature} onPointerUp={finishSignature} onPointerCancel={finishSignature} className="block h-48 w-full cursor-crosshair touch-none outline-none ring-primary [touch-action:none] focus-visible:ring-2 focus-visible:ring-inset" />
-                {!hasVisibleSignature && <div className="pointer-events-none absolute inset-0 flex items-center justify-center"><div className="text-center text-muted-foreground"><PenLine className="mx-auto h-7 w-7" /><p className="mt-2 text-sm font-semibold">Assine dentro desta área</p></div></div>}
-                <div className="pointer-events-none absolute bottom-8 left-8 right-8 border-b border-border" />
-              </div>
-              <p className="sr-only" role="status" aria-live="polite">{keyboardSignatureStatus}</p>
-              <button type="button" onClick={clearSignature} disabled={signature.length === 0} className="mt-2 rounded-sm text-xs font-bold text-destructive outline-none ring-primary focus-visible:ring-2 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-40">Limpar assinatura</button>
-            </> : <label className="mt-5 block text-sm font-bold">Informe o motivo <span className="text-destructive">*</span><textarea required value={reason} onChange={(event) => setReason(event.target.value)} placeholder="Descreva o motivo do registro" className="mt-2 min-h-28 w-full resize-y rounded-xl border bg-background px-4 py-3 font-normal outline-none ring-primary focus:ring-2" /></label>}
-
-            {error && <p role="alert" className="mt-4 flex items-start gap-2 rounded-xl bg-destructive/10 p-3 text-sm font-semibold text-destructive"><AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />{error}</p>}
-            <div className="mt-5 flex items-start gap-2 text-xs leading-5 text-muted-foreground"><ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-primary" />A assinatura e o resultado serão vinculados exclusivamente à versão do documento exibida nesta página.</div>
-            <button disabled={submitting} className="mt-4 flex min-h-[52px] w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 py-3.5 font-bold text-primary-foreground disabled:opacity-60">{submitting ? <LoaderCircle className="h-5 w-5 animate-spin motion-reduce:animate-none" aria-hidden="true" /> : <><FileCheck2 className="h-5 w-5" aria-hidden="true" />{submissionActionLabel(outcome)}</>}</button>
-          </section>
-        </form>
-      </div>
-
-      <footer className="mt-8 flex flex-col items-center justify-between gap-2 border-t pt-5 text-xs text-muted-foreground sm:flex-row"><span>TCS · Tecnologia para Defesa Civil</span><span>Registro eletrônico protegido e auditável</span></footer>
+function AckShell({ children }: { children: ReactNode }) {
+  return (
+    <div className="min-h-screen bg-background text-foreground">
+      <header className="sticky top-0 z-10 border-b border-border/70 bg-card/95 backdrop-blur">
+        <div className="mx-auto flex h-14 max-w-[688px] items-center gap-2.5 px-4 sm:px-6">
+          <TcsMark decorative size={28} />
+          <span className="min-w-0 flex-1 truncate text-[15px] font-semibold">TCS · Defesa Civil</span>
+          <span className="flex items-center gap-1.5 text-[13px] text-muted-foreground"><ShieldCheck className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" /><span className="max-sm:sr-only">Link individual · uso único</span></span>
+        </div>
+      </header>
+      <main className="mx-auto max-w-[688px] px-4 pb-16 pt-7 sm:px-6 sm:pt-9">
+        {children}
+        <footer className="mt-10 text-center text-xs text-muted-foreground">Registro eletrônico protegido e auditável · TCS · Tecnologia para Defesa Civil</footer>
+      </main>
     </div>
-  </main>;
+  );
+}
+
+function StepTitle({ number, title, subtitle }: { number: number; title: string; subtitle: string }) {
+  return (
+    <div className="flex items-center gap-3">
+      <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-primary text-sm font-bold text-primary-foreground" aria-hidden="true">{number}</span>
+      <span><h2 className="text-[17px] font-semibold leading-[22px]">{title}</h2><span className="block text-[13px] leading-[18px] text-muted-foreground">{subtitle}</span></span>
+    </div>
+  );
+}
+
+function documentTypeLabel(type?: string | null) {
+  return type === 'interdiction_term' ? 'Termo de interdição' : 'Relatório de vistoria';
 }
 
 function submissionActionLabel(outcome: Outcome) {
