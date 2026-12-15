@@ -15,7 +15,7 @@ import { logger } from '../../../utils/logger';
 import { municipalInspectionFilter } from '../../../utils/inspectionScope';
 import { discardLocalDocuments } from '../../../services/InspectionDocumentService';
 import { getOfficialVistoriaById, deleteVistoriaOffline } from '../../../utils/database';
-import { formatarPontuacaoRisco, resolverApresentacaoRisco } from '../../../utils/riscoUtils';
+import { formatarPontuacaoRisco, normalizarNivelRisco, resolverApresentacaoRisco } from '../../../utils/riscoUtils';
 import { protocolDisplay } from '../../../utils/protocoloDisplay';
 import { formatarData, formatarDataHora } from '../../../utils/htmlUtils';
 import { VistoriaNormalizada } from '../../../types/vistoria';
@@ -302,7 +302,7 @@ export default function VistoriaDetalhesScreen() {
         >
           {isAvaliacaoArvore
             ? <IconTile icon="feather" color="green" size={56} />
-            : <RiskBadge code={riskCode as RiskCode} size={56} />}
+            : <RiskBadge code={normalizarNivelRisco(riskCode).toUpperCase() as RiskCode} size={56} />}
           <View style={styles.nivelCopy}>
             <Text style={[TextStyles.footnote, { color: theme.textSecondary }]}>{isAvaliacaoArvore ? 'Resultado CBMMG' : 'Nível de risco'}</Text>
             <Text style={[TextStyles.title3, { color: theme.text }]} numberOfLines={2}>{nivel}</Text>
@@ -470,6 +470,6 @@ const styles = StyleSheet.create({
   group: { marginHorizontal: 16 },
   groupHeader: { ...TextStyles.footnote, textTransform: 'uppercase', marginLeft: 16, marginBottom: 6 },
   fotoRow: { gap: 10 },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingHorizontal: 16 },
   fotoThumb: { width: 110, height: 110, borderRadius: SpacingAlias.radiusLg },
 });

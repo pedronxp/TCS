@@ -92,7 +92,7 @@ const InspecaoCard = React.memo(({ item, theme, onDeleteLocal, trainingMode = fa
   const syncLabel = maxTentativas ? 'Falhou' : hasErro ? 'Erro no envio' : isPendente ? 'Pendente' : feitoOffline ? 'Feita offline' : 'Sincronizada';
   const syncVariant = maxTentativas || hasErro ? 'error' : isPendente ? 'warning' : 'success';
   const address = item.endereco_rua
-    ? `${item.endereco_rua}, ${item.endereco_numero || 's/n'}${item.endereco_bairro ? ` · ${item.endereco_bairro}` : ''}`
+    ? `${item.endereco_rua}, ${item.endereco_numero || 's/n'}`
     : 'Endereço não informado';
 
   const openInspection = () => trainingMode
@@ -121,12 +121,11 @@ const InspecaoCard = React.memo(({ item, theme, onDeleteLocal, trainingMode = fa
 
       <View style={styles.rowCopy}>
         <View style={styles.rowTop}>
-          <Text style={[styles.level, { color: theme.text }]}>{apresentacao.label}</Text>
+          <Text style={[styles.level, { color: theme.text, flex: 1 }]} numberOfLines={2}>{address}</Text>
           <Text style={[styles.points, TabularNums, { color: theme.textSecondary }]}>{horaDaColeta(item.data_vistoria)}</Text>
         </View>
-        <Text style={[styles.address, { color: theme.text }]} numberOfLines={2}>{address}</Text>
         <Text style={[styles.municipality, { color: theme.textSecondary }]} numberOfLines={1}>
-          {item.municipio || 'Município não informado'}
+          {[item.endereco_bairro || item.municipio || 'Município não informado', apresentacao.label].join(' · ')}
         </Text>
         {/* Linha própria: InspectionMetadata usa flex: 1 e precisa de um pai em linha. */}
         <View style={styles.metadataRow}>
@@ -655,7 +654,7 @@ const styles = StyleSheet.create({
   inspectionRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: Spacing[4], paddingVertical: Spacing[3] },
   rowCopy: { flex: 1, minWidth: 0, gap: 2 },
   rowTop: { flexDirection: 'row', justifyContent: 'space-between', gap: Spacing[2] },
-  level: { ...TextStyles.footnote, flexShrink: 1, fontWeight: FontWeight.semibold },
+  level: { ...TextStyles.headline, flexShrink: 1 },
   points: { ...TextStyles.footnote }, // hora da coleta, à direita
   address: { ...TextStyles.headline },
   municipality: { ...TextStyles.subhead },

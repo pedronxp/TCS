@@ -223,11 +223,11 @@ export default function AdminDashboardScreen() {
                     />
                   ) : (
                     <View style={styles.metricGrid}>
-                      <MetricCard value={kpis[0]?.value || 0} label="Total de vistorias" detail="Base municipal" tone="primary" style={styles.metricWide} />
-                      <MetricCard value={kpis[1]?.value || 0} label="Realizadas hoje" tone="success" style={styles.metricHalf} />
-                      <MetricCard value={kpis[2]?.value || 0} label="R3 e R4" tone="danger" style={styles.metricHalf} />
-                      <MetricCard value={kpis[3]?.value || 0} label="Risco baixo" tone="warning" style={styles.metricHalf} />
-                      <MetricCard value={kpis[4]?.value || 0} label="Agentes ativos" tone="primary" style={styles.metricHalf} />
+                      <MetricCard value={kpis[1]?.value || 0} label="Hoje" unit="vistorias" icon="file-text" tone="primary" style={styles.metricHalf} onPress={() => router.push('/(panel)/inspecoes')} />
+                      {/* Soma R3 + R4: tom roxo, nunca a cor de um nível só. */}
+                      <MetricCard value={kpis[2]?.value || 0} label="R3 e R4" unit="vistorias" icon="alert-triangle" tone="indigo" style={styles.metricHalf} onPress={() => router.push('/(panel)/inspecoes')} />
+                      <MetricCard value={kpis[0]?.value || 0} label="Total" unit="laudos" detail="Base municipal" icon="file-text" tone="teal" style={styles.metricHalf} onPress={() => router.push('/(panel)/admin/relatorios')} />
+                      <MetricCard value={kpis[4]?.value || 0} label="Agentes" unit="ativos" detail="Em campo este mês" icon="users" tone="success" style={styles.metricHalf} />
                     </View>
                   )}
 

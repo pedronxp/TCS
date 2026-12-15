@@ -129,14 +129,14 @@ export default function QeFilaScreen() {
                 nivelRisco: item.nivel_risco,
                 calculoRisco: metodologia?.calculoRisco,
               });
-              const data = item.data_vistoria ? new Date(item.data_vistoria).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—';
+              const dataCurta = item.data_vistoria ? new Date(item.data_vistoria).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).replace(',', '') : '—';
               return (
                 <InsetRow
                   key={item.revisao_id}
                   leading={risco.code ? <RiskBadge code={risco.code.toUpperCase() as RiskCode} /> : undefined}
                   title={item.agente_nome ?? 'Agente'}
-                  subtitle={`${risco.label} · ${data}\n${item.endereco ?? 'Endereço não informado'}`}
-                  value={item.ciclo > 1 ? `ciclo ${item.ciclo} ↻` : undefined}
+                  subtitle={`${item.endereco ?? 'Endereço não informado'}\n${risco.label}${item.ciclo > 1 ? ` · Ciclo ${item.ciclo}` : ''}`}
+                  value={dataCurta}
                   chevron
                   accessibilityHint="Abre a revisão desta vistoria"
                   onPress={() => router.push({ pathname: '/(panel)/qe/[id]', params: { id: item.revisao_id } })}

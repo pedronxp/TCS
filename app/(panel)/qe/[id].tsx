@@ -252,14 +252,14 @@ export default function QeRevisarScreen() {
         <View style={styles.acoesRow}>
           <Button
             label="Devolver"
-            variant="ghost"
+            variant="tinted"
             size="lg"
             onPress={() => void finalizar(false)}
             disabled={salvando !== null || revisao.status !== 'pendente'}
             iconLeft={salvando === 'devolver'
               ? <ActivityIndicator size="small" color={theme.error} />
               : <Feather name="rotate-ccw" size={16} color={theme.error} />}
-            style={{ ...styles.acaoBtn, borderColor: theme.error }}
+            style={{ ...styles.acaoBtn, backgroundColor: theme.errorLight }}
             labelStyle={{ color: theme.errorText }}
           />
           <Button
