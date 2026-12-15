@@ -220,7 +220,7 @@ export function SessionsPage() {
                         <TableRow key={session.id} className="border-b border-border/40 hover:bg-muted/50 transition-colors">
                           <TableCell className="pl-6">
                             <div className="flex items-center gap-2.5">
-                              <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-primary/10 text-xs font-bold text-primary">
+                              <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-primary/10 text-xs font-semibold text-muted-foreground">
                                 {session.user_id.slice(0, 2).toUpperCase()}
                               </div>
                               <span className="text-xs font-mono font-semibold text-foreground">{shortId(session.user_id)}</span>

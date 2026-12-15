@@ -101,7 +101,7 @@ export function IndividualClientDialog({ open, onClose, onSaved }: Props) {
       <HighRiskDialog
         open={confirming}
         title={mode === 'email_invite' ? 'Confirmar convite do cliente' : 'Confirmar criação com senha inicial'}
-        description="A operação exige MFA, justificativa e será registrada na auditoria sem armazenar senha ou token."
+        description="A operação exige a sua senha, justificativa e será registrada na auditoria sem armazenar senha ou token."
         confirmLabel={mode === 'email_invite' ? 'Enviar convite' : 'Criar conta'}
         onClose={() => setConfirming(false)}
         onConfirm={async (reason) => {

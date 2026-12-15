@@ -176,7 +176,7 @@ export function FormsPage() {
 
       <header>
         <p className="text-xs font-semibold text-muted-foreground">Operação técnica</p>
-        <h1 id="forms-title" className="mt-2 text-[30px] font-bold leading-9 tracking-[-0.025em]">Formulários</h1>
+        <h1 id="forms-title" className="mt-1 text-[28px] font-bold leading-[34px] tracking-[-0.01em]">Formulários</h1>
         <p className="mt-1 text-sm text-muted-foreground">
           Edite perguntas, valide a prévia e publique versões com rastreabilidade.
         </p>

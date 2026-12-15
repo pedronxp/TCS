@@ -169,7 +169,7 @@ export function IndividualEditDialog({ open, customer, canViewSensitive, onClose
       <HighRiskDialog
         open={confirming}
         title="Confirmar alteração"
-        description="A operação exige MFA, justificativa e será registrada na auditoria."
+        description="A operação exige a sua senha, justificativa e será registrada na auditoria."
         confirmLabel="Salvar cliente"
         onClose={() => setConfirming(false)}
         onConfirm={async (reason) => {

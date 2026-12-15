@@ -161,7 +161,7 @@ export function VersionsPage() {
       />
 
       <header>
-        <h1 id="versions-title" className="text-[30px] font-bold leading-9 tracking-[-0.025em]">Versões do app</h1>
+        <h1 id="versions-title" className="text-[28px] font-bold leading-[34px] tracking-[-0.01em]">Versões do app</h1>
         <p className="mt-1 text-sm text-muted-foreground">
           Veja qual versão está disponível, o que mudou e quando é preciso atualizar.
         </p>
@@ -279,7 +279,7 @@ export function VersionsPage() {
       <HighRiskDialog
         open={confirming}
         title="Confirmar alteração de versão"
-        description="Publicação e versão mínima exigem permissão de publicação, MFA e justificativa auditada."
+        description="Publicação e versão mínima exigem permissão de publicação, a sua senha e justificativa auditada."
         confirmLabel="Aplicar versão"
         onClose={() => setConfirming(false)}
         onConfirm={async (reason) => {

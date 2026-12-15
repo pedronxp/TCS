@@ -19,8 +19,8 @@ export function ConsoleComunicadosPage() {
   return (
     <div className="page-stack">
       <header>
-        <p className="text-xs font-bold text-primary">Operação TCS</p>
-        <h1 className="mt-2 text-[28px] font-bold leading-[34px] tracking-[-0.01em]">Comunicados e comunidades</h1>
+        <p className="text-xs font-semibold text-muted-foreground">Operação TCS</p>
+        <h1 className="mt-1 text-[28px] font-bold leading-[34px] tracking-[-0.01em]">Comunicados e comunidades</h1>
         <p className="mt-2 text-sm text-muted-foreground">
           Escolha a prefeitura para criar comunicados e acompanhar as publicações no app e no portal.
         </p>

@@ -311,7 +311,7 @@ export function OrganizationFormDialog({ open, customer, onboarding, onClose, on
       <HighRiskDialog
         open={confirming}
         title={editing ? 'Confirmar alteração' : 'Confirmar criação'}
-        description="A operação exige MFA, justificativa e será registrada na auditoria."
+        description="A operação exige a sua senha, justificativa e será registrada na auditoria."
         confirmLabel={editing ? 'Salvar organização' : 'Criar organização'}
         onClose={() => setConfirming(false)}
         onConfirm={async (reason) => {

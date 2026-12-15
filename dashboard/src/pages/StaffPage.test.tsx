@@ -62,9 +62,9 @@ describe('Pessoas e acessos', () => {
     expect(result.violations).toEqual([]);
   });
 
-  it('sinaliza que mudanças em Owner/Developer são de alto risco e exigem MFA', () => {
+  it('sinaliza que mudanças em Owner/Developer são de alto risco e exigem a senha', () => {
     render(<StaffPage />);
-    expect(screen.getByText(/exigem MFA/)).toBeVisible();
+    expect(screen.getByText(/exigem a sua senha/)).toBeVisible();
     expect(screen.getByText(/alto risco/)).toBeVisible();
   });
 });

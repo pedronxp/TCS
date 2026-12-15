@@ -32,8 +32,8 @@ export function ConsoleWhatsAppPage() {
   return (
     <div className="page-stack">
       <header>
-        <p className="text-xs font-bold text-primary">Suporte · Organizações</p>
-        <h1 className="mt-2 text-[28px] font-bold leading-[34px] tracking-[-0.01em]"><MessageCircleMore className="h-8 w-8 text-success" />WhatsApp Bot</h1>
+        <p className="text-xs font-semibold text-muted-foreground">Suporte · Organizações</p>
+        <h1 className="mt-1 flex items-center gap-2 text-[28px] font-bold leading-[34px] tracking-[-0.01em]"><MessageCircleMore className="h-7 w-7 text-primary" aria-hidden="true" />WhatsApp</h1>
         <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">
           Acompanhe a conexão dos números e encontre rapidamente organizações que precisam de configuração ou suporte.
         </p>

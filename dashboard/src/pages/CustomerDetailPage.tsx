@@ -203,7 +203,7 @@ export function CustomerDetailWorkspace({
             <p className="text-xs font-semibold text-muted-foreground">
               {customer.kind === 'organization' ? 'Organização municipal' : 'Cliente individual'}
             </p>
-            <h1 className="mt-2 text-[28px] font-bold leading-[34px] tracking-[-0.01em]">
+            <h1 className="mt-1 text-[28px] font-bold leading-[34px] tracking-[-0.01em]">
               {customer.display_name}
             </h1>
             <p className="mt-1 text-[13px] text-muted-foreground">
@@ -1009,7 +1009,7 @@ function EditSubscriptionDialogForm({
       <HighRiskDialog
         open={confirming}
         title="Confirmar edição de assinatura"
-        description="A operação exige MFA, justificativa e será registrada na auditoria."
+        description="A operação exige a sua senha, justificativa e será registrada na auditoria."
         confirmLabel="Salvar assinatura"
         onClose={() => setConfirming(false)}
         onConfirm={async (reason) => {
@@ -1195,7 +1195,7 @@ function AssignPlanDialog({
       <HighRiskDialog
         open={confirming}
         title="Confirmar criação de assinatura"
-        description="A operação exige MFA, justificativa e será registrada na auditoria."
+        description="A operação exige a sua senha, justificativa e será registrada na auditoria."
         confirmLabel="Criar assinatura"
         onClose={() => setConfirming(false)}
         onConfirm={async (reason) => {

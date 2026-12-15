@@ -167,7 +167,7 @@ export function SubscriptionsPage() {
 
       <div>
         <p className="text-xs font-semibold text-muted-foreground">Receita recorrente</p>
-        <h1 className="mt-2 text-[28px] font-bold leading-[34px] tracking-[-0.01em]">Assinaturas</h1>
+        <h1 className="mt-1 text-[28px] font-bold leading-[34px] tracking-[-0.01em]">Assinaturas</h1>
         <p className="mt-1 text-sm text-muted-foreground">
           Acompanhe ativação, renovação, carência e risco financeiro ao longo do ciclo. Toda alteração em um plano, período ou status é registrada com motivo e horário.
         </p>
@@ -467,7 +467,7 @@ function SubscriptionDialog({
           <DialogHeader>
             <DialogTitle>{subscription ? 'Editar assinatura' : 'Nova assinatura'}</DialogTitle>
             <DialogDescription>
-              {subscription ? 'Todas as alterações exigem MFA e justificativa auditável.' : 'Crie uma nova assinatura atribuindo um plano ao cliente.'}
+              {subscription ? 'Todas as alterações exigem a sua senha e justificativa auditável.' : 'Crie uma nova assinatura atribuindo um plano ao cliente.'}
             </DialogDescription>
           </DialogHeader>
 

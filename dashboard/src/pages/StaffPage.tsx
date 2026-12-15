@@ -198,9 +198,9 @@ export function StaffPage() {
 
       <div>
         <p className="text-xs font-semibold text-muted-foreground">Organização interna</p>
-        <h1 className="mt-2 text-[28px] font-bold leading-[34px] tracking-[-0.01em]">Pessoas e acessos</h1>
+        <h1 className="mt-1 text-[28px] font-bold leading-[34px] tracking-[-0.01em]">Pessoas e acessos</h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          Papéis internos, postura de acesso e responsabilidade operacional. Mudanças em Owner ou Developer são de alto risco: exigem MFA e justificativa auditada.
+          Papéis internos, postura de acesso e responsabilidade operacional. Mudanças em Owner ou Developer são de alto risco: exigem a sua senha e justificativa auditada.
         </p>
         <Button className="mt-4 sm:hidden" onClick={openNewMember}>
           <Plus />
@@ -334,7 +334,7 @@ export function StaffPage() {
         <HighRiskDialog
           open={confirming}
           title="Confirmar alteração de acesso"
-          description="A alteração exige MFA e será registrada na auditoria com estado anterior e posterior, horário e justificativa."
+          description="A alteração exige a sua senha e será registrada na auditoria com estado anterior e posterior, horário e justificativa."
           confirmLabel="Salvar membro"
           onClose={() => setConfirming(false)}
           onConfirm={async (reason) => {
@@ -356,7 +356,7 @@ export function StaffPage() {
         <HighRiskDialog
           open={confirmingPermissions}
           title="Confirmar alteração de permissões"
-          description="As permissões efetivas serão recalculadas no servidor. A mudança exige MFA, justificativa e registro de auditoria."
+          description="As permissões efetivas serão recalculadas no servidor. A mudança exige a sua senha, justificativa e registro de auditoria."
           confirmLabel="Salvar permissões"
           onClose={() => setConfirmingPermissions(false)}
           onConfirm={async (reason) => {

@@ -162,7 +162,7 @@ export function ProtocolsPage() {
     <section className="page-stack mx-auto w-full max-w-[1160px]">
       <header>
         <p className="text-xs font-semibold text-muted-foreground">Rastreabilidade</p>
-        <h1 className="mt-2 text-[28px] font-bold leading-[34px] tracking-[-0.01em]">Pesquisa de protocolos</h1>
+        <h1 className="mt-1 text-[28px] font-bold leading-[34px] tracking-[-0.01em]">Protocolos</h1>
         <p className="mt-1 text-sm text-muted-foreground">Encontre uma vistoria e abra seu histórico, resultados, documentos e eventos de emissão.</p>
       </header>
 

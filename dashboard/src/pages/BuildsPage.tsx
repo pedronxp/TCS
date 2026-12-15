@@ -187,7 +187,7 @@ export function BuildsPage() {
 
       <header>
         <p className="text-xs font-semibold text-muted-foreground">Entrega contínua</p>
-        <h1 id="builds-title" className="mt-2 text-[30px] font-bold leading-9 tracking-[-0.025em]">Builds</h1>
+        <h1 id="builds-title" className="mt-1 text-[28px] font-bold leading-[34px] tracking-[-0.01em]">Builds</h1>
         <p className="mt-1 text-sm text-muted-foreground">
           Acompanhe filas, artefatos e falhas sem perder o contexto da versão.
         </p>
@@ -247,7 +247,7 @@ export function BuildsPage() {
         <HighRiskDialog
           open={confirmingRequest}
           title="Confirmar solicitação de build"
-          description="A solicitação exige MFA e ficará auditada antes da execução."
+          description="A solicitação exige a sua senha e ficará auditada antes da execução."
           confirmLabel="Solicitar build"
           onClose={() => setConfirmingRequest(false)}
           onConfirm={async (reason) => {
@@ -263,7 +263,7 @@ export function BuildsPage() {
         <HighRiskDialog
           open
           title={decision.approve ? 'Aprovar build de produção' : 'Rejeitar build de produção'}
-          description="A decisão exige MFA, separação de funções e justificativa."
+          description="A decisão exige a sua senha, separação de funções e justificativa."
           confirmLabel={decision.approve ? 'Aprovar e executar' : 'Rejeitar'}
           onClose={() => setDecision(null)}
           onConfirm={async (reason) => {
