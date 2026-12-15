@@ -1,11 +1,13 @@
 import { useRef, useState } from 'react';
-import { Check, CreditCard } from 'lucide-react';
+import { Check, CheckCircle2, CreditCard, Gauge } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { PageHeader } from '@/components/domain/PageHeader';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
 import { PUBLIC_PLANS, formatPublicPlanPrice } from '@/config/publicPlans';
 import { usePortalAuth } from '@/contexts/PortalAuthContext';
-import { portalSubscriptionPresentation } from '@/lib/portal';
+import { portalHome, portalSubscriptionPresentation } from '@/lib/portal';
 import { supabase } from '@/lib/supabase';
 import { TurnstileChallenge, turnstileEnabled } from '@/components/auth/TurnstileChallenge';
 
@@ -39,6 +41,9 @@ export function PortalBillingPage() {
   const [captchaRevision, setCaptchaRevision] = useState(0);
   const operation = useRef<{ key: string; id: string } | null>(null);
   if (!access) return null;
+  // Cobrança desligada (padrão): só o aviso, sem valores nem checkout. A
+  // infraestrutura abaixo continua para quando o proprietário religar.
+  if (access.billingActive !== true) return <PortalBillingDisabled usagePath={`${portalHome(access.accountKind)}/consumo`} mayReadUsage={can('usage.read')} />;
   const audience = access.accountKind === 'organization' ? 'municipal' : 'individual';
   const plans = PUBLIC_PLANS.filter((plan) => plan.audience === audience);
   const currentIndex = plans.findIndex((plan) => normalizePlanCode(plan.id) === normalizePlanCode(access.planName));
@@ -95,6 +100,41 @@ export function PortalBillingPage() {
     <Card><CardHeader className="sm:flex-row sm:items-center sm:justify-between"><div><CardTitle>Plano atual</CardTitle><p className="mt-1 text-sm text-muted-foreground">{access.planName ?? 'Nenhum plano contratado'}</p></div><Badge variant={subscription.tone} className={subscription.tone === 'success' ? undefined : 'text-foreground'}>{subscription.label}</Badge></CardHeader><CardContent className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4"><Info label="Versão contratada" value={access.planVersionId ? access.planVersionId.slice(0, 8) : '—'} /><Info label="Vistorias usadas" value={inspectionsUsed.toLocaleString('pt-BR')} /><Info label="Vistorias disponíveis" value={inspectionsAvailable} /><Info label="Renovação" value={formatDate(access.periodEnd)} /><Info label="Cancelamento ao fim do ciclo" value={access.cancelAtPeriodEnd ? 'Agendado' : 'Não'} /></CardContent></Card>
     {can('billing.manage') && <><fieldset className="flex flex-wrap gap-2"><legend className="sr-only">Periodicidade</legend>{([['monthly', 'Mensal'], ['annual', 'Anual']] as const).map(([value, label]) => <label key={value} className={`cursor-pointer rounded-lg border px-4 py-2 text-sm font-medium ${periodicity === value ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-card text-foreground'}`}><input className="sr-only" type="radio" name="periodicity" value={value} checked={periodicity === value} onChange={() => setPeriodicity(value)} />{label}</label>)}</fieldset>{turnstileEnabled && <TurnstileChallenge key={captchaRevision} action="portal_checkout" onToken={setCaptchaToken} />}{message && <p className="rounded-md border border-warning/30 bg-warning-soft p-4 text-sm text-foreground" role="alert">{message}</p>}<section className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{plans.map((plan, index) => { const current = normalizePlanCode(plan.id) === normalizePlanCode(access.planName); const upgrade = currentIndex >= 0 && index > currentIndex; return <Card key={plan.id} className={current ? 'border-primary' : undefined}><CardContent className="flex h-full flex-col p-6"><CreditCard className="h-6 w-6 text-primary" /><div className="mt-4 flex items-center justify-between gap-2"><h2 className="text-xl font-semibold">{plan.name}</h2>{current && <Badge variant="success">Atual</Badge>}</div><p className="mt-2 text-2xl font-bold">{formatPublicPlanPrice(periodicity === 'annual' ? plan.annualPriceCents : plan.monthlyPriceCents)} <span className="text-sm font-medium text-muted-foreground">por {periodicity === 'annual' ? 'ano' : 'mês'}</span></p><ul className="my-5 space-y-2">{plan.limits.map((limit) => <li key={limit} className="flex gap-2 text-sm text-muted-foreground"><Check className="h-4 w-4 text-success" />{limit}</li>)}</ul>{current && !renewalRequired ? <Button className="mt-auto" variant="outline" disabled>Plano em uso</Button> : <Button className="mt-auto" onClick={() => void checkout(plan.id)} disabled={checkoutDisabled || (!current && currentIndex >= 0 && !upgrade)}>{submitting === plan.id ? 'Preparando…' : current ? 'Renovar plano' : upgrade ? `Fazer upgrade para ${plan.name}` : 'Plano indisponível para downgrade'}</Button>}</CardContent></Card>; })}</section></>}
   </div>;
+}
+
+function PortalBillingDisabled({ usagePath, mayReadUsage }: { usagePath: string; mayReadUsage: boolean }) {
+  return (
+    <div className="page-stack mx-auto max-w-[760px]">
+      <PageHeader title="Assinatura" />
+      <section className="rounded-xl border border-border bg-card p-5" role="status" aria-labelledby="billing-disabled-title">
+        <h2 id="billing-disabled-title" className="text-[17px] font-semibold leading-[22px]">Cobrança desativada</h2>
+        <p className="mt-1.5 max-w-[60ch] text-sm leading-6 text-muted-foreground">
+          Faturas, comprovantes e checkout estão desligados. Nenhuma fatura é gerada e nenhum
+          acesso é bloqueado por assinatura. Os dados já registrados foram preservados.
+        </p>
+      </section>
+      <ul className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-card">
+        <li className="flex items-start gap-3 px-5 py-3.5">
+          <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-success" aria-hidden="true" />
+          <div>
+            <p className="text-sm font-semibold">Seu acesso está liberado</p>
+            <p className="mt-0.5 text-[13px] text-muted-foreground">Nenhuma função do TCS fica bloqueada por pagamento.</p>
+          </div>
+        </li>
+        <li className="flex items-start gap-3 px-5 py-3.5">
+          <Gauge className="mt-0.5 h-5 w-5 shrink-0 text-muted-foreground" aria-hidden="true" />
+          <div className="min-w-0 flex-1">
+            <p className="text-sm font-semibold">Limites do plano</p>
+            <p className="mt-0.5 text-[13px] text-muted-foreground">
+              {mayReadUsage
+                ? <>Veja o uso do plano em <Link to={usagePath} className="font-semibold text-primary underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">Consumo</Link>.</>
+                : 'O uso do plano aparece em Consumo para quem administra a conta.'}
+            </p>
+          </div>
+        </li>
+      </ul>
+    </div>
+  );
 }
 
 function normalizePlanCode(value: string | null) {

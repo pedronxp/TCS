@@ -1,16 +1,21 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowLeft, ShieldCheck } from 'lucide-react';
+import { ArrowLeft, Mail } from 'lucide-react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
+import { PortalAvatar, PortalSegmented } from '@/components/portal/PortalKit';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
+import { Card, CardContent } from '@/components/ui/Card';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/Dialog';
 import { Input } from '@/components/ui/Input';
 import { usePortalAuth } from '@/contexts/PortalAuthContext';
 import { fetchPortalWorkspace, portalRestrictionMessage } from '@/lib/portal';
 import { supabase } from '@/lib/supabase';
 import { roleLabel, statusLabel } from '@/pages/portal/PortalTeamPage';
 import { useAsyncTimeout } from '@/pages/portal/useAsyncTimeout';
+
+type MemberRole = 'agent' | 'supervisor' | 'admin';
+type MemberStatus = 'active' | 'suspended' | 'removed';
 
 export function PortalTeamMemberPage() {
   const { memberId } = useParams();
@@ -19,51 +24,155 @@ export function PortalTeamMemberPage() {
   const query = useQuery({ queryKey: ['portal', 'workspace', 'equipe', access?.organizationId], queryFn: () => fetchPortalWorkspace('equipe') });
   const timedOut = useAsyncTimeout(query.isLoading);
   const member = query.data?.items.find((item) => String(item.id) === memberId);
-  const mayManage = can('team.manage') && Boolean(access?.creationAllowed) && Boolean(member) && String(member?.user_id) !== access?.userId;
+  const isSelf = Boolean(member) && String(member?.user_id) === access?.userId;
+  const mayManage = can('team.manage') && Boolean(access?.creationAllowed) && Boolean(member) && !isSelf;
   const [role, setRole] = useState('agent');
   const [status, setStatus] = useState('active');
-  const roleOptions = access?.role === 'master' ? ['agent', 'supervisor', 'admin'] : ['agent', 'supervisor'];
-  const statusOptions = ['active', 'suspended', 'removed'];
+  const roleOptions: MemberRole[] = access?.role === 'master' ? ['agent', 'supervisor', 'admin'] : ['agent', 'supervisor'];
+  const statusOptions: MemberStatus[] = ['active', 'suspended', 'removed'];
   // Valor atual fora das opções aparece como está, e só se envia o que foi escolhido.
-  const invalidChoice = !roleOptions.includes(role) || !statusOptions.includes(status);
+  const invalidChoice = !(roleOptions as string[]).includes(role) || !(statusOptions as string[]).includes(status);
   const [reason, setReason] = useState('');
   const [confirmation, setConfirmation] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [deactivateOpen, setDeactivateOpen] = useState(false);
+  const [deactivateReason, setDeactivateReason] = useState('');
+  const [deactivateConfirmation, setDeactivateConfirmation] = useState('');
+  const [deactivateError, setDeactivateError] = useState<string | null>(null);
+  const currentRole = String(member?.subtitle ?? 'agent');
+  const currentStatus = String(member?.status ?? 'active');
+  const name = member ? String(member.title) : 'Pessoa da equipe';
+  const firstName = name.split(/\s+/)[0];
 
   useEffect(() => { if (member) { setRole(String(member.subtitle ?? 'agent')); setStatus(String(member.status ?? 'active')); } }, [member]);
 
+  async function update(nextRole: string, nextStatus: string, nextReason: string, nextConfirmation: string) {
+    if (!member || !mayManage) return false;
+    setSubmitting(true); setError(null); setMessage(null);
+    const result = await supabase.rpc('portal_update_organization_member', { p_member_id: String(member.id), p_role: nextRole, p_status: nextStatus, p_reason: nextReason, p_confirmation: nextConfirmation });
+    setSubmitting(false);
+    if (result.error) return false;
+    setMessage('Membro atualizado. A alteração foi enviada à Caixa de mensagens e registrada na auditoria.');
+    void query.refetch();
+    return true;
+  }
+
   async function submit(event: FormEvent) {
     event.preventDefault();
-    if (!member || !mayManage) return;
-    setSubmitting(true); setError(null); setMessage(null);
-    const result = await supabase.rpc('portal_update_organization_member', { p_member_id: String(member.id), p_role: role, p_status: status, p_reason: reason, p_confirmation: confirmation });
-    setSubmitting(false);
-    if (result.error) { setError('A alteração não foi concluída. Revise a justificativa, a confirmação e as regras de coordenação.'); return; }
-    setMessage('Membro atualizado. A alteração foi enviada à Caixa de mensagens e registrada na auditoria.');
-    setReason(''); setConfirmation(''); void query.refetch();
+    const ok = await update(role, status, reason, confirmation);
+    if (!ok) { setError('A alteração não foi concluída. Revise a justificativa, a confirmação e as regras de coordenação.'); return; }
+    setReason(''); setConfirmation('');
+  }
+
+  async function deactivate(event: FormEvent) {
+    event.preventDefault();
+    setDeactivateError(null);
+    const ok = await update(currentRole, 'suspended', deactivateReason, deactivateConfirmation);
+    if (!ok) { setDeactivateError('O acesso não foi desativado. Revise a justificativa e a confirmação e tente novamente.'); return; }
+    setDeactivateOpen(false); setDeactivateReason(''); setDeactivateConfirmation('');
   }
 
   return (
-    <div className="page-stack mx-auto max-w-[850px]">
-      <header><Link to="/portal/municipal/equipe" className="inline-flex items-center gap-1 text-xs font-semibold text-primary"><ArrowLeft className="h-4 w-4" />Voltar para equipe</Link><h1 className="mt-2 text-[28px] font-bold leading-[34px] tracking-[-0.01em]">{member ? String(member.title) : 'Pessoa da equipe'}</h1><p className="mt-1 text-sm text-muted-foreground">Perfil, situação e permissões dentro desta organização.</p></header>
-      {query.isLoading && !timedOut && <Card><CardContent className="p-6 text-sm text-muted-foreground">Carregando pessoa…</CardContent></Card>}
-      {(query.isError || (query.isLoading && timedOut)) && <Card><CardContent className="space-y-3 p-6 text-sm text-destructive"><p>Não foi possível carregar a equipe.</p><Button variant="outline" size="sm" onClick={() => void query.refetch()}>Tentar novamente</Button></CardContent></Card>}
-      {!query.isLoading && !query.isError && !member && <Card><CardContent className="p-6 text-sm">Pessoa não encontrada nesta organização.</CardContent></Card>}
-      {member && <>
-        <Card><CardHeader><CardTitle>Resumo de acesso</CardTitle></CardHeader><CardContent className="flex flex-wrap gap-2"><Badge variant="outline">{roleLabel(String(member.subtitle))}</Badge><Badge>{statusLabel(String(member.status))}</Badge>{String(member.user_id) === access?.userId && <Badge variant="secondary">Seu acesso</Badge>}</CardContent></Card>
-        {message && <p className="rounded-md border border-success/25 bg-success-soft p-3 text-sm" role="status">{message}</p>}
-        {error && <p className="rounded-md border border-destructive/30 bg-destructive-soft p-3 text-sm text-destructive" role="alert">{error}</p>}
-        <Card><CardHeader><CardTitle className="flex items-center gap-2"><ShieldCheck />Permissões e situação</CardTitle></CardHeader><CardContent>
-          {!access?.creationAllowed && <p className="mb-4 rounded-md border border-warning/30 bg-warning-soft p-3 text-sm">Gestão em consulta: {portalRestrictionMessage(access?.restrictionCause ?? null)}</p>}
-          {!mayManage ? <p className="text-sm text-muted-foreground">Você pode consultar este perfil. Alterações exigem permissão de gestão e assinatura regular.</p> : <form className="grid gap-4" onSubmit={submit}>
-            <div className="grid gap-4 sm:grid-cols-2"><label className="text-sm font-medium">Papel<select className="mt-2 h-11 w-full rounded-md border bg-card px-3" value={role} onChange={(event) => setRole(event.target.value)}>{!roleOptions.includes(role) && <option value={role} disabled>{roleLabel(role)}</option>}<option value="agent">Agente</option><option value="supervisor">Supervisor</option>{access?.role === 'master' && <option value="admin">Administrador</option>}</select></label><label className="text-sm font-medium">Situação<select className="mt-2 h-11 w-full rounded-md border bg-card px-3" value={status} onChange={(event) => setStatus(event.target.value)}>{!statusOptions.includes(status) && <option value={status} disabled>{statusLabel(status)}</option>}<option value="active">Ativo</option><option value="suspended">Suspenso</option><option value="removed">Removido</option></select></label></div>
-            <label className="text-sm font-medium">Justificativa<textarea className="mt-2 min-h-24 w-full rounded-md border bg-card p-3 text-sm" value={reason} onChange={(event) => setReason(event.target.value)} minLength={10} required placeholder="Explique por que o acesso será alterado" /></label>
-            <label className="text-sm font-medium">Confirmação<Input className="mt-2" value={confirmation} onChange={(event) => setConfirmation(event.target.value)} placeholder="Digite CONFIRMAR" autoComplete="off" required /></label>
-            <div className="flex gap-2"><Button disabled={submitting || invalidChoice || confirmation !== 'CONFIRMAR' || reason.trim().length < 10}>{submitting ? 'Salvando…' : 'Aplicar alteração'}</Button><Button type="button" variant="outline" onClick={() => navigate('/portal/municipal/equipe')}>Cancelar</Button></div>
-          </form>}
+    <div className="page-stack mx-auto max-w-[920px]">
+      <Link to="/portal/municipal/equipe" className="inline-flex w-fit items-center gap-1 rounded text-[13px] font-semibold text-primary outline-none focus-visible:ring-2 focus-visible:ring-ring sm:hidden"><ArrowLeft className="h-4 w-4" aria-hidden="true" />Equipe</Link>
+      {query.isLoading && !timedOut && <Card><CardContent className="p-6 text-sm text-muted-foreground" role="status">Carregando pessoa…</CardContent></Card>}
+      {(query.isError || (query.isLoading && timedOut)) && <Card><CardContent className="space-y-3 p-6 text-sm" role="alert"><p className="font-semibold text-destructive">Não foi possível carregar a equipe.</p><Button variant="outline" size="sm" onClick={() => void query.refetch()}>Tentar novamente</Button></CardContent></Card>}
+      {!query.isLoading && !query.isError && !member && (
+        <Card><CardContent className="p-8 text-center">
+          <h1 className="text-[17px] font-semibold">Pessoa não encontrada nesta organização</h1>
+          <p className="mt-1 text-sm text-muted-foreground">Ela pode ter sido removida ou pertencer a outro município.</p>
+          <Button asChild variant="outline" size="sm" className="mt-4"><Link to="/portal/municipal/equipe">Voltar para a equipe</Link></Button>
         </CardContent></Card>
+      )}
+      {member && <>
+        <header className="flex flex-col gap-4 rounded-xl border border-border bg-card p-5 sm:flex-row sm:items-center">
+          <PortalAvatar name={name} size={64} />
+          <div className="min-w-0 flex-1">
+            <h1 className="truncate text-[28px] font-bold leading-[34px] tracking-[-0.01em]">{name}</h1>
+            <p className="mt-0.5 text-[15px] text-muted-foreground">{roleLabel(currentRole)}</p>
+            <div className="mt-2 flex flex-wrap gap-1.5">
+              <Badge variant={currentStatus === 'active' ? 'success' : currentStatus === 'removed' ? 'destructive' : 'warning'}>{statusLabel(currentStatus)}</Badge>
+              {isSelf && <Badge variant="secondary">Seu acesso</Badge>}
+            </div>
+          </div>
+          <Button asChild variant="secondary" className="shrink-0">
+            <Link to="/portal/municipal/mensagens"><Mail aria-hidden="true" />Enviar mensagem</Link>
+          </Button>
+        </header>
+
+        {message && <p className="rounded-lg border border-success/25 bg-success-soft p-3 text-sm" role="status">{message}</p>}
+        {error && <p className="rounded-lg border border-destructive/30 bg-destructive-soft p-3 text-sm text-destructive" role="alert">{error}</p>}
+
+        <section aria-labelledby="member-access" className="rounded-xl border border-border bg-card">
+          <div className="border-b border-border px-5 py-3.5">
+            <h2 id="member-access" className="text-[17px] font-semibold leading-[22px]">Papel e situação</h2>
+            <p className="mt-0.5 text-[13px] text-muted-foreground">As permissões seguem o papel escolhido e são conferidas no servidor a cada sessão.</p>
+          </div>
+          <div className="p-5">
+            {!access?.creationAllowed && <p className="mb-4 rounded-lg border border-warning/30 bg-warning-soft p-3 text-sm">Gestão em consulta: {portalRestrictionMessage(access?.restrictionCause ?? null)}</p>}
+            {!mayManage ? (
+              <>
+              <dl className="grid gap-3 text-sm sm:grid-cols-2">
+                <div><dt className="text-[13px] text-muted-foreground">Papel</dt><dd className="mt-0.5 font-semibold">{roleLabel(currentRole)}</dd></div>
+                <div><dt className="text-[13px] text-muted-foreground">Situação</dt><dd className="mt-0.5 font-semibold">{statusLabel(currentStatus)}</dd></div>
+              </dl>
+              <p className="mt-3 text-sm text-muted-foreground">{isSelf ? 'Você não altera o próprio acesso. Peça a outra pessoa da administração.' : 'Você pode consultar este perfil. Alterações exigem permissão de gestão e assinatura regular.'}</p>
+              </>
+            ) : (
+              <form className="grid gap-5" onSubmit={submit}>
+                <div className="grid gap-4 md:grid-cols-2">
+                  <div>
+                    <p className="mb-1.5 text-sm font-medium">Papel</p>
+                    <PortalSegmented<string> label="Papel" value={role} onChange={setRole} options={roleOptions.map((value) => ({ value, label: roleLabel(value) }))} />
+                    {!(roleOptions as string[]).includes(role) && <p className="mt-1.5 text-[13px] text-muted-foreground">Papel atual: {roleLabel(role)}. Só a conta master do município altera este papel.</p>}
+                  </div>
+                  <div>
+                    <p className="mb-1.5 text-sm font-medium">Situação</p>
+                    <PortalSegmented<string> label="Situação" value={status} onChange={setStatus} options={statusOptions.map((value) => ({ value, label: statusLabel(value) }))} />
+                    {!(statusOptions as string[]).includes(status) && <p className="mt-1.5 text-[13px] text-muted-foreground">Situação atual: {statusLabel(status)}.</p>}
+                  </div>
+                </div>
+                <label className="text-sm font-medium">Justificativa<textarea className="mt-1.5 min-h-20 w-full rounded-lg border border-input bg-card p-3 text-sm" value={reason} onChange={(event) => setReason(event.target.value)} minLength={10} required placeholder="Explique por que o acesso será alterado" /></label>
+                <label className="text-sm font-medium">Confirmação<Input className="mt-1.5" value={confirmation} onChange={(event) => setConfirmation(event.target.value)} placeholder="Digite CONFIRMAR" autoComplete="off" required /></label>
+                <p className="text-[13px] text-muted-foreground">Alterações pedem justificativa e ficam na auditoria. A pessoa recebe um aviso na Caixa de mensagens.</p>
+                <div className="flex flex-wrap gap-2">
+                  <Button disabled={submitting || invalidChoice || confirmation !== 'CONFIRMAR' || reason.trim().length < 10}>{submitting ? 'Salvando…' : 'Aplicar alteração'}</Button>
+                  <Button type="button" variant="outline" onClick={() => navigate('/portal/municipal/equipe')}>Cancelar</Button>
+                </div>
+              </form>
+            )}
+          </div>
+        </section>
+
+        {mayManage && currentStatus === 'active' && (
+          <section aria-labelledby="member-deactivate" className="flex flex-col gap-3 rounded-xl border border-border bg-card p-5 sm:flex-row sm:items-center">
+            <div className="min-w-0 flex-1">
+              <h2 id="member-deactivate" className="text-[17px] font-semibold leading-[22px]">Desativar acesso</h2>
+              <p className="mt-0.5 text-[13px] text-muted-foreground">{firstName} deixa de entrar no app e no portal. As vistorias feitas continuam no histórico.</p>
+            </div>
+            <Button type="button" variant="outline" className="shrink-0 text-destructive" onClick={() => { setDeactivateError(null); setDeactivateOpen(true); }}>Desativar acesso…</Button>
+          </section>
+        )}
+
+        <Dialog open={deactivateOpen} onOpenChange={setDeactivateOpen}>
+          <DialogContent className="max-w-md">
+            <DialogHeader>
+              <DialogTitle>Desativar o acesso de {name}?</DialogTitle>
+              <DialogDescription>{firstName} deixa de entrar no app e no portal. A situação passa a Suspenso e pode ser revertida aqui depois.</DialogDescription>
+            </DialogHeader>
+            <form className="grid gap-4" onSubmit={deactivate}>
+              <label className="text-sm font-medium">Justificativa da desativação<textarea className="mt-1.5 min-h-20 w-full rounded-lg border border-input bg-card p-3 text-sm" value={deactivateReason} onChange={(event) => setDeactivateReason(event.target.value)} minLength={10} required /></label>
+              <label className="text-sm font-medium">Digite CONFIRMAR em maiúsculas<Input className="mt-1.5" value={deactivateConfirmation} onChange={(event) => setDeactivateConfirmation(event.target.value)} autoComplete="off" required /></label>
+              {deactivateError && <p className="rounded-lg border border-destructive/30 bg-destructive-soft p-3 text-sm text-destructive" role="alert">{deactivateError}</p>}
+              <DialogFooter>
+                <Button type="button" variant="outline" onClick={() => setDeactivateOpen(false)}>Cancelar</Button>
+                <Button type="submit" variant="destructive" disabled={submitting || deactivateConfirmation !== 'CONFIRMAR' || deactivateReason.trim().length < 10}>{submitting ? 'Desativando…' : 'Desativar acesso'}</Button>
+              </DialogFooter>
+            </form>
+          </DialogContent>
+        </Dialog>
       </>}
     </div>
   );

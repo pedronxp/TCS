@@ -12,7 +12,7 @@ vi.mock('@/contexts/PortalAuthContext', () => ({
   usePortalAuth: () => ({
     can: () => true,
     access: { accountKind: 'individual', subscriptionStatus: 'past_due', planName: 'Individual Profissional',
-      usage: {}, limits: {}, cancelAtPeriodEnd: false, subscriptionSummary: {} },
+      usage: {}, limits: {}, cancelAtPeriodEnd: false, subscriptionSummary: {}, billingActive: true },
   }),
 }));
 vi.mock('@/components/auth/TurnstileChallenge', () => ({

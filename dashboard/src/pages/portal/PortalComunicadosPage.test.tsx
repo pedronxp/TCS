@@ -119,31 +119,34 @@ describe('comunicados municipais do portal', () => {
     renderPage();
     expect(await screen.findByRole('heading', { name: 'Comunicados' })).toBeVisible();
     expect(await screen.findByText('Limpeza de canal programada')).toBeVisible();
-    expect(screen.getByText('Publicados (1)')).toBeVisible();
+    expect(screen.getByRole('radio', { name: /Publicados\s*1/ })).toBeChecked();
     expect(screen.getByText(/Centro/)).toBeVisible();
     expect(screen.getByText(/4 leituras/)).toBeVisible();
     expect(screen.getByText('Não lido')).toBeVisible();
   });
 
   it('expõe formulário, comunidades, números do bot e agendados para quem pode gerenciar', async () => {
+    const user = userEvent.setup();
     mocks.can.mockReturnValue(true);
     renderPage();
-    expect(await screen.findByRole('heading', { name: 'Novo comunicado' })).toBeVisible();
-    expect(screen.getByRole('heading', { name: 'Bairros do município' })).toBeVisible();
+    expect(await screen.findByRole('heading', { name: 'Bairros do município' })).toBeVisible();
     expect(screen.getByRole('heading', { name: 'Comunidades WhatsApp' })).toBeVisible();
     expect((await screen.findAllByText('Comunidade Aurora'))[0]).toBeVisible();
     expect(screen.getByRole('heading', { name: 'Números do bot' })).toBeVisible();
     expect(await screen.findByText('32999990001')).toBeVisible();
     expect(screen.getByRole('button', { name: 'Vincular número' })).toBeEnabled();
+    await user.click(screen.getByRole('radio', { name: /Agendados\s*1/ }));
+    expect(screen.getByText('Mutirão de limpeza')).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Novo comunicado' }));
+    expect(await screen.findByRole('heading', { name: 'Novo comunicado' })).toBeVisible();
     expect(screen.getByRole('button', { name: 'Salvar rascunho' })).toBeEnabled();
     expect(screen.getByRole('button', { name: 'Agendar' })).toBeEnabled();
-    expect(screen.getByText('Agendados (1)')).toBeVisible();
-    expect(screen.getByText('Mutirão de limpeza')).toBeVisible();
   });
 
   it('mostra modo leitura para papéis sem permissão de escrita', async () => {
     renderPage();
-    expect(await screen.findByRole('heading', { name: 'Modo leitura' })).toBeVisible();
+    expect(await screen.findByText(/Modo leitura/)).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Novo comunicado' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Salvar rascunho' })).not.toBeInTheDocument();
   });
 
@@ -151,6 +154,7 @@ describe('comunicados municipais do portal', () => {
     const user = userEvent.setup();
     mocks.can.mockReturnValue(true);
     renderPage();
+    await user.click(await screen.findByRole('button', { name: 'Novo comunicado' }));
     await screen.findByRole('heading', { name: 'Novo comunicado' });
 
     await user.type(screen.getByLabelText('Título'), 'Aviso de emergência');
@@ -174,6 +178,7 @@ describe('comunicados municipais do portal', () => {
     const user = userEvent.setup();
     mocks.can.mockReturnValue(true);
     renderPage();
+    await user.click(await screen.findByRole('button', { name: 'Novo comunicado' }));
     await screen.findByRole('checkbox', { name: /Comunidade Aurora/i });
 
     await user.type(screen.getByRole('textbox', { name: 'Filtrar grupos e comunidades do WhatsApp' }), 'Centro');

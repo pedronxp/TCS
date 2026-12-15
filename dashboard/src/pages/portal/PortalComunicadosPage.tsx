@@ -6,6 +6,9 @@ import { toDateInput, toDateTimeInput } from '@/lib/dateInput';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/Dialog';
+import { PageHeader } from '@/components/domain/PageHeader';
+import { PortalListEmpty, PortalSegmented, PortalStat } from '@/components/portal/PortalKit';
 import { ComunicadoMessageField, WhatsAppDestinationPicker } from '@/components/domain/ComunicadoComposerFields';
 import { Input } from '@/components/ui/Input';
 import {
@@ -138,6 +141,8 @@ export function PortalComunicadosPage() {
 
   const [draft, setDraft] = useState<DraftState>(emptyDraft);
   const [editing, setEditing] = useState(false);
+  const [composerOpen, setComposerOpen] = useState(false);
+  const [view, setView] = useState<'publicados' | 'agendados' | 'rascunhos' | 'arquivados'>('publicados');
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [confirmacao, setConfirmacao] = useState<{ titulo: string; descricao: string; acao: () => void } | null>(null);
   const confirmar = (titulo: string, descricao: string, acao: () => void) => setConfirmacao({ titulo, descricao, acao });
@@ -181,6 +186,7 @@ export function PortalComunicadosPage() {
     onSuccess: async (_id, variables) => {
       setDraft(emptyDraft);
       setEditing(false);
+      setComposerOpen(false);
       setStatusMessage(variables.id ? 'Comunicado atualizado.' : 'Rascunho salvo.');
       await invalidateComunicados();
     },
@@ -325,6 +331,7 @@ export function PortalComunicadosPage() {
     setEditing(true);
     setStatusMessage(null);
     setErrorMessage(null);
+    setComposerOpen(true);
   }
 
   function toggleBairro(bairroId: string) {
@@ -401,175 +408,332 @@ export function PortalComunicadosPage() {
     setStatusMessage('Mensagem copiada. Cole na Comunidade WhatsApp e confirme o envio abaixo.');
   }
 
+  const leiturasPublicados = publicados.reduce((total, item) => total + item.totalLeituras, 0);
+  const viewOptions = [
+    { value: 'publicados' as const, label: 'Publicados', count: publicados.length },
+    ...(mayManage ? [
+      { value: 'agendados' as const, label: 'Agendados', count: agendados.length },
+      { value: 'rascunhos' as const, label: 'Rascunhos', count: rascunhos.length },
+    ] : []),
+    { value: 'arquivados' as const, label: 'Arquivados', count: arquivados.length },
+  ];
+
+  function openComposer() {
+    setDraft(emptyDraft);
+    setEditing(false);
+    setErrorMessage(null);
+    setComposerOpen(true);
+  }
+
   return (
     <div className="communications-compact page-stack mx-auto max-w-[1180px]">
-      <header className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <p className="text-xs font-bold uppercase tracking-[0.12em] text-primary">Comunicação municipal</p>
-          <h1 className="mt-1 text-[28px] font-bold leading-[34px] tracking-[-0.01em]">Comunicados</h1>
-          <p className="mt-2 text-sm text-muted-foreground">
-            Avisos oficiais da prefeitura para a equipe, com destino por bairro ou para todo o município.
-          </p>
-        </div>
-        <GuidedTutorial
-          workspace="organization"
-          organizationId={organizationId}
-          tutorialKey="defesa-civil-comunicados"
-          title="Como publicar um alerta da Defesa Civil"
-          description="Prepare o conteúdo, selecione município, Comunidade ou bairros e revise o alcance antes do disparo."
-          steps={[
-            { title: 'Prepare o alerta', description: 'Defina título, orientação, severidade e validade.', target: 'communication-composer' },
-            { title: 'Escolha o território', description: 'Selecione todo o município ou os bairros; o sistema resolverá os grupos vinculados.', target: 'communication-targets' },
-            { title: 'Acompanhe o histórico', description: 'Publicados, correções, cancelamentos e entregas permanecem registrados.', target: 'communication-history' },
-          ]}
-        />
-      </header>
+      <PageHeader
+        title="Comunicados"
+        description="Avisos oficiais da prefeitura para a equipe e a população, por bairro ou para todo o município."
+        actions={(
+          <>
+            <GuidedTutorial
+              workspace="organization"
+              organizationId={organizationId}
+              tutorialKey="defesa-civil-comunicados"
+              title="Como publicar um alerta da Defesa Civil"
+              description="Prepare o conteúdo, selecione município, Comunidade ou bairros e revise o alcance antes do disparo."
+              steps={[
+                { title: 'Prepare o alerta', description: 'Defina título, orientação, severidade e validade.', target: 'communication-composer' },
+                { title: 'Escolha o território', description: 'Selecione todo o município ou os bairros; o sistema resolverá os grupos vinculados.', target: 'communication-targets' },
+                { title: 'Acompanhe o histórico', description: 'Publicados, correções, cancelamentos e entregas permanecem registrados.', target: 'communication-history' },
+              ]}
+            />
+            {mayManage && <Button data-tutorial="communication-composer" onClick={openComposer}><Megaphone aria-hidden="true" />Novo comunicado</Button>}
+          </>
+        )}
+      />
 
-      {statusMessage && <p className="rounded-md border border-success/25 bg-success-soft p-3 text-sm text-foreground" role="status">{statusMessage}</p>}
-      {errorMessage && <p className="rounded-md border border-destructive/30 bg-destructive-soft p-3 text-sm text-destructive" role="alert">{errorMessage}</p>}
+      {statusMessage && <p className="rounded-lg border border-success/25 bg-success-soft p-3 text-sm text-foreground" role="status">{statusMessage}</p>}
+      {errorMessage && !composerOpen && <p className="rounded-lg border border-destructive/30 bg-destructive-soft p-3 text-sm text-destructive" role="alert">{errorMessage}</p>}
+      {!mayManage && <p className="rounded-lg border border-border bg-card p-3 text-sm text-muted-foreground" role="status">Modo leitura: seu papel acompanha os comunicados publicados. A emissão é restrita a administradores municipais.</p>}
 
-      <section data-tutorial="communication-composer" className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(360px,0.9fr)]">
-        {mayManage ? (
-          <div className="space-y-4">
-            <Card>
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <Megaphone />
-                  {editing ? 'Editar comunicado' : 'Novo comunicado'}
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
-                <form className="space-y-3" onSubmit={(event) => { event.preventDefault(); void submit('rascunho'); }}>
-                  <label className="block text-sm font-medium">
-                    Título
-                    <Input
-                      className="mt-2"
-                      value={draft.titulo}
-                      onChange={(event) => setDraft((current) => ({ ...current, titulo: event.target.value }))}
-                      minLength={3}
-                      maxLength={120}
-                      required
-                    />
-                  </label>
-                  <ComunicadoMessageField
-                    label="Conteúdo"
-                    value={draft.conteudo}
-                    onChange={(conteudo) => setDraft((current) => ({ ...current, conteudo }))}
-                  />
-                  <div className="grid gap-4 sm:grid-cols-2">
-                    <label className="block text-sm font-medium">
-                      Severidade
-                      <select
-                        className="mt-2 h-11 w-full rounded-md border bg-card px-3 text-sm"
-                        value={draft.severidade}
-                        onChange={(event) => setDraft((current) => ({ ...current, severidade: event.target.value as ComunicadoSeveridade }))}
-                      >
-                        <option value="informacao">Informação</option>
-                        <option value="alerta">Alerta</option>
-                        <option value="emergencia">Emergência</option>
-                      </select>
-                    </label>
-                    <label className="block text-sm font-medium">
-                      Expira em (opcional)
-                      <Input
-                        className="mt-2"
-                        type="date"
-                        value={draft.expiraEm}
-                        onChange={(event) => setDraft((current) => ({ ...current, expiraEm: event.target.value }))}
-                      />
-                    </label>
-                  </div>
-                  <fieldset className="space-y-2">
-                    <legend className="text-sm font-medium">Destino</legend>
-                    <label className="flex items-center gap-2 text-sm">
-                      <input
-                        type="checkbox"
-                        checked={draft.todoMunicipio}
-                        onChange={(event) => setDraft((current) => ({
-                          ...current,
-                          todoMunicipio: event.target.checked,
-                          bairrosSelecionados: event.target.checked ? [] : current.bairrosSelecionados,
-                        }))}
-                      />
-                      Todo o município
-                    </label>
-                    {!draft.todoMunicipio && (
-                      <div className="flex flex-wrap gap-2">
-                        {bairros.filter((bairro) => bairro.ativo).length === 0 && (
-                          <p className="text-xs text-muted-foreground">Nenhum bairro cadastrado. Cadastre abaixo ou use "Todo o município".</p>
-                        )}
-                        {bairros.filter((bairro) => bairro.ativo).map((bairro) => (
-                          <button
-                            key={bairro.id}
-                            type="button"
-                            aria-pressed={draft.bairrosSelecionados.includes(bairro.id)}
-                            className={`rounded-md border px-3 py-1.5 text-sm transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-                              draft.bairrosSelecionados.includes(bairro.id)
-                                ? 'border-primary bg-primary text-primary-foreground'
-                                : 'bg-card text-foreground'
-                            }`}
-                            onClick={() => toggleBairro(bairro.id)}
-                          >
-                            {bairro.nome}
-                          </button>
-                        ))}
-                      </div>
-                    )}
-                  </fieldset>
-                  {WHATSAPP_ENABLED && <>
-                  <WhatsAppDestinationPicker
-                    destinations={destinosDisponiveis}
-                    selectedIds={destinosWhatsApp}
-                    onChange={setDestinosWhatsApp}
-                    disabled={!enviarAposPublicar}
-                  />
-                  <label className="flex min-h-11 items-center gap-2 text-sm">
-                    <input
-                      type="checkbox"
-                      checked={enviarAposPublicar}
-                      onChange={(event) => setEnviarAposPublicar(event.target.checked)}
-                    />
-                    Disparar pelo WhatsApp ao publicar
-                  </label>
-                  </>}
-                  <div className="flex flex-wrap gap-2">
-                    <Button type="submit" disabled={saveMutation.isPending}>
-                      {saveMutation.isPending ? 'Salvando…' : 'Salvar rascunho'}
-                    </Button>
-                    <Button type="button" variant="outline" disabled={saveMutation.isPending} onClick={() => confirmar('Publicar comunicado?', 'O comunicado fica visível para o público assim que for publicado.', () => void submit('publicar'))}>
-                      <Send />
-                      Publicar agora
-                    </Button>
-                    <label className="flex items-center gap-2 text-sm text-muted-foreground">
-                      <CalendarClock className="h-4 w-4" aria-hidden />
-                      <Input
-                        type="datetime-local"
-                        className="h-11"
-                        value={draft.publicarEm}
-                        onChange={(event) => setDraft((current) => ({ ...current, publicarEm: event.target.value }))}
-                        aria-label="Agendar para"
-                      />
-                    </label>
-                    <Button type="button" variant="outline" disabled={saveMutation.isPending} onClick={() => void submit('agendar')}>
-                      Agendar
-                    </Button>
-                    {editing && (
-                      <Button
+      {!comunicadosQuery.isLoading && !comunicadosQuery.isError && (
+        <section aria-label="Resumo dos comunicados" className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+          <PortalStat label="Publicados" value={publicados.length} detail="Visíveis no app e no portal" />
+          <PortalStat label="Leituras" value={leiturasPublicados} detail="Somadas nos publicados" />
+          {WHATSAPP_ENABLED
+            ? <PortalStat label="Comunidades ativas" value={`${canaisAtivos.length} de ${canais.length}`} detail="Recebem pelo WhatsApp" />
+            : <PortalStat label="Arquivados" value={arquivados.length} detail="Guardados para consulta" />}
+        </section>
+      )}
+
+      <PortalSegmented label="Situação dos comunicados" value={view} onChange={setView} options={viewOptions} className="w-full sm:max-w-[560px]" />
+
+        <div className="space-y-4">
+          {view === 'publicados' && <div data-tutorial="communication-history" className="rounded-xl border border-border bg-card px-4 py-1">
+              {comunicadosQuery.isLoading && !comunicadosTimedOut && <p className="text-sm text-muted-foreground">Carregando…</p>}
+              {(comunicadosQuery.isError || (comunicadosQuery.isLoading && comunicadosTimedOut)) && (
+                <div className="space-y-3 text-sm text-destructive" role="alert">
+                  <p>Não foi possível carregar os comunicados.</p>
+                  <Button variant="outline" size="sm" onClick={() => void comunicadosQuery.refetch()}>Tentar novamente</Button>
+                </div>
+              )}
+              {!comunicadosQuery.isLoading && publicados.length === 0 && (
+                <PortalListEmpty title="Nenhum comunicado publicado" description="Comunicados publicados aparecem aqui com destino, validade e leituras." />
+              )}
+              <ul className="divide-y">
+                {publicados.map((comunicado) => {
+                  const enviosPorCanal = new Map(comunicado.envios.map((envio) => [envio.canalId, envio]));
+                  return (
+                    <li key={comunicado.id} className="py-4">
+                      <button
                         type="button"
-                        variant="ghost"
-                        onClick={() => {
-                          setDraft(emptyDraft);
-                          setEditing(false);
-                        }}
+                        className="w-full text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        aria-expanded={expandedId === comunicado.id}
+                        onClick={() => expand(comunicado)}
                       >
-                        Cancelar edição
-                      </Button>
-                    )}
-                  </div>
-                </form>
-              </CardContent>
-            </Card>
+                        <span className="flex flex-wrap items-center gap-2">
+                          {!comunicado.lido && <Badge variant="info">Não lido</Badge>}
+                          <Badge variant={severityBadgeVariant(comunicado.severidade)}>{comunicadoSeverityLabels[comunicado.severidade]}</Badge>
+                          <span className="min-w-0 flex-1 break-words text-sm font-semibold">{comunicado.titulo}</span>
+                        </span>
+                        <span className="mt-1 block text-xs text-muted-foreground">
+                          {comunicadoDestinosLabel(comunicado.destinos)} · {formatDate(comunicado.publicadoEm) ?? formatDate(comunicado.criadoEm) ?? ''}
+                          {comunicado.expiraEm ? ` · expira ${formatDate(comunicado.expiraEm)}` : ''}
+                          {` · ${comunicado.totalLeituras} leitura${comunicado.totalLeituras === 1 ? '' : 's'}`}
+                        </span>
+                        {expandedId === comunicado.id && (
+                          <span className="mt-3 block whitespace-pre-wrap break-words rounded-md bg-secondary/60 p-3 text-sm">
+                            {comunicado.conteudo}
+                          </span>
+                        )}
+                        {expandedId === comunicado.id && comunicado.lido && (
+                          <span className="mt-2 inline-flex items-center gap-1 text-xs text-muted-foreground"><Check className="h-3 w-3" />Lido</span>
+                        )}
+                      </button>
+                      {mayManage && comunicado.podeEditar && expandedId === comunicado.id && (
+                        <div className="mt-2 flex flex-wrap gap-2">
+                          <Button variant="outline" size="sm" onClick={() => confirmar('Arquivar comunicado?', 'Ele deixa de aparecer para o público.', () => statusMutation.mutate({ id: comunicado.id, status: 'arquivado' }))}>
+                            <Archive />
+                            Arquivar
+                          </Button>
+                        </div>
+                      )}
+                      {WHATSAPP_ENABLED && mayManage && expandedId === comunicado.id && (
+                        <div className="mt-4 rounded-md border bg-card p-3">
+                          <p className="text-sm font-semibold">Replicar nas Comunidades WhatsApp</p>
+                          {canaisAtivos.length === 0 ? (
+                            <p className="mt-1 text-xs text-muted-foreground">
+                              Nenhuma comunidade ativa registrada. Cadastre na coluna ao lado após criar a comunidade no WhatsApp.
+                            </p>
+                          ) : (
+                            <>
+                              <div className="mt-3">
+                                <WhatsAppDestinationPicker
+                                  destinations={destinosDisponiveis}
+                                  selectedIds={destinosPorComunicado[comunicado.id] ?? []}
+                                  onChange={(selectedIds) => setDestinosPorComunicado((current) => ({
+                                    ...current,
+                                    [comunicado.id]: selectedIds,
+                                  }))}
+                                />
+                              </div>
+                              <div className="mt-2 flex flex-wrap gap-2">
+                                <Button
+                                  size="sm"
+                                  disabled={botMutation.isPending}
+                                  onClick={() => confirmar('Disparar pelo WhatsApp?', 'A mensagem é enviada ao canal e não pode ser recolhida.', () => botMutation.mutate({
+                                    comunicadoId: comunicado.id,
+                                    canalIds: destinosPorComunicado[comunicado.id] ?? [],
+                                  }))}
+                                >
+                                  <Bot />
+                                  Disparar pelo bot
+                                </Button>
+                                <Button variant="outline" size="sm" onClick={() => void copiarMensagem(comunicado)}>
+                                  <Copy />
+                                  Copiar mensagem
+                                </Button>
+                                <Button
+                                  variant="outline"
+                                  size="sm"
+                                  onClick={() => window.open(whatsappShareUrl(mensagemWhatsApp(comunicado, access?.organizationName ?? null)), '_blank', 'noopener')}
+                                >
+                                  <ExternalLink />
+                                  Abrir WhatsApp
+                                </Button>
+                              </div>
+                              <ul className="mt-3 divide-y">
+                                {canaisAtivos.map((canal) => {
+                                  const envio = enviosPorCanal.get(canal.id);
+                                  return (
+                                    <li key={canal.id} className="flex min-w-0 flex-wrap items-center justify-between gap-2 py-2">
+                                      <span className="min-w-0 break-words text-sm">
+                                        {canal.nome}
+                                        {!canal.chatId && (
+                                          <span className="ml-2 text-xs text-muted-foreground">(sem chat vinculado)</span>
+                                        )}
+                                      </span>
+                                      <span className="flex flex-wrap items-center gap-2">
+                                        {envio?.status === 'pendente' && <Badge variant="info">Na fila do bot</Badge>}
+                                        {envio?.status === 'falhou' && (
+                                          <span className="text-xs text-destructive" role="alert">Falhou: {envio.erro ?? 'erro desconhecido'}</span>
+                                        )}
+                                        {envio?.status === 'enviado' && (
+                                          <span className="text-xs text-muted-foreground">
+                                            Enviado {envio.origem === 'bot' ? 'pelo bot' : 'manualmente'} {formatDate(envio.enviadoEm) ?? ''}
+                                            {envio.origem === 'manual' && envio.registradoPorNome ? ` por ${envio.registradoPorNome}` : ''}
+                                          </span>
+                                        )}
+                                        {!envio && <Badge variant="warning">Pendente</Badge>}
+                                        {canal.chatId && (
+                                          <Button
+                                            variant="ghost"
+                                            size="sm"
+                                            disabled={botMutation.isPending}
+                                            onClick={() => confirmar('Disparar pelo WhatsApp?', 'A mensagem é enviada ao canal e não pode ser recolhida.', () => botMutation.mutate({ comunicadoId: comunicado.id, canalId: canal.id }))}
+                                          >
+                                            Enviar
+                                          </Button>
+                                        )}
+                                        <Button
+                                          variant="ghost"
+                                          size="sm"
+                                          disabled={envioMutation.isPending}
+                                          onClick={() => envioMutation.mutate({ canalId: canal.id, comunicadoId: comunicado.id })}
+                                        >
+                                          Marcar enviado
+                                        </Button>
+                                      </span>
+                                    </li>
+                                  );
+                                })}
+                              </ul>
+                              <p className="mt-2 text-xs text-muted-foreground">
+                                O bot envia sozinho nas comunidades com chat vinculado; o envio manual (copiar/abrir/colar)
+                                continua disponível como contingência.
+                              </p>
+                            </>
+                          )}
+                        </div>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+          </div>}
 
+          {view === 'agendados' && (
+            <div className="rounded-xl border border-border bg-card px-4 py-1">
+              {agendados.length === 0 && <PortalListEmpty title="Nada agendado" description="Agende um comunicado para que ele seja publicado sozinho na data marcada." />}
+                {agendados.length > 0 && <p className="pt-3 text-[13px] text-muted-foreground">
+                  Publicam automaticamente na data marcada (app e portal).
+                </p>}
+                <ul className="divide-y">
+                  {agendados.map((comunicado) => (
+                    <li key={comunicado.id} className="flex min-w-0 flex-wrap items-center justify-between gap-3 py-3">
+                      <span className="min-w-0">
+                        <span className="flex flex-wrap items-center gap-2">
+                          <Badge variant={statusBadgeVariant(comunicado.status)}>{comunicadoStatusLabels[comunicado.status]}</Badge>
+                          <span className="min-w-0 flex-1 break-words text-sm font-semibold">{comunicado.titulo}</span>
+                        </span>
+                        <span className="mt-1 block text-xs text-muted-foreground">
+                          {formatDate(comunicado.publicarEm) ?? ''} · {comunicadoDestinosLabel(comunicado.destinos)}
+                        </span>
+                      </span>
+                      <span className="flex flex-wrap gap-2">
+                        <Button variant="outline" size="sm" onClick={() => beginEdit(comunicado)}><Pencil />Editar</Button>
+                        <Button size="sm" onClick={() => confirmar('Publicar comunicado?', 'O comunicado fica visível para o público assim que for publicado.', () => statusMutation.mutate({ id: comunicado.id, status: 'publicado' }))}>
+                          <Send />
+                          Publicar agora
+                        </Button>
+                        <Button variant="ghost" size="sm" onClick={() => statusMutation.mutate({ id: comunicado.id, status: 'rascunho' })}>
+                          Cancelar
+                        </Button>
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+            </div>
+          )}
+
+          {view === 'rascunhos' && (
+            <div className="rounded-xl border border-border bg-card px-4 py-1">
+              {rascunhos.length === 0 && <PortalListEmpty title="Nenhum rascunho" description="Rascunhos salvos ficam aqui até você publicar ou excluir." />}
+                <ul className="divide-y">
+                  {rascunhos.map((comunicado) => (
+                    <li key={comunicado.id} className="flex min-w-0 flex-wrap items-center justify-between gap-3 py-3">
+                      <span className="min-w-0">
+                        <span className="block break-words text-sm font-semibold">{comunicado.titulo}</span>
+                        <span className="mt-1 block text-xs text-muted-foreground">
+                          {comunicadoDestinosLabel(comunicado.destinos)} · {formatDate(comunicado.criadoEm) ?? ''}
+                        </span>
+                      </span>
+                      <span className="flex flex-wrap gap-2">
+                        <Button variant="outline" size="sm" onClick={() => beginEdit(comunicado)}><Pencil />Editar</Button>
+                        <Button size="sm" onClick={() => confirmar('Publicar comunicado?', 'O comunicado fica visível para o público assim que for publicado.', () => statusMutation.mutate({ id: comunicado.id, status: 'publicado' }))}>
+                          <Send />
+                          Publicar
+                        </Button>
+                        <AlertDialog>
+                          <AlertDialogTrigger asChild>
+                            <Button variant="ghost" size="sm" aria-label={`Excluir rascunho ${comunicado.titulo}`}><Trash2 /></Button>
+                          </AlertDialogTrigger>
+                          <AlertDialogContent>
+                            <AlertDialogHeader>
+                              <AlertDialogTitle>Excluir rascunho?</AlertDialogTitle>
+                              <AlertDialogDescription>
+                                "{comunicado.titulo}" será removido definitivamente. Publicados não podem ser excluídos, apenas arquivados.
+                              </AlertDialogDescription>
+                            </AlertDialogHeader>
+                            <AlertDialogFooter>
+                              <AlertDialogCancel>Manter</AlertDialogCancel>
+                              <AlertDialogAction onClick={() => deleteMutation.mutate(comunicado.id)}>Excluir</AlertDialogAction>
+                            </AlertDialogFooter>
+                          </AlertDialogContent>
+                        </AlertDialog>
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+            </div>
+          )}
+
+          {view === 'arquivados' && (
+            <div className="rounded-xl border border-border bg-card px-4 py-1">
+              {arquivados.length === 0 && <PortalListEmpty title="Nada arquivado ainda" description="Comunicados arquivados ficam aqui para consulta." />}
+                <ul className="divide-y">
+                  {arquivados.map((comunicado) => (
+                    <li key={comunicado.id} className="flex min-w-0 flex-wrap items-center justify-between gap-3 py-3">
+                      <span className="min-w-0">
+                        <span className="flex items-center gap-2">
+                          <Badge variant={statusBadgeVariant(comunicado.status)}>{comunicadoStatusLabels[comunicado.status]}</Badge>
+                          <span className="min-w-0 flex-1 break-words text-sm font-semibold">{comunicado.titulo}</span>
+                        </span>
+                        <span className="mt-1 block text-xs text-muted-foreground">
+                          {formatDate(comunicado.publicadoEm) ?? formatDate(comunicado.criadoEm) ?? ''}
+                        </span>
+                      </span>
+                      {mayManage && comunicado.podeEditar && (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => confirmar('Publicar comunicado?', 'O comunicado fica visível para o público assim que for publicado.', () => statusMutation.mutate({ id: comunicado.id, status: 'publicado' }))}
+                        >
+                          <Send />
+                          Republicar
+                        </Button>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+            </div>
+          )}
+        </div>
+
+      {mayManage && (
+        <section aria-labelledby="communication-setup" className="space-y-3">
+          <div>
+            <h2 id="communication-setup" className="text-[17px] font-semibold leading-[22px]">Território e canais</h2>
+            <p className="mt-0.5 text-[13px] text-muted-foreground">Bairros que podem ser destino e, quando ligado, as comunidades e números do WhatsApp.</p>
+          </div>
+          <div className="grid items-start gap-4 lg:grid-cols-2">
             {WHATSAPP_ENABLED && <Card>
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
@@ -773,290 +937,148 @@ export function PortalComunicadosPage() {
               </CardContent>
             </Card>
           </div>
-        ) : (
-          <Card>
-            <CardHeader><CardTitle>Modo leitura</CardTitle></CardHeader>
-            <CardContent>
-              <p className="text-sm text-muted-foreground">
-                Seu papel acompanha os comunicados publicados. A emissão é restrita a administradores municipais.
-              </p>
-            </CardContent>
-          </Card>
-        )}
+        </section>
+      )}
 
-        <div className="space-y-4">
-          <Card data-tutorial="communication-history">
-            <CardHeader><CardTitle>Publicados ({publicados.length})</CardTitle></CardHeader>
-            <CardContent>
-              {comunicadosQuery.isLoading && !comunicadosTimedOut && <p className="text-sm text-muted-foreground">Carregando…</p>}
-              {(comunicadosQuery.isError || (comunicadosQuery.isLoading && comunicadosTimedOut)) && (
-                <div className="space-y-3 text-sm text-destructive" role="alert">
-                  <p>Não foi possível carregar os comunicados.</p>
-                  <Button variant="outline" size="sm" onClick={() => void comunicadosQuery.refetch()}>Tentar novamente</Button>
-                </div>
-              )}
-              {!comunicadosQuery.isLoading && publicados.length === 0 && (
-                <p className="rounded-md border border-dashed p-8 text-center text-sm text-muted-foreground">
-                  Nenhum comunicado publicado no momento.
-                </p>
-              )}
-              <ul className="divide-y">
-                {publicados.map((comunicado) => {
-                  const enviosPorCanal = new Map(comunicado.envios.map((envio) => [envio.canalId, envio]));
-                  return (
-                    <li key={comunicado.id} className="py-4">
-                      <button
-                        type="button"
-                        className="w-full text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                        aria-expanded={expandedId === comunicado.id}
-                        onClick={() => expand(comunicado)}
+      <Dialog open={composerOpen} onOpenChange={setComposerOpen}>
+        <DialogContent className="max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>{editing ? 'Editar comunicado' : 'Novo comunicado'}</DialogTitle>
+            <DialogDescription>Aviso oficial para a equipe e a população. Revise o destino antes de publicar.</DialogDescription>
+          </DialogHeader>
+          {errorMessage && <p className="rounded-lg border border-destructive/30 bg-destructive-soft p-3 text-sm text-destructive" role="alert">{errorMessage}</p>}
+                <form className="space-y-3" onSubmit={(event) => { event.preventDefault(); void submit('rascunho'); }}>
+                  <label className="block text-sm font-medium">
+                    Título
+                    <Input
+                      className="mt-1.5"
+                      value={draft.titulo}
+                      onChange={(event) => setDraft((current) => ({ ...current, titulo: event.target.value }))}
+                      minLength={3}
+                      maxLength={120}
+                      required
+                    />
+                  </label>
+                  <ComunicadoMessageField
+                    label="Conteúdo"
+                    value={draft.conteudo}
+                    onChange={(conteudo) => setDraft((current) => ({ ...current, conteudo }))}
+                  />
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <label className="block text-sm font-medium">
+                      Severidade
+                      <select
+                        className="mt-1.5 h-10 w-full rounded-lg border border-input bg-card px-3 text-sm max-lg:h-11"
+                        value={draft.severidade}
+                        onChange={(event) => setDraft((current) => ({ ...current, severidade: event.target.value as ComunicadoSeveridade }))}
                       >
-                        <span className="flex flex-wrap items-center gap-2">
-                          {!comunicado.lido && <Badge variant="info">Não lido</Badge>}
-                          <Badge variant={severityBadgeVariant(comunicado.severidade)}>{comunicadoSeverityLabels[comunicado.severidade]}</Badge>
-                          <span className="min-w-0 flex-1 break-words text-sm font-semibold">{comunicado.titulo}</span>
-                        </span>
-                        <span className="mt-1 block text-xs text-muted-foreground">
-                          {comunicadoDestinosLabel(comunicado.destinos)} · {formatDate(comunicado.publicadoEm) ?? formatDate(comunicado.criadoEm) ?? ''}
-                          {comunicado.expiraEm ? ` · expira ${formatDate(comunicado.expiraEm)}` : ''}
-                          {` · ${comunicado.totalLeituras} leitura${comunicado.totalLeituras === 1 ? '' : 's'}`}
-                        </span>
-                        {expandedId === comunicado.id && (
-                          <span className="mt-3 block whitespace-pre-wrap break-words rounded-md bg-secondary/60 p-3 text-sm">
-                            {comunicado.conteudo}
-                          </span>
+                        <option value="informacao">Informação</option>
+                        <option value="alerta">Alerta</option>
+                        <option value="emergencia">Emergência</option>
+                      </select>
+                    </label>
+                    <label className="block text-sm font-medium">
+                      Expira em (opcional)
+                      <Input
+                        className="mt-1.5"
+                        type="date"
+                        value={draft.expiraEm}
+                        onChange={(event) => setDraft((current) => ({ ...current, expiraEm: event.target.value }))}
+                      />
+                    </label>
+                  </div>
+                  <fieldset className="space-y-2">
+                    <legend className="text-sm font-medium">Destino</legend>
+                    <label className="flex items-center gap-2 text-sm">
+                      <input
+                        type="checkbox"
+                        checked={draft.todoMunicipio}
+                        onChange={(event) => setDraft((current) => ({
+                          ...current,
+                          todoMunicipio: event.target.checked,
+                          bairrosSelecionados: event.target.checked ? [] : current.bairrosSelecionados,
+                        }))}
+                      />
+                      Todo o município
+                    </label>
+                    {!draft.todoMunicipio && (
+                      <div className="flex flex-wrap gap-2">
+                        {bairros.filter((bairro) => bairro.ativo).length === 0 && (
+                          <p className="text-xs text-muted-foreground">Nenhum bairro cadastrado. Cadastre abaixo ou use "Todo o município".</p>
                         )}
-                        {expandedId === comunicado.id && comunicado.lido && (
-                          <span className="mt-2 inline-flex items-center gap-1 text-xs text-muted-foreground"><Check className="h-3 w-3" />Lido</span>
-                        )}
-                      </button>
-                      {mayManage && comunicado.podeEditar && expandedId === comunicado.id && (
-                        <div className="mt-2 flex flex-wrap gap-2">
-                          <Button variant="outline" size="sm" onClick={() => confirmar('Arquivar comunicado?', 'Ele deixa de aparecer para o público.', () => statusMutation.mutate({ id: comunicado.id, status: 'arquivado' }))}>
-                            <Archive />
-                            Arquivar
-                          </Button>
-                        </div>
-                      )}
-                      {WHATSAPP_ENABLED && mayManage && expandedId === comunicado.id && (
-                        <div className="mt-4 rounded-md border bg-card p-3">
-                          <p className="text-sm font-semibold">Replicar nas Comunidades WhatsApp</p>
-                          {canaisAtivos.length === 0 ? (
-                            <p className="mt-1 text-xs text-muted-foreground">
-                              Nenhuma comunidade ativa registrada. Cadastre na coluna ao lado após criar a comunidade no WhatsApp.
-                            </p>
-                          ) : (
-                            <>
-                              <div className="mt-3">
-                                <WhatsAppDestinationPicker
-                                  destinations={destinosDisponiveis}
-                                  selectedIds={destinosPorComunicado[comunicado.id] ?? []}
-                                  onChange={(selectedIds) => setDestinosPorComunicado((current) => ({
-                                    ...current,
-                                    [comunicado.id]: selectedIds,
-                                  }))}
-                                />
-                              </div>
-                              <div className="mt-2 flex flex-wrap gap-2">
-                                <Button
-                                  size="sm"
-                                  disabled={botMutation.isPending}
-                                  onClick={() => confirmar('Disparar pelo WhatsApp?', 'A mensagem é enviada ao canal e não pode ser recolhida.', () => botMutation.mutate({
-                                    comunicadoId: comunicado.id,
-                                    canalIds: destinosPorComunicado[comunicado.id] ?? [],
-                                  }))}
-                                >
-                                  <Bot />
-                                  Disparar pelo bot
-                                </Button>
-                                <Button variant="outline" size="sm" onClick={() => void copiarMensagem(comunicado)}>
-                                  <Copy />
-                                  Copiar mensagem
-                                </Button>
-                                <Button
-                                  variant="outline"
-                                  size="sm"
-                                  onClick={() => window.open(whatsappShareUrl(mensagemWhatsApp(comunicado, access?.organizationName ?? null)), '_blank', 'noopener')}
-                                >
-                                  <ExternalLink />
-                                  Abrir WhatsApp
-                                </Button>
-                              </div>
-                              <ul className="mt-3 divide-y">
-                                {canaisAtivos.map((canal) => {
-                                  const envio = enviosPorCanal.get(canal.id);
-                                  return (
-                                    <li key={canal.id} className="flex min-w-0 flex-wrap items-center justify-between gap-2 py-2">
-                                      <span className="min-w-0 break-words text-sm">
-                                        {canal.nome}
-                                        {!canal.chatId && (
-                                          <span className="ml-2 text-xs text-muted-foreground">(sem chat vinculado)</span>
-                                        )}
-                                      </span>
-                                      <span className="flex flex-wrap items-center gap-2">
-                                        {envio?.status === 'pendente' && <Badge variant="info">Na fila do bot</Badge>}
-                                        {envio?.status === 'falhou' && (
-                                          <span className="text-xs text-destructive" role="alert">Falhou: {envio.erro ?? 'erro desconhecido'}</span>
-                                        )}
-                                        {envio?.status === 'enviado' && (
-                                          <span className="text-xs text-muted-foreground">
-                                            Enviado {envio.origem === 'bot' ? 'pelo bot' : 'manualmente'} {formatDate(envio.enviadoEm) ?? ''}
-                                            {envio.origem === 'manual' && envio.registradoPorNome ? ` por ${envio.registradoPorNome}` : ''}
-                                          </span>
-                                        )}
-                                        {!envio && <Badge variant="warning">Pendente</Badge>}
-                                        {canal.chatId && (
-                                          <Button
-                                            variant="ghost"
-                                            size="sm"
-                                            disabled={botMutation.isPending}
-                                            onClick={() => confirmar('Disparar pelo WhatsApp?', 'A mensagem é enviada ao canal e não pode ser recolhida.', () => botMutation.mutate({ comunicadoId: comunicado.id, canalId: canal.id }))}
-                                          >
-                                            Enviar
-                                          </Button>
-                                        )}
-                                        <Button
-                                          variant="ghost"
-                                          size="sm"
-                                          disabled={envioMutation.isPending}
-                                          onClick={() => envioMutation.mutate({ canalId: canal.id, comunicadoId: comunicado.id })}
-                                        >
-                                          Marcar enviado
-                                        </Button>
-                                      </span>
-                                    </li>
-                                  );
-                                })}
-                              </ul>
-                              <p className="mt-2 text-xs text-muted-foreground">
-                                O bot envia sozinho nas comunidades com chat vinculado; o envio manual (copiar/abrir/colar)
-                                continua disponível como contingência.
-                              </p>
-                            </>
-                          )}
-                        </div>
-                      )}
-                    </li>
-                  );
-                })}
-              </ul>
-            </CardContent>
-          </Card>
+                        {bairros.filter((bairro) => bairro.ativo).map((bairro) => (
+                          <button
+                            key={bairro.id}
+                            type="button"
+                            aria-pressed={draft.bairrosSelecionados.includes(bairro.id)}
+                            className={`rounded-md border px-3 py-1.5 text-sm transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                              draft.bairrosSelecionados.includes(bairro.id)
+                                ? 'border-primary bg-primary text-primary-foreground'
+                                : 'bg-card text-foreground'
+                            }`}
+                            onClick={() => toggleBairro(bairro.id)}
+                          >
+                            {bairro.nome}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </fieldset>
+                  {WHATSAPP_ENABLED && <>
+                  <WhatsAppDestinationPicker
+                    destinations={destinosDisponiveis}
+                    selectedIds={destinosWhatsApp}
+                    onChange={setDestinosWhatsApp}
+                    disabled={!enviarAposPublicar}
+                  />
+                  <label className="flex min-h-11 items-center gap-2 text-sm">
+                    <input
+                      type="checkbox"
+                      checked={enviarAposPublicar}
+                      onChange={(event) => setEnviarAposPublicar(event.target.checked)}
+                    />
+                    Disparar pelo WhatsApp ao publicar
+                  </label>
+                  </>}
+                  <div className="flex flex-wrap gap-2">
+                    <Button type="submit" disabled={saveMutation.isPending}>
+                      {saveMutation.isPending ? 'Salvando…' : 'Salvar rascunho'}
+                    </Button>
+                    <Button type="button" variant="outline" disabled={saveMutation.isPending} onClick={() => confirmar('Publicar comunicado?', 'O comunicado fica visível para o público assim que for publicado.', () => void submit('publicar'))}>
+                      <Send />
+                      Publicar agora
+                    </Button>
+                    <label className="flex items-center gap-2 text-sm text-muted-foreground">
+                      <CalendarClock className="h-4 w-4" aria-hidden />
+                      <Input
+                        type="datetime-local"
+                        className="h-11"
+                        value={draft.publicarEm}
+                        onChange={(event) => setDraft((current) => ({ ...current, publicarEm: event.target.value }))}
+                        aria-label="Agendar para"
+                      />
+                    </label>
+                    <Button type="button" variant="outline" disabled={saveMutation.isPending} onClick={() => void submit('agendar')}>
+                      Agendar
+                    </Button>
+                    {editing && (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        onClick={() => {
+                          setDraft(emptyDraft);
+                          setEditing(false);
+                          setComposerOpen(false);
+                        }}
+                      >
+                        Cancelar edição
+                      </Button>
+                    )}
+                  </div>
+                </form>
+        </DialogContent>
+      </Dialog>
 
-          {mayManage && agendados.length > 0 && (
-            <Card>
-              <CardHeader><CardTitle>Agendados ({agendados.length})</CardTitle></CardHeader>
-              <CardContent>
-                <p className="mb-2 text-xs text-muted-foreground">
-                  Publicam automaticamente na data marcada (app e portal).
-                </p>
-                <ul className="divide-y">
-                  {agendados.map((comunicado) => (
-                    <li key={comunicado.id} className="flex min-w-0 flex-wrap items-center justify-between gap-3 py-3">
-                      <span className="min-w-0">
-                        <span className="flex flex-wrap items-center gap-2">
-                          <Badge variant={statusBadgeVariant(comunicado.status)}>{comunicadoStatusLabels[comunicado.status]}</Badge>
-                          <span className="min-w-0 flex-1 break-words text-sm font-semibold">{comunicado.titulo}</span>
-                        </span>
-                        <span className="mt-1 block text-xs text-muted-foreground">
-                          {formatDate(comunicado.publicarEm) ?? ''} · {comunicadoDestinosLabel(comunicado.destinos)}
-                        </span>
-                      </span>
-                      <span className="flex flex-wrap gap-2">
-                        <Button variant="outline" size="sm" onClick={() => beginEdit(comunicado)}><Pencil />Editar</Button>
-                        <Button size="sm" onClick={() => confirmar('Publicar comunicado?', 'O comunicado fica visível para o público assim que for publicado.', () => statusMutation.mutate({ id: comunicado.id, status: 'publicado' }))}>
-                          <Send />
-                          Publicar agora
-                        </Button>
-                        <Button variant="ghost" size="sm" onClick={() => statusMutation.mutate({ id: comunicado.id, status: 'rascunho' })}>
-                          Cancelar
-                        </Button>
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              </CardContent>
-            </Card>
-          )}
-
-          {mayManage && rascunhos.length > 0 && (
-            <Card>
-              <CardHeader><CardTitle>Rascunhos ({rascunhos.length})</CardTitle></CardHeader>
-              <CardContent>
-                <ul className="divide-y">
-                  {rascunhos.map((comunicado) => (
-                    <li key={comunicado.id} className="flex min-w-0 flex-wrap items-center justify-between gap-3 py-3">
-                      <span className="min-w-0">
-                        <span className="block break-words text-sm font-semibold">{comunicado.titulo}</span>
-                        <span className="mt-1 block text-xs text-muted-foreground">
-                          {comunicadoDestinosLabel(comunicado.destinos)} · {formatDate(comunicado.criadoEm) ?? ''}
-                        </span>
-                      </span>
-                      <span className="flex flex-wrap gap-2">
-                        <Button variant="outline" size="sm" onClick={() => beginEdit(comunicado)}><Pencil />Editar</Button>
-                        <Button size="sm" onClick={() => confirmar('Publicar comunicado?', 'O comunicado fica visível para o público assim que for publicado.', () => statusMutation.mutate({ id: comunicado.id, status: 'publicado' }))}>
-                          <Send />
-                          Publicar
-                        </Button>
-                        <AlertDialog>
-                          <AlertDialogTrigger asChild>
-                            <Button variant="ghost" size="sm" aria-label={`Excluir rascunho ${comunicado.titulo}`}><Trash2 /></Button>
-                          </AlertDialogTrigger>
-                          <AlertDialogContent>
-                            <AlertDialogHeader>
-                              <AlertDialogTitle>Excluir rascunho?</AlertDialogTitle>
-                              <AlertDialogDescription>
-                                "{comunicado.titulo}" será removido definitivamente. Publicados não podem ser excluídos, apenas arquivados.
-                              </AlertDialogDescription>
-                            </AlertDialogHeader>
-                            <AlertDialogFooter>
-                              <AlertDialogCancel>Manter</AlertDialogCancel>
-                              <AlertDialogAction onClick={() => deleteMutation.mutate(comunicado.id)}>Excluir</AlertDialogAction>
-                            </AlertDialogFooter>
-                          </AlertDialogContent>
-                        </AlertDialog>
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              </CardContent>
-            </Card>
-          )}
-
-          {arquivados.length > 0 && (
-            <Card>
-              <CardHeader><CardTitle>Arquivados ({arquivados.length})</CardTitle></CardHeader>
-              <CardContent>
-                <ul className="divide-y">
-                  {arquivados.map((comunicado) => (
-                    <li key={comunicado.id} className="flex min-w-0 flex-wrap items-center justify-between gap-3 py-3">
-                      <span className="min-w-0">
-                        <span className="flex items-center gap-2">
-                          <Badge variant={statusBadgeVariant(comunicado.status)}>{comunicadoStatusLabels[comunicado.status]}</Badge>
-                          <span className="min-w-0 flex-1 break-words text-sm font-semibold">{comunicado.titulo}</span>
-                        </span>
-                        <span className="mt-1 block text-xs text-muted-foreground">
-                          {formatDate(comunicado.publicadoEm) ?? formatDate(comunicado.criadoEm) ?? ''}
-                        </span>
-                      </span>
-                      {mayManage && comunicado.podeEditar && (
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() => confirmar('Publicar comunicado?', 'O comunicado fica visível para o público assim que for publicado.', () => statusMutation.mutate({ id: comunicado.id, status: 'publicado' }))}
-                        >
-                          <Send />
-                          Republicar
-                        </Button>
-                      )}
-                    </li>
-                  ))}
-                </ul>
-              </CardContent>
-            </Card>
-          )}
-        </div>
-      </section>
       <AlertDialog open={confirmacao !== null} onOpenChange={(open) => { if (!open) setConfirmacao(null); }}>
         <AlertDialogContent>
           <AlertDialogHeader>

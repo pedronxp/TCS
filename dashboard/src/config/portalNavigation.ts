@@ -9,6 +9,7 @@ import {
   FileText,
   Gauge,
   Headphones,
+  House,
   Map,
   Mail,
   MessageCircleMore,
@@ -32,6 +33,8 @@ export interface PortalNavigationItem {
   group: PortalNavigationGroup;
   /** Só no menu com a cobrança ligada; a rota continua acessível. */
   billingOnly?: boolean;
+  /** Fora da lista da barra lateral: abre pelo cartão da pessoa no rodapé. */
+  userMenu?: boolean;
 }
 
 export const portalNavigationGroupLabels: Record<PortalNavigationGroup, string> = {
@@ -52,15 +55,15 @@ const modules = [
   ['Documentos', 'documentos', FileText, 'document.read', 'documents'],
   ['Ciências', 'ciencias', FileCheck2, 'document.read', 'documents'],
   ['Relatórios', 'relatorios', ChartNoAxesCombined, 'report.read', 'documents'],
-  ['Comunicados', 'comunicados', Megaphone, 'communication.read', 'communication'],
-  ['WhatsApp', 'whatsapp', MessageCircleMore, 'whatsapp.read', 'communication'],
   ['Equipe', 'equipe', Users, 'team.read', 'team'],
   ['Convites', 'convites', UserRoundPlus, 'invite.agent', 'team'],
-  ['Consumo', 'consumo', Gauge, 'usage.read', 'account'],
-  ['Assinatura', 'assinatura', CreditCard, 'billing.read', 'account'],
-  ['Configurações', 'configuracoes', Settings, 'settings.read', 'account'],
-  ['Suporte', 'suporte', Headphones, 'support.read', 'account'],
   ['Mensagens', 'mensagens', Mail, 'profile.read', 'communication'],
+  ['Comunicados', 'comunicados', Megaphone, 'communication.read', 'communication'],
+  ['WhatsApp', 'whatsapp', MessageCircleMore, 'whatsapp.read', 'communication'],
+  ['Consumo', 'consumo', Gauge, 'usage.read', 'account'],
+  ['Suporte', 'suporte', Headphones, 'support.read', 'account'],
+  ['Configurações', 'configuracoes', Settings, 'settings.read', 'account'],
+  ['Assinatura', 'assinatura', CreditCard, 'billing.read', 'account'],
   ['Perfil', 'perfil', CircleUserRound, 'profile.read', 'account'],
 ] as const satisfies ReadonlyArray<readonly [string, string, LucideIcon, PortalPermission, PortalNavigationGroup]>;
 
@@ -69,10 +72,9 @@ export function getPortalNavigation(access: PortalAccessContext): PortalNavigati
   const allowed = new Set(access.permissions);
   return [
     {
-      label: 'Visão geral',
-      shortLabel: 'Início',
+      label: 'Início',
       path: root,
-      icon: Gauge,
+      icon: House,
       permission: 'dashboard.read',
       group: 'overview',
     },
@@ -85,6 +87,7 @@ export function getPortalNavigation(access: PortalAccessContext): PortalNavigati
         permission,
         group,
         ...(path === 'assinatura' ? { billingOnly: true } : {}),
+        ...(path === 'perfil' ? { userMenu: true } : {}),
       })),
   ];
 }

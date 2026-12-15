@@ -1,10 +1,11 @@
 import { useQuery } from '@tanstack/react-query';
-import { CheckCircle2, Link, LogOut, MonitorSmartphone, ShieldCheck } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { CheckCircle2, Link, LogOut, MonitorSmartphone } from 'lucide-react';
+import { useEffect, useState, type ReactNode } from 'react';
+import { PortalAvatar, PortalSegmented } from '@/components/portal/PortalKit';
 import { Button } from '@/components/ui/Button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/Dialog';
 import { usePortalAuth } from '@/contexts/PortalAuthContext';
+import { useTheme } from '@/hooks/useTheme';
 import { supabase } from '@/lib/supabase';
 import { useAsyncTimeout } from '@/pages/portal/useAsyncTimeout';
 
@@ -26,6 +27,7 @@ export function PortalProfilePage() {
   const [logoutMessage, setLogoutMessage] = useState<string | null>(null);
   const [loggingOut, setLoggingOut] = useState(false);
   const [linkingNotice, setLinkingNotice] = useState(false);
+  const { theme, setTheme } = useTheme();
   const query = useQuery({
     queryKey: ['portal', 'sessions', access?.userId, access?.accountKind, access?.organizationId ?? null],
     queryFn: async () => {
@@ -91,20 +93,112 @@ export function PortalProfilePage() {
       : 'Enviamos um link seguro para você criar uma senha exclusiva da TCS. Não use a senha do Google.');
   }
 
+  const roleText = access.accountKind === 'organization'
+    ? `${access.role ? roleLabels[access.role] : 'Equipe municipal'}${access.organizationName ? ` · ${access.organizationName}` : ''}`
+    : `Uso individual${access.planName ? ` · ${access.planName}` : ''}`;
+  const failed = query.isError || (query.isLoading && timedOut);
+
   return (
-    <div className="page-stack">
-      {logoutMessage && <p className="rounded-md border border-destructive/30 bg-destructive-soft p-3 text-sm text-destructive" role="alert">{logoutMessage}</p>}
-      <header><p className="text-xs font-bold uppercase tracking-[0.12em] text-primary">Conta</p><h1 className="mt-2 text-[28px] font-bold leading-[34px] tracking-[-0.01em]">Perfil e segurança</h1><p className="mt-2 text-sm text-muted-foreground">Identidade, vínculo e sessões da sua própria conta.</p></header>
-      <section className="grid gap-4 lg:grid-cols-2">
-        <Card><CardHeader><CardTitle>Dados da conta</CardTitle></CardHeader><CardContent className="space-y-4"><Info label="Nome" value={access.displayName} /><Info label="E-mail verificado" value={user?.email ?? '—'} /><Info label="Experiência" value={access.accountKind === 'organization' ? `Municipal · ${access.role}` : 'Agente individual'} /><div><Button variant="outline" disabled={loggingOut} onClick={() => void logoutEverywhere()}><LogOut />{loggingOut ? 'Saindo…' : 'Sair de todos os dispositivos'}</Button><p className="mt-2 max-w-md text-xs leading-5 text-muted-foreground">A saída global revoga os tokens de atualização. Tokens de acesso já emitidos em outros dispositivos podem permanecer válidos até expirar.</p></div></CardContent></Card>
-        <Card><CardHeader><CardTitle className="flex items-center gap-2"><ShieldCheck />Proteção</CardTitle></CardHeader><CardContent className="space-y-3 text-sm text-muted-foreground"><p>Permissões e escopo são recalculados no servidor a cada sessão.</p><p>Documentos usam links temporários e auditáveis.</p>{googleLinked ? (<div className="space-y-3 rounded-md border border-success/30 bg-success-soft p-3 text-foreground"><div className="flex items-start gap-2"><CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-success" aria-hidden="true" /><div><p className="font-semibold">Conta Google conectada</p><p className="mt-1 text-xs leading-5 text-muted-foreground">Sua conta da TCS está vinculada ao Google <strong className="text-foreground">{user?.email}</strong>. Você também pode criar uma senha exclusiva da TCS para entrar com e-mail e senha.</p></div></div><Button variant="outline" size="sm" disabled={sendingPasswordLink} onClick={() => void createTcsPassword()}>{sendingPasswordLink ? 'Enviando link…' : 'Criar senha TCS'}</Button></div>) : (<Button variant="outline" disabled={googleLoading} onClick={() => void linkGoogle()}><Link />{googleLoading ? 'Abrindo Google…' : 'Vincular conta Google'}</Button>)}{googleMessage && <p role="alert" className="rounded-md border border-warning/30 bg-warning-soft p-3 text-foreground">{googleMessage}</p>}{passwordMessage && <p role="status" className="rounded-md border border-border bg-card p-3 text-foreground">{passwordMessage}</p>}</CardContent></Card>
-      </section>
+    <div className="page-stack mx-auto max-w-[880px]">
+      {logoutMessage && <p className="rounded-lg border border-destructive/30 bg-destructive-soft p-3 text-sm text-destructive" role="alert">{logoutMessage}</p>}
+      <header className="flex items-center gap-4">
+        <PortalAvatar name={access.displayName} size={64} />
+        <div className="min-w-0">
+          <p className="text-xs font-semibold text-muted-foreground">Perfil e segurança</p>
+          <h1 className="break-words text-[28px] font-bold leading-[34px] tracking-[-0.01em]">{access.displayName}</h1>
+          <p className="mt-0.5 text-sm text-muted-foreground">{roleText}</p>
+        </div>
+      </header>
+
+      <ProfileSection title="Dados pessoais" note="Nome e e-mail vêm do cadastro da conta.">
+        <ProfileRow label="Nome" value={access.displayName} />
+        <ProfileRow label="E-mail verificado" value={user?.email ?? '—'} />
+        <ProfileRow label="Papel" value={access.accountKind === 'organization' ? (access.role ? roleLabels[access.role] : '—') : 'Uso individual'} />
+      </ProfileSection>
+
+      <ProfileSection title="Senha e acesso" note="Permissões e escopo são recalculados no servidor a cada sessão. Documentos usam links temporários e auditáveis.">
+        <div className="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="min-w-0">
+            <p className="text-sm font-medium">Conta Google</p>
+            <p className="text-[13px] text-muted-foreground">{googleLinked ? `Vinculada a ${user?.email ?? 'esta conta'}` : 'Entre com o Google sem digitar senha.'}</p>
+          </div>
+          {googleLinked
+            ? <span className="inline-flex items-center gap-1.5 text-sm font-medium text-foreground"><CheckCircle2 className="h-4 w-4 text-success" aria-hidden="true" />Vinculada</span>
+            : <Button variant="outline" size="sm" disabled={googleLoading} onClick={() => void linkGoogle()}><Link aria-hidden="true" />{googleLoading ? 'Abrindo Google…' : 'Vincular conta Google'}</Button>}
+        </div>
+        {googleLinked && (
+          <div className="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="min-w-0">
+              <p className="text-sm font-medium">Senha TCS</p>
+              <p className="text-[13px] text-muted-foreground">Crie uma senha própria da TCS para entrar com e-mail e senha. Não use a senha do Google.</p>
+            </div>
+            <Button variant="outline" size="sm" className="shrink-0" disabled={sendingPasswordLink} onClick={() => void createTcsPassword()}>{sendingPasswordLink ? 'Enviando link…' : 'Criar senha TCS'}</Button>
+          </div>
+        )}
+        {(googleMessage || passwordMessage) && (
+          <div className="space-y-2 px-4 py-3">
+            {googleMessage && <p role="alert" className="rounded-lg border border-warning/30 bg-warning-soft p-3 text-sm text-foreground">{googleMessage}</p>}
+            {passwordMessage && <p role="status" className="rounded-lg border border-border bg-muted/60 p-3 text-sm text-foreground">{passwordMessage}</p>}
+          </div>
+        )}
+      </ProfileSection>
+
+      <ProfileSection title="Aparência" note="Vale só para você, neste navegador.">
+        <div className="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+          <p className="text-sm font-medium">Tema</p>
+          <PortalSegmented<'light' | 'dark'> label="Tema" value={theme === 'light' ? 'light' : 'dark'} onChange={setTheme} className="w-full sm:w-56" options={[{ value: 'light', label: 'Claro' }, { value: 'dark', label: 'Escuro' }]} />
+        </div>
+      </ProfileSection>
+
+      <ProfileSection title="Sessões ativas" note="Os endereços de rede aparecem mascarados para preservar sua privacidade.">
+        {query.isLoading && !timedOut && <p className="px-4 py-3 text-sm text-muted-foreground" role="status">Carregando registros…</p>}
+        {failed && <div className="space-y-3 px-4 py-3 text-sm" role="alert"><p className="font-semibold text-destructive">Não foi possível carregar os registros.</p><Button variant="outline" size="sm" onClick={() => void query.refetch()}>Tentar novamente</Button></div>}
+        {query.data?.map((session) => (
+          <div key={session.id} className="flex items-start gap-3 px-4 py-3">
+            <MonitorSmartphone className="mt-0.5 h-5 w-5 shrink-0 text-muted-foreground" aria-hidden="true" />
+            <div className="min-w-0">
+              <p className="text-sm font-medium">{session.device_name}</p>
+              <p className="text-[13px] text-muted-foreground">{session.platform} · atividade em {new Date(session.last_heartbeat_at).toLocaleString('pt-BR')}</p>
+              <p className="text-[13px] text-muted-foreground">Último IP: {session.last_ip_masked ?? 'Não disponível'} · MAC: {session.mac_masked ?? 'Não disponível'}</p>
+            </div>
+          </div>
+        ))}
+        {query.data?.length === 0 && <p className="px-4 py-3 text-sm text-muted-foreground">Nenhum dispositivo registrado como ativo.</p>}
+      </ProfileSection>
+
+      <ProfileSection title="Sair" note="A saída global revoga os tokens de atualização. Tokens de acesso já emitidos em outros dispositivos podem permanecer válidos até expirar.">
+        <div className="px-4 py-3">
+          <Button variant="outline" className="text-destructive" disabled={loggingOut} onClick={() => void logoutEverywhere()}><LogOut aria-hidden="true" />{loggingOut ? 'Saindo…' : 'Sair de todos os dispositivos'}</Button>
+        </div>
+      </ProfileSection>
+
       <Dialog open={linkingNotice} onOpenChange={setLinkingNotice}><DialogContent className="max-w-md"><DialogHeader><DialogTitle className="flex items-center gap-2"><CheckCircle2 className="h-5 w-5 text-success" aria-hidden="true" />Google autenticado</DialogTitle><DialogDescription>Sua conta Google foi vinculada com sucesso. Estamos encaminhando você para a tela de login.</DialogDescription></DialogHeader><div className="flex items-center justify-center gap-2 text-sm text-muted-foreground" role="status"><span className="inline-block h-4 w-4 animate-spin rounded-full border-2 border-primary border-t-transparent align-middle motion-reduce:animate-none" aria-hidden="true" />Direcionando…</div></DialogContent></Dialog>
-      <Card><CardHeader><CardTitle className="flex items-center gap-2"><MonitorSmartphone />Registros de dispositivos</CardTitle><p className="text-sm text-muted-foreground">Histórico operacional dos acessos. Os identificadores de rede são mostrados de forma mascarada para preservar sua privacidade.</p></CardHeader><CardContent>{query.isLoading && !timedOut && <p className="text-sm text-muted-foreground">Carregando registros…</p>}{(query.isError || (query.isLoading && timedOut)) && <div className="space-y-3 text-sm text-destructive" role="alert"><p>Não foi possível carregar os registros.</p><Button variant="outline" size="sm" onClick={() => void query.refetch()}>Tentar novamente</Button></div>}<ul className="divide-y">{query.data?.map((session) => <li key={session.id} className="py-4"><p className="text-sm font-semibold">{session.device_name}</p><p className="mt-1 text-xs text-muted-foreground">{session.platform} · atividade em {new Date(session.last_heartbeat_at).toLocaleString('pt-BR')}</p><p className="mt-2 text-xs text-muted-foreground">Último IP: {session.last_ip_masked ?? 'Não disponível'} · MAC: {session.mac_masked ?? 'Não disponível'}</p></li>)}</ul>{query.data?.length === 0 && <p className="text-sm text-muted-foreground">Nenhum dispositivo registrado como ativo.</p>}</CardContent></Card>
     </div>
   );
 }
 
-function Info({ label, value }: { label: string; value: string }) {
-  return <div><p className="text-xs text-muted-foreground">{label}</p><p className="mt-1 text-sm font-semibold">{value}</p></div>;
+const roleLabels: Record<string, string> = {
+  master: 'Master municipal',
+  admin: 'Administração municipal',
+  supervisor: 'Supervisão municipal',
+  agent: 'Agente municipal',
+};
+
+function ProfileSection({ title, note, children }: { title: string; note?: string; children: ReactNode }) {
+  return (
+    <section aria-label={title}>
+      <h2 className="text-[17px] font-semibold leading-[22px]">{title}</h2>
+      <div className="mt-2.5 divide-y divide-border overflow-hidden rounded-xl border border-border bg-card">{children}</div>
+      {note && <p className="mt-1.5 px-1 text-[13px] leading-5 text-muted-foreground">{note}</p>}
+    </section>
+  );
+}
+
+function ProfileRow({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-4 gap-y-0.5 px-4 py-2.5 text-sm">
+      <span className="text-muted-foreground">{label}</span>
+      <span className="min-w-0 break-all text-right font-medium">{value}</span>
+    </div>
+  );
 }

@@ -66,12 +66,16 @@ describe('fundação do portal', () => {
     renderShell();
 
     expect(screen.getAllByText('Portal municipal').length).toBeGreaterThan(0);
-    expect(screen.getByText('Agente municipal', { exact: true })).toBeVisible();
+    expect(screen.getByText('Agente municipal · Município Piloto', { exact: true })).toBeVisible();
     expect(screen.getByText('Operação')).toBeVisible();
     expect(screen.getByText('Conta')).toBeVisible();
     expect(screen.getByText('Assinatura ativa')).toHaveClass('text-foreground');
-    expect(screen.getByRole('link', { name: 'Visão geral' })).toHaveClass('text-foreground');
-    expect(screen.getByRole('link', { name: 'Início' })).toHaveClass('text-primary');
+    const [sidebarHome, mobileHome] = screen.getAllByRole('link', { name: 'Início' });
+    expect(sidebarHome).toHaveClass('text-foreground');
+    expect(mobileHome).toHaveClass('text-primary');
+    expect(screen.getByRole('navigation', { name: 'Caminho' })).toHaveTextContent('Início');
+    expect(screen.getByRole('link', { name: 'Perfil: Maria Silva' })).toHaveAttribute('href', '/portal/municipal/perfil');
+    expect(screen.queryByRole('link', { name: 'Perfil' })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Equipe' })).not.toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Conteúdo municipal' })).toBeVisible();
   });
@@ -88,7 +92,7 @@ describe('fundação do portal', () => {
     expect(screen.getAllByRole('link', { name: 'Assinatura' })[0]).toHaveAttribute('href', '/portal/municipal/assinatura');
   });
 
-  it('mostra a tag Papel · Município no cabeçalho e na sidebar', () => {
+  it('mostra Papel · Município no cartão da pessoa da barra lateral', () => {
     authState.access = municipalAccess({ role: 'master' });
     renderShell();
 

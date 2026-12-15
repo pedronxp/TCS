@@ -38,6 +38,7 @@ const state = vi.hoisted(() => ({
     ],
     creationAllowed: true,
     restrictionCause: null,
+    billingActive: true,
   } as PortalAccessContext,
   queryOptions: [] as Array<{ queryKey: readonly unknown[]; enabled?: boolean }>,
   workspaceItems: [] as Array<Record<string, unknown>>,
@@ -108,6 +109,7 @@ beforeEach(() => {
   state.access.organizationId = 'org-1';
   state.access.role = 'master';
   state.access.subscriptionStatus = 'active';
+  state.access.billingActive = true;
   state.access.permissions = [
     'billing.read', 'billing.manage', 'support.read', 'support.create', 'profile.read',
     'team.read', 'team.manage', 'invite.agent', 'invite.manage', 'settings.read', 'settings.manage',
@@ -160,7 +162,7 @@ describe('conta e administração do portal', () => {
     ]);
     invites.unmount();
 
-    const team = render(<PortalTeamPage />);
+    const team = render(<MemoryRouter><PortalTeamPage /></MemoryRouter>);
     expect(state.queryOptions.at(-1)?.queryKey).toEqual([
       'portal', 'workspace', 'equipe', 'user-2', 'organization', 'org-2',
     ]);
@@ -281,6 +283,7 @@ describe('conta e administração do portal', () => {
     const user = userEvent.setup();
     state.rpc.mockResolvedValueOnce({ data: null, error: { message: 'failed' } });
     render(<PortalInvitesPage />);
+    await user.click(screen.getByRole('button', { name: 'Novo convite' }));
     await user.type(screen.getByLabelText('E-mail'), 'agente@exemplo.com');
     await user.click(screen.getByRole('button', { name: 'Criar convite' }));
 
@@ -295,17 +298,29 @@ describe('conta e administração do portal', () => {
       contact_name: 'Contato Antigo', contact_email: 'antigo@exemplo.com', session_timeout_minutes: 480,
     }];
     state.rpc.mockResolvedValueOnce({ data: null, error: { message: 'failed' } });
-    render(<PortalSettingsPage />);
+    render(<MemoryRouter><PortalSettingsPage /></MemoryRouter>);
     const displayName = screen.getByLabelText('Nome de exibição');
     await user.clear(displayName);
     await user.type(displayName, 'Município em edição');
+    await user.click(screen.getByRole('button', { name: 'Salvar alterações' }));
+    expect(screen.getByRole('dialog', { name: 'Registrar alteração' })).toHaveTextContent('Município em edição');
     await user.type(screen.getByLabelText('Justificativa'), 'Atualização cadastral necessária');
     await user.type(screen.getByLabelText('Digite CONFIRMAR'), 'CONFIRMAR');
-    await user.click(screen.getByRole('button', { name: 'Salvar configurações' }));
+    await user.click(screen.getByRole('button', { name: 'Salvar e registrar' }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Não foi possível salvar');
     expect(displayName).toHaveValue('Município em edição');
     expect(screen.getByLabelText('Justificativa')).toHaveValue('Atualização cadastral necessária');
+  });
+
+  it('mostra só o aviso de cobrança desativada, sem preço nem checkout', () => {
+    state.access.billingActive = false;
+    render(<MemoryRouter><PortalBillingPage /></MemoryRouter>);
+    expect(screen.getByRole('heading', { name: 'Cobrança desativada' })).toBeVisible();
+    expect(screen.getByText('Seu acesso está liberado')).toBeVisible();
+    expect(screen.queryByText(/R\$/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /upgrade|Renovar/i })).not.toBeInTheDocument();
+    expect(state.invoke).not.toHaveBeenCalled();
   });
 
   it('não expõe ação para encerrar registros de dispositivos', async () => {
@@ -452,15 +467,16 @@ describe('conta e administração do portal', () => {
       id: 'org-1', title: 'Município Antigo', display_name: 'Município Antigo',
       contact_name: 'Contato Antigo', contact_email: 'antigo@exemplo.com', session_timeout_minutes: 480,
     }];
-    render(<PortalSettingsPage />);
+    render(<MemoryRouter><PortalSettingsPage /></MemoryRouter>);
 
     const displayName = screen.getByLabelText('Nome de exibição');
     await user.clear(displayName);
     await user.type(displayName, 'Município Atualizado');
+    expect(screen.getByText('Alterações não salvas.')).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Salvar alterações' }));
     await user.type(screen.getByLabelText('Justificativa'), 'Atualização cadastral necessária');
     await user.type(screen.getByLabelText('Digite CONFIRMAR'), 'CONFIRMAR');
-    expect(screen.getByText('Alterações não salvas.')).toBeVisible();
-    await user.click(screen.getByRole('button', { name: 'Salvar configurações' }));
+    await user.click(screen.getByRole('button', { name: 'Salvar e registrar' }));
 
     expect(await screen.findByText('Salvo agora e registrado na auditoria.')).toBeVisible();
     expect(screen.queryByText('Alterações não salvas.')).not.toBeInTheDocument();
@@ -474,7 +490,7 @@ describe('conta e administração do portal', () => {
       id: 'org-1', title: 'Município Antigo', display_name: 'Município Antigo',
       contact_name: 'Contato Antigo', contact_email: 'antigo@exemplo.com', session_timeout_minutes: 480,
     }];
-    render(<PortalSettingsPage />);
+    render(<MemoryRouter><PortalSettingsPage /></MemoryRouter>);
 
     const displayName = screen.getByLabelText('Nome de exibição');
     await user.clear(displayName);
@@ -492,6 +508,7 @@ describe('conta e administração do portal', () => {
     state.rpc.mockResolvedValueOnce({ data: { allowed: true, token: 'token-seguro' }, error: null });
     render(<PortalInvitesPage />);
 
+    await user.click(screen.getByRole('button', { name: 'Novo convite' }));
     await user.type(screen.getByLabelText('E-mail'), 'agente@exemplo.com');
     await user.click(screen.getByRole('button', { name: 'Criar convite' }));
     expect(await screen.findByRole('status')).toHaveTextContent('Convite criado');
@@ -503,9 +520,9 @@ describe('conta e administração do portal', () => {
     state.access.restrictionCause = 'subscription_inactive';
     render(<PortalInvitesPage />, { wrapper: MemoryRouter });
 
-    const button = screen.getByRole('button', { name: 'Criar convite' });
+    const button = screen.getByRole('button', { name: 'Novo convite' });
     expect(button).toBeDisabled();
-    expect(screen.getByText(/desabilitado porque a assinatura/i)).toBeVisible();
+    expect(screen.getByText(/O convite fica em consulta/i)).toBeVisible();
   });
 
   it('preserva consulta ao histórico mesmo com assinatura bloqueada', () => {
@@ -515,6 +532,6 @@ describe('conta e administração do portal', () => {
     render(<PortalInvitesPage />, { wrapper: MemoryRouter });
 
     expect(screen.getByRole('heading', { name: 'Convites' })).toBeVisible();
-    expect(screen.getByText('Histórico')).toBeVisible();
+    expect(screen.getByRole('radiogroup', { name: 'Situação do convite' })).toBeVisible();
   });
 });

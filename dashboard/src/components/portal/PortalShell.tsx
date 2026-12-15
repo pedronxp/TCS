@@ -1,6 +1,6 @@
-import { useMemo, useRef, useState } from 'react';
-import { Link, NavLink, Outlet } from 'react-router-dom';
-import { LogOut, Menu, Search, X } from 'lucide-react';
+import { Fragment, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
+import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
+import { ChevronRight, LogOut, Menu, Search, X } from 'lucide-react';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { TcsMark } from '@/components/brand/TcsMark';
 import { Badge } from '@/components/ui/Badge';
@@ -18,8 +18,9 @@ import { portalHome, portalRestrictionMessage, portalSubscriptionPresentation } 
 import type { PortalAccessContext } from '@/types/portal';
 import { cn } from '@/lib/utils';
 import { InboxBell } from '@/components/inbox/InboxBell';
+import { PortalAvatar } from '@/components/portal/PortalKit';
 
-const mobilePriorities = ['Visão geral', 'Vistorias', 'Agenda', 'Documentos', 'Mapa'];
+const mobilePriorities = ['Início', 'Vistorias', 'Agenda', 'Documentos', 'Mapa'];
 const roleLabels = {
   master: 'Master municipal',
   admin: 'Administração municipal',
@@ -29,13 +30,30 @@ const roleLabels = {
 
 export function PortalShell() {
   const { access, signOut } = usePortalAuth();
+  const location = useLocation();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [signOutError, setSignOutError] = useState<string | null>(null);
   const [signingOut, setSigningOut] = useState(false);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
+
+  // ⌘K / Ctrl+K leva à busca da barra lateral.
+  useEffect(() => {
+    function onKeyDown(event: KeyboardEvent) {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+        if (!searchRef.current || searchRef.current.offsetParent === null) return;
+        event.preventDefault();
+        searchRef.current.focus();
+      }
+    }
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
 
   if (!access) return null;
-  const navigation = getPortalNavigation(access).filter((item) => access.billingActive || !item.billingOnly);
+  const allNavigation = getPortalNavigation(access).filter((item) => access.billingActive || !item.billingOnly);
+  const navigation = allNavigation.filter((item) => !item.userMenu);
+  const profilePath = allNavigation.find((item) => item.userMenu)?.path ?? null;
   const prioritized = mobilePriorities
     .map((label) => navigation.find((item) => item.label === label))
     .filter((item): item is PortalNavigationItem => Boolean(item));
@@ -46,7 +64,8 @@ export function PortalShell() {
   const home = access.accountKind === 'organization' ? '/portal/municipal' : '/portal/individual';
   const audienceLabel = access.accountKind === 'organization' ? 'Portal municipal' : 'Portal individual';
   const identityDetail = getIdentityDetail(access);
-  const roleMunicipalityTag = getRoleMunicipalityTag(access);
+  const workspaceTitle = access.accountKind === 'organization' ? access.organizationName ?? audienceLabel : access.displayName;
+  const crumbs = getPortalBreadcrumbs(location.pathname, allNavigation, home);
 
   async function handleSignOut() {
     setSigningOut(true);
@@ -59,6 +78,18 @@ export function PortalShell() {
     }
   }
 
+  const identity = (onNavigate?: () => void) => (
+    <PortalIdentity
+      name={access.displayName}
+      detail={identityDetail}
+      profilePath={profilePath}
+      onNavigate={onNavigate}
+      onSignOut={handleSignOut}
+      signingOut={signingOut}
+      error={signOutError}
+    />
+  );
+
   return (
     <DialogPrimitive.Root open={mobileOpen} onOpenChange={setMobileOpen}>
       <div className="portal-shell min-h-screen overflow-x-hidden bg-background text-foreground">
@@ -66,10 +97,9 @@ export function PortalShell() {
         Pular para o conteúdo
       </a>
       <aside className="fixed inset-y-0 left-0 z-50 hidden w-[248px] flex-col border-r border-border bg-card text-foreground lg:flex">
-        <PortalBrand audienceLabel={audienceLabel} />
-        {roleMunicipalityTag && <RoleMunicipalityTag tag={roleMunicipalityTag} />}
-        <PortalNavigation items={navigation} home={home} billingActive={Boolean(access.billingActive)} />
-        <PortalIdentity name={access.displayName} detail={identityDetail} onSignOut={handleSignOut} signingOut={signingOut} error={signOutError} />
+        <PortalBrand title={workspaceTitle} audienceLabel={audienceLabel} />
+        <PortalNavigation items={navigation} home={home} billingActive={Boolean(access.billingActive)} searchRef={searchRef} />
+        {identity()}
       </aside>
 
         <DialogPrimitive.Portal>
@@ -85,36 +115,31 @@ export function PortalShell() {
           >
             <DialogPrimitive.Title className="sr-only">Navegação do portal</DialogPrimitive.Title>
             <div className="flex items-center justify-between pr-3">
-              <PortalBrand audienceLabel={audienceLabel} />
+              <PortalBrand title={workspaceTitle} audienceLabel={audienceLabel} />
               <DialogPrimitive.Close asChild>
                 <Button ref={closeButtonRef} variant="ghost" size="icon" aria-label="Fechar menu">
                   <X aria-hidden="true" />
                 </Button>
               </DialogPrimitive.Close>
             </div>
-            {roleMunicipalityTag && <RoleMunicipalityTag tag={roleMunicipalityTag} />}
             <PortalNavigation items={navigation} home={home} billingActive={Boolean(access.billingActive)} onNavigate={() => setMobileOpen(false)} />
-            <PortalIdentity name={access.displayName} detail={identityDetail} onSignOut={handleSignOut} signingOut={signingOut} error={signOutError} />
+            {identity(() => setMobileOpen(false))}
           </DialogPrimitive.Content>
         </DialogPrimitive.Portal>
 
       <div className="lg:pl-[248px]">
-        <header className="sticky top-0 z-30 flex min-h-[52px] items-center justify-between gap-4 border-b bg-card/90 backdrop-blur px-4 py-2 sm:px-6 lg:px-8">
-          <div className="flex min-w-0 items-center gap-3">
+        <header className="sticky top-0 z-30 flex h-[52px] items-center justify-between gap-3 border-b bg-card/90 px-4 backdrop-blur sm:px-6">
+          <div className="flex min-w-0 items-center gap-2">
             <DialogPrimitive.Trigger asChild>
-              <Button variant="ghost" size="icon" className="shrink-0 lg:hidden" aria-label="Abrir menu">
+              <Button variant="ghost" size="icon" className="-ml-2 shrink-0 lg:hidden" aria-label="Abrir menu">
                 <Menu aria-hidden="true" />
               </Button>
             </DialogPrimitive.Trigger>
-            <div className="min-w-0 overflow-hidden">
-              <p className="truncate text-xs text-muted-foreground">{audienceLabel}</p>
-              <p className="truncate text-sm font-semibold">{access.organizationName ?? access.displayName}</p>
-            </div>
+            <PortalBreadcrumbs crumbs={crumbs} />
           </div>
           <div className="flex shrink-0 items-center gap-2">
+            {access.billingActive && <Badge variant={subscription.tone} className="hidden text-foreground sm:inline-flex">{subscription.label}</Badge>}
             <InboxBell workspace={access.accountKind} />
-            {roleMunicipalityTag && <Badge variant="outline" className="hidden text-foreground sm:inline-flex">{roleMunicipalityTag}</Badge>}
-            {access.billingActive && <Badge variant={subscription.tone} className="text-foreground">{subscription.label}</Badge>}
           </div>
         </header>
 
@@ -131,7 +156,7 @@ export function PortalShell() {
           </div>
         )}
 
-        <main id="portal-content" tabIndex={-1} className="mx-auto max-w-[1440px] px-4 pb-24 pt-6 sm:px-6 lg:px-8 lg:pb-10">
+        <main id="portal-content" tabIndex={-1} className="mx-auto max-w-[1440px] px-4 pb-24 pt-6 sm:px-6 lg:px-8 lg:pb-10 lg:pt-7">
           <Outlet />
         </main>
       </div>
@@ -161,21 +186,67 @@ export function PortalShell() {
   );
 }
 
-function PortalBrand({ audienceLabel }: { audienceLabel: string }) {
+interface PortalCrumb { label: string; to?: string }
+
+const detailLabels: Record<string, string> = { equipe: 'Pessoa', vistorias: 'Vistoria' };
+
+/** Migalhas da barra de ferramentas: seção da barra lateral › página (› detalhe). */
+function getPortalBreadcrumbs(pathname: string, items: PortalNavigationItem[], home: string): PortalCrumb[] {
+  const path = pathname.replace(/\/+$/, '') || '/';
+  const extras: Record<string, [PortalNavigationGroup, string]> = { assinatura: ['account', 'Assinatura'], perfil: ['account', 'Perfil'] };
+  const match = items
+    .filter((item) => item.path !== home && (path === item.path || path.startsWith(`${item.path}/`)))
+    .sort((a, b) => b.path.length - a.path.length)[0];
+  const slug = path.slice(home.length + 1).split('/')[0];
+  const base = match ? { group: match.group, label: match.label, path: match.path } : extras[slug] ? { group: extras[slug][0], label: extras[slug][1], path: `${home}/${slug}` } : null;
+  if (!base) return [{ label: 'Início' }];
+  const crumbs: PortalCrumb[] = [];
+  const section = portalNavigationGroupLabels[base.group];
+  if (section && section !== base.label) crumbs.push({ label: section });
+  const deeper = path !== base.path;
+  crumbs.push({ label: base.label, to: deeper ? base.path : undefined });
+  if (deeper) crumbs.push({ label: detailLabels[slug] ?? 'Detalhe' });
+  return crumbs;
+}
+
+function PortalBreadcrumbs({ crumbs }: { crumbs: PortalCrumb[] }) {
   return (
-    <div className="flex h-[52px] items-center gap-3 px-4 text-foreground" aria-label={`TCS ${audienceLabel}`}>
-      <TcsMark decorative size={28} />
+    <nav aria-label="Caminho" className="min-w-0">
+      <ol className="flex min-w-0 items-center gap-1.5 text-sm">
+        {crumbs.map((crumb, index) => {
+          const last = index === crumbs.length - 1;
+          return (
+            <Fragment key={`${crumb.label}-${index}`}>
+              {index > 0 && <li aria-hidden="true" className="shrink-0 text-muted-foreground max-sm:hidden"><ChevronRight className="h-3.5 w-3.5" /></li>}
+              <li className={cn('min-w-0 truncate', last ? 'font-semibold text-foreground' : 'text-muted-foreground', !last && 'max-sm:hidden')} aria-current={last ? 'page' : undefined}>
+                {crumb.to
+                  ? <Link to={crumb.to} className="rounded outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">{crumb.label}</Link>
+                  : crumb.label}
+              </li>
+            </Fragment>
+          );
+        })}
+      </ol>
+    </nav>
+  );
+}
+
+function PortalBrand({ title, audienceLabel }: { title: string; audienceLabel: string }) {
+  return (
+    <div className="flex min-w-0 items-center gap-2.5 px-3.5 pb-2.5 pt-3.5 text-foreground" aria-label={`TCS ${audienceLabel}`}>
+      <TcsMark decorative size={30} />
       <span className="min-w-0">
-        <span className="block text-[15px] font-semibold leading-tight">TCS</span>
+        <span className="block truncate text-sm font-semibold leading-[18px]">{title}</span>
         <span className="block truncate text-xs text-muted-foreground">{audienceLabel}</span>
       </span>
     </div>
   );
 }
 
-function PortalNavigation({ items, home, billingActive, onNavigate }: { items: PortalNavigationItem[]; home: string; billingActive: boolean; onNavigate?: () => void }) {
+function PortalNavigation({ items, home, billingActive, onNavigate, searchRef }: { items: PortalNavigationItem[]; home: string; billingActive: boolean; onNavigate?: () => void; searchRef?: RefObject<HTMLInputElement> }) {
   const [query, setQuery] = useState('');
   const normalizedQuery = normalizeNavigationQuery(query);
+  const shortcut = typeof navigator !== 'undefined' && /mac|iphone|ipad/i.test(navigator.platform) ? '⌘K' : 'Ctrl K';
   const groups = useMemo(() => portalNavigationGroupOrder
     .map((group: PortalNavigationGroup) => ({
       group,
@@ -185,40 +256,45 @@ function PortalNavigation({ items, home, billingActive, onNavigate }: { items: P
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="px-3 pb-1 pt-3">
+      <div className="px-3 pb-1.5 pt-0.5">
         <div className="relative">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+          <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
           <Input
+            ref={searchRef}
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            placeholder="Pesquisar no menu"
-            aria-label="Pesquisar no menu"
-            className="h-9 bg-muted pl-9 pr-9 text-sm"
+            onKeyDown={(event) => { if (event.key === 'Escape' && query) { event.stopPropagation(); setQuery(''); } }}
+            placeholder="Buscar"
+            aria-label="Buscar no menu"
+            aria-keyshortcuts={searchRef ? 'Meta+K Control+K' : undefined}
+            className="h-[30px] rounded-lg border-transparent bg-muted pl-8 pr-14 text-sm max-lg:h-11"
           />
-          {query && (
+          {query ? (
             <button
               type="button"
               onClick={() => setQuery('')}
               className="absolute right-1 top-1/2 grid h-8 w-8 -translate-y-1/2 place-items-center rounded-md text-muted-foreground hover:bg-secondary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              aria-label="Limpar pesquisa do menu"
+              aria-label="Limpar busca do menu"
             >
               <X className="h-4 w-4" aria-hidden="true" />
             </button>
+          ) : searchRef && (
+            <kbd className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 rounded border border-border px-1 font-mono text-[11px] text-muted-foreground" aria-hidden="true">{shortcut}</kbd>
           )}
         </div>
       </div>
-      <nav className="sidebar-scroll flex-1 overflow-y-auto px-3 py-4" aria-label="Módulos do portal">
+      <nav className="sidebar-scroll flex-1 overflow-y-auto px-2.5 pb-3 pt-1" aria-label="Módulos do portal">
         {groups.length === 0 && (
           <p className="rounded-md border border-dashed border-border px-3 py-4 text-xs leading-5 text-muted-foreground">
-            Nenhum módulo corresponde à pesquisa.
+            Nenhum módulo corresponde à busca.
           </p>
         )}
-        {groups.map(({ group, items: groupItems }, index) => (
-          <div key={group} className={cn(index > 0 && 'mt-4')}>
+        {groups.map(({ group, items: groupItems }) => (
+          <div key={group}>
             {portalNavigationGroupLabels[group] && (
-              <p className="px-2.5 pb-1 text-xs font-semibold text-muted-foreground">{portalNavigationGroupLabels[group]}</p>
+              <p className="mx-2.5 mb-1 mt-3.5 text-xs font-semibold leading-4 text-muted-foreground">{portalNavigationGroupLabels[group]}</p>
             )}
-            <div className="space-y-0.5">
+            <div className="space-y-px">
               {groupItems.map((item) => (
                 <NavLink
                   key={item.path}
@@ -226,16 +302,11 @@ function PortalNavigation({ items, home, billingActive, onNavigate }: { items: P
                   end={item.path === home}
                   onClick={onNavigate}
                   className={({ isActive }) => cn(
-                    'flex min-h-8 items-center gap-2.5 rounded-lg px-2.5 text-sm text-foreground outline-none hover:bg-secondary/60 focus-visible:ring-2 focus-visible:ring-ring max-lg:min-h-11',
+                    'flex h-8 items-center gap-2.5 rounded-lg px-2.5 text-sm text-foreground outline-none transition-colors hover:bg-secondary/60 focus-visible:ring-2 focus-visible:ring-ring max-lg:h-11',
                     isActive && 'bg-secondary font-semibold',
                   )}
                 >
-                  {({ isActive }) => (
-                    <>
-                      <item.icon className={cn('h-[18px] w-[18px] shrink-0', isActive ? 'text-primary' : 'text-muted-foreground')} aria-hidden="true" />
-                      {item.label}
-                    </>
-                  )}
+                  <span className="min-w-0 flex-1 truncate">{item.label}</span>
                 </NavLink>
               ))}
             </div>
@@ -253,50 +324,66 @@ function normalizeNavigationQuery(value: string) {
 function PortalIdentity({
   name,
   detail,
+  profilePath,
+  onNavigate,
   onSignOut,
   signingOut,
   error,
 }: {
   name: string;
   detail: string;
+  profilePath: string | null;
+  onNavigate?: () => void;
   onSignOut: () => Promise<void>;
   signingOut: boolean;
   error: string | null;
 }) {
+  const card = (
+    <>
+      <PortalAvatar name={name} size={30} />
+      <span className="min-w-0 flex-1 text-left">
+        <span className="block truncate text-[13px] font-semibold leading-[17px]">{name}</span>
+        <span className="block truncate text-xs text-muted-foreground">{detail}</span>
+      </span>
+    </>
+  );
   return (
-    <div className="border-t border-border p-4">
-      <p className="truncate text-sm font-semibold">{name}</p>
-      <p className="mt-1 truncate text-xs text-muted-foreground">{detail}</p>
-      <button
-        type="button"
-        onClick={() => void onSignOut()}
-        disabled={signingOut}
-        className="mt-3 flex min-h-11 w-full items-center gap-2 rounded-md px-2 text-xs font-semibold text-muted-foreground outline-none hover:bg-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
-      >
-        <LogOut className="h-4 w-4" aria-hidden="true" /> {signingOut ? 'Saindo…' : 'Sair'}
-      </button>
-      {error && <p className="mt-3 rounded-md border border-destructive/30 bg-destructive-soft p-2 text-xs text-destructive" role="alert">{error}</p>}
+    <div className="border-t border-border px-3 py-2.5">
+      <div className="flex items-center gap-1">
+        {profilePath ? (
+          <Link
+            to={profilePath}
+            onClick={onNavigate}
+            aria-label={`Perfil: ${name}`}
+            className="flex min-h-11 min-w-0 flex-1 items-center gap-2.5 rounded-lg px-1 outline-none hover:bg-secondary/60 focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            {card}
+          </Link>
+        ) : <div className="flex min-h-11 min-w-0 flex-1 items-center gap-2.5 px-1">{card}</div>}
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          onClick={() => void onSignOut()}
+          disabled={signingOut}
+          aria-label={signingOut ? 'Saindo…' : 'Sair'}
+          title="Sair"
+          className="h-11 w-11 shrink-0 text-muted-foreground"
+        >
+          <LogOut className="h-4 w-4" aria-hidden="true" />
+        </Button>
+      </div>
+      {error && <p className="mt-2 rounded-md border border-destructive/30 bg-destructive-soft p-2 text-xs text-destructive" role="alert">{error}</p>}
     </div>
   );
 }
 
 function getIdentityDetail(access: PortalAccessContext) {
-  if (access.accountKind === 'organization' && access.role) return roleLabels[access.role];
-  return access.planName ?? 'Conta individual';
-}
-
-function getRoleMunicipalityTag(access: PortalAccessContext) {
-  if (access.accountKind !== 'organization' || !access.role) return null;
-  const role = roleLabels[access.role];
-  return access.organizationName ? `${role} · ${access.organizationName}` : role;
-}
-
-function RoleMunicipalityTag({ tag }: { tag: string }) {
-  return (
-    <p className="px-4 pb-2 text-xs font-semibold text-muted-foreground" aria-label="Papel e município">
-      {tag}
-    </p>
-  );
+  if (access.accountKind === 'organization' && access.role) {
+    const role = roleLabels[access.role];
+    return access.organizationName ? `${role} · ${access.organizationName}` : role;
+  }
+  return access.planName ? `Uso individual · ${access.planName}` : 'Uso individual';
 }
 
 function blockageDestination(access: PortalAccessContext) {

@@ -1,11 +1,13 @@
 import { safeHttpUrl } from '@/lib/csv';
 import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Bot, CheckCircle2, ExternalLink, Link2, LogOut, Megaphone, MessageCircleMore, MoreHorizontal, Plus, QrCode, RefreshCw, ShieldCheck, Smartphone, Trash2, Unplug, Users, Wifi, WifiOff } from 'lucide-react';
+import { Bot, CheckCircle2, ExternalLink, LogOut, MoreHorizontal, Plus, QrCode, RefreshCw, ShieldCheck, Trash2, Unplug, WifiOff } from 'lucide-react';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/AlertDialog';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
+import { PageHeader } from '@/components/domain/PageHeader';
+import { PortalStat } from '@/components/portal/PortalKit';
 import { Input } from '@/components/ui/Input';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/DropdownMenu';
 import { usePortalAuth } from '@/contexts/PortalAuthContext';
@@ -215,31 +217,33 @@ export function PortalWhatsAppPage() {
   };
 
   return (
-    <div className="page-stack">
-      <header className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <p className="text-xs font-bold uppercase tracking-[0.12em] text-primary">Organização · Comunicação</p>
-          <h1 className="mt-2 text-[28px] font-bold leading-[34px] tracking-[-0.01em]"><MessageCircleMore className="h-8 w-8 text-success" />WhatsApp</h1>
-          <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">
-            Conecte os números da organização e associe cada comunidade ao grupo correto para automatizar os comunicados.
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <GuidedTutorial
-            workspace="organization"
-            organizationId={organizationId}
-            tutorialKey="whatsapp-operations"
-            title="Como operar o WhatsApp da organização"
-            description="Este tour mostra como conectar números, sincronizar a Comunidade e acompanhar os grupos de cada bairro."
-            steps={[
-              { title: 'Confira a saúde', description: 'Comece verificando se o serviço e pelo menos um número estão conectados.', target: 'whatsapp-health' },
-              { title: 'Conecte os números', description: 'Use números oficiais administrados pela organização e mantenha um segundo número de contingência.', target: 'whatsapp-sessions' },
-              { title: 'Organize os bairros', description: 'Sincronize os grupos criados no aplicativo oficial e associe cada grupo ao bairro correto.', target: 'whatsapp-communities' },
-            ]}
-          />
-          {mayManage && <Button variant="outline" onClick={() => void refresh()}><RefreshCw />Atualizar status</Button>}
-        </div>
-      </header>
+    <div className="page-stack mx-auto max-w-[1180px]">
+      <PageHeader
+        title="WhatsApp"
+        description="Números oficiais da organização e o grupo de cada comunidade, para que os comunicados cheguem por bairro."
+        actions={(
+          <>
+            <GuidedTutorial
+              workspace="organization"
+              organizationId={organizationId}
+              tutorialKey="whatsapp-operations"
+              title="Como operar o WhatsApp da organização"
+              description="Este tour mostra como conectar números, sincronizar a Comunidade e acompanhar os grupos de cada bairro."
+              steps={[
+                { title: 'Confira a saúde', description: 'Comece verificando se o serviço e pelo menos um número estão conectados.', target: 'whatsapp-health' },
+                { title: 'Conecte os números', description: 'Use números oficiais administrados pela organização e mantenha um segundo número de contingência.', target: 'whatsapp-sessions' },
+                { title: 'Organize os bairros', description: 'Sincronize os grupos criados no aplicativo oficial e associe cada grupo ao bairro correto.', target: 'whatsapp-communities' },
+              ]}
+            />
+            {mayManage && <Button variant="outline" onClick={() => void refresh()}><RefreshCw aria-hidden="true" />Atualizar status</Button>}
+            {mayManage && (
+              <Button disabled={createSession.isPending} onClick={() => createSession.mutate()}>
+                <Plus aria-hidden="true" />{createSession.isPending ? 'Criando sessão…' : 'Conectar número'}
+              </Button>
+            )}
+          </>
+        )}
+      />
 
       {notice && <p className="rounded-md border border-success/25 bg-success-soft p-3 text-sm" role="status">{notice}</p>}
       {error && <p className="rounded-md border border-destructive/30 bg-destructive-soft p-3 text-sm text-destructive" role="alert">{error}</p>}
@@ -258,23 +262,56 @@ export function PortalWhatsAppPage() {
         </div>
       )}
 
-      <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4" aria-label="Resumo do WhatsApp">
-        <Summary label="Serviço" value={!mayManage ? 'Restrito' : runtimeQuery.data?.serviceOnline ? 'Online' : 'Offline'} icon={runtimeQuery.data?.serviceOnline ? Wifi : WifiOff} />
-        <Summary label="Números online" value={mayManage ? String(runtimeQuery.data?.sessionsOnline ?? 0) : '—'} icon={Smartphone} />
-        <Summary label="Comunidades ativas" value={String(activeChannels.length)} icon={Users} />
-        <Summary label="Envio automático" value={mayManage ? `${groupsVisible ? linkedChannels.length : 0}/${activeChannels.length}` : '—'} icon={Link2} />
+      <section className="grid grid-cols-2 gap-3 xl:grid-cols-4" aria-label="Resumo do WhatsApp">
+        <PortalStat label="Serviço" value={!mayManage ? 'Restrito' : runtimeQuery.data?.serviceOnline ? 'Online' : 'Offline'} />
+        <PortalStat label="Números online" value={mayManage ? String(runtimeQuery.data?.sessionsOnline ?? 0) : '—'} detail={mayManage ? `de ${sessions.length} cadastrado${sessions.length === 1 ? '' : 's'}` : undefined} />
+        <PortalStat label="Comunidades ativas" value={String(activeChannels.length)} />
+        <PortalStat label="Envio automático" value={mayManage ? `${groupsVisible ? linkedChannels.length : 0}/${activeChannels.length}` : '—'} detail="Comunidades com grupo vinculado" />
       </section>
 
-      <section className="grid gap-4 xl:grid-cols-[0.9fr_1.3fr]">
+      <section className="grid items-start gap-4 xl:grid-cols-[1.3fr_0.9fr]">
+        <Card data-tutorial="whatsapp-communities">
+          <CardHeader><CardTitle>Comunidades</CardTitle><p className="mt-1 text-[13px] text-muted-foreground">{activeChannels.length} ativa{activeChannels.length === 1 ? '' : 's'} · cada bairro com seu grupo</p></CardHeader>
+          <CardContent>
+            <p className="text-sm leading-6 text-muted-foreground">Cadastre o nome usado no painel e associe o grupo que o número conectado enxerga no WhatsApp.</p>
+            {mayManage && groupsVisible && (
+              <form className="mt-5 grid gap-3 md:grid-cols-[1fr_1fr_auto]" onSubmit={(event) => { event.preventDefault(); setError(null); if (newCommunity.name.trim().length >= 3) setCommunityConfirmation({ action: 'create', name: newCommunity.name.trim(), inviteUrl: newCommunity.inviteUrl.trim() || null }); }}>
+                <Input value={newCommunity.name} onChange={(event) => setNewCommunity((current) => ({ ...current, name: event.target.value }))} placeholder="Nome da comunidade" minLength={3} maxLength={80} aria-label="Nome da comunidade" />
+                <Input value={newCommunity.inviteUrl} onChange={(event) => setNewCommunity((current) => ({ ...current, inviteUrl: event.target.value }))} placeholder="Link de convite (opcional)" aria-label="Link de convite" />
+                <Button type="submit" variant="outline" disabled={createChannel.isPending}><Plus />Adicionar</Button>
+              </form>
+            )}
+            {!groupsVisible && <p className="mt-5 rounded-xl border border-dashed bg-secondary/20 p-5 text-sm leading-6 text-muted-foreground" role="status"><ShieldCheck className="mb-2 h-5 w-5 text-primary" />Dados protegidos até um número reconectar. Os nomes, grupos, links de convite e vínculos permanecem ocultos.</p>}
+            {groupsVisible && <ul className="mt-5 space-y-4">
+              {channelsQuery.isLoading && !channelsTimedOut && <li className="text-sm text-muted-foreground">Carregando comunidades…</li>}
+              {channelsQuery.isLoading && channelsTimedOut && <li className="text-sm text-destructive" role="alert">Não foi possível carregar as comunidades. <button type="button" className="font-semibold underline underline-offset-4" onClick={() => void channelsQuery.refetch()}>Tentar novamente</button></li>}
+              {!channelsQuery.isLoading && communityChannels.length === 0 && <li className="rounded-md border border-dashed p-6 text-center text-sm text-muted-foreground">Nenhuma comunidade cadastrada.</li>}
+              {communityChannels.map((channel) => (
+                <li key={channel.id} className="rounded-xl border p-4 sm:p-5">
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div className="min-w-0"><p className="break-words text-sm font-semibold">{channel.nome}</p><p className="mt-1 text-xs text-muted-foreground">{channel.totalEnvios} envio{channel.totalEnvios === 1 ? '' : 's'} · {channel.chatId ? 'grupo vinculado' : 'aguardando vínculo'}{!channel.ativo ? ' · inativa' : ''}</p></div>
+                    <Badge variant={!channel.ativo ? 'secondary' : channel.chatId ? 'success' : 'warning'}>{!channel.ativo ? 'Inativa' : channel.chatId ? 'Pronta' : 'Configurar'}</Badge>
+                  </div>
+                  {mayManage && <div className="mt-4 grid gap-3 sm:grid-cols-[1fr_auto]">
+                    <label className="text-xs font-medium text-muted-foreground">Grupo sincronizado
+                      <select className="mt-1.5 h-10 w-full rounded-md border bg-card px-3 text-sm text-foreground" value={channel.chatId ?? ''} aria-label={`Grupo vinculado a ${channel.nome}`} onChange={(event) => event.target.value ? linkChat.mutate({ channelId: channel.id, chatId: event.target.value }) : setCommunityConfirmation({ action: 'unlink', id: channel.id, name: channel.nome })}>
+                        <option value="">{(chatsQuery.isError || chatsTimedOut) ? 'Bot offline ou indisponível' : chats.length === 0 ? 'Nenhum grupo sincronizado' : 'Selecionar grupo…'}</option>
+                        {chats.filter((chat) => !chat.chatId.endsWith('@newsletter')).map((chat) => <option key={chat.chatId} value={chat.chatId}>{chat.nome}{chat.sessaoTelefone ? ` · ${chat.sessaoTelefone}` : ''}</option>)}
+                      </select>
+                    </label>
+                    <div className="flex items-end gap-2"><Button size="sm" variant="ghost" disabled={toggleChannel.isPending} onClick={() => setCommunityConfirmation({ action: 'toggle', id: channel.id, name: channel.nome, active: !channel.ativo })}>{channel.ativo ? 'Desativar' : 'Ativar'}</Button>{channel.totalEnvios === 0 && <Button size="sm" variant="ghost" aria-label={`Remover ${channel.nome}`} disabled={removeChannel.isPending} onClick={() => setCommunityConfirmation({ action: 'delete', id: channel.id, name: channel.nome })}><Trash2 /></Button>}</div>
+                  </div>}
+                  {!mayManage && channel.linkConvite && <a className="mt-3 inline-flex items-center gap-2 text-sm font-medium text-primary hover:underline" href={safeHttpUrl(channel.linkConvite)} target="_blank" rel="noreferrer"><ExternalLink className="h-4 w-4" />Abrir comunidade</a>}
+                </li>
+              ))}
+            </ul>}
+          </CardContent>
+        </Card>
+
         <Card data-tutorial="whatsapp-sessions">
-          <CardHeader><CardTitle className="flex items-center gap-2"><Smartphone />Números conectados</CardTitle></CardHeader>
+          <CardHeader><CardTitle>Números</CardTitle><p className="mt-1 text-[13px] text-muted-foreground">Use números oficiais e um de contingência.</p></CardHeader>
           <CardContent>
             <p className="text-sm leading-6 text-muted-foreground">Use um número administrado pela organização. Um segundo número reduz interrupções em caso de bloqueio ou perda da sessão.</p>
-            {mayManage && (
-              <Button className="mt-4" disabled={createSession.isPending} onClick={() => createSession.mutate()}>
-                <Plus />{createSession.isPending ? 'Criando sessão…' : 'Conectar número'}
-              </Button>
-            )}
             {mayManage && <ul className="mt-4 divide-y">
               {sessionsQuery.isLoading && !sessionsTimedOut && <li className="py-4 text-sm text-muted-foreground">Carregando números…</li>}
               {sessionsQuery.isLoading && sessionsTimedOut && <li className="py-4 text-sm text-destructive" role="alert">Não foi possível carregar os números. <button type="button" className="font-semibold underline underline-offset-4" onClick={() => void sessionsQuery.refetch()}>Tentar novamente</button></li>}
@@ -315,48 +352,10 @@ export function PortalWhatsAppPage() {
             {mayManage && awaitingSession && <p className="mt-4 text-xs leading-5 text-muted-foreground">O QR expira rapidamente. Se preferir, vincule o número usando o código gerado pelo telefone.</p>}
           </CardContent>
         </Card>
-
-        <Card data-tutorial="whatsapp-communities">
-          <CardHeader><CardTitle className="flex items-center gap-2"><Users />Comunidades e grupos</CardTitle></CardHeader>
-          <CardContent>
-            <p className="text-sm leading-6 text-muted-foreground">Cadastre o nome usado no painel e associe o grupo que o número conectado enxerga no WhatsApp.</p>
-            {mayManage && groupsVisible && (
-              <form className="mt-5 grid gap-3 md:grid-cols-[1fr_1fr_auto]" onSubmit={(event) => { event.preventDefault(); setError(null); if (newCommunity.name.trim().length >= 3) setCommunityConfirmation({ action: 'create', name: newCommunity.name.trim(), inviteUrl: newCommunity.inviteUrl.trim() || null }); }}>
-                <Input value={newCommunity.name} onChange={(event) => setNewCommunity((current) => ({ ...current, name: event.target.value }))} placeholder="Nome da comunidade" minLength={3} maxLength={80} aria-label="Nome da comunidade" />
-                <Input value={newCommunity.inviteUrl} onChange={(event) => setNewCommunity((current) => ({ ...current, inviteUrl: event.target.value }))} placeholder="Link de convite (opcional)" aria-label="Link de convite" />
-                <Button type="submit" variant="outline" disabled={createChannel.isPending}><Plus />Adicionar</Button>
-              </form>
-            )}
-            {!groupsVisible && <p className="mt-5 rounded-xl border border-dashed bg-secondary/20 p-5 text-sm leading-6 text-muted-foreground" role="status"><ShieldCheck className="mb-2 h-5 w-5 text-primary" />Dados protegidos até um número reconectar. Os nomes, grupos, links de convite e vínculos permanecem ocultos.</p>}
-            {groupsVisible && <ul className="mt-5 space-y-4">
-              {channelsQuery.isLoading && !channelsTimedOut && <li className="text-sm text-muted-foreground">Carregando comunidades…</li>}
-              {channelsQuery.isLoading && channelsTimedOut && <li className="text-sm text-destructive" role="alert">Não foi possível carregar as comunidades. <button type="button" className="font-semibold underline underline-offset-4" onClick={() => void channelsQuery.refetch()}>Tentar novamente</button></li>}
-              {!channelsQuery.isLoading && communityChannels.length === 0 && <li className="rounded-md border border-dashed p-6 text-center text-sm text-muted-foreground">Nenhuma comunidade cadastrada.</li>}
-              {communityChannels.map((channel) => (
-                <li key={channel.id} className="rounded-xl border p-4 sm:p-5">
-                  <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div className="min-w-0"><p className="break-words text-sm font-semibold">{channel.nome}</p><p className="mt-1 text-xs text-muted-foreground">{channel.totalEnvios} envio{channel.totalEnvios === 1 ? '' : 's'} · {channel.chatId ? 'grupo vinculado' : 'aguardando vínculo'}{!channel.ativo ? ' · inativa' : ''}</p></div>
-                    <Badge variant={!channel.ativo ? 'secondary' : channel.chatId ? 'success' : 'warning'}>{!channel.ativo ? 'Inativa' : channel.chatId ? 'Pronta' : 'Configurar'}</Badge>
-                  </div>
-                  {mayManage && <div className="mt-4 grid gap-3 sm:grid-cols-[1fr_auto]">
-                    <label className="text-xs font-medium text-muted-foreground">Grupo sincronizado
-                      <select className="mt-1.5 h-10 w-full rounded-md border bg-card px-3 text-sm text-foreground" value={channel.chatId ?? ''} aria-label={`Grupo vinculado a ${channel.nome}`} onChange={(event) => event.target.value ? linkChat.mutate({ channelId: channel.id, chatId: event.target.value }) : setCommunityConfirmation({ action: 'unlink', id: channel.id, name: channel.nome })}>
-                        <option value="">{(chatsQuery.isError || chatsTimedOut) ? 'Bot offline ou indisponível' : chats.length === 0 ? 'Nenhum grupo sincronizado' : 'Selecionar grupo…'}</option>
-                        {chats.filter((chat) => !chat.chatId.endsWith('@newsletter')).map((chat) => <option key={chat.chatId} value={chat.chatId}>{chat.nome}{chat.sessaoTelefone ? ` · ${chat.sessaoTelefone}` : ''}</option>)}
-                      </select>
-                    </label>
-                    <div className="flex items-end gap-2"><Button size="sm" variant="ghost" disabled={toggleChannel.isPending} onClick={() => setCommunityConfirmation({ action: 'toggle', id: channel.id, name: channel.nome, active: !channel.ativo })}>{channel.ativo ? 'Desativar' : 'Ativar'}</Button>{channel.totalEnvios === 0 && <Button size="sm" variant="ghost" aria-label={`Remover ${channel.nome}`} disabled={removeChannel.isPending} onClick={() => setCommunityConfirmation({ action: 'delete', id: channel.id, name: channel.nome })}><Trash2 /></Button>}</div>
-                  </div>}
-                  {!mayManage && channel.linkConvite && <a className="mt-3 inline-flex items-center gap-2 text-sm font-medium text-primary hover:underline" href={safeHttpUrl(channel.linkConvite)} target="_blank" rel="noreferrer"><ExternalLink className="h-4 w-4" />Abrir comunidade</a>}
-                </li>
-              ))}
-            </ul>}
-          </CardContent>
-        </Card>
       </section>
 
       <Card className="overflow-hidden">
-        <CardHeader className="border-b bg-secondary/15"><CardTitle className="flex items-center gap-2"><Megaphone />Salas de transmissão</CardTitle><p className="pt-2 text-sm leading-6 text-muted-foreground">Crie um Canal oficial do WhatsApp para publicar comunicados sem expor os números dos participantes.</p></CardHeader>
+        <CardHeader className="border-b bg-secondary/15"><CardTitle>Salas de transmissão</CardTitle><p className="pt-2 text-sm leading-6 text-muted-foreground">Crie um Canal oficial do WhatsApp para publicar comunicados sem expor os números dos participantes.</p></CardHeader>
         <CardContent className="space-y-5 pt-5">
           {!groupsVisible && <p className="rounded-xl border border-dashed bg-secondary/20 p-5 text-sm leading-6 text-muted-foreground"><ShieldCheck className="mb-2 h-5 w-5 text-primary" />As salas de transmissão ficam ocultas até que um número autorizado esteja conectado.</p>}
           {mayManage && groupsVisible && <form className="grid gap-3 lg:grid-cols-[1fr_1fr_auto]" onSubmit={(event) => {
@@ -374,7 +373,7 @@ export function PortalWhatsAppPage() {
       </Card>
 
       <Card>
-        <CardHeader><CardTitle className="flex items-center gap-2"><Bot />Como o envio funciona</CardTitle></CardHeader>
+        <CardHeader><CardTitle>Como o envio funciona</CardTitle></CardHeader>
         <CardContent><ol className="grid gap-4 md:grid-cols-3"><Step number="1" title="Conecte o número" detail="Leia o QR Code ou informe o código de vinculação no WhatsApp da organização." /><Step number="2" title="Escolha os destinos" detail="Vincule grupos às comunidades ou crie canais de transmissão com privacidade." /><Step number="3" title="Publique e envie" detail="Em Comunicados, publique a mensagem e escolha o disparo automático ou manual." /></ol></CardContent>
       </Card>
 
@@ -444,10 +443,6 @@ export function PortalWhatsAppPage() {
       <WhatsAppPairingDialog key={pairingSessionId ?? 'closed'} sessionId={pairingSessionId} open={mayManage && pairingSessionId !== null} onOpenChange={(open) => !open && setPairingSessionId(null)} />
     </div>
   );
-}
-
-function Summary({ label, value, icon: Icon }: { label: string; value: string; icon: typeof Wifi }) {
-  return <Card><CardContent className="flex items-center justify-between gap-4 p-5"><div><p className="text-xs font-medium text-muted-foreground">{label}</p><p className="mt-1 text-xl font-semibold">{value}</p></div><span className="rounded-lg bg-primary/10 p-2.5 text-primary"><Icon className="h-5 w-5" /></span></CardContent></Card>;
 }
 
 function Step({ number, title, detail }: { number: string; title: string; detail: string }) {

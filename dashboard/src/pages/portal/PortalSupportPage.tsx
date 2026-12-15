@@ -1,9 +1,9 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { AlertCircle, Headphones, MessageCircle, Plus } from 'lucide-react';
-import { Badge } from '@/components/ui/Badge';
+import { AlertCircle, MessageCircle, Plus, X } from 'lucide-react';
+import { PortalListCard, PortalListEmpty, PortalSegmented, PortalStat } from '@/components/portal/PortalKit';
+import { Badge, type BadgeProps } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/Dialog';
 import { Input } from '@/components/ui/Input';
 import { usePortalAuth } from '@/contexts/PortalAuthContext';
@@ -39,6 +39,23 @@ const categoryLabels: Record<string, string> = {
   financeiro: 'Financeiro',
 };
 
+type TicketFilter = 'open' | 'waiting' | 'resolved' | 'all';
+
+const ticketFilterOf = (status: unknown): Exclude<TicketFilter, 'all'> => {
+  const key = ticketText(status, 'open');
+  if (key === 'waiting_customer') return 'waiting';
+  if (key === 'resolved' || key === 'closed') return 'resolved';
+  return 'open';
+};
+
+const statusVariants: Record<string, BadgeProps['variant']> = {
+  open: 'info',
+  in_progress: 'info',
+  waiting_customer: 'warning',
+  resolved: 'success',
+  closed: 'secondary',
+};
+
 export function PortalSupportPage() {
   const { access, can } = usePortalAuth();
   const mayCreate = can('support.create');
@@ -49,6 +66,7 @@ export function PortalSupportPage() {
   });
   const timedOut = useAsyncTimeout(query.isLoading);
   const [open, setOpen] = useState(false);
+  const [filter, setFilter] = useState<TicketFilter>('open');
   const [selectedTicket, setSelectedTicket] = useState<SupportTicket | null>(null);
   const [subject, setSubject] = useState('');
   const [description, setDescription] = useState('');
@@ -60,6 +78,15 @@ export function PortalSupportPage() {
   const triggerRef = useRef<HTMLButtonElement>(null);
   const formTitleRef = useRef<HTMLHeadingElement>(null);
   const pageTitleRef = useRef<HTMLHeadingElement>(null);
+  const all = useMemo(() => (query.data?.items ?? []) as SupportTicket[], [query.data?.items]);
+  const counts = useMemo(() => all.reduce<Record<string, number>>((acc, ticket) => {
+    const key = ticketFilterOf(ticket.status);
+    acc[key] = (acc[key] ?? 0) + 1;
+    return acc;
+  }, {}), [all]);
+  const tickets = filter === 'all' ? all : all.filter((ticket) => ticketFilterOf(ticket.status) === filter);
+  const failed = query.isError || (query.isLoading && timedOut);
+  const summaryOpen = typeof query.data?.summary.open === 'number' ? query.data.summary.open : counts.open ?? 0;
 
   useEffect(() => { if (open) formTitleRef.current?.focus(); }, [open]);
   useEffect(() => {
@@ -101,41 +128,104 @@ export function PortalSupportPage() {
   }
 
   return (
-    <div className="page-stack">
-      <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <p className="text-xs font-bold uppercase tracking-[0.12em] text-primary">Atendimento</p>
-          <h1 ref={pageTitleRef} tabIndex={-1} className="mt-2 text-3xl font-semibold">Suporte</h1>
-          <p className="mt-2 text-sm text-muted-foreground">Acompanhe solicitações e atualizações do seu escopo.</p>
+    <div className="page-stack mx-auto max-w-[1120px]">
+      <header className="flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
+        <div className="min-w-0">
+          <h1 ref={pageTitleRef} tabIndex={-1} className="text-[28px] font-bold leading-[34px] tracking-[-0.01em] outline-none">Suporte</h1>
+          <p className="mt-1 text-sm leading-5 text-muted-foreground">Atendimento da equipe TCS para dúvidas, falhas e pedidos do seu escopo.</p>
         </div>
-        {mayCreate && <Button ref={triggerRef} aria-expanded={open} aria-controls="portal-support-form" onClick={() => open ? closeForm() : setOpen(true)}><Plus />{open ? 'Fechar formulário' : 'Abrir chamado'}</Button>}
+        {mayCreate && <Button ref={triggerRef} className="shrink-0" variant={open ? 'outline' : 'default'} aria-expanded={open} aria-controls="portal-support-form" onClick={() => open ? closeForm() : setOpen(true)}>{open ? <X aria-hidden="true" /> : <Plus aria-hidden="true" />}{open ? 'Fechar formulário' : 'Abrir chamado'}</Button>}
       </header>
-      {!mayCreate && <p className="rounded-md border bg-secondary p-3 text-sm text-muted-foreground" role="status">Seu acesso permite consultar chamados, mas não abrir novas solicitações.</p>}
-      {successMessage && <p className="rounded-md border bg-card p-3 text-sm" role="status">{successMessage}</p>}
-      {errorMessage && <p className="rounded-md border border-destructive/30 bg-destructive-soft p-3 text-sm text-destructive" role="alert">{errorMessage}</p>}
-      {open && mayCreate && <Card id="portal-support-form"><CardHeader><CardTitle ref={formTitleRef} tabIndex={-1} className="flex items-center gap-2"><Headphones />Novo chamado</CardTitle></CardHeader><CardContent><form className="grid gap-4" onSubmit={submit}><div className="grid gap-4 sm:grid-cols-2"><label className="text-sm font-medium">Categoria<select className="mt-2 h-11 w-full rounded-md border bg-card px-3" value={category} onChange={(event) => setCategory(event.target.value)}><option value="operacao">Operação</option><option value="tecnico">Técnico</option><option value="financeiro">Financeiro</option></select></label><label className="text-sm font-medium">Prioridade<select className="mt-2 h-11 w-full rounded-md border bg-card px-3" value={priority} onChange={(event) => setPriority(event.target.value)}><option value="low">Baixa</option><option value="normal">Normal</option><option value="high">Alta</option><option value="critical">Crítica</option></select></label></div><label className="text-sm font-medium">Assunto<Input className="mt-2" value={subject} onChange={(event) => setSubject(event.target.value)} minLength={3} maxLength={200} required /></label><label className="text-sm font-medium">Descrição<textarea className="mt-2 min-h-32 w-full rounded-md border bg-card p-3 text-sm" value={description} onChange={(event) => setDescription(event.target.value)} minLength={10} required /></label><div className="flex gap-2"><Button disabled={submitting || !mayCreate}>{submitting ? 'Enviando…' : 'Enviar chamado'}</Button><Button type="button" variant="outline" onClick={closeForm}>Cancelar</Button></div></form></CardContent></Card>}
-      <Card>
-        <CardHeader><CardTitle>Chamados</CardTitle>{query.data && <div className="mt-3 grid grid-cols-2 gap-3 sm:max-w-sm"><SupportMetric label="Total" value={query.data.summary.total} /><SupportMetric label="Em aberto" value={query.data.summary.open} /></div>}</CardHeader>
-        <CardContent>
-          {query.isLoading && !timedOut && <p className="text-sm text-muted-foreground">Carregando chamados…</p>}
-          {(query.isError || (query.isLoading && timedOut)) && <div className="space-y-3 text-sm text-destructive" role="alert"><p>Não foi possível carregar os chamados.</p><Button variant="outline" size="sm" onClick={() => void query.refetch()}>Tentar novamente</Button></div>}
-          <ul className="divide-y">
-            {query.data?.items.map((item) => {
-              const ticket = item as SupportTicket;
+      {!mayCreate && <p className="rounded-lg border border-border bg-card p-3 text-sm text-muted-foreground" role="status">Seu acesso permite consultar chamados, mas não abrir novas solicitações.</p>}
+      {successMessage && <p className="rounded-lg border border-success/25 bg-success-soft p-3 text-sm" role="status">{successMessage}</p>}
+      {errorMessage && <p className="rounded-lg border border-destructive/30 bg-destructive-soft p-3 text-sm text-destructive" role="alert">{errorMessage}</p>}
+      {open && mayCreate && (
+        <section id="portal-support-form" aria-labelledby="portal-support-form-title" className="rounded-xl border border-border bg-card">
+          <div className="border-b border-border px-5 py-3.5">
+            <h2 id="portal-support-form-title" ref={formTitleRef} tabIndex={-1} className="text-[17px] font-semibold leading-[22px] outline-none">Novo chamado</h2>
+            <p className="mt-0.5 text-[13px] text-muted-foreground">Descreva o que aconteceu. A resposta chega aqui e na Caixa de mensagens.</p>
+          </div>
+          <form className="grid gap-4 p-5" onSubmit={submit}>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <label className="text-sm font-medium">Categoria<select className="mt-1.5 h-10 w-full rounded-lg border border-input bg-card px-3 max-lg:h-11" value={category} onChange={(event) => setCategory(event.target.value)}><option value="operacao">Operação</option><option value="tecnico">Técnico</option><option value="financeiro">Financeiro</option></select></label>
+              <label className="text-sm font-medium">Prioridade<select className="mt-1.5 h-10 w-full rounded-lg border border-input bg-card px-3 max-lg:h-11" value={priority} onChange={(event) => setPriority(event.target.value)}><option value="low">Baixa</option><option value="normal">Normal</option><option value="high">Alta</option><option value="critical">Crítica</option></select></label>
+            </div>
+            <label className="text-sm font-medium">Assunto<Input className="mt-1.5" value={subject} onChange={(event) => setSubject(event.target.value)} minLength={3} maxLength={200} required /></label>
+            <label className="text-sm font-medium">Descrição<textarea className="mt-1.5 min-h-32 w-full rounded-lg border border-input bg-card p-3 text-sm" value={description} onChange={(event) => setDescription(event.target.value)} minLength={10} required /></label>
+            <p className="text-[13px] text-muted-foreground">Preencha o assunto (3 letras ou mais) e a descrição (10 letras ou mais).</p>
+            <div className="flex flex-wrap gap-2"><Button disabled={submitting || !mayCreate}>{submitting ? 'Enviando…' : 'Enviar chamado'}</Button><Button type="button" variant="outline" onClick={closeForm}>Cancelar</Button></div>
+          </form>
+        </section>
+      )}
+
+      {query.data && !failed && (
+        <section aria-label="Resumo dos chamados" className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+          <PortalStat label="Em aberto" value={summaryOpen} detail={summaryOpen === 1 ? 'chamado' : 'chamados'} />
+          <PortalStat label="Aguardando você" value={counts.waiting ?? 0} detail="Pedem uma resposta sua" />
+          <PortalStat label="Total" value={typeof query.data.summary.total === 'number' ? query.data.summary.total : all.length} detail="No seu escopo" />
+        </section>
+      )}
+
+      {all.length > 0 && <PortalSegmented
+        label="Situação do chamado"
+        value={filter}
+        onChange={setFilter}
+        className="w-full sm:max-w-[640px]"
+        options={[
+          { value: 'open', label: 'Em aberto', count: counts.open ?? 0 },
+          { value: 'waiting', label: 'Aguardando você', count: counts.waiting ?? 0 },
+          { value: 'resolved', label: 'Resolvidos', count: counts.resolved ?? 0 },
+          { value: 'all', label: 'Todos', count: all.length },
+        ]}
+      />}
+
+      <PortalListCard>
+        {tickets.length > 0 && (
+          <div role="table" aria-label="Chamados">
+            <div role="row" className="hidden h-[34px] items-center gap-4 border-b border-border px-4 text-xs font-semibold text-muted-foreground sm:flex">
+              <span role="columnheader" className="min-w-0 flex-1">Chamado</span>
+              <span role="columnheader" className="w-24 shrink-0">Prioridade</span>
+              <span role="columnheader" className="w-44 shrink-0">Situação</span>
+              <span role="columnheader" className="w-28 shrink-0 text-right">Aberto em</span>
+            </div>
+            {tickets.map((ticket) => {
               const title = ticketText(ticket.title, 'Chamado sem assunto');
-              return <li key={String(ticket.id)} className="py-4"><button type="button" className="flex w-full items-start justify-between gap-4 rounded-lg text-left outline-none transition-colors hover:bg-muted/40 focus-visible:ring-2 focus-visible:ring-ring" onClick={() => setSelectedTicket(ticket)} aria-label={`Ver detalhes de ${title}`}><div className="min-w-0"><p className="truncate text-sm font-semibold">{title}</p><p className="mt-1 text-xs text-muted-foreground">{ticketText(ticket.subtitle, 'Sem protocolo')} · {categoryLabel(ticket.category)}</p><p className="mt-2 text-xs text-muted-foreground">Prioridade {priorityLabel(ticket.priority)} · {formatTicketDate(ticket.created_at)}</p></div><Badge>{statusLabel(ticket.status)}</Badge></button></li>;
+              return (
+                <div role="row" key={String(ticket.id)} className="relative flex min-h-12 flex-wrap items-center gap-x-4 gap-y-1 border-b border-border px-4 py-2 text-sm transition-colors last:border-b-0 hover:bg-muted/60 sm:flex-nowrap">
+                  <span role="cell" className="min-w-0 flex-1">
+                    <button type="button" onClick={() => setSelectedTicket(ticket)} aria-label={`Ver detalhes de ${title}`} className="block max-w-full truncate rounded text-left font-medium outline-none after:absolute after:inset-0 focus-visible:ring-2 focus-visible:ring-ring">{title}</button>
+                    <span className="block truncate text-[13px] text-muted-foreground">{ticketText(ticket.subtitle, 'Sem protocolo')} · {categoryLabel(ticket.category)}</span>
+                  </span>
+                  <span role="cell" className="text-muted-foreground sm:w-24 sm:shrink-0">{priorityLabel(ticket.priority)}</span>
+                  <span role="cell" className="sm:w-44 sm:shrink-0"><Badge variant={statusVariants[ticketText(ticket.status, 'open')] ?? 'secondary'}>{statusLabel(ticket.status)}</Badge></span>
+                  <span role="cell" className="text-[13px] text-muted-foreground sm:w-28 sm:shrink-0 sm:text-right">{formatTicketDate(ticket.created_at)}</span>
+                </div>
+              );
             })}
-          </ul>
-          {query.data?.items.length === 0 && <p className="rounded-md border border-dashed p-8 text-center text-sm text-muted-foreground">Nenhum chamado aberto.</p>}
-        </CardContent>
-      </Card>
+          </div>
+        )}
+        {query.isLoading && !timedOut && <p className="px-4 py-10 text-center text-sm text-muted-foreground" role="status">Carregando chamados…</p>}
+        {failed && (
+          <div className="space-y-3 px-4 py-10 text-center text-sm" role="alert">
+            <p className="font-semibold text-destructive">Não foi possível carregar os chamados.</p>
+            <Button variant="outline" size="sm" onClick={() => void query.refetch()}>Tentar novamente</Button>
+          </div>
+        )}
+        {query.data && !failed && tickets.length === 0 && (
+          <PortalListEmpty
+            title={all.length === 0 ? 'Nenhum chamado aberto' : 'Nenhum chamado aqui'}
+            description={all.length === 0 ? 'Abra um chamado quando precisar de ajuda da equipe TCS.' : 'Troque o filtro para ver chamados em outra situação.'}
+          />
+        )}
+      </PortalListCard>
+
       <Dialog open={Boolean(selectedTicket)} onOpenChange={(nextOpen) => !nextOpen && setSelectedTicket(null)}>
         <DialogContent className="max-w-lg">
           <DialogHeader>
             <DialogTitle>{ticketText(selectedTicket?.title, 'Chamado')}</DialogTitle>
             <DialogDescription>{ticketText(selectedTicket?.subtitle, 'Sem protocolo')}</DialogDescription>
           </DialogHeader>
-          {selectedTicket && <div className="space-y-5 text-sm"><div className="grid gap-3 sm:grid-cols-2"><TicketInfo label="Status" value={statusLabel(selectedTicket.status)} /><TicketInfo label="Prioridade" value={priorityLabel(selectedTicket.priority)} /><TicketInfo label="Categoria" value={categoryLabel(selectedTicket.category)} /><TicketInfo label="Criado em" value={formatTicketDate(selectedTicket.created_at)} /></div><div className="rounded-lg border bg-muted/30 p-4"><p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Descrição</p><p className="mt-2 whitespace-pre-wrap leading-6 text-foreground">{ticketText(selectedTicket.description, 'Nenhuma descrição disponível.')}</p></div><PublicResponseTimeline ticketId={String(selectedTicket.id ?? '')} /></div>}
+          {selectedTicket && <div className="space-y-4 text-sm"><dl className="grid gap-3 rounded-xl bg-muted/60 p-4 sm:grid-cols-2"><TicketInfo label="Situação" value={statusLabel(selectedTicket.status)} /><TicketInfo label="Prioridade" value={priorityLabel(selectedTicket.priority)} /><TicketInfo label="Categoria" value={categoryLabel(selectedTicket.category)} /><TicketInfo label="Aberto em" value={formatTicketDate(selectedTicket.created_at)} /></dl><div><p className="text-xs font-semibold text-muted-foreground">Descrição</p><p className="mt-1.5 whitespace-pre-wrap leading-6 text-foreground">{ticketText(selectedTicket.description, 'Nenhuma descrição disponível.')}</p></div><PublicResponseTimeline ticketId={String(selectedTicket.id ?? '')} /></div>}
         </DialogContent>
       </Dialog>
     </div>
@@ -168,7 +258,7 @@ function formatTicketDate(value: unknown) {
 }
 
 function TicketInfo({ label, value }: { label: string; value: string }) {
-  return <div><p className="text-xs text-muted-foreground">{label}</p><p className="mt-1 font-medium text-foreground">{value}</p></div>;
+  return <div><dt className="text-xs text-muted-foreground">{label}</dt><dd className="mt-0.5 font-medium text-foreground">{value}</dd></div>;
 }
 
 function asRecord(value: unknown): Record<string, unknown> | null {
@@ -258,8 +348,4 @@ function PublicResponseTimeline({ ticketId }: { ticketId: string }) {
       })()}
     </div>
   );
-}
-
-function SupportMetric({ label, value }: { label: string; value: unknown }) {
-  return <div className="rounded-lg border bg-muted/30 px-3 py-2"><p className="text-xs text-muted-foreground">{label}</p><p className="mt-1 text-lg font-semibold text-foreground">{typeof value === 'number' ? value : 0}</p></div>;
 }

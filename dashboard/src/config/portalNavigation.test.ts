@@ -37,11 +37,23 @@ describe('navegação do portal', () => {
     }));
 
     expect(items.map(({ label, path, group }) => ({ label, path, group }))).toEqual([
-      { label: 'Visão geral', path: '/portal/individual', group: 'overview' },
+      { label: 'Início', path: '/portal/individual', group: 'overview' },
       { label: 'Vistorias', path: '/portal/individual/vistorias', group: 'work' },
-      { label: 'Assinatura', path: '/portal/individual/assinatura', group: 'account' },
       { label: 'Suporte', path: '/portal/individual/suporte', group: 'account' },
+      { label: 'Assinatura', path: '/portal/individual/assinatura', group: 'account' },
     ]);
+  });
+
+  it('segue a ordem das seções do Mais: Comunicação começa por Mensagens e Perfil fica no cartão da pessoa', () => {
+    const items = getPortalNavigation(access({
+      accountKind: 'organization',
+      organizationId: 'org-1',
+      role: 'admin',
+      permissions: ['dashboard.read', 'communication.read', 'profile.read', 'usage.read', 'support.read', 'settings.read'],
+    }));
+    expect(items.filter((item) => item.group === 'communication').map((item) => item.label)).toEqual(['Mensagens', 'Comunicados']);
+    expect(items.filter((item) => item.group === 'account').map((item) => item.label)).toEqual(['Consumo', 'Suporte', 'Configurações', 'Perfil']);
+    expect(items.find((item) => item.label === 'Perfil')?.userMenu).toBe(true);
   });
 
   it('não mistura destinos internos ou individuais no portal municipal', () => {
@@ -55,6 +67,6 @@ describe('navegação do portal', () => {
     }));
 
     expect(items.every((item) => item.path.startsWith('/portal/municipal'))).toBe(true);
-    expect(items.map((item) => item.label)).toEqual(['Visão geral', 'Vistorias', 'Equipe', 'Mensagens', 'Perfil']);
+    expect(items.map((item) => item.label)).toEqual(['Início', 'Vistorias', 'Equipe', 'Mensagens', 'Perfil']);
   });
 });
