@@ -339,10 +339,10 @@ const releaseCatalog = {
 };
 
 const riskTiers = [
-  { level: 'R1', label: 'Sem risco', description: 'Monitoramento preventivo', min: 0, max: 24 },
-  { level: 'R2', label: 'Risco baixo', description: 'Vistoria técnica necessária', min: 25, max: 49 },
-  { level: 'R3', label: 'Risco médio', description: 'Laudo técnico obrigatório', min: 50, max: 74 },
-  { level: 'R4', label: 'Risco alto', description: 'Avaliar interdição imediata', min: 75, max: 9999 },
+  { nivel: 'r1', label: 'Sem risco', cor: '#2E7D32', descricao: 'Monitoramento preventivo', minPontos: 0, maxPontos: 24 },
+  { nivel: 'r2', label: 'Risco baixo', cor: '#F9A825', descricao: 'Vistoria técnica necessária', minPontos: 25, maxPontos: 49 },
+  { nivel: 'r3', label: 'Risco médio', cor: '#EF6C00', descricao: 'Laudo técnico obrigatório', minPontos: 50, maxPontos: 74 },
+  { nivel: 'r4', label: 'Risco alto', cor: '#C62828', descricao: 'Avaliar interdição imediata', minPontos: 75, maxPontos: 9999 },
 ];
 const riskConfigs = [
   { municipality: 'Cidade Exemplo', published: riskTiers, updated_at: '2026-11-20T12:00:00Z', versions: [
