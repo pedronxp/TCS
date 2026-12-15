@@ -231,7 +231,7 @@ export function FormsPage() {
 
                 <div className="overflow-x-auto">
                   <table className="w-full min-w-[690px] text-left text-sm">
-                    <thead className="border-y bg-secondary/35 text-[10px] uppercase tracking-wide text-muted-foreground">
+                    <thead className="border-y bg-secondary/35 text-[10px] text-muted-foreground">
                       <tr>
                         <th className="px-6 py-3 font-bold">Formulário</th>
                         <th className="px-4 py-3 font-bold">Escopo</th>
@@ -346,7 +346,7 @@ function FormMetric({
     )}>
       <div className="flex items-start justify-between gap-3">
         <div>
-          <p className="text-[10px] font-bold uppercase tracking-wide text-muted-foreground">{label}</p>
+          <p className="text-xs font-semibold text-muted-foreground">{label}</p>
           <p className="mt-2 text-2xl font-bold">{String(value).padStart(2, '0')}</p>
           <p className="mt-1 text-xs text-muted-foreground">{hint}</p>
         </div>
@@ -383,16 +383,16 @@ function FormPreview({
 
   return (
     <aside className="flex min-h-[602px] flex-col rounded-lg border border-border/85 bg-card p-5 shadow-sm sm:p-6" aria-labelledby="form-preview-title">
-      <p className="text-[10px] font-bold uppercase tracking-wide text-muted-foreground">Pré-visualização</p>
+      <p className="text-xs font-semibold text-muted-foreground">Pré-visualização</p>
       <h2 id="form-preview-title" className="mt-3 text-lg font-bold">{form.title}</h2>
       <div className="mt-2 flex flex-wrap items-center gap-2">
         <OperationalStatusBadge form={form} />
         <span className="text-xs text-foreground">v{form.version}</span>
-        {form.systemCode && <span className="rounded bg-info-soft px-2 py-1 text-[10px] font-bold uppercase tracking-wide text-info-foreground">Sistema</span>}
+        {form.systemCode && <span className="rounded bg-info-soft px-2 py-1 text-xs font-semibold text-info-foreground">Sistema</span>}
       </div>
 
       <div className="my-6 h-px bg-border" />
-      <p className="text-[10px] font-bold uppercase tracking-wide text-muted-foreground">Estrutura reconhecida</p>
+      <p className="text-xs font-semibold text-muted-foreground">Estrutura reconhecida</p>
       <div className="mt-4 grid grid-cols-3 gap-2">
         <PreviewStat value={questions.length} label="perguntas" />
         <PreviewStat value={phases.length} label="fases" />
@@ -400,14 +400,14 @@ function FormPreview({
       </div>
 
       <div className="mt-6">
-        <p className="text-[10px] font-bold uppercase tracking-wide text-muted-foreground">Cálculo</p>
+        <p className="text-xs font-semibold text-muted-foreground">Cálculo</p>
         <p className="mt-2 text-sm font-semibold">{calculationLabel(form.calculationType)}</p>
       </div>
 
       <VisualResourceSummary inventory={inventory} />
 
       <div className="mt-6">
-        <p className="text-[10px] font-bold uppercase tracking-wide text-muted-foreground">Fases de atendimento</p>
+        <p className="text-xs font-semibold text-muted-foreground">Fases de atendimento</p>
         {phases.length ? (
           <ol className="mt-3 space-y-3">
             {phases.slice(0, 5).map((phase, index) => (
@@ -994,7 +994,7 @@ function VisualResourceBadges({ inventory, compact = false }: { inventory: Visua
 
 function VisualResourceSummary({ inventory }: { inventory: VisualInventory }) {
   return <div className="mt-6 rounded-xl border border-border/85 bg-muted/45 p-3">
-    <p className="text-[10px] font-bold uppercase tracking-wide text-muted-foreground">Recursos visuais no aplicativo</p>
+    <p className="text-xs font-semibold text-muted-foreground">Recursos visuais no aplicativo</p>
     <div className="mt-3"><VisualResourceBadges inventory={inventory} /></div>
     {inventory.questionsWithVisuals.length ? <p className="mt-3 text-xs leading-5 text-muted-foreground">{inventory.questionsWithVisuals.length} pergunta(s) usam ícone, SVG, imagem de referência, imagem de card ou captura de foto.</p> : <p className="mt-3 text-xs leading-5 text-muted-foreground">Nenhuma imagem, ícone ou SVG configurado neste formulário.</p>}
   </div>;
@@ -1047,7 +1047,7 @@ function FormDetailsDialog({
         <DialogTitle>{form.title}</DialogTitle>
         <DialogDescription>Rota direta para conferência: os recursos abaixo serão exibidos no aplicativo conforme a versão sincronizada.</DialogDescription>
       </DialogHeader>
-      <div className="flex flex-wrap items-center gap-2"><OperationalStatusBadge form={form} /><span className="text-xs font-semibold text-muted-foreground">v{form.version}</span>{form.systemCode && <span className="rounded bg-info-soft px-2 py-1 text-[10px] font-bold uppercase tracking-wide text-info-foreground">Formulário do sistema</span>}</div>
+      <div className="flex flex-wrap items-center gap-2"><OperationalStatusBadge form={form} /><span className="text-xs font-semibold text-muted-foreground">v{form.version}</span>{form.systemCode && <span className="rounded bg-info-soft px-2 py-1 text-xs font-semibold text-info-foreground">Formulário do sistema</span>}</div>
       <VisualResourceSummary inventory={inventory} />
       <section aria-labelledby="visual-questions-title">
         <h3 id="visual-questions-title" className="text-sm font-bold">Perguntas com recursos visuais</h3>

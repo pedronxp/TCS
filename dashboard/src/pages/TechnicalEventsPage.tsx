@@ -178,7 +178,7 @@ export function TechnicalEventsPage({
                 <CardContent className="p-4 sm:p-5">
                   <div className="flex flex-wrap items-center gap-2">
                     <StatusBadge value={event.severity} />
-                    <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                    <span className="text-xs font-semibold text-muted-foreground">
                       {ptBrLabel(event.category)} · {ptBrLabel(event.platform)}
                     </span>
                     <time className="w-full text-xs text-muted-foreground sm:ml-auto sm:w-auto" dateTime={event.occurredAt}>

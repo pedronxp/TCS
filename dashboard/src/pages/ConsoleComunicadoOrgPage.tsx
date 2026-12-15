@@ -383,7 +383,7 @@ export function ConsoleComunicadoOrgPage({
     <div className="communications-compact page-stack mx-auto max-w-[1220px]">
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <p className="text-xs font-bold uppercase tracking-[0.12em] text-primary">
+          <p className="text-xs font-bold text-primary">
             <Link to={backTo} className="inline-flex items-center gap-1 outline-none focus-visible:ring-2 focus-visible:ring-ring">
               <ArrowLeft className="h-3.5 w-3.5" aria-hidden /> {backLabel}
             </Link>

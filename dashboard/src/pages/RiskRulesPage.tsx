@@ -354,7 +354,7 @@ function SimulationHero({
   return (
     <section className="grid min-h-[156px] gap-5 rounded-lg border border-border/85 bg-muted/55 p-5 shadow-sm sm:p-6 lg:grid-cols-[minmax(0,1fr)_188px_366px] lg:items-center" aria-labelledby="simulation-title">
       <div>
-        <span className="inline-flex rounded-full bg-primary px-3 py-1 text-[9px] font-bold uppercase tracking-wide text-primary-foreground">Obrigatória</span>
+        <span className="inline-flex rounded-full bg-primary px-3 py-1 text-xs font-semibold text-primary-foreground">Obrigatória</span>
         <h2 id="simulation-title" className="mt-3 text-lg font-bold">Simule antes de publicar</h2>
         <p className="mt-1 max-w-md text-xs leading-5 text-muted-foreground">
           A publicação só é liberada após a configuração atual produzir uma classificação válida.
@@ -362,7 +362,7 @@ function SimulationHero({
       </div>
 
       <div className="rounded-xl bg-card p-4">
-        <Label htmlFor="risk-score" className="text-[10px] font-bold uppercase tracking-wide text-muted-foreground">Pontuação</Label>
+        <Label htmlFor="risk-score" className="text-xs font-semibold text-muted-foreground">Pontuação</Label>
         <div className="mt-1 flex items-end gap-2">
           <Input
             id="risk-score"
@@ -377,7 +377,7 @@ function SimulationHero({
       </div>
 
       <div className="min-h-[100px] rounded-xl bg-card p-5" aria-live="polite">
-        <p className="text-[10px] font-bold uppercase tracking-wide text-muted-foreground">Resultado simulado</p>
+        <p className="text-xs font-semibold text-muted-foreground">Resultado simulado</p>
         {simulation && level ? (
           <div className="mt-3 flex items-center gap-3">
             <RiskLevelBadge level={level} />
@@ -574,7 +574,7 @@ function VersionPanel({
   const latest = selected?.versions[0];
   return (
     <aside className="flex min-h-[544px] flex-col rounded-lg border border-border/85 bg-card p-5 shadow-sm sm:p-6 md:col-span-2 xl:col-span-1" aria-labelledby="risk-version-title">
-      <p className="text-[10px] font-bold uppercase tracking-wide text-muted-foreground">Versão atual</p>
+      <p className="text-xs font-semibold text-muted-foreground">Versão atual</p>
       <h2 id="risk-version-title" className="mt-3 text-lg font-bold">
         {municipality || 'Novo município'}{latest ? ` · v${latest.version}` : ''}
       </h2>
@@ -589,7 +589,7 @@ function VersionPanel({
       </div>
 
       <div className="my-6 h-px bg-border" />
-      <p className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-wide text-muted-foreground">
+      <p className="flex items-center gap-2 text-xs font-semibold text-muted-foreground">
         <History className="h-3.5 w-3.5" />
         Histórico
       </p>

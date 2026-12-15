@@ -47,7 +47,7 @@ export function InboxPage({ workspace }: { workspace: InboxWorkspace }) {
     <div className="space-y-6">
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
         <div>
-          <p className="text-xs font-bold uppercase tracking-[0.16em] text-primary">Atualizações da operação</p>
+          <p className="text-xs font-bold text-primary">Atualizações da operação</p>
           <h1 className="mt-2 text-[28px] font-bold leading-[34px] tracking-[-0.01em]">Caixa de mensagens</h1>
           <p className="mt-2 max-w-2xl text-sm text-muted-foreground">Acompanhe alterações, alertas e ações que afetam seu contexto de trabalho.</p>
         </div>

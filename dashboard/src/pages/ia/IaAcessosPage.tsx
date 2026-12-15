@@ -103,7 +103,7 @@ export function IaAcessosPage() {
           ) : (
             <table className="w-full text-sm">
               <thead>
-                <tr className="text-left text-xs uppercase tracking-wide text-muted-foreground">
+                <tr className="text-left text-xs text-muted-foreground">
                   <th className="pb-2 pr-4">Organização</th>
                   {modules.map((m) => <th key={m} className="pb-2 pr-4 text-center">{m}</th>)}
                 </tr>

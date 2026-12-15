@@ -175,7 +175,7 @@ export function OrganizationFormDialog({ open, customer, onboarding, onClose, on
           <div className="space-y-8 p-6">
             {/* Identificação */}
             <section>
-              <h3 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">Identificação</h3>
+              <h3 className="text-sm font-semibold text-muted-foreground">Identificação</h3>
               <div className="mt-4 grid gap-4 sm:grid-cols-2">
                 <Field label="Nome de exibição" value={draft.displayName} onChange={(value) => update('displayName', value)} required placeholder="Prefeitura de São Paulo" />
                 {!editing && (
@@ -203,7 +203,7 @@ export function OrganizationFormDialog({ open, customer, onboarding, onClose, on
 
             {/* Status e Contato */}
             <section>
-              <h3 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">Status e Contato</h3>
+              <h3 className="text-sm font-semibold text-muted-foreground">Status e Contato</h3>
               <div className="mt-4 grid gap-4 sm:grid-cols-2">
                 <SelectField
                   label="Status"
@@ -225,7 +225,7 @@ export function OrganizationFormDialog({ open, customer, onboarding, onClose, on
 
             {/* Políticas de Sessão */}
             <section>
-              <h3 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">Políticas de Sessão</h3>
+              <h3 className="text-sm font-semibold text-muted-foreground">Políticas de Sessão</h3>
               <div className="mt-4 grid gap-4 sm:grid-cols-3">
                 <SelectField
                   label="Política de sessão"
@@ -243,7 +243,7 @@ export function OrganizationFormDialog({ open, customer, onboarding, onClose, on
 
             {/* Marcos de Implantação */}
             <section>
-              <h3 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">Marcos de Implantação</h3>
+              <h3 className="text-sm font-semibold text-muted-foreground">Marcos de Implantação</h3>
               <div className="mt-4 grid gap-4 sm:grid-cols-2">
                 <Field label="Início do piloto" type="datetime-local" value={draft.pilotStartedAt} onChange={(value) => update('pilotStartedAt', value)} />
                 <Field label="Coordenação treinada" type="datetime-local" value={draft.coordinatorTrainedAt} onChange={(value) => update('coordinatorTrainedAt', value)} />
@@ -255,7 +255,7 @@ export function OrganizationFormDialog({ open, customer, onboarding, onClose, on
             {/* Acesso do Coordenador */}
             {!editing && (
               <section>
-                <h3 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">Acesso do Coordenador</h3>
+                <h3 className="text-sm font-semibold text-muted-foreground">Acesso do Coordenador</h3>
                 <div className="mt-4 space-y-4">
                   <label className="flex cursor-pointer items-center gap-3">
                     <input

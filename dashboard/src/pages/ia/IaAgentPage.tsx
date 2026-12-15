@@ -232,7 +232,7 @@ export function IaAgentPage() {
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
-                <tr className="text-left text-xs uppercase tracking-wide text-muted-foreground">
+                <tr className="text-left text-xs text-muted-foreground">
                   <th className="pb-2 pr-4">Função</th>
                   {ORG_ROLES.map((r) => <th key={r.key} className="pb-2 pr-4 text-center">{r.label}</th>)}
                 </tr>

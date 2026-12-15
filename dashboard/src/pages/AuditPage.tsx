@@ -254,7 +254,7 @@ export function AuditPage() {
                     <div className="min-w-0 px-2">
                       <div className="flex flex-wrap items-center gap-2">
                         <Badge variant={auditBadgeVariant(row.result)}>{auditResultLabel(row.result)}</Badge>
-                        <span className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">{auditSourceLabel(row.source)}</span>
+                        <span className="text-xs font-semibold text-muted-foreground">{auditSourceLabel(row.source)}</span>
                       </div>
                       <h3 className="mt-2 truncate text-[13px] font-bold">{auditActionLabel(row.type)}</h3>
                       <p className="mt-1 text-[11px] font-medium text-muted-foreground">Por {row.actor}</p>

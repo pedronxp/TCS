@@ -320,7 +320,7 @@ function SlaTower({ tickets }: { tickets: Ticket[] }) {
   const categories = Array.from(new Set(tickets.filter((ticket) => ticket.priority === 'critical').map((ticket) => ticket.category).filter(Boolean)));
   return (
     <aside className="rounded-lg border border-border bg-card p-6 text-foreground">
-      <p className="text-[10px] font-bold uppercase tracking-wide text-muted-foreground">Panorama de SLA</p>
+      <p className="text-xs font-semibold text-muted-foreground">Panorama de SLA</p>
       <strong className="mt-4 block text-[30px] tabular-nums">{percent}%</strong>
       <p className="text-[11px] text-muted-foreground">{percent}% da fila aberta dentro do prazo · cálculo sobre {tickets.length} {tickets.length === 1 ? 'chamado' : 'chamados'}</p>
       <dl className="mt-7">

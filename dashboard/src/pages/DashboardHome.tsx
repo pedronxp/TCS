@@ -231,7 +231,7 @@ function MetricGrid({ metrics, technical }: { metrics: DashboardMetric[]; techni
                 <span className={cn('grid h-10 w-10 place-items-center rounded-xl', config.iconClassName)}>
                   <config.icon className="h-5 w-5" aria-hidden="true" />
                 </span>
-                {urgent && <span className="inline-flex items-center gap-1 rounded-full bg-warning-soft px-2 py-1 text-[10px] font-bold uppercase tracking-wide text-warning"><AlertTriangle className="h-3 w-3" aria-hidden="true" />Revisar</span>}
+                {urgent && <span className="inline-flex items-center gap-1 rounded-full bg-warning-soft px-2 py-1 text-xs font-semibold text-warning"><AlertTriangle className="h-3 w-3" aria-hidden="true" />Revisar</span>}
               </div>
               <p className="mt-5 max-w-[24ch] text-xs font-semibold text-muted-foreground">{metric.label}</p>
               <p className="mt-2 text-3xl font-bold tabular-nums tracking-[-0.04em]">{metric.value.toLocaleString('pt-BR')}</p>

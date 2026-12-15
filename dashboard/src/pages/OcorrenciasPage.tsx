@@ -194,7 +194,7 @@ function PainelDetalhe({ vistoria, onClose }: { vistoria: Vistoria; onClose: () 
 
           {/* Fotos */}
           <div>
-            <p className="mb-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+            <p className="mb-3 text-xs font-semibold text-muted-foreground">
               Fotos ({urls.length})
             </p>
             {urls.length === 0 ? (
@@ -347,7 +347,7 @@ export function OcorrenciasPage() {
           {/* Linha de filtros */}
           <div className="flex flex-wrap items-center gap-2">
             {/* Período */}
-            <span className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+            <span className="text-xs font-semibold text-muted-foreground">
               Período
             </span>
             <div className="flex flex-wrap gap-1">
@@ -365,7 +365,7 @@ export function OcorrenciasPage() {
             <div className="mx-1 h-5 w-px bg-border" />
 
             {/* Risco (Radix Select) */}
-            <span className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+            <span className="text-xs font-semibold text-muted-foreground">
               Risco
             </span>
             <Select value={risco} onValueChange={(v) => setRisco(v as FiltroRisco)}>

@@ -379,7 +379,7 @@ export function MapaPage() {
         {/* Painel de stats — linha no mobile, coluna no desktop */}
         <div className="flex flex-row lg:flex-col gap-3 lg:w-52 lg:shrink-0">
           <div className="flex-1 bg-card border border-border rounded-lg p-4">
-            <h3 className="text-xs font-semibold text-foreground uppercase tracking-wide mb-3">Vistorias por risco</h3>
+            <h3 className="text-xs font-semibold text-foreground mb-3">Vistorias por risco</h3>
             {statsRisco.map((s) => (
               <div key={s.nivel} className="flex items-center gap-2 mb-2">
                 <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ background: RISCO_COR[s.nivel] }} />
@@ -395,7 +395,7 @@ export function MapaPage() {
           </div>
 
           <div className="flex-1 lg:flex-none bg-card border border-border rounded-lg p-4">
-            <h3 className="text-xs font-semibold text-foreground uppercase tracking-wide mb-3">Agendamentos</h3>
+            <h3 className="text-xs font-semibold text-foreground mb-3">Agendamentos</h3>
             <div className="flex items-center gap-2">
               <span className="w-2.5 h-2.5 rounded-full bg-info shrink-0" />
               <span className="text-xs text-muted-foreground flex-1">Pendentes</span>

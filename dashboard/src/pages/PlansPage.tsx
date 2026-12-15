@@ -321,7 +321,7 @@ export function PlansPage({ demo = false }: { demo?: boolean }) {
             <CardContent className="p-5">
               <div className="flex items-center justify-between gap-3 border-b border-border/60 pb-4">
                 <div>
-                  <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Histórico</p>
+                  <p className="text-xs font-semiboldr text-muted-foreground">Histórico</p>
                   <h2 className="text-base font-bold text-foreground mt-0.5">Versões Publicadas</h2>
                 </div>
                 <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-primary/10 text-primary">
@@ -360,7 +360,7 @@ export function PlansPage({ demo = false }: { demo?: boolean }) {
         <Card className="rounded-lg border-border/80 bg-card shadow-xs p-6">
           <div className="mb-5 flex items-center justify-between gap-4 border-b border-border/60 pb-4">
             <div>
-              <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Visão Rápida</p>
+              <p className="text-xs font-semiboldr text-muted-foreground">Visão Rápida</p>
               <h2 className="text-lg font-bold text-foreground mt-0.5">{billingActive ? 'Resumo de Recursos e Preços' : 'Resumo de Recursos'}</h2>
             </div>
             <Badge variant="secondary" className="rounded-lg">{visiblePlans.length} exibidos</Badge>
@@ -633,7 +633,7 @@ function PlanEditor({ plan, featureCatalog, saving, error, onClose, onSave }: {
           <EditorSection icon={<Gauge />} title="Limites de Recursos" description="Defina as quotas operacionais da conta.">
             <div className="overflow-x-auto rounded-xl border border-border/70">
               <table className="w-full text-xs">
-                <thead className="bg-muted/60 text-muted-foreground font-bold uppercase tracking-wider">
+                <thead className="bg-muted/60 text-muted-foreground font-boldr">
                   <tr>
                     <th className="p-3 text-left">Recurso</th>
                     <th className="p-3 text-center">Ativo</th>

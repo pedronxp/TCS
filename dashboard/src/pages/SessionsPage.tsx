@@ -205,12 +205,12 @@ export function SessionsPage() {
                 <Table className="min-w-[850px]">
                   <TableHeader>
                     <TableRow className="border-b border-border/60 bg-muted/40 hover:bg-muted/40">
-                      <TableHead className="pl-6 text-xs font-bold uppercase tracking-wider text-muted-foreground">Usuário</TableHead>
-                      <TableHead className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Organização</TableHead>
-                      <TableHead className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Dispositivo / Plataforma</TableHead>
-                      <TableHead className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Última atividade</TableHead>
-                      <TableHead className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Estado / Risco</TableHead>
-                      <TableHead className="w-24 text-right pr-6 text-xs font-bold uppercase tracking-wider text-muted-foreground">Ação</TableHead>
+                      <TableHead className="pl-6 text-xs font-boldr text-muted-foreground">Usuário</TableHead>
+                      <TableHead className="text-xs font-boldr text-muted-foreground">Organização</TableHead>
+                      <TableHead className="text-xs font-boldr text-muted-foreground">Dispositivo / Plataforma</TableHead>
+                      <TableHead className="text-xs font-boldr text-muted-foreground">Última atividade</TableHead>
+                      <TableHead className="text-xs font-boldr text-muted-foreground">Estado / Risco</TableHead>
+                      <TableHead className="w-24 text-right pr-6 text-xs font-boldr text-muted-foreground">Ação</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -354,7 +354,7 @@ function SessionPulse({
               <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-primary opacity-75"></span>
               <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-primary"></span>
             </span>
-            <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Panorama Em Tempo Real</p>
+            <p className="text-xs font-boldr text-muted-foreground">Panorama Em Tempo Real</p>
           </div>
           <strong className="mt-3 block text-3xl font-extrabold tracking-tight text-foreground">
             {overview.total.toLocaleString('pt-BR')} <span className="text-lg font-normal text-muted-foreground">sessões ativas</span>
@@ -527,7 +527,7 @@ function RiskAlert({
       <CardContent className="p-6">
         <div className="flex items-center gap-2">
           <AlertTriangle className={cn("h-4 w-4", anomalies.length ? "text-warning-foreground" : "text-muted-foreground")} />
-          <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Alertas de Risco</p>
+          <p className="text-xs font-boldr text-muted-foreground">Alertas de Risco</p>
         </div>
 
         <h2 className="mt-3 text-lg font-bold text-foreground">

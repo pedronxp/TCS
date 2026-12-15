@@ -62,7 +62,7 @@ export function StyleGuidePage() {
               <p className="text-[32px] font-bold leading-[1.2]">Display 32</p>
               <p className="text-2xl font-semibold leading-[1.4]">Heading 24</p>
               <p className="text-[15px] leading-[1.4]">Texto de corpo 15 com leitura confortável.</p>
-              <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-muted-foreground">Label 11</p>
+              <p className="text-xs font-semibold text-muted-foreground">Label 11</p>
             </CardContent>
           </Card>
           <Card>
@@ -236,7 +236,7 @@ export function StyleGuidePage() {
 function MotionRule({ label, value, detail, token }: { label: string; value: string; detail: string; token: string }) {
   return (
     <div className="rounded-lg border bg-muted p-4">
-      <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{label}</p>
+      <p className="text-xs font-semibold text-muted-foreground">{label}</p>
       <p className="mt-2 text-lg font-bold">{value}</p>
       <p className="mt-1 text-sm text-muted-foreground">{detail}</p>
       <code className="mt-3 block text-xs text-foreground">{token}</code>

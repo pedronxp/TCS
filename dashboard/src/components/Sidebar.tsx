@@ -57,7 +57,7 @@ export function Sidebar({ open, onClose }: { open?: boolean; onClose?: () => voi
         <nav className="sidebar-scroll flex-1 overflow-y-auto px-3 py-4">
           {groups.map((group) => (
             <div key={group.label} className="mb-5">
-              <p className="mb-2 px-3 text-[10px] font-semibold uppercase tracking-wider text-sidebar-foreground/60">
+              <p className="mb-2 px-3 text-xs font-semiboldr text-sidebar-foreground/60">
                 {group.label}
               </p>
               {group.items.map((item) => (

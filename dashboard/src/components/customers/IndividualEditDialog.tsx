@@ -94,7 +94,7 @@ export function IndividualEditDialog({ open, customer, canViewSensitive, onClose
           <div className="space-y-8 p-6">
             {/* Identificação */}
             <section>
-              <h3 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">Identificação</h3>
+              <h3 className="text-sm font-semibold text-muted-foreground">Identificação</h3>
               <div className="mt-4 grid gap-4 sm:grid-cols-2">
                 <Field
                   label="Nome de exibição"
@@ -119,7 +119,7 @@ export function IndividualEditDialog({ open, customer, canViewSensitive, onClose
 
             {/* Contato */}
             <section>
-              <h3 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">Contato</h3>
+              <h3 className="text-sm font-semibold text-muted-foreground">Contato</h3>
               <div className="mt-4 grid gap-4 sm:grid-cols-2">
                 <Field
                   label="Nome do contato"

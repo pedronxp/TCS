@@ -61,7 +61,7 @@ export function IaLogsPage() {
           ))}
           {(cron.data?.recent_runs ?? []).length > 0 && (
             <div>
-              <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Últimas execuções</p>
+              <p className="mb-2 text-xs font-semibold text-muted-foreground">Últimas execuções</p>
               <ul className="divide-y divide-border text-sm">
                 {cron.data!.recent_runs.map((r, i) => (
                   <li key={i} className="flex flex-wrap items-center justify-between gap-2 py-2">

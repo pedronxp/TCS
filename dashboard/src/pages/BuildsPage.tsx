@@ -378,7 +378,7 @@ function BuildHistory({ builds }: { builds: BuildRow[] }) {
 function BuildLogPanel({ events, build }: { events: BuildEvent[]; build: BuildRow | null }) {
   return (
     <aside className="rounded-lg border border-border/85 bg-card p-5 shadow-sm sm:p-6" aria-labelledby="build-log-title">
-      <p id="build-log-title" className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Eventos permitidos</p>
+      <p id="build-log-title" className="text-xs font-semiboldr text-muted-foreground">Eventos permitidos</p>
       <div className="mt-7 min-h-[210px] space-y-5">
         {events.map((event) => (
           <div key={event.id} className="grid grid-cols-[64px_minmax(0,1fr)] gap-3 text-[10px]">

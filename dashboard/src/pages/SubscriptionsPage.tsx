@@ -313,7 +313,7 @@ function RevenuePortfolio({ metrics }: { metrics: ReturnType<typeof subscription
     <section className="overflow-hidden rounded-lg border border-border/80 bg-card px-6 py-7 sm:px-8 shadow-sm">
       <div className="grid gap-7 xl:grid-cols-[minmax(240px,1.25fr)_repeat(3,minmax(0,1fr))] xl:items-end">
         <div>
-          <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-muted-foreground">Carteira recorrente</p>
+          <p className="text-xs font-semibold text-muted-foreground">Carteira recorrente</p>
           <p className="mt-3 text-sm text-muted-foreground">{billingActive ? 'Receita contratada e decisões' : 'Decisões'} que precisam acontecer antes do próximo ciclo.</p>
           <strong className="mt-5 block text-4xl font-bold tracking-[-0.045em] tabular-nums">{billingActive ? formatCompactCurrency(metrics.mrrCents) : metrics.recurring}</strong>
           <p className="mt-1 text-xs font-medium text-muted-foreground">{billingActive ? `MRR em ${metrics.recurring} ` : ''}{metrics.recurring === 1 ? 'assinatura vigente' : 'assinaturas vigentes'}</p>
@@ -474,7 +474,7 @@ function SubscriptionDialog({
           <div className="space-y-6">
             {/* Cliente e Plano */}
             <section>
-              <h3 className="mb-3 text-sm font-semibold uppercase tracking-wide text-muted-foreground">Cliente e Plano</h3>
+              <h3 className="mb-3 text-sm font-semibold text-muted-foreground">Cliente e Plano</h3>
               <div className="grid gap-4 sm:grid-cols-2">
                 <SelectField label="Cliente" value={customerId} disabled={Boolean(subscription)} onChange={setCustomerId} required>
                   {customers.map((item) => (
@@ -502,7 +502,7 @@ function SubscriptionDialog({
 
             {/* Status e Datas Críticas */}
             <section>
-              <h3 className="mb-3 text-sm font-semibold uppercase tracking-wide text-muted-foreground">Status e Ciclo</h3>
+              <h3 className="mb-3 text-sm font-semibold text-muted-foreground">Status e Ciclo</h3>
               <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                 <SelectField label="Status" value={status} onChange={setStatus} required>
                   {statuses.map((item) => (
@@ -523,7 +523,7 @@ function SubscriptionDialog({
 
             {/* Período de Cobrança */}
             <section>
-              <h3 className="mb-3 text-sm font-semibold uppercase tracking-wide text-muted-foreground">Período de Cobrança Atual</h3>
+              <h3 className="mb-3 text-sm font-semibold text-muted-foreground">Período de Cobrança Atual</h3>
               <div className="grid gap-4 sm:grid-cols-2">
                 <DateField label="Início do período" value={periodStart} onChange={setPeriodStart} required />
                 <DateField label="Fim do período" value={periodEnd} onChange={setPeriodEnd} />
@@ -549,7 +549,7 @@ function SubscriptionDialog({
 
             {/* Carência e Cancelamento */}
             <section>
-              <h3 className="mb-3 text-sm font-semibold uppercase tracking-wide text-muted-foreground">Carência e Cancelamento</h3>
+              <h3 className="mb-3 text-sm font-semibold text-muted-foreground">Carência e Cancelamento</h3>
               <div className="grid gap-4 sm:grid-cols-2 sm:items-end">
                 <DateField label="Carência até" value={graceEndsAt} onChange={setGraceEndsAt} />
                 <p className="rounded-lg border bg-muted/30 px-3 py-2 text-xs leading-5 text-muted-foreground">Ao confirmar o status cancelado, o servidor registra automaticamente a data e preserva o estado anterior na auditoria. {subscription?.canceled_at && <>Cancelado em {new Date(subscription.canceled_at).toLocaleDateString('pt-BR')}; reative dentro do ciclo para restaurar o acesso.</>}</p>
@@ -559,7 +559,7 @@ function SubscriptionDialog({
             {/* Consume / limites do plano */}
             {selectedPlan && (
               <section>
-                <h3 className="mb-3 text-sm font-semibold uppercase tracking-wide text-muted-foreground">Consumo e limites do plano</h3>
+                <h3 className="mb-3 text-sm font-semibold text-muted-foreground">Consumo e limites do plano</h3>
                 <p className="rounded-lg border bg-muted/30 px-3 py-2 text-xs leading-5 text-muted-foreground">
                   Os limites de vistorias, armazenamento e sessões seguem o plano <strong className="text-foreground">{selectedPlan.name}</strong>. Acompanhe o consumo real no painel do cliente (aba Consumo) e use os overrides abaixo somente para ajustes pontuais.
                 </p>
@@ -569,7 +569,7 @@ function SubscriptionDialog({
             {/* MRR e Indicadores */}
             {subscription && (
               <section className="rounded-lg border bg-muted/30 p-4">
-                <h3 className="mb-3 text-sm font-semibold uppercase tracking-wide text-muted-foreground">Indicadores</h3>
+                <h3 className="mb-3 text-sm font-semibold text-muted-foreground">Indicadores</h3>
                 <div className="grid gap-4 sm:grid-cols-3">
                   {billingActive && <div>
                     <p className="text-xs text-muted-foreground">MRR Calculado</p>
@@ -589,7 +589,7 @@ function SubscriptionDialog({
 
             {/* Overrides */}
             <section>
-              <h3 className="mb-3 text-sm font-semibold uppercase tracking-wide text-muted-foreground">Limites personalizados</h3>
+              <h3 className="mb-3 text-sm font-semibold text-muted-foreground">Limites personalizados</h3>
               <div className="grid gap-4 sm:grid-cols-2">
                 <div className="space-y-2">
                   <Label htmlFor="subscription-inspections-limit">Limite adicional de vistorias</Label>

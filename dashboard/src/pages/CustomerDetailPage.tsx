@@ -200,7 +200,7 @@ export function CustomerDetailWorkspace({
 
         <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
           <div>
-            <p className="text-[10px] font-bold uppercase tracking-wide text-muted-foreground">
+            <p className="text-xs font-semibold text-muted-foreground">
               {customer.kind === 'organization' ? 'Organização municipal' : 'Cliente individual'}
             </p>
             <h1 className="mt-2 text-[28px] font-bold leading-[34px] tracking-[-0.01em]">
@@ -217,13 +217,13 @@ export function CustomerDetailWorkspace({
             <StatusBadge value={customer.status} />
             {customer.kind === 'individual' && <AccountPermissionBadge role={detail.users[0]?.role} />}
             {canEdit && customer.kind === 'individual' && detail.subscription && (
-              <Button variant="outline" className="h-11" onClick={() => setConverting(true)}>
+              <Button variant="outline" className="h-9" onClick={() => setConverting(true)}>
                 <Building2 className="h-4 w-4" />
                 Converter para município
               </Button>
             )}
             {canEdit && (
-              <Button variant="outline" className="h-11 min-w-24" onClick={() => setEditing(true)}>
+              <Button variant="outline" className="h-9 min-w-24" onClick={() => setEditing(true)}>
                 <Pencil className="h-4 w-4" />
                 Editar
               </Button>
@@ -243,7 +243,7 @@ export function CustomerDetailWorkspace({
       )}
 
       <nav
-        className="flex min-h-[56px] items-stretch overflow-x-auto rounded-lg border border-border/70 bg-card px-2 shadow-sm"
+        className="flex min-h-[56px] items-stretch overflow-x-auto rounded-lg border border-border bg-card px-2"
         aria-label="Seções do cliente"
       >
         {primarySections.map(([key, label]) => (
@@ -512,7 +512,7 @@ function Summary({ detail }: { detail: CustomerDetail }) {
       <section className="surface-muted grid gap-6 p-6 sm:p-7 lg:grid-cols-[minmax(0,1fr)_180px] lg:items-center">
         <div>
           <div className="flex flex-wrap items-center gap-2">
-            <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Visão geral do cliente</p>
+            <p className="text-xs font-semiboldr text-muted-foreground">Visão geral do cliente</p>
             <span className="h-1 w-1 rounded-full bg-muted-foreground" aria-hidden="true" />
             <span className="text-xs font-medium text-primary">Atualizado com dados operacionais</span>
           </div>
@@ -630,7 +630,7 @@ function Summary({ detail }: { detail: CustomerDetail }) {
         </Card>
 
         <aside className="surface-panel flex flex-col gap-4 p-6">
-          <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Contato principal</p>
+          <p className="text-xs font-semiboldr text-muted-foreground">Contato principal</p>
           <div className="flex items-center gap-3">
             <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-primary text-xs font-bold text-primary-foreground">
               {initials(customer.contact_name)}
@@ -657,7 +657,7 @@ function Summary({ detail }: { detail: CustomerDetail }) {
           </Link>
           <div className="h-px bg-border" />
           <div>
-            <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Operação e acesso</p>
+            <p className="text-xs font-semiboldr text-muted-foreground">Operação e acesso</p>
             <dl className="mt-3 space-y-2.5 text-xs">
               <SnapshotRow label="Sessões ativas" value={String(activeSessions)} />
               <SnapshotRow label="Política de sessão" value={ptBrLabel(customer.session_policy, 'Não informada')} />
@@ -672,7 +672,7 @@ function Summary({ detail }: { detail: CustomerDetail }) {
 }
 
 function SummaryFact({ label, value }: { label: string; value: string }) {
-  return <div className="rounded-xl border border-border/60 bg-card/55 px-3.5 py-3"><p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">{label}</p><p className="mt-1 truncate text-sm font-semibold">{value}</p></div>;
+  return <div className="rounded-xl border border-border/60 bg-card/55 px-3.5 py-3"><p className="text-xs font-semibold text-muted-foreground">{label}</p><p className="mt-1 truncate text-sm font-semibold">{value}</p></div>;
 }
 
 function SnapshotRow({ label, value }: { label: string; value: string }) {
@@ -713,7 +713,7 @@ function Subscription({ detail, canEdit, onSaved }: { detail: CustomerDetail; ca
       <Card className="shadow-none">
         <CardContent className="flex flex-col gap-4 p-6 sm:flex-row sm:items-start sm:justify-between">
           <div>
-            <p className="text-[10px] font-bold uppercase tracking-wide text-muted-foreground">Assinatura atual</p>
+            <p className="text-xs font-semibold text-muted-foreground">Assinatura atual</p>
             <h2 className="mt-2 text-2xl font-bold">{subscription.plan_name}</h2>
             <p className="mt-2 max-w-2xl text-sm text-muted-foreground">
               {subscriptionStatusDescription(subscription.status)}
@@ -897,7 +897,7 @@ function EditSubscriptionDialogForm({
           <div className="space-y-6 overflow-y-auto p-6" style={{ maxHeight: '70vh' }}>
             {/* Plano */}
             <section>
-              <h3 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">Plano</h3>
+              <h3 className="text-sm font-semibold text-muted-foreground">Plano</h3>
               <div className="mt-3 space-y-2">
                 <Label htmlFor="edit-sub-plan">Plano contratado</Label>
                 {plans.isLoading ? (
@@ -921,7 +921,7 @@ function EditSubscriptionDialogForm({
 
             {/* Status */}
             <section>
-              <h3 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">Status</h3>
+              <h3 className="text-sm font-semibold text-muted-foreground">Status</h3>
               <div className="mt-3 space-y-2">
                 <Label htmlFor="edit-sub-status">Situação da assinatura</Label>
                 <Select value={status} onValueChange={setStatus}>
@@ -939,7 +939,7 @@ function EditSubscriptionDialogForm({
 
             {/* Datas */}
             <section>
-              <h3 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">Datas</h3>
+              <h3 className="text-sm font-semibold text-muted-foreground">Datas</h3>
               <div className="mt-3 grid gap-4 sm:grid-cols-2">
                 <div className="space-y-2">
                   <Label htmlFor="edit-starts-at">Início da assinatura</Label>
@@ -970,7 +970,7 @@ function EditSubscriptionDialogForm({
 
             {/* Overrides / Permissões do plano */}
             <section>
-              <h3 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">Permissões e limites (overrides)</h3>
+              <h3 className="text-sm font-semibold text-muted-foreground">Permissões e limites (overrides)</h3>
               <p className="mt-1 text-xs text-muted-foreground">
                 JSON que sobrepõe os limites padrão do plano. Deixe vazio para usar os limites do plano sem customização.
               </p>
@@ -1601,12 +1601,12 @@ function MemberAccessSheet({ customerId, user, onOpenChange }: {
         </SheetHeader>
         <div className="mt-7 space-y-6">
           <section className="rounded-lg border border-border/80 bg-card p-4">
-            <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Identidade e acesso</p>
+            <p className="text-xs font-semibold text-muted-foreground">Identidade e acesso</p>
             <div className="mt-3 flex flex-wrap items-center justify-between gap-3"><div className="flex items-center gap-2"><StatusBadge value={user.status} /><AccountPermissionBadge role={user.role} /></div><span className="text-xs text-muted-foreground">Último acesso: {formatDate(user.last_login)}</span></div>
             {canManage && <div className="mt-4">{user.status === 'active' ? <Button variant="outline" onClick={() => setPendingAction('block')} disabled={mutation.isPending}><LockKeyhole />Bloquear acesso</Button> : <Button onClick={() => setPendingAction('unblock')} disabled={mutation.isPending}><UnlockKeyhole />Liberar acesso</Button>}</div>}
           </section>
           {canManage && <section className="rounded-lg border border-border/85 bg-card p-4">
-            <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Credencial temporária</p>
+            <p className="text-xs font-semibold text-muted-foreground">Credencial temporária</p>
             <Label htmlFor="customer-user-password" className="mt-3 block">Nova senha temporária</Label>
             <Input id="customer-user-password" type="password" value={password} onChange={(event) => setPassword(event.target.value)} autoComplete="new-password" className="mt-2" />
             <p className="mt-2 text-xs text-muted-foreground">Mínimo de 12 caracteres, com maiúscula, minúscula e número.</p>
@@ -1834,7 +1834,7 @@ function Appointments({ operations, detail }: { operations: CustomerOperations; 
               <td className="p-3 font-semibold">{item.title}</td>
               <td className="p-3">
                 {item.origin === 'web' ? (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-info-soft px-2 py-1 text-[10px] font-bold uppercase tracking-wide text-info">
+                  <span className="inline-flex items-center gap-1 rounded-full bg-info-soft px-2 py-1 text-xs font-semibold text-info">
                     <Globe2 className="h-3 w-3" />
                     Web
                   </span>

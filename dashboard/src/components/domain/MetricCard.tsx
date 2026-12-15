@@ -25,7 +25,7 @@ export function MetricCard({
     <Card className={cn('overflow-hidden', className)}>
       <CardContent className="p-5">
         <div className="flex items-start justify-between gap-3">
-          <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+          <p className="text-xs font-semibold text-muted-foreground">
             {label}
           </p>
           {Icon && (

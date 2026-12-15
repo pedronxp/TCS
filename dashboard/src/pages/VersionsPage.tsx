@@ -336,7 +336,7 @@ function ReleasePosture({
               <span className="absolute left-full top-1/2 z-10 hidden h-px w-3 bg-border md:block" aria-hidden="true" />
             )}
             <div className="flex items-center justify-between gap-3">
-              <p className="text-[11px] font-bold uppercase tracking-wide text-muted-foreground">{stage.label}</p>
+              <p className="text-xs font-semibold text-muted-foreground">{stage.label}</p>
               <StatusBadge value={stage.value.status} />
             </div>
             <strong className="mt-5 block truncate text-[22px] tracking-[-0.03em]">{stage.value.version || '—'}</strong>
