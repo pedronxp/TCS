@@ -230,16 +230,8 @@ export function AppHeader({ onOpenMobile, density, onDensityChange, theme, onThe
               <Plus />
               Novo formulário
             </Button>
-          ) : pathname.startsWith('/app/desenvolvimento/regras-risco') && (can('configuration.prepare') || can('configuration.publish')) ? (
-            <Button
-              type="submit"
-              form="risk-create-form"
-              className="hidden h-9 px-4 sm:inline-flex"
-            >
-              <Plus />
-              Nova configuração
-            </Button>
-          ) : can('customer.write') && SHOWS_NEW_CUSTOMER.some((prefix) => (prefix === '/app' ? pathname === '/app' : pathname.startsWith(prefix))) ? (
+          ) : pathname.startsWith('/app/desenvolvimento/regras-risco') ? null
+          : can('customer.write') && SHOWS_NEW_CUSTOMER.some((prefix) => (prefix === '/app' ? pathname === '/app' : pathname.startsWith(prefix))) ? (
             <Button asChild className="hidden h-9 px-4 sm:inline-flex">
               <Link to="/app/clientes?novo=municipal">
                 <Plus />

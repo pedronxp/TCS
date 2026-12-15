@@ -54,10 +54,10 @@ describe('Regras de risco', () => {
     render(<RiskRulesPage />);
 
     expect(screen.getByRole('heading', { level: 1, name: 'Regras de risco' })).toBeVisible();
-    expect(screen.getByRole('heading', { name: 'Simule antes de publicar' })).toBeVisible();
+    expect(screen.getByRole('heading', { name: 'Testar com respostas' })).toBeVisible();
     expect(screen.getByRole('heading', { name: 'Escopo municipal' })).toBeVisible();
     expect(screen.getByRole('heading', { name: 'Faixas de classificação' })).toBeVisible();
-    expect(screen.getByText('Histórico')).toBeVisible();
+    expect(screen.getByRole('heading', { name: 'Histórico de versões' })).toBeVisible();
     expect(screen.getAllByText('R4').length).toBeGreaterThan(0);
     expect(screen.getByText('Risco alto')).toBeVisible();
   });
@@ -79,6 +79,15 @@ describe('Regras de risco', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Simular' }));
 
     expect(await screen.findByText('Fora dos intervalos')).toBeVisible();
-    expect(screen.getByRole('button', { name: 'Publicar configuração' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Publicar regras' })).toBeDisabled();
+  });
+
+  it('ajusta o início da faixa sem deixar buraco nem sobreposição', () => {
+    render(<RiskRulesPage />);
+    fireEvent.click(screen.getByRole('button', { name: 'Aumentar início de Risco médio' }));
+    const json = JSON.parse((screen.getByLabelText('Configuração dos intervalos em JSON') as HTMLTextAreaElement).value) as Array<{ nivel: string; minPontos: number; maxPontos: number }>;
+    expect(json.find((tier) => tier.nivel === 'r3')?.minPontos).toBe(51);
+    expect(json.find((tier) => tier.nivel === 'r2')?.maxPontos).toBe(50);
+    expect(screen.getByRole('button', { name: 'Diminuir início de Risco baixo' })).toBeEnabled();
   });
 });
