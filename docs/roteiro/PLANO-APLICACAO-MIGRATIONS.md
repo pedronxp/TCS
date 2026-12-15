@@ -359,6 +359,7 @@ Os crons `billing-daily-engine` e `expire-overdue-trials` foram pausados antes (
 | `20261213130000_document_term_settings` | `20261213193056` |
 | `20261213140000_organization_protocol_codes` | `20261213193207` |
 | `20261213150000_internal_reset_password_scope` | aplicada em 15/12/2026 |
+| `20261215100000_public_snapshot_example_protocols` | aplicada em 15/12/2026 |
 
 Conferido: séries ativas `CAT`, `UBA` e `AST`; quatro modelos de termos ativos, com CPF desligado; `internal_reset_password` só com justificativa.
 Em 14/12 três vistorias novas de Cataguases receberam os protocolos `TCS-CAT-2026-000087` a `000089`; duas têm foto e laudo.
