@@ -8,10 +8,15 @@ import { PortalMapPage } from './PortalMapPage';
 
 const mocks = vi.hoisted(() => ({
   query: { data: undefined as { items: Array<Record<string, unknown>> } | undefined, isLoading: false, isError: false, refetch: vi.fn() },
+  facts: {} as { data?: unknown },
   access: { accountKind: 'organization' as const, userId: 'user-1', organizationId: 'org-1', role: 'coordinator' as const },
 }));
 
-vi.mock('@tanstack/react-query', () => ({ useQuery: () => mocks.query }));
+vi.mock('@tanstack/react-query', () => ({
+  useQuery: (options: { queryKey: readonly unknown[]; enabled?: boolean }) => (
+    options.queryKey[1] === 'inspection-facts' ? (options.enabled ? mocks.facts : {}) : mocks.query
+  ),
+}));
 vi.mock('@/contexts/PortalAuthContext', () => ({ usePortalAuth: () => ({ access: mocks.access }) }));
 vi.mock('@/lib/portal', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/portal')>()), fetchPortalWorkspace: vi.fn() }));
 vi.mock('@/components/portal/PortalMap', () => ({ PortalMap: ({ points }: { points: Array<{ protocol: string }> }) => <div aria-label="Mapa de vistorias">{points.map((point) => point.protocol).join(', ')}</div> }));
@@ -36,6 +41,7 @@ describe('mapa operacional do portal', () => {
     mocks.query.isLoading = false;
     mocks.query.isError = false;
     mocks.query.refetch.mockReset();
+    mocks.facts = {};
   });
   afterEach(cleanup);
 
@@ -46,6 +52,15 @@ describe('mapa operacional do portal', () => {
     expect(screen.getByRole('heading', { name: 'Lista das vistorias exibidas' })).toBeVisible();
     fireEvent.click(screen.getByRole('button', { name: /Rua A/ }));
     expect(screen.getByRole('link', { name: 'Abrir vistoria' })).toHaveAttribute('href', expect.stringContaining('/portal/municipal/vistorias/1'));
+  });
+
+  it('mostra o bairro do ponto selecionado quando a leitura complementar responde', () => {
+    const id = '5f2a0c1e-1111-4222-8333-444455556666';
+    mocks.query.data!.items[0].id = id;
+    mocks.facts = { data: new Map([[id, { risk: null, agentName: null, neighborhood: 'Centro', score: null, formularioId: null }]]) };
+    renderPage();
+    fireEvent.click(screen.getByRole('button', { name: /Rua A/ }));
+    expect(screen.getByText('Centro · Bueiro e drenagem')).toBeVisible();
   });
 
   it.each(['r4', 'crítico'])('apresenta %s como R4 Risco alto e mantém o filtro funcional', (risk) => {

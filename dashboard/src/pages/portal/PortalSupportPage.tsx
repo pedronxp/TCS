@@ -225,7 +225,7 @@ export function PortalSupportPage() {
             <DialogTitle>{ticketText(selectedTicket?.title, 'Chamado')}</DialogTitle>
             <DialogDescription>{ticketText(selectedTicket?.subtitle, 'Sem protocolo')}</DialogDescription>
           </DialogHeader>
-          {selectedTicket && <div className="space-y-4 text-sm"><dl className="grid gap-3 rounded-xl bg-muted/60 p-4 sm:grid-cols-2"><TicketInfo label="Situação" value={statusLabel(selectedTicket.status)} /><TicketInfo label="Prioridade" value={priorityLabel(selectedTicket.priority)} /><TicketInfo label="Categoria" value={categoryLabel(selectedTicket.category)} /><TicketInfo label="Aberto em" value={formatTicketDate(selectedTicket.created_at)} /></dl><div><p className="text-xs font-semibold text-muted-foreground">Descrição</p><p className="mt-1.5 whitespace-pre-wrap leading-6 text-foreground">{ticketText(selectedTicket.description, 'Nenhuma descrição disponível.')}</p></div><PublicResponseTimeline ticketId={String(selectedTicket.id ?? '')} /></div>}
+          {selectedTicket && <div className="space-y-4 text-sm"><dl className="grid gap-3 rounded-xl bg-muted/60 p-4 sm:grid-cols-2"><TicketInfo label="Situação" value={statusLabel(selectedTicket.status)} /><TicketInfo label="Prioridade" value={priorityLabel(selectedTicket.priority)} /><TicketInfo label="Categoria" value={categoryLabel(selectedTicket.category)} /><TicketInfo label="Aberto em" value={formatTicketDate(selectedTicket.created_at)} /></dl><div><p className="text-xs font-semibold text-muted-foreground">Descrição</p><p className="mt-1.5 whitespace-pre-wrap leading-6 text-foreground">{ticketText(selectedTicket.description, 'Nenhuma descrição disponível.')}</p></div><PublicResponseTimeline ticketId={String(selectedTicket.id ?? '')} userId={access?.userId ?? null} canReply={can('support.create') && !['closed', 'canceled', 'cancelled'].includes(String(selectedTicket.status))} onReplied={() => void query.refetch()} /></div>}
         </DialogContent>
       </Dialog>
     </div>
@@ -280,7 +280,11 @@ export function parsePublicSupportTimeline(value: unknown): Array<Record<string,
   });
 }
 
-function PublicResponseTimeline({ ticketId }: { ticketId: string }) {
+function PublicResponseTimeline({ ticketId, userId, canReply, onReplied }: { ticketId: string; userId: string | null; canReply: boolean; onReplied: () => void }) {
+  const [reply, setReply] = useState('');
+  const [sending, setSending] = useState(false);
+  const [replyError, setReplyError] = useState<string | null>(null);
+  const [replySent, setReplySent] = useState(false);
   const query = useQuery({
     queryKey: ['portal', 'support-events', ticketId],
     queryFn: async () => {
@@ -292,10 +296,30 @@ function PublicResponseTimeline({ ticketId }: { ticketId: string }) {
   });
   const timelineTimedOut = useAsyncTimeout(query.isLoading);
 
+  // Resposta do cliente pelo contrato existente (portal_reply_support_ticket): fica visível ao suporte e na conversa.
+  async function sendReply(event: FormEvent) {
+    event.preventDefault();
+    const message = reply.trim();
+    if (!message || sending) return;
+    setSending(true);
+    setReplyError(null);
+    setReplySent(false);
+    const { error } = await (supabase.rpc as PortalRpc)('portal_reply_support_ticket', { p_ticket_id: ticketId, p_message: message });
+    setSending(false);
+    if (error) {
+      setReplyError('Não foi possível enviar a resposta. O texto continua aqui para tentar de novo.');
+      return;
+    }
+    setReply('');
+    setReplySent(true);
+    void query.refetch();
+    onReplied();
+  }
+
   return (
-    <div className="rounded-lg border p-4" aria-label="Respostas do suporte">
+    <div className="rounded-lg border p-4" aria-label="Conversa do chamado">
       <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-        <MessageCircle className="h-4 w-4" aria-hidden="true" />Respostas do suporte
+        <MessageCircle className="h-4 w-4" aria-hidden="true" />Conversa
       </p>
 
       {query.isLoading && !timelineTimedOut && (
@@ -336,7 +360,11 @@ function PublicResponseTimeline({ ticketId }: { ticketId: string }) {
               return (
                 <li key={String(event.id)} className="rounded-md border bg-muted/30 p-3">
                   <div className="flex items-center justify-between gap-3">
-                    <p className="text-xs font-medium text-foreground">{message ? 'Resposta do suporte' : 'Atualização do atendimento'}</p>
+                    <p className="text-xs font-medium text-foreground">
+                      {event.event_type === 'client_message'
+                        ? (userId && event.actor_id === userId ? 'Você' : 'Sua equipe')
+                        : message ? 'Suporte TCS' : 'Atualização do atendimento'}
+                    </p>
                     <time className="text-xs text-muted-foreground">{createdAt}</time>
                   </div>
                   {message && <p className="mt-1 whitespace-pre-wrap leading-6 text-foreground">{message}</p>}
@@ -346,6 +374,23 @@ function PublicResponseTimeline({ ticketId }: { ticketId: string }) {
           </ol>
         );
       })()}
+
+      {canReply && (
+        <form className="mt-4 space-y-2 border-t border-border pt-4" onSubmit={sendReply}>
+          <label className="block text-sm font-medium" htmlFor={`support-reply-${ticketId}`}>Responder</label>
+          <textarea
+            id={`support-reply-${ticketId}`}
+            className="min-h-20 w-full rounded-lg border border-input bg-card p-3 text-sm"
+            value={reply}
+            onChange={(changeEvent) => { setReply(changeEvent.target.value); setReplySent(false); }}
+            maxLength={8000}
+            placeholder="Escreva sua mensagem para o suporte"
+          />
+          {replyError && <p className="rounded-md border border-destructive/30 bg-destructive-soft p-3 text-sm text-foreground" role="alert">{replyError}</p>}
+          <p className="sr-only" role="status">{replySent ? 'Resposta enviada ao suporte.' : ''}</p>
+          <Button type="submit" size="sm" disabled={sending || reply.trim().length === 0}>{sending ? 'Enviando…' : 'Enviar resposta'}</Button>
+        </form>
+      )}
     </div>
   );
 }

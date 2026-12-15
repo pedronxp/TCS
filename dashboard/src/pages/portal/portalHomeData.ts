@@ -104,12 +104,10 @@ async function latestReviews(inspectionIds: string[]) {
  * Vistorias do escopo a partir de `since` (data da vistoria ou, sem ela, do
  * registro). Sem `since`, devolve só as mais recentes até `limit`.
  */
-export async function fetchHomeInspections({ since, limit = HOME_WINDOW_LIMIT }: { since?: Date; limit?: number } = {}): Promise<HomeInspectionWindow> {
+export async function fetchHomeInspections({ since, limit = HOME_WINDOW_LIMIT, agentUid }: { since?: Date; limit?: number; agentUid?: string } = {}): Promise<HomeInspectionWindow> {
   let request = supabase.from('vistorias').select(INSPECTION_COLUMNS);
-  if (since) {
-    const iso = since.toISOString();
-    request = request.or(`dataVistoria.gte."${iso}",and(dataVistoria.is.null,criadoEm.gte."${iso}")`);
-  }
+  if (since) request = request.or(sinceFilter(since));
+  if (agentUid) request = request.eq('agenteUid', agentUid);
   const { data, error } = await request
     .order('dataVistoria', { ascending: false, nullsFirst: false })
     .order('criadoEm', { ascending: false })
@@ -117,6 +115,24 @@ export async function fetchHomeInspections({ since, limit = HOME_WINDOW_LIMIT }:
   if (error) throw new Error(error.message);
   const rows = ((data ?? []) as unknown as Row[]).filter((row) => typeof row.id === 'string');
   return { items: rows.map(readInspection), truncated: rows.length >= limit };
+}
+
+/** Data da vistoria a partir de `since` ou, sem ela, data do registro. */
+export function sinceFilter(since: Date) {
+  const iso = since.toISOString();
+  return `dataVistoria.gte."${iso}",and(dataVistoria.is.null,criadoEm.gte."${iso}")`;
+}
+
+/** Contagem exata (sem trazer linhas) das vistorias de uma pessoa desde `since`, no escopo da RLS. */
+export async function countAgentInspections(agentUid: string, since: Date): Promise<number> {
+  const { count, error } = await supabase
+    .from('vistorias')
+    .select('id', { count: 'exact', head: true })
+    .eq('agenteUid', agentUid)
+    .or(sinceFilter(since));
+  if (error) throw new Error(error.message);
+  if (typeof count !== 'number') throw new Error('count_unavailable');
+  return count;
 }
 
 /** Acrescenta a situação de QE (última revisão) às vistorias listadas. Falha = sem situação de QE. */
@@ -191,4 +207,20 @@ export function relativeAge(value: string | null, now = new Date()) {
   if (hours < 24) return `há ${hours} h`;
   const days = Math.floor(hours / 24);
   return `há ${days} ${days === 1 ? 'dia' : 'dias'}`;
+}
+
+/** Cinco agentes com mais vistorias e o restante agrupado, sem inventar nomes. */
+export function groupByAgent(window: HomeInspectionWindow) {
+  const counts = new Map<string, number>();
+  window.items.forEach((item) => {
+    const name = item.agentName ?? 'Agente não identificado';
+    counts.set(name, (counts.get(name) ?? 0) + 1);
+  });
+  const sorted = Array.from(counts.entries()).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'pt-BR'));
+  const top = sorted.slice(0, 5).map(([label, count]) => ({ label, count }));
+  const rest = sorted.slice(5);
+  if (rest.length > 0) {
+    top.push({ label: `Outros ${rest.length} ${rest.length === 1 ? 'agente' : 'agentes'}`, count: rest.reduce((sum, [, count]) => sum + count, 0) });
+  }
+  return { rows: top, total: window.items.length, truncated: window.truncated };
 }

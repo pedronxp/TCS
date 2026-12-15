@@ -14,6 +14,8 @@ import { fetchPortalWorkspace, portalHome } from '@/lib/portal';
 import { cn } from '@/lib/utils';
 import { useAsyncTimeout } from '@/pages/portal/useAsyncTimeout';
 import { useInspectionDocument } from '@/pages/portal/useInspectionDocument';
+import { fetchInspectionFacts, isUuid, type InspectionFacts } from '@/pages/portal/portalInspectionReads';
+import { HOME_WINDOW_LIMIT, fetchHomeInspections, groupByAgent } from '@/pages/portal/portalHomeData';
 import { PortalState, RetryButton, RiskTag, Segmented, StatusPill } from '@/pages/portal/PortalParts';
 import {
   RISK_CODES,
@@ -75,6 +77,8 @@ type RecordRow = {
   occurredAt: string | null;
   risk: RiskCode | null;
   agent: string | null;
+  neighborhood: string | null;
+  score: number | null;
   formulario: string | null;
   documentAvailable: boolean | null;
   latitude: number | null;
@@ -91,12 +95,14 @@ const periodOptions: Array<{ value: Period; label: string }> = [
   { value: 'tudo', label: 'Tudo' },
 ];
 
-function toRecordRow(item: Record<string, unknown>, index: number): RecordRow {
+function toRecordRow(item: Record<string, unknown>, index: number, facts?: Map<string, InspectionFacts>): RecordRow {
+  const extra = facts?.get(String(item.id));
   const protocol = officialProtocol(item.protocol ?? item.title);
   const address = typeof item.address === 'string' && item.address
     ? item.address
     : typeof item.subtitle === 'string' && item.subtitle ? item.subtitle : 'Endereço não informado';
-  const agent = typeof item.agent_name === 'string' && item.agent_name ? item.agent_name : null;
+  const agent = typeof item.agent_name === 'string' && item.agent_name ? item.agent_name : extra?.agentName ?? null;
+  const neighborhood = extra?.neighborhood ?? null;
   const coordinate = (value: unknown, limit: number) => typeof value === 'number' && Number.isFinite(value) && Math.abs(value) <= limit ? value : null;
   const row = {
     id: String(item.id ?? index),
@@ -104,14 +110,16 @@ function toRecordRow(item: Record<string, unknown>, index: number): RecordRow {
     address,
     status: String(item.status ?? ''),
     occurredAt: typeof item.occurred_at === 'string' ? item.occurred_at : null,
-    risk: normalizeRisk(item.risk_level),
+    risk: normalizeRisk(item.risk_level) ?? extra?.risk ?? null,
     agent,
-    formulario: typeof item.formulario_id === 'string' ? item.formulario_id : null,
+    neighborhood,
+    score: extra?.score ?? null,
+    formulario: typeof item.formulario_id === 'string' ? item.formulario_id : extra?.formularioId ?? null,
     documentAvailable: typeof item.document_available === 'boolean' ? item.document_available : null,
     latitude: coordinate(item.latitude, 90),
     longitude: coordinate(item.longitude, 180),
   };
-  const haystack = [item.title, item.name, item.protocol, item.subtitle, item.address, agent].filter(Boolean).join(' ');
+  const haystack = [item.title, item.name, item.protocol, item.subtitle, item.address, agent, neighborhood].filter(Boolean).join(' ');
   return { ...row, search: haystack.toLocaleLowerCase('pt-BR') };
 }
 
@@ -144,7 +152,16 @@ function RecordsModule({ section }: { section: 'vistorias' | 'documentos' }) {
   const root = portalHome(access?.accountKind ?? 'individual');
   const canOpenInspection = access?.permissions?.includes('inspection.read') !== false;
   const canSchedule = access?.creationAllowed === true && access.permissions?.includes('appointment.read') !== false;
-  const rows = useMemo(() => (query.data?.items ?? []).map(toRecordRow), [query.data?.items]);
+  // Risco, agente, bairro e pontuação vêm da leitura direta de `vistorias` (RLS do portal);
+  // sem ela, as colunas correspondentes ficam ocultas como antes.
+  const ids = useMemo(() => (query.data?.items ?? []).map((item) => item.id).filter(isUuid), [query.data?.items]);
+  const factsQuery = useQuery({
+    queryKey: ['portal', 'inspection-facts', access?.userId, access?.organizationId ?? null, ids.join(',')],
+    queryFn: () => fetchInspectionFacts(ids),
+    enabled: Boolean(access) && ids.length > 0,
+  });
+  const facts = factsQuery.data instanceof Map ? factsQuery.data : undefined;
+  const rows = useMemo(() => (query.data?.items ?? []).map((item, index) => toRecordRow(item, index, facts)), [query.data?.items, facts]);
   const statusOptions = useMemo(() => Array.from(new Set(rows.map((row) => row.status).filter(Boolean))), [rows]);
   const riskCounts = useMemo(() => RISK_CODES.map((code) => [code, rows.filter((row) => row.risk === code).length] as const).filter(([, count]) => count > 0), [rows]);
   const agentOptions = useMemo(() => Array.from(new Set(rows.map((row) => row.agent).filter((value): value is string => Boolean(value)))), [rows]);
@@ -199,6 +216,7 @@ function RecordsModule({ section }: { section: 'vistorias' | 'documentos' }) {
       situacao: statusLabel(row.status),
       ...(showRisk ? { risco: row.risk ? `${row.risk} ${RISK_LABELS[row.risk]}` : '' } : {}),
       ...(showAgent ? { agente: row.agent ?? '' } : {}),
+      ...(row.neighborhood ? { bairro: row.neighborhood } : {}),
       data: longDateTime(row.occurredAt, ''),
     })), `tcs-${section}-${new Date().toISOString().slice(0, 10)}.csv`, csvCell);
   }
@@ -311,7 +329,7 @@ function RecordsModule({ section }: { section: 'vistorias' | 'documentos' }) {
                             <span className="block truncate font-semibold">{isInspections ? row.address : 'Laudo técnico de vistoria'}</span>
                             <span className="block truncate text-xs text-muted-foreground">
                               {isInspections
-                                ? [row.protocol, row.formulario ? formularioLabel(row.formulario) : null].filter(Boolean).join(' · ')
+                                ? [row.protocol, row.neighborhood, row.formulario ? formularioLabel(row.formulario) : null].filter(Boolean).join(' · ')
                                 : `${row.protocol} · ${row.address}`}
                             </span>
                           </button>
@@ -385,9 +403,11 @@ function InspectionInspector({ row, root, returnTo, canOpen, onClose }: { row: R
       <InspectorSection title="Registro">
         <dl className="space-y-2">
           <InspectorField label="Protocolo">{row.protocol}</InspectorField>
+          {row.neighborhood && <InspectorField label="Bairro">{row.neighborhood}</InspectorField>}
           {row.formulario && <InspectorField label="Formulário">{formularioLabel(row.formulario)}</InspectorField>}
           {row.agent && <InspectorField label="Agente">{row.agent}</InspectorField>}
           <InspectorField label="Data">{longDateTime(row.occurredAt)}</InspectorField>
+          {row.score !== null && <InspectorField label="Pontuação">{row.score.toLocaleString('pt-BR')}</InspectorField>}
           <InspectorField label="GPS">{located ? `${row.latitude!.toFixed(5)}, ${row.longitude!.toFixed(5)}` : 'Não registrado'}</InspectorField>
           {row.documentAvailable !== null && <InspectorField label="Laudo">{row.documentAvailable ? 'Disponível' : 'Ainda não emitido'}</InspectorField>}
         </dl>
@@ -430,6 +450,7 @@ function DocumentInspector({ row, root, returnTo, canOpen, canReadDocument, onCl
           <InspectorField label="Vistoria">{row.protocol}</InspectorField>
           <InspectorField label="Formato">PDF</InspectorField>
           <InspectorField label="Data da vistoria">{longDateTime(row.occurredAt)}</InspectorField>
+          {row.agent && <InspectorField label="Responsável">{row.agent}</InspectorField>}
         </dl>
       </InspectorSection>
       <InspectorSection>
@@ -478,6 +499,15 @@ function ConsumptionModule() {
   ];
   const nearLimit = meters.find((meter) => meter.limit !== null && meter.limit > 0 && meter.used / meter.limit >= 0.8);
   const items = query.data?.items ?? [];
+  // Vistorias por agente no ciclo: leitura direta de `vistorias` (RLS do portal) desde o início do ciclo.
+  const cycleStart = access?.periodStart && !Number.isNaN(Date.parse(access.periodStart)) ? new Date(access.periodStart) : null;
+  const showByAgent = access?.accountKind === 'organization' && access.permissions?.includes('inspection.read') === true && cycleStart !== null;
+  const byAgentQuery = useQuery({
+    queryKey: ['portal', 'consumption-by-agent', access?.userId, access?.organizationId ?? null, access?.periodStart ?? null],
+    queryFn: () => fetchHomeInspections({ since: cycleStart ?? new Date(), limit: HOME_WINDOW_LIMIT }),
+    enabled: showByAgent,
+  });
+  const byAgent = showByAgent && byAgentQuery.data && 'truncated' in byAgentQuery.data ? groupByAgent(byAgentQuery.data) : null;
 
   return (
     <div className="page-stack">
@@ -501,6 +531,30 @@ function ConsumptionModule() {
       <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3" aria-label="Consumo disponível">
         {meters.map(({ key, ...meter }) => <UsageMeter key={key} {...meter} />)}
       </section>
+
+      {byAgent && (
+        <section className="overflow-hidden rounded-xl border border-border bg-card" aria-labelledby="consumption-by-agent">
+          <header className="px-4 pb-2 pt-4 sm:px-5">
+            <h2 id="consumption-by-agent" className="text-[17px] font-semibold leading-[22px]">Vistorias por agente</h2>
+            <p className="mt-0.5 text-[13px] text-muted-foreground">
+              Desde {cycleStart?.toLocaleDateString('pt-BR')} · {byAgent.total.toLocaleString('pt-BR')}{byAgent.truncated ? '+' : ''} no total
+            </p>
+          </header>
+          {byAgent.rows.length === 0 ? (
+            <p className="border-t border-border px-5 py-6 text-center text-sm text-muted-foreground">Nenhuma vistoria no ciclo atual.</p>
+          ) : (
+            <ul className="divide-y divide-border border-t border-border">
+              {byAgent.rows.map((row) => (
+                <li key={row.label} className="flex min-h-12 items-center justify-between gap-3 px-4 py-2.5 text-sm sm:px-5">
+                  <span className="font-medium">{row.label}</span>
+                  <span className="tabular-nums">{row.count.toLocaleString('pt-BR')}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+          {byAgent.truncated && <p className="border-t border-border px-4 py-2.5 text-[13px] text-muted-foreground sm:px-5">Contagem parcial: a leitura parou nas {HOME_WINDOW_LIMIT} vistorias mais recentes.</p>}
+        </section>
+      )}
 
       <section className="overflow-hidden rounded-xl border border-border bg-card" aria-labelledby="consumption-resources" aria-busy={query.isLoading}>
         <header className="px-4 pb-2 pt-4 sm:px-5">

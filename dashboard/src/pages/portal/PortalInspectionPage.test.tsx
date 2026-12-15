@@ -9,6 +9,7 @@ import { PortalInspectionPage } from './PortalInspectionPage';
 const mocks = vi.hoisted(() => ({
   query: { data: undefined as Record<string, unknown> | undefined, isLoading: false, isError: false, refetch: vi.fn() },
   queryFn: undefined as undefined | (() => Promise<unknown>),
+  context: {} as { data?: unknown; isError?: boolean },
   rpc: vi.fn(),
   invoke: vi.fn(),
   access: {
@@ -17,7 +18,13 @@ const mocks = vi.hoisted(() => ({
   },
 }));
 
-vi.mock('@tanstack/react-query', () => ({ useQuery: (config: { queryFn: () => Promise<unknown> }) => { mocks.queryFn = config.queryFn; return mocks.query; } }));
+vi.mock('@tanstack/react-query', () => ({
+  useQuery: (config: { queryKey: readonly unknown[]; queryFn: () => Promise<unknown>; enabled?: boolean }) => {
+    if (config.queryKey[1] === 'inspection-context') return config.enabled === false ? {} : mocks.context;
+    mocks.queryFn = config.queryFn;
+    return mocks.query;
+  },
+}));
 vi.mock('@/contexts/PortalAuthContext', () => ({ usePortalAuth: () => ({ access: mocks.access }) }));
 vi.mock('@/lib/supabase', () => ({ supabase: { rpc: mocks.rpc, functions: { invoke: mocks.invoke } } }));
 
@@ -42,6 +49,7 @@ describe('detalhe de vistoria do portal', () => {
     mocks.rpc.mockReset();
     mocks.invoke.mockReset();
     mocks.access.permissions = ['inspection.read', 'document.read'];
+    mocks.context = {};
   });
   afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
@@ -118,6 +126,25 @@ describe('detalhe de vistoria do portal', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('Vistoria indisponível');
     fireEvent.click(screen.getByRole('button', { name: 'Tentar novamente' }));
     expect(mocks.query.refetch).toHaveBeenCalledOnce();
+  });
+
+  it('acrescenta formulário, bairro e revisão de QE quando a leitura complementar responde', () => {
+    mocks.context = { data: { neighborhood: 'Centro', postalCode: '36770-034', formularioId: 'risco_inundacao_v1', formularioVersion: 3, review: { status: 'pendente', cycle: 2, reviewer: null, queuedAt: '2026-08-09T13:00:00.000Z', answeredAt: null } } };
+    renderPage();
+    expect(screen.getByText(/Alagamento e inundação · Centro, Recife · Ana/)).toBeVisible();
+    expect(screen.getAllByText('Em revisão').length).toBeGreaterThan(0);
+    expect(screen.getByText('Alagamento e inundação v3')).toBeVisible();
+    expect(screen.getByText('Recife · 36770-034')).toBeVisible();
+    expect(screen.getByText('Revisão de qualidade · ciclo 2')).toBeVisible();
+  });
+
+  it('segue só com o RPC quando a leitura complementar falha', () => {
+    mocks.context = { isError: true };
+    renderPage();
+    expect(screen.getByText('Em andamento')).toBeVisible();
+    expect(screen.queryByText('Revisão QE')).not.toBeInTheDocument();
+    expect(screen.queryByText(/Revisão de qualidade/)).not.toBeInTheDocument();
+    expect(screen.getByText('Vistoria registrada')).toBeVisible();
   });
 
   it('não apresenta violações automatizadas de acessibilidade', async () => {

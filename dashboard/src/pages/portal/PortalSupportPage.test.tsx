@@ -6,6 +6,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as supportModule from './PortalSupportPage';
 import { PortalSupportPage } from './PortalSupportPage';
+import { supabase } from '@/lib/supabase';
 
 const state = vi.hoisted(() => ({
   access: {
@@ -149,4 +150,39 @@ describe('Suporte do portal municipal', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   });
 
+  it('responde pelo contrato do portal, identifica a própria mensagem e mantém o texto se falhar', async () => {
+    const user = userEvent.setup();
+    state.tickets.items[0].status = 'in_progress';
+    state.eventsError = false;
+    state.events = [
+      { id: 'evt-own', visibility: 'shared', event_type: 'client_message', actor_id: 'user-1', message: 'Segue o print.', created_at: '2026-08-01T10:00:00Z' },
+      { id: 'evt-tcs', visibility: 'shared', event_type: 'agent_reply', actor_id: 'staff-1', message: 'Pode reinstalar?', created_at: '2026-08-01T11:00:00Z' },
+    ];
+    const rpc = vi.mocked(supabase.rpc);
+    rpc.mockResolvedValueOnce({ data: null, error: { message: 'failed' } } as never);
+    renderPage();
+    await user.click(screen.getByRole('button', { name: /Ver detalhes de/ }));
+    expect(screen.getByText('Você')).toBeVisible();
+    expect(screen.getByText('Suporte TCS')).toBeVisible();
+
+    await user.type(screen.getByLabelText('Responder'), 'Reinstalei e continua.');
+    await user.click(screen.getByRole('button', { name: 'Enviar resposta' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Não foi possível enviar a resposta');
+    expect(screen.getByLabelText('Responder')).toHaveValue('Reinstalei e continua.');
+
+    rpc.mockResolvedValueOnce({ data: { ticket_id: 'ticket-1' }, error: null } as never);
+    await user.click(screen.getByRole('button', { name: 'Enviar resposta' }));
+    await waitFor(() => expect(screen.getByLabelText('Responder')).toHaveValue(''));
+    expect(rpc).toHaveBeenLastCalledWith('portal_reply_support_ticket', { p_ticket_id: 'ticket-1', p_message: 'Reinstalei e continua.' });
+  });
+
+  it('não oferece resposta sem permissão de abrir chamados', async () => {
+    const user = userEvent.setup();
+    state.tickets.items[0].status = 'open';
+    state.access.permissions = ['support.read'];
+    renderPage();
+    await user.click(screen.getByRole('button', { name: /Ver detalhes de/ }));
+    expect(screen.queryByLabelText('Responder')).not.toBeInTheDocument();
+    state.access.permissions = ['support.read', 'support.create'];
+  });
 });

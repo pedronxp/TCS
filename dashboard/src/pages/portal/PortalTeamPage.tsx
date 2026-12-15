@@ -12,6 +12,7 @@ import { usePortalAuth } from '@/contexts/PortalAuthContext';
 import { fetchPortalWorkspace, portalRestrictionMessage } from '@/lib/portal';
 import { cn } from '@/lib/utils';
 import { useAsyncTimeout } from '@/pages/portal/useAsyncTimeout';
+import { countAgentInspections, startOfDay } from '@/pages/portal/portalHomeData';
 
 type StatusFilter = 'active' | 'invited' | 'suspended' | 'removed' | 'all';
 
@@ -61,6 +62,14 @@ export function PortalTeamPage() {
   const failed = query.isError || (query.isLoading && timedOut);
   const selected = items.find((item) => String(item.id) === selectedId) ?? null;
   const filtered = search.trim() !== '' || role !== 'all';
+  const selectedUserId = selected && typeof selected.user_id === 'string' && selected.user_id ? selected.user_id : null;
+  // Vistorias da pessoa em 30 dias: contagem exata em `vistorias` pela RLS do portal; sem ela, o campo some.
+  const selectedCountQuery = useQuery({
+    queryKey: ['portal', 'member-inspections-30d', access?.userId, access?.organizationId ?? null, selectedUserId],
+    queryFn: () => countAgentInspections(selectedUserId ?? '', startOfDay(new Date(), -29)),
+    enabled: can('inspection.read') && Boolean(selectedUserId),
+  });
+  const selectedCount = typeof selectedCountQuery.data === 'number' ? selectedCountQuery.data : null;
   const description = query.data
     ? `${access?.organizationName ? `${access.organizationName} · ` : ''}${all.length} ${all.length === 1 ? 'pessoa' : 'pessoas'}, ${counts.active ?? 0} ${(counts.active ?? 0) === 1 ? 'ativa' : 'ativas'}`
     : 'Pessoas da organização, papéis e situação de acesso.';
@@ -198,6 +207,13 @@ export function PortalTeamPage() {
                 <InspectorField label="Situação">{statusLabel(String(selected.status))}</InspectorField>
               </dl>
             </InspectorSection>
+            {selectedCount !== null && (
+              <InspectorSection title="Atividade">
+                <dl className="space-y-2">
+                  <InspectorField label="Vistorias (30 d)">{selectedCount.toLocaleString('pt-BR')}</InspectorField>
+                </dl>
+              </InspectorSection>
+            )}
             <InspectorSection>
               <p className="text-[13px] leading-5 text-muted-foreground">Papel, situação e permissões são alterados no perfil completo, com justificativa registrada na auditoria.</p>
             </InspectorSection>

@@ -22,7 +22,7 @@ vi.mock('@/lib/supabase', () => {
   return { supabase: { from: (table: string) => builder(table) } };
 });
 
-import { fetchHomeInspections, fetchHomeQeQueue, relativeAge, sortQeQueue, withQeStatus } from './portalHomeData';
+import { countAgentInspections, fetchHomeInspections, fetchHomeQeQueue, groupByAgent, relativeAge, sortQeQueue, withQeStatus } from './portalHomeData';
 
 afterEach(() => {
   calls.log = [];
@@ -77,6 +77,23 @@ describe('leituras do Início', () => {
     calls.results.revisoes_qe = [{ data: null, error: { message: 'denied' } }];
     const items = await withQeStatus([{ id: 'a', protocol: null, status: 'concluida', qeStatus: null, risk: null, occurredAt: null, address: null, neighborhood: null, agentName: null, formularioId: null }]);
     expect(items[0].qeStatus).toBeNull();
+  });
+
+  it('agrupa os cinco agentes com mais vistorias e soma o restante', () => {
+    const item = (agentName: string | null) => ({ id: String(agentName), protocol: null, status: null, qeStatus: null, risk: null, occurredAt: null, address: null, neighborhood: null, agentName, formularioId: null });
+    const names = ['A', 'A', 'A', 'B', 'B', 'C', 'D', 'E', 'F', null];
+    const result = groupByAgent({ items: names.map(item), truncated: false });
+    expect(result.rows[0]).toEqual({ label: 'A', count: 3 });
+    expect(result.rows.at(-1)).toEqual({ label: 'Outros 2 agentes', count: 2 });
+    expect(result.total).toBe(10);
+  });
+
+  it('conta vistorias da pessoa sem trazer linhas e falha sem número', async () => {
+    calls.results.vistorias = [{ data: null, error: null, count: 7 } as never];
+    await expect(countAgentInspections('user-2', new Date('2026-12-01T00:00:00Z'))).resolves.toBe(7);
+    expect(calls.log.find((call) => call.method === 'eq')?.args).toEqual(['agenteUid', 'user-2']);
+    calls.results.vistorias = [{ data: null, error: null } as never];
+    await expect(countAgentInspections('user-2', new Date())).rejects.toThrow('count_unavailable');
   });
 
   it('descreve a idade relativa sem inventar data', () => {

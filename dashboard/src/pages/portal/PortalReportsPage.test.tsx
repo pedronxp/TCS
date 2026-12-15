@@ -94,6 +94,34 @@ describe('relatórios e estatísticas municipais', () => {
     expect(result.charts[0].series).toEqual([{ label: 'R4 · Risco alto', value: 1 }]);
   });
 
+  it('acrescenta série diária, R3/R4 do recorte e bairros a partir do próprio contrato', () => {
+    const result = reportsModule.parseReportingResult({
+      volume: 4,
+      risk: {
+        breakdown: [{ risk: 'r1', count: 2 }, { risk: 'r3', count: 1 }, { risk: 'r4', count: 1 }],
+        trend: [{ date: '2026-12-11', total: 1, highRisk: 0 }, { date: '2026-12-12', total: 3, highRisk: 2 }],
+      },
+      export: { rows: [
+        { location: 'Centro', riskLevel: 'r4' }, { location: 'Centro', riskLevel: 'r1' }, { location: 'Vila Nova', riskLevel: 'r3' }, { location: '', riskLevel: 'r1' },
+      ] },
+    });
+    const byKey = Object.fromEntries(result.charts.map((item) => [item.key, item]));
+    expect(result.charts[0].key).toBe('trend');
+    expect(byKey.trend).toMatchObject({ label: 'Vistorias por dia', kind: 'columns', series: [{ label: '11/12', value: 1 }, { label: '12/12', value: 3 }] });
+    expect(byKey.risk.subtitle).toBe('2 vistorias em R3 ou R4 (50%)');
+    expect(byKey.neighborhood.series).toEqual([
+      { label: 'Centro', value: 2, detail: '1 em R3–R4' },
+      { label: 'Vila Nova', value: 1, detail: '1 em R3–R4' },
+    ]);
+  });
+
+  it('agrupa por semana acima de 31 dias', () => {
+    const trend = Array.from({ length: 35 }, (_, index) => ({ date: `2026-11-${String(index + 1).padStart(2, '0')}`, total: 1 }));
+    const result = reportsModule.parseReportingResult({ volume: 35, risk: { breakdown: [], trend } });
+    expect(result.charts[0]).toMatchObject({ label: 'Vistorias por semana', series: expect.arrayContaining([{ label: '01/11', value: 7 }]) });
+    expect(result.charts[0].series).toHaveLength(5);
+  });
+
   it('resolve o início do ano pelo calendário local de São Paulo', () => {
     vi.stubEnv('TZ', 'America/Sao_Paulo');
     const result = reportsModule.toReportingRpcFilters(

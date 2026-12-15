@@ -11,6 +11,7 @@ import { usePortalAuth } from '@/contexts/PortalAuthContext';
 import { fetchPortalWorkspace, portalHome } from '@/lib/portal';
 import { cn } from '@/lib/utils';
 import { useAsyncTimeout } from '@/pages/portal/useAsyncTimeout';
+import { fetchInspectionFacts, isUuid } from '@/pages/portal/portalInspectionReads';
 import { PortalState, RetryButton, RiskTag, StatusPill } from '@/pages/portal/PortalParts';
 import { RISK_CODES, formularioLabel, normalizeRisk, officialProtocol, shortDate, shortTime, statusLabel, type RiskCode } from '@/pages/portal/portalPresentation';
 
@@ -69,6 +70,13 @@ export function PortalMapPage() {
   const visiblePoints = points.filter((point) => matchesOtherFilters(point) && (risk === 'all' || point.risk === risk));
   const locatedCount = visiblePoints.filter((point) => point.latitude !== null && point.longitude !== null).length;
   const selected = visiblePoints.find((point) => point.id === selectedId) ?? null;
+  // Bairro do ponto selecionado: leitura direta de `vistorias` pela RLS do portal (sem ela, fica fora).
+  const selectedFactsQuery = useQuery({
+    queryKey: ['portal', 'inspection-facts', access?.userId, access?.organizationId ?? null, selected?.id ?? ''],
+    queryFn: () => fetchInspectionFacts(selected ? [selected.id] : []),
+    enabled: Boolean(access && selected && isUuid(selected.id)),
+  });
+  const selectedNeighborhood = selected && selectedFactsQuery.data instanceof Map ? selectedFactsQuery.data.get(selected.id)?.neighborhood ?? null : null;
   const timedOut = useAsyncTimeout(query.isLoading);
   const hasFilters = Boolean(location.search && Array.from(searchParams.keys()).some((key) => ['busca', 'status', 'formulario', 'risco', 'usuario', 'de', 'ate'].includes(key)));
   const returnTo = `${location.pathname}${location.search}`;
@@ -199,7 +207,10 @@ export function PortalMapPage() {
                     <p className="mt-2 text-xs text-muted-foreground">{selected.protocol}</p>
                     <h3 className="text-[17px] font-semibold leading-[22px]">{selected.address}</h3>
                     <p className="mt-1 text-sm text-muted-foreground">
-                      {[selected.formularioId ? formularioLabel(selected.formularioId) : null, selected.agentName, selected.occurredAt ? `${shortDate(selected.occurredAt)} às ${shortTime(selected.occurredAt)}` : null].filter(Boolean).join(' · ')}
+                      {[selectedNeighborhood, selected.formularioId ? formularioLabel(selected.formularioId) : null].filter(Boolean).join(' · ') || null}
+                    </p>
+                    <p className="text-sm text-muted-foreground">
+                      {[selected.agentName, selected.occurredAt ? `${shortDate(selected.occurredAt)} às ${shortTime(selected.occurredAt)}` : null].filter(Boolean).join(' · ')}
                     </p>
                   </div>
                   <Button type="button" variant="ghost" size="icon" className="-mr-2 h-8 w-8 shrink-0" onClick={() => setSelectedId(null)} aria-label="Fechar detalhe"><X className="h-4 w-4" aria-hidden="true" /></Button>

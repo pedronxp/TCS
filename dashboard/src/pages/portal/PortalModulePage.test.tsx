@@ -22,10 +22,23 @@ const mocks = vi.hoisted(() => ({
     features: { reports: true } as Record<string, boolean>,
     permissions: ['inspection.read', 'appointment.read'] as string[],
     creationAllowed: true,
+    periodStart: null as string | null,
+    limits: {} as Record<string, number | null>,
+    usage: {} as Record<string, number>,
   },
+  facts: {} as { data?: unknown; isError?: boolean },
+  byAgent: {} as { data?: unknown; isError?: boolean },
 }));
 
-vi.mock('@tanstack/react-query', () => ({ useQuery: () => mocks.query }));
+vi.mock('@tanstack/react-query', () => ({
+  useQuery: (options: { queryKey?: readonly unknown[]; enabled?: boolean }) => (
+    options.queryKey?.[1] === 'inspection-facts'
+      ? (options.enabled === false ? {} : mocks.facts)
+      : options.queryKey?.[1] === 'consumption-by-agent'
+        ? (options.enabled === false ? {} : mocks.byAgent)
+        : mocks.query
+  ),
+}));
 vi.mock('@/contexts/PortalAuthContext', () => ({ usePortalAuth: () => ({ access: mocks.access }) }));
 vi.mock('@/lib/portal', async (importOriginal) => {
   const original = await importOriginal<typeof import('@/lib/portal')>();
@@ -54,6 +67,9 @@ describe('estados dos módulos do portal', () => {
     mocks.access.features = { reports: true };
     mocks.access.permissions = ['inspection.read', 'appointment.read'];
     mocks.access.creationAllowed = true;
+    mocks.access.periodStart = null;
+    mocks.facts = {};
+    mocks.byAgent = {};
   });
   afterEach(cleanup);
 
@@ -114,6 +130,52 @@ describe('estados dos módulos do portal', () => {
       expect(screen.queryByText('Relatórios não incluídos neste plano')).not.toBeInTheDocument();
     },
   );
+
+  it('completa risco, agente, bairro e pontuação pela leitura direta das vistorias', () => {
+    const id = '5f2a0c1e-1111-4222-8333-444455556666';
+    mocks.query.data = { items: [{ id, protocol: 'PROT-2026/0412', status: 'concluida', address: 'Rua Coronel Vieira, 120' }], summary: {} };
+    mocks.facts = { data: new Map([[id, { risk: 'R4', agentName: 'Ana Souza', neighborhood: 'Centro', score: 86, formularioId: null }]]) };
+    renderModule();
+
+    expect(screen.getByRole('columnheader', { name: 'Risco' })).toBeInTheDocument();
+    expect(screen.getByRole('columnheader', { name: 'Agente' })).toBeInTheDocument();
+    expect(screen.getByRole('combobox', { name: 'Filtrar por agente' })).toHaveTextContent('Ana Souza');
+    expect(screen.getByText('PROT-2026/0412 · Centro')).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: /Rua Coronel Vieira/ }));
+    expect(screen.getByText('Pontuação')).toBeInTheDocument();
+    expect(screen.getByText('86')).toBeInTheDocument();
+  });
+
+  it('mantém só o que o RPC entregou quando a leitura complementar falha', () => {
+    mocks.query.data = { items: [{ id: '5f2a0c1e-1111-4222-8333-444455556666', protocol: 'PROT-2026/0412', status: 'concluida' }], summary: {} };
+    mocks.facts = { isError: true };
+    renderModule();
+
+    expect(screen.queryByRole('columnheader', { name: 'Risco' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('combobox', { name: 'Filtrar por agente' })).not.toBeInTheDocument();
+  });
+
+  it('mostra vistorias por agente no ciclo quando a leitura das vistorias responde', () => {
+    mocks.access.accountKind = 'organization';
+    mocks.access.organizationId = 'org-1';
+    mocks.access.periodStart = '2026-12-01T03:00:00.000Z';
+    mocks.query.data = { items: [], summary: {} };
+    const item = (agentName: string | null) => ({ id: agentName ?? 'x', protocol: null, status: null, qeStatus: null, risk: null, occurredAt: null, address: null, neighborhood: null, agentName, formularioId: null });
+    mocks.byAgent = { data: { truncated: false, items: [item('Ana Souza'), item('Ana Souza'), item('Bruno Reis')] } };
+    renderModule('consumo', '/portal/municipal/consumo');
+    const section = screen.getByRole('region', { name: 'Vistorias por agente' });
+    expect(section).toHaveTextContent('Desde 01/12/2026 · 3 no total');
+    expect(section).toHaveTextContent('Ana Souza2');
+  });
+
+  it('oculta vistorias por agente quando a leitura falha ou sem permissão', () => {
+    mocks.access.accountKind = 'organization';
+    mocks.access.periodStart = '2026-12-01T03:00:00.000Z';
+    mocks.query.data = { items: [], summary: {} };
+    mocks.byAgent = { isError: true };
+    renderModule('consumo', '/portal/municipal/consumo');
+    expect(screen.queryByRole('region', { name: 'Vistorias por agente' })).not.toBeInTheDocument();
+  });
 
   it('mantém o estado base sem violações automatizadas de acessibilidade', async () => {
     mocks.query.data = { items: [{ id: '1', title: 'TCS-001', status: 'concluida' }], summary: { inspections: 1 } };

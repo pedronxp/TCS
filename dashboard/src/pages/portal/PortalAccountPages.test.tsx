@@ -44,6 +44,8 @@ const state = vi.hoisted(() => ({
   workspaceItems: [] as Array<Record<string, unknown>>,
   sessions: [] as Array<Record<string, unknown>>,
   queryError: false,
+  memberActivity: undefined as unknown,
+  memberCount: undefined as unknown,
   refetch: vi.fn().mockResolvedValue(undefined),
   setQueryData: vi.fn(),
   rpc: vi.fn(),
@@ -57,6 +59,10 @@ const state = vi.hoisted(() => ({
 vi.mock('@tanstack/react-query', () => ({
   useQuery: (options: { queryKey: readonly unknown[]; enabled?: boolean }) => {
     state.queryOptions.push(options);
+    if (options.queryKey[1] === 'member-activity' || options.queryKey[1] === 'member-inspections-30d') {
+      const extra = options.queryKey[1] === 'member-activity' ? state.memberActivity : state.memberCount;
+      return options.enabled === false || extra === undefined ? { data: undefined, isLoading: false, isError: true } : { data: extra, isLoading: false, isError: false };
+    }
     const sessions = options.queryKey[1] === 'sessions';
     return {
       data: sessions ? state.sessions : { items: state.workspaceItems, summary: {} },
@@ -118,6 +124,8 @@ beforeEach(() => {
   state.workspaceItems = [];
   state.sessions = [];
   state.queryError = false;
+  state.memberActivity = undefined;
+  state.memberCount = undefined;
   state.refetch.mockReset().mockResolvedValue(undefined);
   state.setQueryData.mockReset();
   state.rpc.mockReset().mockResolvedValue({ data: true, error: null });
@@ -163,7 +171,7 @@ describe('conta e administração do portal', () => {
     invites.unmount();
 
     const team = render(<MemoryRouter><PortalTeamPage /></MemoryRouter>);
-    expect(state.queryOptions.at(-1)?.queryKey).toEqual([
+    expect(state.queryOptions.filter((options) => options.queryKey[1] === 'workspace').at(-1)?.queryKey).toEqual([
       'portal', 'workspace', 'equipe', 'user-2', 'organization', 'org-2',
     ]);
     team.unmount();
@@ -249,6 +257,43 @@ describe('conta e administração do portal', () => {
     render(<MemoryRouter initialEntries={['/portal/municipal/equipe/member-1']}><Routes><Route path="/portal/municipal/equipe/:memberId" element={<PortalTeamMemberPage />} /></Routes></MemoryRouter>);
     expect(screen.getByText(/você pode consultar este perfil/i)).toBeVisible();
     expect(state.rpc).not.toHaveBeenCalled();
+  });
+
+  it('mostra a atividade da pessoa quando a leitura das vistorias responde', () => {
+    state.workspaceItems = [{ id: 'member-1', user_id: 'user-2', title: 'Ana Souza', subtitle: 'agent', status: 'active' }];
+    state.access.permissions = [...state.access.permissions, 'inspection.read'];
+    state.memberActivity = { last30: 42, recent: [{
+      id: 'v-1', protocol: 'PROT-2026/0412', status: 'concluida', qeStatus: null, risk: 'R4', occurredAt: '2026-12-13T12:00:00Z',
+      address: 'Rua Coronel Vieira, 120', neighborhood: 'Centro', agentName: 'Ana Souza', formularioId: null,
+    }] };
+    render(<MemoryRouter initialEntries={['/portal/municipal/equipe/member-1']}><Routes><Route path="/portal/municipal/equipe/:memberId" element={<PortalTeamMemberPage />} /></Routes></MemoryRouter>);
+    const activity = screen.getByRole('region', { name: 'Vistorias recentes' });
+    expect(activity).toHaveTextContent('42 vistorias em 30 dias');
+    expect(activity).toHaveTextContent('Rua Coronel Vieira, 120');
+    expect(activity).toHaveTextContent('PROT-2026/0412 · Centro');
+  });
+
+  it('oculta a atividade da pessoa sem permissão ou quando a leitura falha', () => {
+    state.workspaceItems = [{ id: 'member-1', user_id: 'user-2', title: 'Ana Souza', subtitle: 'agent', status: 'active' }];
+    state.memberActivity = { last30: 1, recent: [] };
+    const view = render(<MemoryRouter initialEntries={['/portal/municipal/equipe/member-1']}><Routes><Route path="/portal/municipal/equipe/:memberId" element={<PortalTeamMemberPage />} /></Routes></MemoryRouter>);
+    expect(screen.queryByRole('region', { name: 'Vistorias recentes' })).not.toBeInTheDocument();
+    view.unmount();
+    state.access.permissions = [...state.access.permissions, 'inspection.read'];
+    state.memberActivity = undefined;
+    render(<MemoryRouter initialEntries={['/portal/municipal/equipe/member-1']}><Routes><Route path="/portal/municipal/equipe/:memberId" element={<PortalTeamMemberPage />} /></Routes></MemoryRouter>);
+    expect(screen.queryByRole('region', { name: 'Vistorias recentes' })).not.toBeInTheDocument();
+  });
+
+  it('mostra vistorias em 30 dias no resumo da pessoa da equipe', async () => {
+    const user = userEvent.setup();
+    state.workspaceItems = [{ id: 'member-1', user_id: 'user-2', title: 'Ana Souza', subtitle: 'agent', status: 'active' }];
+    state.access.permissions = [...state.access.permissions, 'inspection.read'];
+    state.memberCount = 17;
+    render(<MemoryRouter><PortalTeamPage /></MemoryRouter>);
+    await user.click(screen.getByRole('button', { name: 'Ver resumo de Ana Souza' }));
+    expect(screen.getByText('Vistorias (30 d)')).toBeInTheDocument();
+    expect(screen.getByText('17')).toBeInTheDocument();
   });
 
   it('anuncia falha de suporte e preserva os campos para retry', async () => {

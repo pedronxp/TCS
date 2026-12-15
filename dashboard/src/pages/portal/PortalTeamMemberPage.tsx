@@ -13,6 +13,9 @@ import { fetchPortalWorkspace, portalRestrictionMessage } from '@/lib/portal';
 import { supabase } from '@/lib/supabase';
 import { roleLabel, statusLabel } from '@/pages/portal/PortalTeamPage';
 import { useAsyncTimeout } from '@/pages/portal/useAsyncTimeout';
+import { RiskTag } from '@/pages/portal/PortalParts';
+import { countAgentInspections, fetchHomeInspections, startOfDay } from '@/pages/portal/portalHomeData';
+import { formularioLabel, officialProtocol, shortDate } from '@/pages/portal/portalPresentation';
 
 type MemberRole = 'agent' | 'supervisor' | 'admin';
 type MemberStatus = 'active' | 'suspended' | 'removed';
@@ -41,6 +44,22 @@ export function PortalTeamMemberPage() {
   const [deactivateReason, setDeactivateReason] = useState('');
   const [deactivateConfirmation, setDeactivateConfirmation] = useState('');
   const [deactivateError, setDeactivateError] = useState<string | null>(null);
+  const memberUserId = typeof member?.user_id === 'string' && member.user_id ? member.user_id : null;
+  const showActivity = can('inspection.read') && Boolean(memberUserId);
+  // Atividade da pessoa: leitura direta de `vistorias` pela RLS do portal (só o que o seu papel já vê).
+  const activityQuery = useQuery({
+    queryKey: ['portal', 'member-activity', access?.userId, access?.organizationId ?? null, memberUserId],
+    queryFn: async () => {
+      const since = startOfDay(new Date(), -29);
+      const [last30, recent] = await Promise.all([
+        countAgentInspections(memberUserId ?? '', since),
+        fetchHomeInspections({ agentUid: memberUserId ?? '', limit: 4 }),
+      ]);
+      return { last30, recent: recent.items };
+    },
+    enabled: showActivity,
+  });
+  const activity = activityQuery.data && typeof activityQuery.data === 'object' && 'last30' in activityQuery.data ? activityQuery.data : null;
   const currentRole = String(member?.subtitle ?? 'agent');
   const currentStatus = String(member?.status ?? 'active');
   const name = member ? String(member.title) : 'Pessoa da equipe';
@@ -104,6 +123,42 @@ export function PortalTeamMemberPage() {
 
         {message && <p className="rounded-lg border border-success/25 bg-success-soft p-3 text-sm" role="status">{message}</p>}
         {error && <p className="rounded-lg border border-destructive/30 bg-destructive-soft p-3 text-sm text-destructive" role="alert">{error}</p>}
+
+        {showActivity && activity && (
+          <section aria-labelledby="member-activity" className="overflow-hidden rounded-xl border border-border bg-card">
+            <div className="flex flex-wrap items-start justify-between gap-3 px-5 pb-2 pt-4">
+              <div>
+                <h2 id="member-activity" className="text-[17px] font-semibold leading-[22px]">Vistorias recentes</h2>
+                <p className="mt-0.5 text-[13px] text-muted-foreground">
+                  {activity.last30.toLocaleString('pt-BR')} {activity.last30 === 1 ? 'vistoria' : 'vistorias'} em 30 dias · as quatro últimas enviadas
+                </p>
+              </div>
+            </div>
+            {activity.recent.length === 0 ? (
+              <p className="border-t border-border px-5 py-6 text-center text-sm text-muted-foreground">Nenhuma vistoria desta pessoa no seu escopo.</p>
+            ) : (
+              <ul className="divide-y divide-border border-t border-border">
+                {activity.recent.map((inspection) => (
+                  <li key={inspection.id}>
+                    <Link
+                      to={`/portal/municipal/vistorias/${encodeURIComponent(inspection.id)}`}
+                      className="flex min-h-12 items-center gap-3 px-5 py-2.5 text-sm transition-colors hover:bg-muted/60 focus-visible:bg-muted focus-visible:outline-none"
+                    >
+                      <RiskTag risk={inspection.risk} showLabel={false} />
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate font-semibold">{inspection.address ?? officialProtocol(inspection.protocol)}</span>
+                        <span className="block truncate text-[13px] text-muted-foreground">
+                          {[officialProtocol(inspection.protocol), inspection.neighborhood, inspection.formularioId ? formularioLabel(inspection.formularioId) : null].filter(Boolean).join(' · ')}
+                        </span>
+                      </span>
+                      <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{shortDate(inspection.occurredAt) ?? '—'}</span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        )}
 
         <section aria-labelledby="member-access" className="rounded-xl border border-border bg-card">
           <div className="border-b border-border px-5 py-3.5">

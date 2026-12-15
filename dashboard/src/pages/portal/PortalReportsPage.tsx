@@ -50,7 +50,7 @@ const riskOptions: Array<{ value: string; label: string }> = [
 type ReportingResult = {
   indicators: Array<{ key: string; label: string; value: number | string; detail?: string }>;
   rows: Array<Record<string, unknown>>;
-  charts: Array<{ key: string; label: string; series: Array<{ label: string; value: number }> }>;
+  charts: Array<{ key: string; label: string; subtitle?: string; kind?: 'bars' | 'columns'; series: Array<{ label: string; value: number; detail?: string }> }>;
   teamMembers?: Array<{ id: string; label: string }>;
 };
 
@@ -107,10 +107,17 @@ export function parseReportingResult(value: unknown): ReportingResult {
     { key: 'documents', label: 'Documentos', value: countEntries(documentDistribution, 'count') },
     { key: 'acknowledgements', label: 'Ciências', value: countEntries(acknowledgementDistribution, 'count') },
   ];
-  const charts = [
-    chart('risk', 'Distribuição de risco', riskBreakdown, 'risk', 'count'),
-    chart('schedule', 'Situação dos agendamentos', scheduleDistribution, 'status', 'count'),
+  const rows = asRecords(exported.rows);
+  const riskChart: ReportingResult['charts'][number] = chart('risk', 'Distribuição de risco', riskBreakdown, 'risk', 'count');
+  const riskTotal = riskChart.series.reduce((sum, point) => sum + point.value, 0);
+  const riskHigh = riskChart.series.filter((point) => point.label.startsWith('R3') || point.label.startsWith('R4')).reduce((sum, point) => sum + point.value, 0);
+  if (riskTotal > 0) riskChart.subtitle = `${riskHigh.toLocaleString('pt-BR')} ${riskHigh === 1 ? 'vistoria' : 'vistorias'} em R3 ou R4 (${Math.round((riskHigh / riskTotal) * 100)}%)`;
+  const charts: ReportingResult['charts'] = [
+    trendChart(asRecords(risk.trend)),
+    riskChart,
+    neighborhoodChart(rows),
     chart('team', 'Vistorias por integrante', productivity, 'memberName', 'inspections'),
+    chart('schedule', 'Situação dos agendamentos', scheduleDistribution, 'status', 'count'),
     chart('consumption', 'Consumo no período', resources, 'resourceCode', 'consumed'),
   ].filter((item) => item.series.length > 0);
   const teamMembers = productivity.flatMap((member) => {
@@ -118,7 +125,61 @@ export function parseReportingResult(value: unknown): ReportingResult {
     const label = typeof member.memberName === 'string' ? member.memberName : null;
     return id && label ? [{ id, label }] : [];
   });
-  return { indicators, rows: asRecords(exported.rows), charts, teamMembers };
+  return { indicators, rows, charts, teamMembers };
+}
+
+/** Série diária de `risk.trend` do próprio RPC; acima de 31 dias, agrupa por semana. */
+function trendChart(points: Array<Record<string, unknown>>): ReportingResult['charts'][number] {
+  const daily = points.flatMap((point) => {
+    const date = typeof point.date === 'string' ? point.date : null;
+    const total = Number(point.total);
+    return date && Number.isFinite(total) ? [{ date, total }] : [];
+  });
+  const label = (iso: string) => {
+    const [, month, day] = iso.slice(0, 10).split('-');
+    return day && month ? `${day}/${month}` : iso;
+  };
+  const weekly = daily.length > 31;
+  const series = weekly
+    ? Array.from({ length: Math.ceil(daily.length / 7) }, (_, index) => {
+      const bucket = daily.slice(index * 7, index * 7 + 7);
+      return { label: label(bucket[0].date), value: bucket.reduce((sum, point) => sum + point.total, 0) };
+    })
+    : daily.map((point) => ({ label: label(point.date), value: point.total }));
+  const average = series.length > 0 ? series.reduce((sum, point) => sum + point.value, 0) / series.length : 0;
+  return {
+    key: 'trend',
+    label: weekly ? 'Vistorias por semana' : 'Vistorias por dia',
+    subtitle: series.length > 0 ? `Média de ${average.toLocaleString('pt-BR', { maximumFractionDigits: 1 })} por ${weekly ? 'semana' : 'dia'}` : undefined,
+    kind: 'columns',
+    series,
+  };
+}
+
+const EXPORT_ROW_LIMIT = 500;
+
+/** Bairros com mais vistorias, a partir das linhas exportáveis do mesmo recorte. */
+function neighborhoodChart(rows: Array<Record<string, unknown>>): ReportingResult['charts'][number] {
+  const groups = new Map<string, { total: number; high: number }>();
+  rows.forEach((row) => {
+    const location = typeof row.location === 'string' ? row.location.trim() : '';
+    if (!location) return;
+    const group = groups.get(location) ?? { total: 0, high: 0 };
+    group.total += 1;
+    const risk = normalizeRisk(row.riskLevel);
+    if (risk === 'R3' || risk === 'R4') group.high += 1;
+    groups.set(location, group);
+  });
+  const series = Array.from(groups.entries())
+    .sort((a, b) => b[1].total - a[1].total || a[0].localeCompare(b[0], 'pt-BR'))
+    .slice(0, 6)
+    .map(([location, group]) => ({ label: location, value: group.total, detail: group.high > 0 ? `${group.high} em R3–R4` : undefined }));
+  return {
+    key: 'neighborhood',
+    label: 'Por bairro',
+    subtitle: `Bairros com mais vistorias${rows.length >= EXPORT_ROW_LIMIT ? ` · entre as ${EXPORT_ROW_LIMIT} mais recentes` : ''}`,
+    series,
+  };
 }
 
 export function toReportingRpcFilters(filters: Filters, now = new Date()): Record<string, string> {
@@ -386,10 +447,11 @@ const RISK_BAR: Record<RiskCode, string> = { R1: 'bg-[#1E7A4A]', R2: 'bg-[#F2C23
 function BarChartCard({ chart }: { chart: ReportingResult['charts'][number] }) {
   const maxValue = Math.max(1, ...chart.series.map((point) => point.value));
   const total = chart.series.reduce((sum, point) => sum + point.value, 0);
+  if (chart.kind === 'columns') return <ColumnChartCard chart={chart} maxValue={maxValue} />;
   return (
     <section className="rounded-xl border border-border bg-card p-4 sm:p-5" aria-label={chart.label}>
       <h2 className="text-[17px] font-semibold leading-[22px]">{chart.label}</h2>
-      <p className="mt-0.5 text-[13px] text-muted-foreground">{total.toLocaleString('pt-BR')} no recorte</p>
+      <p className="mt-0.5 text-[13px] text-muted-foreground">{chart.subtitle ?? `${total.toLocaleString('pt-BR')} no recorte`}</p>
       <ul className="mt-4 space-y-3" role="list">
         {chart.series.map((point) => {
           const percent = Math.round((point.value / maxValue) * 100);
@@ -397,7 +459,7 @@ function BarChartCard({ chart }: { chart: ReportingResult['charts'][number] }) {
           return (
             <li key={point.label} className="space-y-1">
               <div className="flex items-center justify-between gap-3 text-xs">
-                <span className="text-foreground">{point.label}</span>
+                <span className="text-foreground">{point.label}{point.detail && <span className="text-muted-foreground"> · {point.detail}</span>}</span>
                 <span className="font-semibold tabular-nums">{point.value.toLocaleString('pt-BR')}</span>
               </div>
               <div className="h-2 w-full overflow-hidden rounded-full bg-muted" role="presentation">
@@ -406,6 +468,32 @@ function BarChartCard({ chart }: { chart: ReportingResult['charts'][number] }) {
             </li>
           );
         })}
+      </ul>
+    </section>
+  );
+}
+
+/** Colunas por dia/semana; os valores ficam também em texto para leitor de tela. */
+function ColumnChartCard({ chart, maxValue }: { chart: ReportingResult['charts'][number]; maxValue: number }) {
+  const last = chart.series.length - 1;
+  return (
+    <section className="rounded-xl border border-border bg-card p-4 sm:p-5 lg:col-span-2" aria-label={chart.label}>
+      <h2 className="text-[17px] font-semibold leading-[22px]">{chart.label}</h2>
+      {chart.subtitle && <p className="mt-0.5 text-[13px] text-muted-foreground">{chart.subtitle}</p>}
+      <ul className="mt-4 flex h-40 items-end gap-1" role="list">
+        {chart.series.map((point, index) => (
+          <li key={`${point.label}-${index}`} className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-1">
+            <span className="sr-only">{point.label}: {point.value.toLocaleString('pt-BR')}</span>
+            <span
+              aria-hidden="true"
+              className={`w-full max-w-8 rounded-t ${index === last || point.value === maxValue ? 'bg-primary' : 'bg-primary/30'}`}
+              style={{ height: `${Math.max(2, Math.round((point.value / maxValue) * 100))}%` }}
+            />
+            {(chart.series.length <= 14 || index % Math.ceil(chart.series.length / 7) === 0 || index === last) && (
+              <span aria-hidden="true" className="text-[11px] tabular-nums text-muted-foreground">{point.label}</span>
+            )}
+          </li>
+        ))}
       </ul>
     </section>
   );

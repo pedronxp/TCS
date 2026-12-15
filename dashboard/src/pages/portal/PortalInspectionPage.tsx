@@ -11,7 +11,8 @@ import { supabase } from '@/lib/supabase';
 import { useAsyncTimeout } from '@/pages/portal/useAsyncTimeout';
 import { useInspectionDocument } from '@/pages/portal/useInspectionDocument';
 import { PortalState, RetryButton, RiskTag, SectionCard, StatusPill } from '@/pages/portal/PortalParts';
-import { RISK_LABELS, longDateTime, normalizeRisk, officialProtocol } from '@/pages/portal/portalPresentation';
+import { RISK_LABELS, formularioLabel, longDateTime, normalizeRisk, officialProtocol } from '@/pages/portal/portalPresentation';
+import { QE_STATUS_LABEL, fetchInspectionContext, type InspectionContext } from '@/pages/portal/portalInspectionReads';
 
 interface InspectionDetail {
   id: string;
@@ -43,6 +44,12 @@ export function PortalInspectionPage() {
       return data;
     },
     enabled: Boolean(inspectionId && access),
+  });
+  // Bairro, CEP, formulário e revisão de QE: leitura direta pela RLS do portal; sem ela, a página segue com o RPC.
+  const contextQuery = useQuery({
+    queryKey: ['portal', 'inspection-context', inspectionId, access?.userId, access?.organizationId ?? null],
+    queryFn: () => fetchInspectionContext(inspectionId ?? ''),
+    enabled: Boolean(inspectionId && access && query.data),
   });
   const timedOut = useAsyncTimeout(query.isLoading);
   if (!access) return null;
@@ -76,7 +83,11 @@ export function PortalInspectionPage() {
   const located = inspection.latitude !== null && inspection.longitude !== null;
   const mapLink = `${root}/mapa?busca=${encodeURIComponent(protocol)}`;
   const authorized = doc.authorizedDocument && doc.authorizedDocument.inspectionId === inspectionId ? doc.authorizedDocument : null;
-  const context = [inspection.municipality, inspection.agent_name, longDateTime(inspection.occurred_at, '')].filter(Boolean).join(' · ');
+  const extra: InspectionContext | null = contextQuery.data && typeof contextQuery.data === 'object' && 'review' in contextQuery.data ? contextQuery.data : null;
+  const review = extra?.review ?? null;
+  const formulario = extra?.formularioId ? formularioLabel(extra.formularioId) : null;
+  const place = [extra?.neighborhood, inspection.municipality].filter(Boolean).join(', ');
+  const context = [formulario, place, inspection.agent_name, longDateTime(inspection.occurred_at, '')].filter(Boolean).join(' · ');
 
   async function copyProtocol() {
     try {
@@ -104,7 +115,7 @@ export function PortalInspectionPage() {
             <p className="mt-1 text-[15px] font-medium">{inspection.address ?? 'Endereço não informado'}</p>
             <div className="mt-2 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
               {risk && <RiskTag risk={risk} />}
-              <StatusPill value={inspection.status} />
+              {review ? <StatusPill value={review.status === 'pendente' ? 'em_revisao' : review.status} label={QE_STATUS_LABEL[review.status]} /> : <StatusPill value={inspection.status} />}
               {context && <span>{context}</span>}
             </div>
           </div>
@@ -126,7 +137,9 @@ export function PortalInspectionPage() {
               <Info label="Pontuação">{inspection.score?.toLocaleString('pt-BR') ?? '—'}</Info>
               <Info label="Responsável">{inspection.agent_name ?? 'Não informado'}</Info>
               <Info label="Município">{inspection.municipality ?? 'Não informado'}</Info>
+              {formulario && <Info label="Formulário">{extra?.formularioVersion ? `${formulario} v${extra.formularioVersion}` : formulario}</Info>}
               <Info label="Data">{longDateTime(inspection.occurred_at)}</Info>
+              {review && <Info label="Revisão QE">{review.reviewer ?? QE_STATUS_LABEL[review.status]}</Info>}
             </dl>
           </SectionCard>
 
@@ -167,11 +180,24 @@ export function PortalInspectionPage() {
             action={located ? <Button asChild variant="ghost" size="sm" className="min-h-11 text-primary"><Link to={mapLink}>Ver no mapa</Link></Button> : undefined}
             bodyClassName="px-4 pb-4 sm:px-5"
           >
-            <p className="flex items-start gap-2 text-sm"><MapPin className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />{inspection.address ?? 'Endereço não informado'}</p>
-            {inspection.municipality && <p className="ml-6 mt-1 text-sm text-muted-foreground">{inspection.municipality}</p>}
+            <p className="flex items-start gap-2 text-sm"><MapPin className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />{[inspection.address ?? 'Endereço não informado', extra?.neighborhood].filter(Boolean).join(' · ')}</p>
+            {(inspection.municipality || extra?.postalCode) && <p className="ml-6 mt-1 text-sm text-muted-foreground">{[inspection.municipality, extra?.postalCode].filter(Boolean).join(' · ')}</p>}
             {located
               ? <p className="ml-6 mt-1 text-xs tabular-nums text-muted-foreground">{inspection.latitude!.toFixed(6)}, {inspection.longitude!.toFixed(6)}</p>
               : <p className="ml-6 mt-1 text-xs text-muted-foreground">Sem coordenadas: o aparelho não registrou GPS nesta vistoria.</p>}
+          </SectionCard>
+          <SectionCard title="Linha do tempo" titleId="timeline-title" bodyClassName="px-4 pb-4 sm:px-5">
+            <ol className="space-y-3">
+              <TimelineStep done title="Vistoria registrada" detail={[longDateTime(inspection.occurred_at, ''), inspection.agent_name].filter(Boolean).join(' · ') || 'Data não informada'} />
+              {review && (
+                <TimelineStep
+                  done={review.status !== 'pendente'}
+                  title={review.cycle > 1 ? `Revisão de qualidade · ciclo ${review.cycle}` : 'Revisão de qualidade'}
+                  detail={[review.reviewer, review.status === 'pendente' ? 'em andamento' : QE_STATUS_LABEL[review.status].toLocaleLowerCase('pt-BR'), longDateTime(review.answeredAt ?? review.queuedAt, '')].filter(Boolean).join(' · ')}
+                />
+              )}
+              <TimelineStep done={inspection.document_available} title="Laudo" detail={inspection.document_available ? 'Disponível' : 'Ainda não emitido'} />
+            </ol>
           </SectionCard>
           {risk && (
             <p className="px-1 text-xs leading-5 text-muted-foreground">Risco {risk} · {RISK_LABELS[risk]}, conforme a escala R1–R4 do formulário.</p>
@@ -179,6 +205,19 @@ export function PortalInspectionPage() {
         </aside>
       </div>
     </div>
+  );
+}
+
+function TimelineStep({ done, title, detail }: { done: boolean; title: string; detail: string }) {
+  return (
+    <li className="flex gap-3">
+      <span className={`mt-1 h-2.5 w-2.5 shrink-0 rounded-full ${done ? 'bg-success' : 'border-2 border-muted-foreground bg-card'}`} aria-hidden="true" />
+      <span className="min-w-0">
+        <span className="block text-sm font-semibold">{title}</span>
+        <span className="block text-xs text-muted-foreground">{detail}</span>
+        <span className="sr-only">{done ? 'Concluído' : 'Pendente'}</span>
+      </span>
+    </li>
   );
 }
 
