@@ -17,6 +17,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import baseConfig from './vite.config.ts';
 import * as portal from './tests/visual/portal-authenticated-fixture.ts';
 import * as internal from './tests/visual/authenticated-fixture.ts';
+import { consoleCommsRpc } from './tests/visual/console-comms-preview-fixture.ts';
 
 const PORT = 4180;
 const FAKE_PREFIX = '/__fake-supabase';
@@ -102,6 +103,8 @@ async function fakeSupabase(req: IncomingMessage, res: ServerResponse) {
       const base = portal.rpcResponse(rpc, payload, fixture, {}) as { permissions: string[] };
       body = { ...base, permissions: [...base.permissions, 'communication.read', 'communication.manage'] };
     }
+    // Mensagens, Avisos push e Comunicados: dados extras da prévia, em arquivo separado.
+    else if (consoleCommsRpc(rpc, payload, fixture) !== undefined) body = consoleCommsRpc(rpc, payload, fixture);
     else body = isPortal
       ? portal.rpcResponse(rpc, payload, fixture, {})
       : fixture === 'anon'
