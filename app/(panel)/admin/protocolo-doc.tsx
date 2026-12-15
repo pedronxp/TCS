@@ -5,7 +5,7 @@ import { router } from 'expo-router';
 import { useTheme } from '../../../context/ThemeContext';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useBottomTabPadding } from '../../../utils/useBottomTabPadding';
-import { AppHeader, IconTile, InsetGroup, InsetRow, StateBanner } from '../../../components/ui';
+import { AppHeader, InsetGroup, InsetRow, StateBanner } from '../../../components/ui';
 import { TextStyles } from '../../../constants/Typography';
 
 interface FaqItem {
@@ -15,28 +15,28 @@ interface FaqItem {
 
 const FAQS: FaqItem[] = [
   {
-    q: 'Por que aparece "SEMCIDADE" no protocolo?',
-    a: 'O município não foi informado durante o preenchimento da vistoria. Verifique os dados da inspeção e corrija o campo Município. Vistorias legadas sem município salvo manterão este valor.',
+    q: 'Quem emite o protocolo?',
+    a: 'O servidor, ao concluir a vistoria, em sequência dentro da série do município e do ano. O aplicativo nunca inventa um número no aparelho.',
   },
   {
-    q: 'Os 4 caracteres finais são aleatórios?',
-    a: 'Não. Eles são derivados do ID interno único da vistoria (UUID). Isso garante que o mesmo registro sempre gere o mesmo protocolo, mesmo se gerado em dispositivos diferentes.',
+    q: 'E se a vistoria for feita sem internet?',
+    a: 'Enquanto não sincroniza, a vistoria mostra "Protocolo pendente de sincronização". O número oficial aparece assim que o aparelho envia o registro.',
   },
   {
     q: 'Posso usar o protocolo para pesquisar uma vistoria?',
-    a: 'Sim. Na lista de inspeções e no Laudo Técnico, o número de protocolo completo é exibido. Em versões futuras, haverá campo de busca por protocolo.',
-  },
-  {
-    q: 'Por que as letras I, O, 0 e 1 não aparecem no hash?',
-    a: 'Para evitar confusão visual entre "I" (i maiúsculo) e "l" (l minúsculo), e entre "O" (letra) e "0" (zero). Todos os caracteres usados são visualmente distintos.',
+    a: 'Sim. Na lista de vistorias e no Laudo Técnico, o protocolo completo é exibido. Em versões futuras, haverá campo de busca por protocolo.',
   },
   {
     q: 'O protocolo muda se eu editar a vistoria?',
-    a: 'Não. O protocolo é gerado uma única vez com base no ID imutável da vistoria e sua data. Edições nos campos não alteram o protocolo.',
+    a: 'Não. O protocolo é emitido uma única vez; editar os campos do documento não o altera.',
   },
   {
     q: 'Posso ter dois protocolos iguais?',
-    a: 'É muito improvável, mas um hash curto não elimina matematicamente a possibilidade de colisão. O sistema combina cidade, data e 4 caracteres derivados do UUID para reduzir esse risco; a unicidade definitiva deve ser validada no armazenamento.',
+    a: 'Não. O banco recusa números repetidos e a sequência de cada série e ano é controlada pelo servidor.',
+  },
+  {
+    q: 'E os protocolos que já foram emitidos no formato antigo?',
+    a: 'Continuam válidos e não são renumerados. Eles convivem com os novos na lista e nos documentos.',
   },
 ];
 
@@ -85,7 +85,7 @@ export default function ProtocoloDocScreen() {
         <View style={styles.padded}>
           <StateBanner
             title="Identificador permanente"
-            description="O protocolo é criado ao concluir a vistoria e não muda quando o conteúdo do documento é editado."
+            description="O protocolo é emitido pelo servidor ao concluir a vistoria e não muda quando o conteúdo do documento é editado."
             variant="info"
           />
         </View>
@@ -107,62 +107,44 @@ export default function ProtocoloDocScreen() {
             </View>
             <Text style={[styles.protoDivider, { color: theme.textSecondary }]}>—</Text>
             <View style={[styles.protoParte, parte]}>
-              <Text style={[styles.protoParteText, parteTexto]}>CAMPINAS</Text>
+              <Text style={[styles.protoParteText, parteTexto]}>CAT</Text>
             </View>
             <Text style={[styles.protoDivider, { color: theme.textSecondary }]}>—</Text>
             <View style={[styles.protoParte, parte]}>
-              <Text style={[styles.protoParteText, parteTexto]}>20260402</Text>
+              <Text style={[styles.protoParteText, parteTexto]}>2026</Text>
             </View>
             <Text style={[styles.protoDivider, { color: theme.textSecondary }]}>—</Text>
             <View style={[styles.protoParte, parte]}>
-              <Text style={[styles.protoParteText, parteTexto]}>K7MP</Text>
+              <Text style={[styles.protoParteText, parteTexto]}>000001</Text>
             </View>
           </View>
 
           {/* Legenda */}
           {[
-            { label: 'TCS', desc: 'Prefixo fixo do sistema (Technical Civil Survey)' },
-            { label: 'CIDADE', desc: 'Município da vistoria — sem acentos, espaços ou caracteres especiais' },
-            { label: 'DATA', desc: 'Data da vistoria no formato AAAAMMDD (ordenável cronologicamente)' },
-            { label: 'HASH', desc: '4 caracteres derivados do ID interno. Sem letras I, O nem dígitos 0 e 1' },
+            { label: 'TCS', desc: 'Prefixo fixo do sistema' },
+            { label: 'SÉRIE', desc: 'Série do município (por exemplo CAT, UBA, AST). Contas individuais usam IND' },
+            { label: 'ANO', desc: 'Ano em que o protocolo foi emitido' },
+            { label: 'NÚMERO', desc: 'Sequência de 6 dígitos dentro da série e do ano, emitida pelo servidor' },
           ].map(({ label, desc }) => (
             <InsetRow key={label} title={label} subtitle={desc} />
           ))}
         </InsetGroup>
 
-        {/* Exemplos reais */}
+        {/* Exemplos */}
         <InsetGroup header="Exemplos">
           {[
-            { proto: 'TCS-CAMPINAS-20260402-K7MP', desc: 'Vistoria em Campinas, dia 02/04/2026' },
-            { proto: 'TCS-SAOPAULO-20260315-X3NR', desc: 'Vistoria em São Paulo, dia 15/03/2026' },
-            { proto: 'TCS-RIOJANEIRO-20260101-B9QA', desc: 'Vistoria no Rio de Janeiro, dia 01/01/2026' },
-            { proto: 'TCS-SEMCIDADE-20260210-M4LF', desc: 'Município não informado — verifique os dados da vistoria' },
+            { proto: 'TCS-CAT-2026-000001', desc: 'Primeira vistoria de 2026 na série CAT' },
+            { proto: 'TCS-UBA-2026-000128', desc: 'Vistoria nº 128 de 2026 na série UBA' },
+            { proto: 'TCS-IND-2026-000017', desc: 'Conta individual, vistoria nº 17 de 2026' },
           ].map(({ proto, desc }) => (
-            <InsetRow
-              key={proto}
-              title={proto}
-              subtitle={desc}
-              leading={proto.includes('SEMCIDADE') ? <IconTile icon="alert-triangle" color="orange" /> : undefined}
-            />
+            <InsetRow key={proto} title={proto} subtitle={desc} />
           ))}
         </InsetGroup>
 
-        {/* Caracteres permitidos no hash */}
-        <InsetGroup header="Caracteres do Hash (HASH)">
+        <InsetGroup header="Protocolos antigos">
           <View style={styles.cell}>
             <Text style={[styles.body, { color: theme.textSecondary }]}>
-              O hash usa apenas os 32 caracteres abaixo — todos visualmente distintos:
-            </Text>
-            <View style={[styles.charBox, { backgroundColor: theme.background }]}>
-              <Text style={[styles.charText, { color: theme.text }]}>
-                A B C D E F G H J K L M N P Q R S T U V W X Y Z{'\n'}2 3 4 5 6 7 8 9
-              </Text>
-            </View>
-          </View>
-          <View style={styles.cell}>
-            <Text style={[styles.body, { color: theme.textSecondary }]}>
-              Letras removidas: <Text style={styles.bold}>I</Text> (confunde com l) e <Text style={styles.bold}>O</Text> (confunde com 0){'\n'}
-              Dígitos removidos: <Text style={styles.bold}>0</Text> (confunde com O) e <Text style={styles.bold}>1</Text> (confunde com I)
+              Vistorias emitidas antes desta numeração continuam com o protocolo que já têm. Eles seguem válidos e não são renumerados.
             </Text>
           </View>
         </InsetGroup>

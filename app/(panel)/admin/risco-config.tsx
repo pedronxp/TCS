@@ -114,15 +114,20 @@ export default function RiscoConfigScreen() {
 
   const confirmarReset = async () => {
     setResetVisible(false);
-    setConfig(DEFAULT_CONFIG);
-    await AsyncStorage.removeItem(STORAGE_KEY);
-    if (profile?.municipio) {
-      const { error } = await supabase.rpc('reset_municipio_risk_config');
-      if (error) throw error;
+    try {
+      // Servidor primeiro: se falhar, o aparelho continua com as regras de antes (nada fica pela metade).
+      if (profile?.municipio) {
+        const { error } = await supabase.rpc('reset_municipio_risk_config');
+        if (error) throw error;
+      }
+      setConfig(DEFAULT_CONFIG);
+      await AsyncStorage.removeItem(STORAGE_KEY);
+      setSyncStatus(null);
+      setEditMode(false);
+      Alert.alert('Padrão restaurado', 'As regras padrão voltaram a ficar ativas.');
+    } catch {
+      Alert.alert('Não foi possível restaurar', 'Verifique a conexão e tente de novo. As regras atuais foram mantidas.');
     }
-    setSyncStatus(null);
-    setEditMode(false);
-    Alert.alert('Padrão restaurado', 'As regras padrão voltaram a ficar ativas.');
   };
 
   const updateField = (nivel: string, field: 'minPontos' | 'maxPontos' | 'descricao', value: string) => {

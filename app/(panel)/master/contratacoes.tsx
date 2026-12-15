@@ -78,7 +78,12 @@ export default function ContractRequestsScreen() {
   const [reviewing, setReviewing] = useState(false);
 
   const loadRequests = useCallback(async (asRefresh = false) => {
-    if (profile?.role !== 'master_admin') return;
+    if (profile?.role !== 'master_admin') {
+      // Sem acesso a lista: só encerra o estado de carregamento, para não ficar em "Carregando…" para sempre.
+      setLoading(false);
+      setRefreshing(false);
+      return;
+    }
     if (asRefresh) setRefreshing(true);
     else setLoading(true);
 

@@ -18,6 +18,7 @@ import { tracarRota } from '../../utils/routingUtils';
 import { hasValidCoordinates, normalizeCoordinatePair } from '../../utils/coordinateUtils';
 import type { ValidCoordinates } from '../../utils/coordinateUtils';
 import { TAB_BAR_HEIGHT } from '../../components/ui/TabBar';
+import { tcDark } from '../../constants/tokens';
 import { safeBack } from '../../utils/navigationUtils';
 import { normalizarNivelRisco as normalizeNivel, resolverApresentacaoRisco } from '../../utils/riscoUtils';
 import { matchesInspectionForm } from '../../utils/inspectionFormFilter';
@@ -67,15 +68,16 @@ const MAP_STYLES: { key: MapStyle; label: string; icon: string; desc: string; ma
   { key: 'escuro',   label: 'Escuro',   icon: 'moon',     desc: 'Modo noturno',   mapType: 'standard'  },
 ];
 
+// Mapa escuro no grafite neutro do tema (tokens), não no verde-musgo da direção "Graphite Esmeralda" rejeitada.
 const DARK_MAP_STYLE = [
-  { elementType: 'geometry',            stylers: [{ color: '#111713' }] },
-  { elementType: 'labels.text.fill',    stylers: [{ color: '#A7B2AC' }] },
-  { elementType: 'labels.text.stroke',  stylers: [{ color: '#111713' }] },
-  { featureType: 'road',  elementType: 'geometry',        stylers: [{ color: '#243129' }] },
-  { featureType: 'road',  elementType: 'geometry.stroke', stylers: [{ color: '#2C3A33' }] },
-  { featureType: 'water', elementType: 'geometry',        stylers: [{ color: '#10241C' }] },
-  { featureType: 'poi',   elementType: 'geometry',        stylers: [{ color: '#16231C' }] },
-  { featureType: 'transit', elementType: 'geometry',      stylers: [{ color: '#16231C' }] },
+  { elementType: 'geometry',            stylers: [{ color: tcDark.surface }] },
+  { elementType: 'labels.text.fill',    stylers: [{ color: tcDark.textSecondary }] },
+  { elementType: 'labels.text.stroke',  stylers: [{ color: tcDark.surface }] },
+  { featureType: 'road',  elementType: 'geometry',        stylers: [{ color: tcDark.sunken }] },
+  { featureType: 'road',  elementType: 'geometry.stroke', stylers: [{ color: tcDark.border }] },
+  { featureType: 'water', elementType: 'geometry',        stylers: [{ color: tcDark.primarySubtle }] },
+  { featureType: 'poi',   elementType: 'geometry',        stylers: [{ color: tcDark.sunken }] },
+  { featureType: 'transit', elementType: 'geometry',      stylers: [{ color: tcDark.sunken }] },
 ];
 
 const FILTERS: { key: FilterKey; label: string }[] = [

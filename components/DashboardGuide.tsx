@@ -162,7 +162,7 @@ const GUIDE_CONTENT: Record<string, GuideSection[]> = {
         {
           icon: 'hash',
           title: 'Guia de Protocolo',
-          description: 'Explica o formato dos números de laudo: TCS-CIDADE-AAAAMMDD-HASH. Acesse pelo dashboard para entender cada parte do protocolo.',
+          description: 'Explica o formato dos números de laudo: série do município, ano e 6 dígitos (TCS-CAT-2026-000001). Acesse pelo dashboard para entender cada parte do protocolo.',
         },
       ],
     },
@@ -230,7 +230,7 @@ const GUIDE_CONTENT: Record<string, GuideSection[]> = {
         {
           icon: 'hash',
           title: 'Guia de Protocolo',
-          description: 'Explica o formato TCS-CIDADE-AAAAMMDD-HASH para administradores que não conhecem o padrão de numeração dos laudos.',
+          description: 'Explica o formato TCS-CAT-2026-000001 (série do município, ano e 6 dígitos) para administradores que não conhecem o padrão de numeração dos laudos.',
         },
       ],
     },

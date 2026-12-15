@@ -363,7 +363,7 @@ export default function VistoriaDetalhesScreen() {
               return (
                 <InsetRow
                   key={document.id}
-                  title={`${document.documentType} · versão ${document.documentVersion}`}
+                  title={`${documentTypeLabel(document.documentType)} · versão ${document.documentVersion}`}
                   subtitle={detalhe}
                   onPress={() => router.push(`/(panel)/inspecoes/ciencia?documentId=${document.id}`)}
                 />
@@ -429,6 +429,14 @@ export default function VistoriaDetalhesScreen() {
     </View>
   );
 }
+
+// Nome legível do tipo de documento (nunca o identificador técnico na tela).
+const DOCUMENT_TYPE_LABELS: Record<string, string> = {
+  report: 'Relatório de risco',
+  technical_report: 'Laudo técnico',
+  interdiction_term: 'Termo de interdição',
+};
+const documentTypeLabel = (type: string) => DOCUMENT_TYPE_LABELS[type] ?? 'Documento';
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
