@@ -64,8 +64,9 @@ import {
 import { Textarea } from '@/components/ui/Textarea';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/Sheet';
 import { HighRiskDialog } from '@/components/ui/HighRiskDialog';
-import { ChangeClientPasswordDialog, useCanChangeClientPassword } from '@/components/domain/ChangeClientPasswordDialog';
+import { ChangeClientPasswordDialog } from '@/components/domain/ChangeClientPasswordDialog';
 import { ActionMenu } from '@/components/ui/ActionMenu';
+import { useCanChangeClientPassword } from '@/hooks/useCanChangeClientPassword';
 import { useAuth } from '@/contexts/AuthContext';
 import { useAdministrativeMutation } from '@/hooks/useAdministrativeMutation';
 import { useCustomerDetail } from '@/hooks/useCustomerDetail';

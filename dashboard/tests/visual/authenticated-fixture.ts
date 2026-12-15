@@ -403,7 +403,7 @@ const previewCustomerRows: Array<[string, 'organization' | 'individual', string,
 function previewCustomerList() {
   const now = Date.now();
   const items = previewCustomerRows.map(([slug, kind, name, municipality, state, status, plan, contact, email, users, hours]) => ({
-    customer_id: `${kind}:${slug}`,
+    customer_id: kind === 'individual' ? `user:${slug}` : `organization:${slug}`,
     subject_id: `${kind}-${slug}`,
     kind,
     display_name: name,

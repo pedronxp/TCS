@@ -5,6 +5,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { OrganizationFormDialog } from '@/components/customers/OrganizationFormDialog';
 import { IndividualClientDialog } from '@/components/customers/IndividualClientDialog';
 import { BrazilMunicipalityPicker, BrazilStateSelect } from '@/components/BrazilMunicipalityPicker';
+import { ChangeClientPasswordDialog } from '@/components/domain/ChangeClientPasswordDialog';
 import { PageHeader } from '@/components/domain/PageHeader';
 import { StatusBadge } from '@/components/domain/Badges';
 import { AsyncBoundary } from '@/components/states/AsyncBoundary';
@@ -21,6 +22,7 @@ import { ActionMenu } from '@/components/ui/ActionMenu';
 import { Inspector, InspectorField, InspectorSection } from '@/components/ui/Inspector';
 import { Input } from '@/components/ui/Input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/Table';
+import { useCanChangeClientPassword } from '@/hooks/useCanChangeClientPassword';
 import { useAuth } from '@/contexts/AuthContext';
 import { useCustomers } from '@/hooks/useCustomers';
 import type { CustomerRecord } from '@/types/domain';
@@ -468,6 +470,7 @@ export function CustomersPage() {
                         <a href={`mailto:${inspected.contact_email}`}>Enviar mensagem</a>
                       </Button>
                     )}
+                    {inspected.kind === 'individual' && <InspectorPasswordButton customer={inspected} />}
                   </>
                 )}
               >
@@ -661,5 +664,23 @@ function OnboardingRadar({
         </ul>
       </CardContent>
     </Card>
+  );
+}
+
+/** Conta individual: o `subject_id` é o id da própria pessoa e o `customer_id` vem como `user:<id>`. */
+function InspectorPasswordButton({ customer }: { customer: CustomerRecord }) {
+  const allowed = useCanChangeClientPassword(customer.subject_id);
+  const [open, setOpen] = useState(false);
+  if (!allowed) return null;
+  return (
+    <>
+      <Button size="sm" variant="outline" onClick={() => setOpen(true)}>Trocar senha</Button>
+      <ChangeClientPasswordDialog
+        open={open}
+        customerId={customer.customer_id}
+        person={{ userId: customer.subject_id, name: customer.display_name, email: customer.contact_email }}
+        onClose={() => setOpen(false)}
+      />
+    </>
   );
 }
