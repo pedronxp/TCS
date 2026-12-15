@@ -98,7 +98,12 @@ function ChangeClientPasswordContent({ customerId, person, onClose }: {
   return (
     <>
       <Dialog open onOpenChange={(next) => { if (!next && !confirming) onClose(); }}>
-        <DialogContent className="max-w-lg max-h-[90dvh] overflow-y-auto">
+        <DialogContent
+          className="max-w-lg max-h-[90dvh] overflow-y-auto"
+          // Com a senha nova na tela, só "Concluir" ou o X fecham: clicar fora ou Esc a perderiam.
+          onInteractOutside={(event) => { if (doneWith !== null) event.preventDefault(); }}
+          onEscapeKeyDown={(event) => { if (doneWith !== null) event.preventDefault(); }}
+        >
           <DialogHeader className="pr-8 text-left">
             <DialogTitle>Trocar senha do cliente</DialogTitle>
             <DialogDescription>

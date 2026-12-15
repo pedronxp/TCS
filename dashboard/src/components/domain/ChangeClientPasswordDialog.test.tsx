@@ -117,6 +117,9 @@ describe('Trocar senha do cliente', { timeout: 30_000 }, () => {
     expect(String(rpcCall.p_reason)).not.toContain(generated);
     expect(JSON.stringify(mocks.toast.success.mock.calls)).not.toContain(generated);
 
+    await user.keyboard('{Escape}');
+    expect(screen.getByLabelText('Nova senha')).toHaveValue(generated);
+
     await user.click(screen.getByRole('button', { name: 'Concluir' }));
     expect(screen.queryByLabelText('Nova senha')).not.toBeInTheDocument();
     expect(document.body.textContent).not.toContain(generated);
