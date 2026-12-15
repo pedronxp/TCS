@@ -19,8 +19,9 @@ import {
   Undo2,
   X,
 } from 'lucide-react';
-import { ToolbarActions, useToolbarCrumb } from '@/components/layout/Toolbar';
+import { ToolbarActions, useHideGlobalSearch, useToolbarCrumb } from '@/components/layout/Toolbar';
 import { AsyncBoundary } from '@/components/states/AsyncBoundary';
+import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { ActionMenu } from '@/components/ui/ActionMenu';
 import {
@@ -38,7 +39,6 @@ import { Segmented } from '@/components/ui/Segmented';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/Sheet';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/Select';
 import { Switch } from '@/components/ui/Switch';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/Tabs';
 import { Textarea } from '@/components/ui/Textarea';
 import { useAuth } from '@/contexts/AuthContext';
 import { useAdministrativeMutation } from '@/hooks/useAdministrativeMutation';
@@ -168,6 +168,7 @@ export function FormsPage() {
   const previewForm = forms.find((form) => form.id === previewId) || null;
   const showBuilder = creating || Boolean(selected);
   useToolbarCrumb(creating ? 'Novo formulário' : selected?.title);
+  useHideGlobalSearch();
 
   async function mutate(formId: string | null, action: string, payload: Json, reason: string) {
     const result = await mutation.mutateAsync({ formId, action, payload, reason });
@@ -248,7 +249,7 @@ export function FormsPage() {
             >
               <div className="space-y-3 px-3 pb-3 pt-5">
                 <div className="flex items-center justify-between gap-2">
-                  <h2 className="text-[22px] font-bold leading-7 tracking-[0.35px]">Formulários</h2>
+                  <h2 className="text-[17px] font-semibold leading-6">Formulários</h2>
                   {canPrepare && (
                     <Button type="button" size="icon" variant="secondary" aria-label="Novo formulário" onClick={() => requestOpen('new')}>
                       <Plus />
@@ -679,7 +680,7 @@ function FormEditorContent({
     <>
       <ToolbarActions>
         {canPrepare && (
-          <Button disabled={saving || !hasUnsavedChanges} onClick={() => void saveDraft()}>
+          <Button variant={hasUnsavedChanges ? 'default' : 'secondary'} disabled={saving || !hasUnsavedChanges} onClick={() => void saveDraft()}>
             {saving ? 'Salvando…' : 'Salvar rascunho'}
           </Button>
         )}
@@ -701,17 +702,19 @@ function FormEditorContent({
           {form && <OperationalStatusBadge form={form} />}
         </header>
 
-        <fieldset disabled={!canPrepare} className="mt-5 min-w-0 space-y-4 border-0 p-0">
+        <fieldset disabled={!canPrepare} className="mt-4 min-w-0 space-y-4 border-0 p-0">
           <section className="space-y-3" aria-labelledby="form-builder-title">
             <h2 id="form-builder-title" className="sr-only">Etapas e perguntas</h2>
             {phases.length > 0 && activePhase ? (
-              <Tabs value={activePhase.id} onValueChange={setActivePhaseId}>
+              <div>
                 <div className="flex items-center gap-2">
-                  <TabsList aria-label="Etapas do formulário" className="h-auto min-w-0 justify-start overflow-x-auto">
-                    {phases.map((phase, index) => (
-                      <TabsTrigger key={phase.id} value={phase.id}>{index + 1} · {phase.titulo || 'Sem nome'}</TabsTrigger>
-                    ))}
-                  </TabsList>
+                  <Segmented
+                    className="min-w-0"
+                    label="Etapas do formulário"
+                    value={activePhase.id}
+                    onChange={setActivePhaseId}
+                    options={phases.map((phase, index) => ({ value: phase.id, label: `${index + 1} · ${phase.titulo || 'Sem nome'}` }))}
+                  />
                   {canPrepare && (
                     <ActionMenu
                       label={`Menu da etapa ${activePhaseIndex + 1}`}
@@ -724,8 +727,8 @@ function FormEditorContent({
                   )}
                   <Button type="button" variant="ghost" size="sm" className="ml-auto shrink-0 text-accent-foreground" onClick={addPhase}><Plus />Adicionar etapa</Button>
                 </div>
-                {phases.map((phase, phaseIndex) => (
-                  <TabsContent key={phase.id} value={phase.id} className="mt-3 space-y-3">
+                {phases.map((phase, phaseIndex) => phase.id !== activePhase.id ? null : (
+                  <div key={phase.id} className="mt-3 space-y-3">
                     {renamingId === phase.id && (
                       <div className="flex items-end gap-2 rounded-xl bg-card p-3 shadow-card">
                         <div className="min-w-0 flex-1">
@@ -749,9 +752,9 @@ function FormEditorContent({
                       />
                     ))}
                     <Button type="button" variant="secondary" size="sm" onClick={() => addQuestion(phaseIndex)}><Plus />Adicionar pergunta</Button>
-                  </TabsContent>
+                  </div>
                 ))}
-              </Tabs>
+              </div>
             ) : (
               <div className="flex flex-wrap items-center gap-3 rounded-xl border border-dashed p-4 text-sm text-muted-foreground">
                 Adicione uma etapa para começar a montar o formulário.
@@ -1198,13 +1201,9 @@ function operationalStatus(form: FormRow): FormOperationalStatus {
 
 function OperationalStatusBadge({ form }: { form: FormRow }) {
   const status = operationalStatus(form);
-  const styles: Record<FormOperationalStatus, string> = {
-    active: 'border-success/30 bg-success-soft text-success-foreground',
-    maintenance: 'border-warning/30 bg-warning-soft text-warning-foreground',
-    inactive: 'border-border bg-muted text-muted-foreground',
-  };
+  const variants = { active: 'success', maintenance: 'warning', inactive: 'secondary' } as const;
   const labels: Record<FormOperationalStatus, string> = { active: 'Ativado', maintenance: 'Em manutenção', inactive: 'Desativado' };
-  return <span className={cn('inline-flex items-center rounded-full border px-2 py-1 text-[10px] font-bold', styles[status])}>{labels[status]}</span>;
+  return <Badge variant={variants[status]}>{labels[status]}</Badge>;
 }
 
 function FormOperationalStatusSelect({ form, disabled, onChange }: { form: FormRow; disabled?: boolean; onChange: (status: FormOperationalStatus) => void }) {
@@ -1272,7 +1271,31 @@ function pendingConfirmLabel(pending: PendingAction) {
 }
 
 function ImageControl({ id, label, value, uploading, onChange, onUpload }: { id: string; label: string; value: string; uploading: boolean; onChange: (value: string) => void; onUpload: (file: File) => void }) {
-  return <div className="mt-3 rounded-xl border border-border/70 bg-muted/25 p-3"><div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end"><div><Label htmlFor={id}>{label}</Label><Input id={id} className="mt-2" value={value} onChange={(event) => onChange(event.target.value)} placeholder="URL da imagem ou envie um arquivo" /></div><label className="inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xl border border-border bg-card px-3 text-sm font-medium hover:bg-secondary"><ImagePlus className="h-4 w-4" />{uploading ? 'Enviando…' : 'Enviar imagem'}<input className="sr-only" type="file" accept="image/png,image/jpeg,image/webp" disabled={uploading} onChange={(event) => { const file = event.target.files?.[0]; if (file) onUpload(file); event.currentTarget.value = ''; }} /></label></div>{value ? <div className="mt-3 flex items-center gap-3 rounded-lg border border-border/70 bg-card p-2"><img src={value} alt={`Prévia: ${label}`} className="h-12 w-16 rounded-md border border-border/70 object-cover" /><p className="text-xs font-medium text-success-foreground">Imagem configurada para o aplicativo</p></div> : <p className="mt-2 text-xs text-muted-foreground">Nenhuma imagem configurada.</p>}</div>;
+  const [manual, setManual] = useState(false);
+  return (
+    <div className="mt-3">
+      <p className="text-[13px] font-semibold text-muted-foreground">{label}</p>
+      <div className="mt-2 flex items-start gap-4">
+        <div className="grid h-[86px] w-[152px] shrink-0 place-items-center overflow-hidden rounded-lg border border-dashed border-border bg-card text-xs text-muted-foreground">
+          {value ? <img src={value} alt={`Prévia: ${label}`} className="h-full w-full object-cover" /> : 'Sem imagem'}
+        </div>
+        <div className="min-w-0 space-y-2">
+          <label className="inline-flex h-8 cursor-pointer items-center gap-2 rounded-lg bg-accent px-3 text-sm font-semibold text-accent-foreground hover:bg-accent/80">
+            <ImagePlus className="h-4 w-4" aria-hidden="true" />{uploading ? 'Enviando…' : value ? 'Trocar imagem' : 'Enviar imagem'}
+            <input className="sr-only" type="file" aria-label={`Enviar arquivo: ${label}`} accept="image/png,image/jpeg,image/webp" disabled={uploading} onChange={(event) => { const file = event.target.files?.[0]; if (file) onUpload(file); event.currentTarget.value = ''; }} />
+          </label>
+          <p className="text-xs text-muted-foreground">PNG, JPG ou WebP, até 4 MB. Aparece acima das respostas no app.</p>
+          <Button type="button" variant="ghost" size="sm" className="h-auto px-0 py-0 text-accent-foreground" onClick={() => setManual((current) => !current)}>{manual ? 'Ocultar endereço' : 'Usar endereço'}</Button>
+        </div>
+      </div>
+      {manual && (
+        <div className="mt-2">
+          <Label htmlFor={id}>{label} (endereço)</Label>
+          <Input id={id} className="mt-2" value={value} onChange={(event) => onChange(event.target.value)} placeholder="URL da imagem" />
+        </div>
+      )}
+    </div>
+  );
 }
 
 function previewQuestions(phases: Json, questions: Json) {

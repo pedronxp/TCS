@@ -108,8 +108,8 @@ describe('Formulários versionados', () => {
 
     expect(screen.getByRole('heading', { level: 1, name: 'Licenciamento urbano' })).toBeVisible();
     expect(screen.getByText('v8 · Global · Soma total')).toBeVisible();
-    expect(screen.getByRole('tab', { name: /1 · Identificação/ })).toHaveAttribute('aria-selected', 'true');
-    expect(screen.getByRole('tab', { name: /2 · Documentos/ })).toBeVisible();
+    expect(screen.getByRole('radio', { name: /1 · Identificação/ })).toBeChecked();
+    expect(screen.getByRole('radio', { name: /2 · Documentos/ })).toBeVisible();
     expect(screen.queryByLabelText('Título')).not.toBeInTheDocument();
     expect(screen.queryByText('Estrutura reconhecida')).not.toBeInTheDocument();
     expect(screen.queryByText('visíveis no aplicativo')).not.toBeInTheDocument();
@@ -221,7 +221,7 @@ describe('Formulários versionados', () => {
     mutateAsync.mockResolvedValue({ ok: true });
     renderForms();
     fireEvent.click(screen.getByRole('button', { name: /^Checklist legado/ }));
-    expect(screen.getByRole('tab', { name: /1 · Etapa principal/ })).toBeVisible();
+    expect(screen.getByRole('radio', { name: /1 · Etapa principal/ })).toBeVisible();
     expect(screen.getByLabelText('Pergunta')).toHaveValue('Pergunta antiga');
 
     const user = await openSettings();
