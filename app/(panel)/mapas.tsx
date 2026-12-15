@@ -22,6 +22,8 @@ import { safeBack } from '../../utils/navigationUtils';
 import { normalizarNivelRisco as normalizeNivel, resolverApresentacaoRisco } from '../../utils/riscoUtils';
 import { matchesInspectionForm } from '../../utils/inspectionFormFilter';
 import { Button, EmptyState, IconTile, LoadingState, OptionSheet, RiskBadge } from '../../components/ui';
+import { FieldThemeProvider } from '../../context/FieldThemeProvider';
+import { TabularNums, TextStyles } from '../../constants/Typography';
 import { TCSTheme } from '../../constants/Colors';
 
 interface VistoriaMarker {
@@ -265,7 +267,16 @@ const markerStyles = StyleSheet.create({
   },
 });
 
+// Mapa é tela de campo: sempre no tema claro (00-fonte-de-verdade §2). O estilo "Escuro" continua como escolha do usuário.
 export default function MapasScreen() {
+  return (
+    <FieldThemeProvider>
+      <MapasContent />
+    </FieldThemeProvider>
+  );
+}
+
+function MapasContent() {
   const { theme, isDark } = useTheme();
   const { isOnlineReal } = useConnectivity();
   const { profile } = useAuth();
@@ -939,7 +950,7 @@ export default function MapasScreen() {
             )}
             <Text style={[styles.popupTag, { color: theme.text }]}>{getMarkerRiscoLabel(selectedMarker)}</Text>
             {selectedMarker.pontuacaoTotal != null && (
-              <Text style={{ fontSize: 12, color: theme.textSecondary }}>{selectedMarker.pontuacaoTotal}pts</Text>
+              <Text style={[TextStyles.footnote, TabularNums, { color: theme.textSecondary }]}>{selectedMarker.pontuacaoTotal} pts</Text>
             )}
             <TouchableOpacity
               onPress={() => setSelectedMarker(null)}
@@ -997,7 +1008,7 @@ export default function MapasScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   fullCenter: { flex: 1, justifyContent: 'center', alignItems: 'center', gap: 16, padding: 32 },
-  loadingText: { fontSize: 14, fontWeight: '500', marginTop: 8 },
+  loadingText: { ...TextStyles.subhead, marginTop: 8 },
 
   headerOverlay: {
     position: 'absolute', top: 0, left: 0, right: 0,
@@ -1013,8 +1024,8 @@ const styles = StyleSheet.create({
     flex: 1, paddingHorizontal: 12, paddingVertical: 7, borderRadius: 10,
     shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.14, shadowRadius: 5, elevation: 4,
   },
-  headerTitle: { fontSize: 15, fontWeight: '800' },
-  headerSub:   { fontSize: 11, fontWeight: '500', marginTop: 1 },
+  headerTitle: { ...TextStyles.headline },
+  headerSub:   { ...TextStyles.caption, marginTop: 1 },
 
   filtersOverlay: { position: 'absolute', top: 118, left: 0, right: 0, paddingHorizontal: 12 },
   filterRail: {
@@ -1042,7 +1053,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   chipInner: { flexDirection: 'row', alignItems: 'center', gap: 5 },
-  chipText: { fontSize: 12, fontWeight: '800' },
+  chipText: { ...TextStyles.footnote, fontWeight: '600' },
   filterDivider: { width: 1, height: 22, alignSelf: 'center', marginHorizontal: 4 },
 
   fabGroup: { position: 'absolute', right: 16, bottom: 80 },
@@ -1059,10 +1070,10 @@ const styles = StyleSheet.create({
     shadowColor: '#000', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.2, shadowRadius: 12, elevation: 8,
   },
   popupHead:      { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 6 },
-  popupTag:       { flexShrink: 1, fontSize: 13, fontWeight: '800' },
+  popupTag:       { flexShrink: 1, ...TextStyles.subhead, fontWeight: '600' },
   popupClose:     { marginLeft: 'auto', width: 44, height: 44, alignItems: 'center', justifyContent: 'center', marginRight: -10, marginTop: -8 },
-  popupEndereco:  { fontSize: 14, fontWeight: '600', marginBottom: 4, lineHeight: 20 },
-  popupAgente:    { fontSize: 12, marginBottom: 10 },
+  popupEndereco:  { ...TextStyles.headline, marginBottom: 4 },
+  popupAgente:    { ...TextStyles.footnote, marginBottom: 10 },
   popupActions:   { flexDirection: 'row', gap: 8 },
   popupBtn:       { flex: 1, paddingHorizontal: 8 },
 });

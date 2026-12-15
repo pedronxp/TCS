@@ -66,7 +66,7 @@ jest.mock('../components/ui', () => {
 async function responderEFinalizar() {
   render(<WizardAvaliacaoScreen />);
   fireEvent.press(await screen.findByText('Sim'));
-  await act(async () => { fireEvent.press(screen.getByText('Finalizar vistoria')); });
+  await act(async () => { fireEvent.press(screen.getByText('Ver resultado')); });
 }
 
 beforeEach(() => {
@@ -91,7 +91,7 @@ it('não pede nova tentativa nem mantém rascunho quando o envio falha depois de
   await waitFor(() => expect(router.replace).toHaveBeenCalled());
   expect(AsyncStorage.removeItem).toHaveBeenCalledWith(expect.stringContaining('@draft_wizard_'));
   expect(Alert.alert).not.toHaveBeenCalledWith('Erro ao salvar', expect.anything());
-  await act(async () => { fireEvent.press(screen.getByText('Finalizar vistoria')); });
+  await act(async () => { fireEvent.press(screen.getByText('Ver resultado')); });
   expect(insertVistoria).toHaveBeenCalledTimes(1);
 });
 
@@ -100,7 +100,7 @@ it('mostra erro e permite repetir quando a gravação local falha', async () => 
   await responderEFinalizar();
   expect(router.replace).not.toHaveBeenCalled();
   expect(AsyncStorage.removeItem).not.toHaveBeenCalled();
-  await act(async () => { fireEvent.press(screen.getByText('Finalizar vistoria')); });
+  await act(async () => { fireEvent.press(screen.getByText('Ver resultado')); });
   await waitFor(() => expect(router.replace).toHaveBeenCalled());
 });
 

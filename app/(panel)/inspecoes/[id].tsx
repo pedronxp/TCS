@@ -1,9 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { InspectionPhotoViewer } from '../../../components/InspectionPhotoGallery';
 import { canDiscardUnsynchronizedInspection } from '../../../services/InspectionDocumentPolicy';
-import { Alert, View, Text, StyleSheet, TouchableOpacity, ScrollView, Image, Modal, Pressable, Dimensions } from 'react-native';
+import { Alert, View, Text, StyleSheet, ScrollView, Image, Pressable } from 'react-native';
 import { useLocalSearchParams, router, useFocusEffect } from 'expo-router';
-import { Feather } from '@expo/vector-icons';
 import { useTheme } from '../../../context/ThemeContext';
 import { useReport } from '../../../context/ReportContext';
 import { useAuth } from '../../../context/AuthContext';
@@ -27,14 +26,16 @@ import { safeBack } from '../../../utils/navigationUtils';
 import { listAcknowledgementHistory } from '../../../utils/documentAcknowledgementDatabase';
 import {
   AppHeader,
-  Button,
   EmptyState,
-  ListRow,
+  IconTile,
+  InsetGroup,
+  InsetRow,
   LoadingState,
-  SectionHeader,
+  RiskBadge,
   StateBanner,
+  type RiskCode,
 } from '../../../components/ui';
-import { FontSize, FontWeight } from '../../../constants/Typography';
+import { TabularNums, TextStyles } from '../../../constants/Typography';
 import { Spacing, SpacingAlias } from '../../../constants/Spacing';
 
 export default function VistoriaDetalhesScreen() {
@@ -265,9 +266,6 @@ export default function VistoriaDetalhesScreen() {
   });
   const nivel = apresentacao.label;
   const riskCode = apresentacao.nivelCompatibilidade.toLowerCase();
-  const nivelToken = riskCode.toUpperCase() as 'R1' | 'R2' | 'R3' | 'R4';
-  const riskInk = theme[`risco${nivelToken}Text`];
-  const riskIcon = ['r3', 'r4'].includes(riskCode) ? 'alert-triangle' : riskCode === 'r2' ? 'alert-circle' : 'check-circle';
   const isAvaliacaoArvore = vistoria.formularioId === 'avaliacao_arvore_cbmmg_v1';
   const endereco = vistoria.endereco || `${vistoria.enderecoRua || ''}, ${vistoria.enderecoNumero || ''} — ${vistoria.enderecoBairro || ''}`;
   const hasCoords = hasValidCoordinates(vistoria.latitude, vistoria.longitude);
@@ -294,66 +292,60 @@ export default function VistoriaDetalhesScreen() {
       <InspectionPhotoViewer key={fotoAmpliada ?? 'closed'} uri={fotoAmpliada} onClose={() => setFotoAmpliada(null)} />
 
       <ScrollView contentContainerStyle={styles.scrollContent}>
-        {/* Nível de risco destaque */}
-        <View style={[styles.nivelCard, { backgroundColor: theme[`risco${nivelToken}Light`], borderColor: riskInk }]}>
-          <View style={[styles.nivelIcon, { backgroundColor: theme.surface }]}>
-            <Feather name={riskIcon} size={28} color={riskInk} />
-          </View>
-          <View style={{ flex: 1, marginLeft: 14 }}>
-            <Text style={[styles.nivelLabel, { color: theme.textSecondary }]}>{isAvaliacaoArvore ? 'RESULTADO CBMMG' : 'NÍVEL DE RISCO'}</Text>
-            <Text style={[styles.nivelText, { color: riskInk }]}>{nivel}</Text>
+        {/* Risco em destaque: selo oficial R1–R4; formulário de árvore mostra só o resultado da metodologia própria */}
+        <View
+          style={[styles.nivelCard, { backgroundColor: theme.surface }]}
+          accessible
+          accessibilityLabel={`${isAvaliacaoArvore ? 'Resultado CBMMG' : 'Nível de risco'}: ${nivel}${vistoria.pontuacaoTotal != null ? `, ${formatarPontuacaoRisco(vistoria.pontuacaoTotal)} pontos` : ''}`}
+        >
+          {isAvaliacaoArvore
+            ? <IconTile icon="feather" color="green" size={44} />
+            : <RiskBadge code={riskCode as RiskCode} size={44} />}
+          <View style={styles.nivelCopy}>
+            <Text style={[TextStyles.footnote, { color: theme.textSecondary }]}>{isAvaliacaoArvore ? 'Resultado CBMMG' : 'Nível de risco'}</Text>
+            <Text style={[TextStyles.title3, { color: theme.text }]} numberOfLines={2}>{nivel}</Text>
           </View>
           {vistoria.pontuacaoTotal != null && (
-            <Text style={[styles.pontuacao, { color: riskInk }]}>{formatarPontuacaoRisco(vistoria.pontuacaoTotal)}<Text style={{ fontSize: 12 }}>pts</Text></Text>
+            <Text style={[TextStyles.title2, TabularNums, { color: theme.text }]}>
+              {formatarPontuacaoRisco(vistoria.pontuacaoTotal)}
+              <Text style={[TextStyles.footnote, { color: theme.textSecondary }]}> pts</Text>
+            </Text>
           )}
         </View>
 
-        <SectionHeader title="Dados da vistoria" subtitle="Identificação e localização registradas em campo" />
-        <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.cardBorder }]}>
-          {[
-            { icon: 'map-pin', label: 'Endereço', value: endereco },
-            { icon: 'map', label: 'Município', value: vistoria.municipio || '—' },
-            { icon: 'user', label: 'Responsável', value: vistoria.responsavelNome || '—' },
-            { icon: 'shield', label: 'Agente', value: vistoria.agenteNome || '—' },
-            { icon: 'calendar', label: 'Data da Vistoria', value: formatarDataHora(vistoria.dataVistoria) },
-          ].map((row, i) => (
-            <View key={i} style={[styles.cardRow, i > 0 && { borderTopWidth: 1, borderTopColor: theme.border }]}>
-              <Feather name={row.icon as any} size={18} color={theme.textSecondary} />
-              <View style={styles.rowTextWrap}>
-                <Text style={[styles.label, { color: theme.textSecondary }]}>{row.label}</Text>
-                <Text style={[styles.value, { color: theme.text }]}>{row.value}</Text>
-              </View>
-            </View>
-          ))}
-        </View>
+        <InsetGroup header="Dados da vistoria" separatorInset={58}>
+          <InsetRow title="Endereço" subtitle={endereco} leading={<IconTile icon="map-pin" color="red" />} />
+          <InsetRow title="Município" value={vistoria.municipio || '—'} leading={<IconTile icon="map" color="green" />} />
+          <InsetRow title="Responsável" value={vistoria.responsavelNome || '—'} leading={<IconTile icon="user" color="gray" />} />
+          <InsetRow title="Agente" value={vistoria.agenteNome || '—'} leading={<IconTile icon="shield" color="blue" />} />
+          <InsetRow title="Data da vistoria" value={formatarDataHora(vistoria.dataVistoria)} leading={<IconTile icon="calendar" color="orange" />} />
+        </InsetGroup>
 
-        {/* Galeria de fotos */}
         {vistoria.fotosUrls && vistoria.fotosUrls.length > 0 && (
-          <View style={{ marginBottom: 24 }}>
-            <Text style={[styles.sectionTitle, { color: theme.textSecondary }]}>
+          <View style={styles.group}>
+            <Text accessibilityRole="header" style={[styles.groupHeader, { color: theme.textSecondary }]}>
               Fotos ({vistoria.fotosUrls.length})
             </Text>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10 }}>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.fotoRow}>
               {vistoria.fotosUrls.map((url, idx) => (
-                <TouchableOpacity key={idx} onPress={() => setFotoAmpliada(url)} activeOpacity={0.85}>
-                  <Image
-                    source={{ uri: url }}
-                    style={styles.fotoThumb}
-                    resizeMode="cover"
-                  />
-                </TouchableOpacity>
+                <Pressable
+                  key={idx}
+                  onPress={() => setFotoAmpliada(url)}
+                  accessibilityRole="imagebutton"
+                  accessibilityLabel={`Foto ${idx + 1} de ${vistoria.fotosUrls!.length}`}
+                  accessibilityHint="Abre a foto ampliada"
+                  style={({ pressed }) => pressed && { opacity: 0.85 }}
+                >
+                  <Image source={{ uri: url }} style={styles.fotoThumb} resizeMode="cover" />
+                </Pressable>
               ))}
             </ScrollView>
           </View>
         )}
 
         {acknowledgementHistory.length > 0 && (
-          <View style={{ marginBottom: 22 }}>
-            <Text style={[styles.sectionTitle, { color: theme.textSecondary }]}>Ciência eletrônica por versão</Text>
+          <InsetGroup header="Ciência eletrônica por versão">
             {acknowledgementHistory.map(({ document, event, historyStatus }) => {
-              const statusColor = historyStatus === 'confirmed' ? theme.success
-                : historyStatus === 'sync_failed' ? theme.error
-                : historyStatus === 'not_collected' ? theme.muted : theme.warning;
               const statusLabel = {
                 not_collected: 'Não coletada',
                 pending_sync: 'Pendente de sincronização',
@@ -363,23 +355,21 @@ export default function VistoriaDetalhesScreen() {
                 superseded: 'Resultado já registrado no servidor',
                 sync_failed: 'Falha de sincronização',
               }[historyStatus];
+              const detalhe = [
+                statusLabel,
+                event?.protocol,
+                document.status === 'superseded' ? 'Versão substituída · histórico preservado' : null,
+              ].filter(Boolean).join(' · ');
               return (
-                <TouchableOpacity
+                <InsetRow
                   key={document.id}
+                  title={`${document.documentType} · versão ${document.documentVersion}`}
+                  subtitle={detalhe}
                   onPress={() => router.push(`/(panel)/inspecoes/ciencia?documentId=${document.id}`)}
-                  style={[styles.ackCard, { backgroundColor: theme.surfaceHighlight, borderColor: theme.cardBorder }]}
-                >
-                  <View style={{ flex: 1 }}>
-                    <Text style={[styles.actionTitle, { color: theme.text }]}>{document.documentType} · versão {document.documentVersion}</Text>
-                    <Text style={{ color: statusColor, fontSize: 12, fontWeight: '800', marginTop: 3 }}>{statusLabel}</Text>
-                    {event?.protocol && <Text style={[styles.actionDesc, { color: theme.textSecondary }]}>{event.protocol}</Text>}
-                    {document.status === 'superseded' && <Text style={[styles.actionDesc, { color: theme.textSecondary }]}>Versão substituída — histórico preservado</Text>}
-                  </View>
-                  <Feather name="chevron-right" size={20} color={theme.textSecondary} />
-                </TouchableOpacity>
+                />
               );
             })}
-          </View>
+          </InsetGroup>
         )}
 
         {vistoria.status === 'Pendente Sync' && (
@@ -394,53 +384,46 @@ export default function VistoriaDetalhesScreen() {
           />
         )}
 
-        <SectionHeader title="Documentos e evidências" subtitle="Ações disponíveis para este registro" />
-        <View style={styles.actionList}>
-          <ListRow
+        <InsetGroup header="Documentos e evidências" separatorInset={58}>
+          <InsetRow
             title="Laudo técnico"
             subtitle={vistoria.status === 'Pendente Sync' ? 'Sincronize para gerar o documento' : 'Visualizar, exportar e coletar ciência'}
-            icon="file-text"
+            leading={<IconTile icon="file-text" color="indigo" />}
             disabled={vistoria.status === 'Pendente Sync'}
             onPress={() => router.push(`/(panel)/inspecoes/laudo?id=${id}`)}
           />
-          <ListRow
+          <InsetRow
             title="Resultado, revisão e ciência"
             subtitle="Conferir pendências, gerar documento e registrar ciência do morador"
-            icon="check-square"
+            leading={<IconTile icon="check-square" color="green" />}
             onPress={() => router.push({ pathname: '/(panel)/inspecoes/resultado', params: { id: String(id) } })}
           />
-          <ListRow
+          <InsetRow
             title="Relatório personalizado"
             subtitle="Editar conteúdo técnico e exportar PDF"
-            icon="edit-3"
+            leading={<IconTile icon="edit-3" color="blue" />}
             onPress={() => router.push('/(panel)/inspecoes/relatorio')}
           />
-          <ListRow
+          <InsetRow
             title="Fotos e evidências"
             subtitle="Revisar e adicionar registros fotográficos"
-            icon="camera"
-            badge={vistoria.fotosUrls?.length ? String(vistoria.fotosUrls.length) : undefined}
+            value={vistoria.fotosUrls?.length ? String(vistoria.fotosUrls.length) : undefined}
+            leading={<IconTile icon="camera" color="orange" />}
             onPress={() => router.push(`/(panel)/inspecoes/foto?id=${id}`)}
           />
-        </View>
+          {hasCoords ? (
+            <InsetRow
+              title="Traçar rota até o local"
+              leading={<IconTile icon="navigation" color="teal" />}
+              onPress={() => tracarRota(vistoria.latitude!, vistoria.longitude!)}
+            />
+          ) : null}
+        </InsetGroup>
 
         {vistoria.status === 'Pendente Sync' && (
-          <StateBanner
-            variant="danger"
-            title="Excluir registro local"
-            description="Remove definitivamente esta vistoria antes da sincronização."
-            actionLabel="Excluir"
-            onAction={handleDeleteLocal}
-          />
-        )}
-
-        {hasCoords && (
-          <Button
-            label="Traçar rota até o local"
-            onPress={() => tracarRota(vistoria.latitude!, vistoria.longitude!)}
-            iconLeft={<Feather name="navigation" size={18} color={theme.onPrimary} />}
-            fullWidth
-          />
+          <InsetGroup footer="Remove definitivamente esta vistoria antes da sincronização.">
+            <InsetRow title="Excluir registro local" tone="danger" onPress={handleDeleteLocal} />
+          </InsetGroup>
         )}
       </ScrollView>
     </View>
@@ -449,52 +432,14 @@ export default function VistoriaDetalhesScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  header: {
-    paddingBottom: 16, paddingHorizontal: 20,
-    flexDirection: 'row', alignItems: 'center', gap: 14, borderBottomWidth: 1,
-  },
-  backButton: { width: 44, height: 44, justifyContent: 'center', alignItems: 'center', borderRadius: 12, borderWidth: 1 },
-  title: { fontSize: 20, fontWeight: '700' },
-  subtitle: { fontSize: 12, fontWeight: '500', marginTop: 2 },
-  laudoBtn: {
-    flexDirection: 'row', alignItems: 'center', gap: 6,
-    paddingHorizontal: 14, paddingVertical: 10, borderRadius: 12,
-  },
-  laudoBtnText: { color: '#FFF', fontSize: 13, fontWeight: '700' },
-  scrollContent: { padding: Spacing[4], paddingBottom: Spacing[8], gap: Spacing[4] },
+  scrollContent: { paddingTop: Spacing[4], paddingBottom: Spacing[8], gap: Spacing[5] },
   nivelCard: {
-    flexDirection: 'row', alignItems: 'center',
-    borderRadius: SpacingAlias.radiusLg, borderWidth: 1, padding: Spacing[4],
+    flexDirection: 'row', alignItems: 'center', gap: 12,
+    marginHorizontal: 16, borderRadius: SpacingAlias.radiusLg, padding: Spacing[4],
   },
-  nivelIcon: { width: 54, height: 54, borderRadius: 16, justifyContent: 'center', alignItems: 'center' },
-  nivelLabel: { fontSize: FontSize.xs, fontWeight: FontWeight.bold, letterSpacing: 0.6, textTransform: 'uppercase' },
-  nivelText: { fontSize: FontSize.xl, fontWeight: FontWeight.extrabold, letterSpacing: -0.5 },
-  pontuacao: { fontSize: FontSize['4xl'], fontWeight: FontWeight.extrabold, letterSpacing: -1 },
-  card: { borderRadius: SpacingAlias.radiusLg, borderWidth: 1, overflow: 'hidden' },
-  cardRow: { flexDirection: 'row', alignItems: 'flex-start', padding: 14, gap: 12 },
-  rowTextWrap: { flex: 1 },
-  label: { fontSize: 10, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 2 },
-  value: { fontSize: 15, fontWeight: '600' },
-  sectionTitle: {
-    fontSize: 11, fontWeight: '700', textTransform: 'uppercase',
-    letterSpacing: 1, marginBottom: 12,
-  },
-  actionList: { gap: Spacing[2] },
-  actionBtn: { flexDirection: 'row', alignItems: 'center', padding: 16, borderRadius: 16, borderWidth: 1, marginBottom: 10 },
-  ackCard: { flexDirection: 'row', alignItems: 'center', padding: 14, borderRadius: 14, borderWidth: 1, marginBottom: 8 },
-  actionIconWrap: { width: 44, height: 44, borderRadius: 12, justifyContent: 'center', alignItems: 'center', marginRight: 14 },
-  actionTitle: { fontSize: 15, fontWeight: '700', marginBottom: 2 },
-  actionDesc: { fontSize: 12 },
-  rotaBtn: { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 16, borderRadius: 14, marginTop: 12, justifyContent: 'center' },
-  rotaBtnText: { color: '#FFF', fontSize: 15, fontWeight: '700' },
-  syncBanner: {
-    flexDirection: 'row', alignItems: 'center',
-    borderRadius: 14, borderWidth: 1, padding: 16, marginBottom: 16,
-  },
-  syncBannerTitle: { fontSize: 14, fontWeight: '700' },
-  syncBannerSub: { fontSize: 12, marginTop: 2 },
-  fotoThumb: { width: 110, height: 110, borderRadius: 12 },
-  fotoModalBg: { flex: 1, backgroundColor: 'rgba(0,0,0,0.92)', justifyContent: 'center', alignItems: 'center' },
-  fotoModalImg: { width: Dimensions.get('window').width, height: Dimensions.get('window').height * 0.75 },
-  fotoModalClose: { position: 'absolute', top: 52, right: 20, backgroundColor: 'rgba(0,0,0,0.5)', borderRadius: 20, padding: 8 },
+  nivelCopy: { flex: 1, minWidth: 0 },
+  group: { marginHorizontal: 16 },
+  groupHeader: { ...TextStyles.footnote, textTransform: 'uppercase', marginLeft: 16, marginBottom: 6 },
+  fotoRow: { gap: 10 },
+  fotoThumb: { width: 110, height: 110, borderRadius: SpacingAlias.radiusLg },
 });

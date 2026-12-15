@@ -53,8 +53,9 @@ import {
 } from '../../../utils/formulariosAssets';
 import { SvgXml } from 'react-native-svg';
 import { DESL_SVGS } from '../../../utils/deslizamentoSvgs';
-import { AppHeader, Button, EmptyState, FlowProgress, LoadingState, RiskBadge, type RiskCode } from '../../../components/ui';
-import { FontSize, FontWeight } from '../../../constants/Typography';
+import { AppHeader, Button, EmptyState, LoadingState, RiskBadge, type RiskCode } from '../../../components/ui';
+import { useReducedMotion } from '../../../components/ui/useReducedMotion';
+import { FontSize, FontWeight, TextStyles } from '../../../constants/Typography';
 import { Spacing, SpacingAlias } from '../../../constants/Spacing';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -184,6 +185,7 @@ export const ESPERA_MAXIMA_ENVIO_MS = 25_000;
 function WizardAvaliacaoConteudo() {
   const params = useLocalSearchParams<Record<string, string>>();
   const { theme } = useTheme();
+  const reduzirMovimento = useReducedMotion();
   const insets = useSafeAreaInsets();
   const { isOnlineReal: isConnected } = useConnectivity();
   const { profile } = useAuth();
@@ -384,6 +386,8 @@ function WizardAvaliacaoConteudo() {
   const progress = totalPerguntas > 0 ? ((safeStep + 1) / totalPerguntas) : 0;
 
   const resposta = perguntaAtual ? respostasVisiveis[perguntaAtual.id] : undefined;
+  // Opções só com texto viram lista de rádio (linhas de 64 pt); com imagem continuam em grade.
+  const opcoesSemImagem = Boolean(perguntaAtual?.opcoes?.every(op => !(op.svgKey && DESL_SVGS[op.svgKey]) && !op.imagemLocal));
   const observacaoConfig = getObservacaoCondicionalRiscoConfig(configFormularioId);
   const opcaoSelecionada = perguntaAtual?.opcoes.find(op => op.id === resposta);
   const observacaoCondicionalAtiva = opcaoAcionaObservacaoCondicionalRisco(
@@ -515,10 +519,10 @@ function WizardAvaliacaoConteudo() {
   useEffect(() => {
     Animated.timing(riscoAnim, {
       toValue: riscoAtual ? 1 : 0,
-      duration: 220,
+      duration: reduzirMovimento ? 0 : 220,
       useNativeDriver: true,
     }).start();
-  }, [riscoAtual]);
+  }, [riscoAtual, reduzirMovimento]);
 
   const tirarFoto = async (perguntaId: string, replaceIndex?: number) => {
     const todasFotos = collectInspectionPhotos(perguntas.filter(p => p.tipo === 'foto').map(p => respostas[p.id]));
@@ -891,15 +895,19 @@ function WizardAvaliacaoConteudo() {
       />
 
       <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
-        <FlowProgress
-          currentStep={3}
-          totalSteps={3}
-          label={elementoAtual
-            ? `Elemento ${elementoAtual.atual} de ${elementoAtual.total}`
-            : `Pergunta ${safeStep + 1} de ${totalPerguntas}`}
-        />
-        <View style={[styles.questionProgress, { backgroundColor: theme.border }]}>
-          <View style={[styles.questionProgressFill, { backgroundColor: theme.primary, width: `${progress * 100}%` }]} />
+        <View
+          accessible
+          accessibilityRole="progressbar"
+          accessibilityLabel={`Pergunta ${safeStep + 1} de ${totalPerguntas}`}
+          accessibilityValue={{ min: 0, max: totalPerguntas, now: safeStep + 1 }}
+        >
+          <Text style={[styles.progressLabel, { color: theme.textSecondary }]}>
+            {`Pergunta ${safeStep + 1} de ${totalPerguntas}`}
+            {elementoAtual ? ` · elemento ${elementoAtual.atual} de ${elementoAtual.total}` : ''}
+          </Text>
+          <View style={[styles.questionProgress, { backgroundColor: theme.border }]}>
+            <View style={[styles.questionProgressFill, { backgroundColor: theme.primary, width: `${progress * 100}%` }]} />
+          </View>
         </View>
         {perguntaAtual && (
           <>
@@ -946,15 +954,18 @@ function WizardAvaliacaoConteudo() {
 
             {/* CARDS / MULTIPLA ESCOLHA */}
             {(perguntaAtual.tipo === 'cards' || perguntaAtual.tipo === 'multipla_escolha') && (
-              <View style={styles.optionsGrid}>
+              <View style={styles.optionsGrid} accessibilityRole="radiogroup" accessibilityLabel={perguntaAtual.texto}>
                 {perguntaAtual.opcoes.map(op => {
                   const sel = resposta === op.id;
                   return (
                     <TouchableOpacity
                       key={op.id}
+                      accessibilityRole="radio"
+                      accessibilityState={{ checked: sel, selected: sel }}
+                      accessibilityLabel={op.descricao ? `${op.texto}. ${op.descricao}` : op.texto}
                       style={[
                         styles.optionCard,
-                        perguntaAtual.layout === 'lista' && styles.optionCardLista,
+                        (perguntaAtual.layout === 'lista' || opcoesSemImagem) && styles.optionCardLista,
                         { backgroundColor: sel ? theme.secondary : theme.surface, borderColor: sel ? theme.primary : theme.cardBorder }
                       ]}
                       onPress={() => setResposta(perguntaAtual.id, op.id)}
@@ -970,8 +981,8 @@ function WizardAvaliacaoConteudo() {
                               : null
                         )
                       }
-                      <Text style={[styles.optionText, perguntaAtual.layout === 'lista' && styles.optionTextLista, { color: sel ? theme.primary : theme.text }]}>{op.texto}</Text>
-                      {op.descricao && <Text style={[styles.optionDesc, perguntaAtual.layout === 'lista' && styles.optionDescLista, { color: theme.textSecondary }]}>{op.descricao}</Text>}
+                      <Text style={[styles.optionText, (perguntaAtual.layout === 'lista' || opcoesSemImagem) && styles.optionTextLista, { color: sel ? theme.primary : theme.text }]}>{op.texto}</Text>
+                      {op.descricao && <Text style={[styles.optionDesc, (perguntaAtual.layout === 'lista' || opcoesSemImagem) && styles.optionDescLista, { color: theme.textSecondary }]}>{op.descricao}</Text>}
                       {sel && (
                         <View style={[styles.selectedBadge, { backgroundColor: theme.primary }]}>
                           <Feather name="check" size={12} color={theme.onPrimary} />
@@ -1099,10 +1110,10 @@ function WizardAvaliacaoConteudo() {
               ? <RiskBadge code={codigoRisco} size={24} />
               : <Feather name={apresentacaoRiscoAtual.codigo === 'risco_iminente' || riscoAtual.nivel === 'r4' || riscoAtual.nivel === 'r3' ? 'alert-triangle' : 'shield'} size={16} color={theme[`risco${nivelBanner}Text`]} />}
             <Text style={[styles.riscoBannerLabel, { color: theme.textSecondary }]}>
-              RISCO ATUAL
+              Risco atual
             </Text>
             <Text style={[styles.riscoBannerNivel, { color: theme.text }]}>
-              {apresentacaoRiscoAtual.label} · {riscoAtual.pontuacao.toLocaleString('pt-BR')} PONTOS
+              {apresentacaoRiscoAtual.label} · {riscoAtual.pontuacao.toLocaleString('pt-BR')} pontos
             </Text>
           </Animated.View>
         )}
@@ -1116,7 +1127,7 @@ function WizardAvaliacaoConteudo() {
             />
           )}
           <Button
-            label={safeStep < totalPerguntas - 1 ? 'Próxima pergunta' : 'Finalizar vistoria'}
+            label={safeStep < totalPerguntas - 1 ? 'Próxima' : 'Ver resultado'}
             onPress={avancar}
             loading={salvando}
             disabled={capturandoFoto}
@@ -1199,30 +1210,31 @@ const styles = StyleSheet.create({
   zoomText: { flex: 0, paddingHorizontal: Spacing[4] },
   zoomTitle: { fontSize: FontSize.lg, fontWeight: FontWeight.bold },
   zoomActions: { paddingHorizontal: Spacing[4], paddingTop: Spacing[2], gap: Spacing[2] },
-  question: { fontSize: FontSize.xl, fontWeight: FontWeight.bold, lineHeight: 28 },
+  question: { ...TextStyles.title2 },
+  progressLabel: { ...TextStyles.footnote, marginBottom: Spacing[2] },
   questionDesc: { fontSize: FontSize.base, lineHeight: 20 },
   optionsGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing[3] },
   optionCard: { width: '47%', borderRadius: SpacingAlias.radiusLg, borderWidth: 1.5, padding: Spacing[4], alignItems: 'center', position: 'relative', minHeight: 112 },
-  optionCardLista: { width: '100%', alignItems: 'flex-start' },
+  optionCardLista: { width: '100%', alignItems: 'flex-start', justifyContent: 'center', minHeight: 64, paddingVertical: Spacing[3] },
   optionImage: { width: '100%', height: 80, borderRadius: 8, marginBottom: 10 },
   optionSvg: { width: '100%', height: 80, borderRadius: 8, marginBottom: 10, overflow: 'hidden' },
-  optionText: { fontSize: 15, fontWeight: '600', textAlign: 'center' },
+  optionText: { ...TextStyles.headline, textAlign: 'center' },
   optionTextLista: { textAlign: 'left', paddingRight: 24 },
-  optionDesc: { fontSize: 12, textAlign: 'center', marginTop: 4 },
-  optionDescLista: { textAlign: 'left', lineHeight: 18, marginTop: 8 },
+  optionDesc: { ...TextStyles.footnote, textAlign: 'center', marginTop: 4 },
+  optionDescLista: { textAlign: 'left', marginTop: 4 },
   selectedBadge: { position: 'absolute', top: 8, right: 8, width: 22, height: 22, borderRadius: 11, justifyContent: 'center', alignItems: 'center' },
   conditionalNote: { marginTop: 18, borderRadius: 14, borderWidth: 1, padding: 14 },
   conditionalNoteHeader: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 6 },
-  conditionalNoteTitle: { fontSize: 14, fontWeight: '800' },
-  conditionalNoteDesc: { fontSize: 12, lineHeight: 18, marginBottom: 10 },
-  conditionalNoteInput: { minHeight: 96, borderRadius: 10, borderWidth: 1, padding: 12, fontSize: 14, lineHeight: 20 },
-  textArea: { borderRadius: 14, borderWidth: 1, padding: 16, fontSize: 15, minHeight: 140 },
+  conditionalNoteTitle: { ...TextStyles.headline },
+  conditionalNoteDesc: { ...TextStyles.footnote, marginBottom: 10 },
+  conditionalNoteInput: { minHeight: 96, borderRadius: 10, borderWidth: 1, padding: 12, ...TextStyles.body },
+  textArea: { borderRadius: 14, borderWidth: 1, padding: 16, ...TextStyles.body, minHeight: 140 },
   numericInputRow: { flexDirection: 'row', alignItems: 'stretch', gap: 10 },
   numericInput: { flex: 1, minHeight: 56, height: 56 },
   unitBadge: { minWidth: 58, borderRadius: 14, borderWidth: 1, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 12 },
-  unitText: { fontSize: 15, fontWeight: '800' },
+  unitText: { ...TextStyles.headline },
   derivedInfo: { marginTop: 12, borderRadius: 12, borderWidth: 1, padding: 12, flexDirection: 'row', alignItems: 'center', gap: 8 },
-  derivedInfoText: { fontSize: 13, fontWeight: '700', flex: 1 },
+  derivedInfoText: { ...TextStyles.subhead, fontWeight: '600', flex: 1 },
   validationError: { fontSize: FontSize.sm, fontWeight: FontWeight.semibold, marginTop: Spacing[2] },
   footer: { padding: Spacing[4], borderTopWidth: 1 },
   footerActions: { flexDirection: 'row', gap: Spacing[2] },
@@ -1240,13 +1252,11 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   riscoBannerLabel: {
-    fontSize: 10,
-    fontWeight: '800',
-    letterSpacing: 1.2,
+    ...TextStyles.footnote,
   },
   riscoBannerNivel: {
-    fontSize: 13,
-    fontWeight: '700',
+    ...TextStyles.subhead,
+    fontWeight: '600',
     flex: 1,
     textAlign: 'right',
   },
