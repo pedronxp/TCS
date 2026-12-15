@@ -80,7 +80,9 @@ describe('página pública de apresentação do sistema', () => {
     expect(preview.getByText('128')).toBeVisible();
     expect(preview.getByText('7')).toBeVisible();
     expect(preview.getByText('12')).toBeVisible();
-    expect(preview.getByText('TCS-2042')).toBeVisible();
+    // Página pública: protocolo real nunca aparece, só os exemplos.
+    expect(preview.queryByText('TCS-2042')).not.toBeInTheDocument();
+    expect(preview.getAllByText(/^TCS-EXEMPLO-/)).toHaveLength(4);
     expect(preview.getByText(/Atualizado em 08\/08\/2026.*15:30/)).toBeVisible();
     expect(preview.queryByText('Exemplo')).not.toBeInTheDocument();
     expect(preview.queryByText('Prévia sem dados de produção')).not.toBeInTheDocument();

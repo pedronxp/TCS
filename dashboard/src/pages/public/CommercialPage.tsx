@@ -23,9 +23,16 @@ interface PublicMarketingSnapshot {
   total_vistorias: number;
   pendencias: number;
   agentes: number;
-  latest_protocols: Array<{ protocolo: string; risco: string }>;
   updated_at: string;
 }
+
+// Fictícios de propósito: a página é pública e não mostra protocolo real.
+const exampleProtocols = [
+  { protocolo: 'TCS-EXEMPLO-000004', risco: 'r1' },
+  { protocolo: 'TCS-EXEMPLO-000003', risco: 'r3' },
+  { protocolo: 'TCS-EXEMPLO-000002', risco: 'r2' },
+  { protocolo: 'TCS-EXEMPLO-000001', risco: 'r4' },
+];
 
 const workflow = [
   { title: 'Registre no campo', text: 'Reúna formulário, localização e evidências na mesma vistoria — mesmo sem sinal.', icon: NotebookPen },
@@ -178,7 +185,6 @@ function AccessCard({ title, description, action, href }: { title: string; descr
 
 function ProductPreview() {
   const { snapshot, loading } = usePublicMarketingSnapshot();
-  const protocols = snapshot?.latest_protocols ?? [];
   const previewState = loading ? 'loading' : snapshot ? 'public' : 'example';
   const badgeLabel = previewState === 'loading' ? 'Consultando' : previewState === 'public' ? 'Dados públicos' : 'Exemplo';
   const statusLabel = previewState === 'loading'
@@ -195,10 +201,10 @@ function ProductPreview() {
       <div className="min-w-0 p-5 sm:p-6">
         <div className="flex items-center justify-between gap-3"><div><p className="text-[10px] font-bold uppercase tracking-[0.12em] text-muted-foreground">Prévia da operação</p><h2 className="mt-1 text-lg font-semibold">Operação em números</h2></div><Badge variant="info">{badgeLabel}</Badge></div>
         <div className="mt-5 grid grid-cols-3 gap-2.5"><PreviewMetric value={formatMetric(snapshot?.total_vistorias, loading)} label="Vistorias" /><PreviewMetric value={formatMetric(snapshot?.pendencias, loading)} label="Pendências" /><PreviewMetric value={formatMetric(snapshot?.agentes, loading)} label="Agentes" /></div>
-        <div className="relative mt-5 h-[210px] overflow-hidden rounded-lg border bg-secondary" aria-label="Protocolos recentes de vistoria">
+        <div className="relative mt-5 h-[210px] overflow-hidden rounded-lg border bg-secondary" aria-label="Mapa ilustrativo com protocolos fictícios">
           <div className="absolute inset-0 opacity-60 [background-image:linear-gradient(hsl(var(--primary)/.09)_1px,transparent_1px),linear-gradient(90deg,hsl(var(--primary)/.09)_1px,transparent_1px)] [background-size:32px_32px]" />
-          <MapDot className="left-[18%] top-[58%]" item={protocols[3]} /><MapDot className="left-[42%] top-[34%]" item={protocols[2]} /><MapDot className="left-[63%] top-[62%]" item={protocols[1]} /><MapDot className="left-[80%] top-[28%]" item={protocols[0]} />
-          <div className="absolute bottom-3 left-3 rounded-md bg-card px-3 py-2 text-[10px] font-semibold text-muted-foreground">{statusLabel}</div>
+          <MapDot className="left-[18%] top-[58%]" item={exampleProtocols[3]} /><MapDot className="left-[42%] top-[34%]" item={exampleProtocols[2]} /><MapDot className="left-[63%] top-[62%]" item={exampleProtocols[1]} /><MapDot className="left-[80%] top-[28%]" item={exampleProtocols[0]} />
+          <div className="absolute bottom-3 left-3 rounded-md bg-card px-3 py-2 text-[10px] font-semibold text-muted-foreground">{statusLabel} · mapa ilustrativo</div>
         </div>
       </div>
     </div>
@@ -228,7 +234,7 @@ function usePublicMarketingSnapshot() {
   const [loading, setLoading] = useState(true);
   const refresh = useCallback(async () => {
     if (!supabaseConfigurationAvailable) { setLoading(false); return; }
-    const { data, error } = await supabase.from('public_marketing_snapshot').select('total_vistorias, pendencias, agentes, latest_protocols, updated_at').eq('id', true).maybeSingle();
+    const { data, error } = await supabase.from('public_marketing_snapshot').select('total_vistorias, pendencias, agentes, updated_at').eq('id', true).maybeSingle();
     if (!error && data && typeof data === 'object' && !Array.isArray(data)) setSnapshot(data as unknown as PublicMarketingSnapshot);
     setLoading(false);
   }, []);
