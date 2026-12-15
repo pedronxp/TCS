@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Signature } from 'lucide-react';
+import { Sym } from '@/components/icons/TcsSymbols';
 import { toast } from 'sonner';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/Alert';
 import { Button } from '@/components/ui/Button';
@@ -28,7 +29,7 @@ type Version = { version: number; previous: TermState; current: TermState; reaso
 type Rpc = (fn: string, args?: Record<string, unknown>) => PromiseLike<{ data: unknown; error: { message: string } | null }>;
 type Toggle = { key: string; label: string; help: string; fallback: boolean; effect: (on: boolean) => string };
 type TextField = { key: string; label: string };
-type Model = { name: string; when: string; action: string; warning?: string; toggles: Toggle[]; texts: TextField[] };
+type Model = { name: string; when: string; action: string; warning?: string; tile?: string; toggles: Toggle[]; texts: TextField[] };
 
 const QUERY_KEY = ['document-term-settings'];
 const rpc = () => supabase.rpc.bind(supabase) as unknown as Rpc;
@@ -43,23 +44,23 @@ const LEGAL: TextField = { key: 'legal_text', label: 'Base legal' };
 /** Mesmas chaves que o servidor aceita por modelo (20261213130000). */
 const MODELS: Record<string, Model> = {
   interdiction_term: {
-    name: 'Termo de interdição', action: 'Gerar termo de interdição',
+    name: 'Termo de interdição', action: 'Gerar termo de interdição', tile: 'bg-tile-red',
     when: 'Aparece em vistorias de risco médio e alto (R3 e R4), seguido da ciência do morador.',
     toggles: [agentSignature(true)], texts: [{ key: 'reason_text', label: 'Texto do motivo' }, LEGAL],
   },
   inspection_report: {
-    name: 'Relatório de vistoria', action: 'Gerar relatório',
+    name: 'Relatório de vistoria', action: 'Gerar relatório', tile: 'bg-tile-blue',
     when: 'Aparece ao concluir qualquer vistoria.',
     warning: 'É o documento principal da vistoria. Desligar não é recomendado.',
     toggles: [agentSignature(false)], texts: [LEGAL],
   },
   technical_report: {
-    name: 'Laudo técnico', action: 'Abrir laudo',
+    name: 'Laudo técnico', action: 'Abrir laudo', tile: 'bg-tile-indigo',
     when: 'Aparece no detalhe da vistoria e nos relatórios do administrador.',
     toggles: [], texts: [LEGAL],
   },
   acknowledgement_receipt: {
-    name: 'Ciência do morador', action: 'Registrar ciência',
+    name: 'Ciência do morador', action: 'Registrar ciência', tile: 'bg-tile-teal',
     when: 'Aparece depois de gerar um dos documentos acima.',
     toggles: [
       {
@@ -78,6 +79,7 @@ const MODELS: Record<string, Model> = {
 const modelOf = (term: TermSetting): Model => MODELS[term.term_key] ?? { name: term.title, when: '', action: term.title, toggles: [], texts: [] };
 const stateOf = (term: TermSetting): TermState => ({ enabled: term.enabled, require_cpf: term.require_cpf, title: term.title, settings: term.settings ?? {} });
 const toggleValue = (state: TermState, toggle: Toggle) => (state.settings[toggle.key] as boolean | undefined) ?? toggle.fallback;
+const shortDate = (value: string) => new Date(value).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
 const dateTime = (value: string) => new Date(value).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
 
 /** Uma linha por item alterado, com a consequência para os agentes. */
@@ -131,9 +133,9 @@ export function ModelosTermosPage() {
   const current = terms.find((term) => term.term_key === selected) ?? terms[0];
 
   return (
-    <section className="page-stack mx-auto w-full max-w-[1200px]">
+    <section className="page-stack">
       <PageHeader title="Modelos de termos" description="Documentos que o app gera. Ative e configure. Toda alteração pede justificativa e a sua senha." />
-      <Alert><AlertDescription>O site e o PDF gerado no servidor ainda não leem esta configuração.</AlertDescription></Alert>
+      <p role="note" className="flex items-center gap-2.5 rounded-lg bg-card px-4 py-3 text-sm shadow-card"><Sym.info className="!size-4 shrink-0 text-accent-foreground" aria-hidden="true" />O site e o PDF gerado no servidor ainda não leem esta configuração.</p>
 
       {query.isLoading && (
         <div className="grid gap-4 lg:grid-cols-[320px_1fr]" role="status" aria-label="Carregando modelos">
@@ -157,23 +159,29 @@ export function ModelosTermosPage() {
         </CardContent></Card>
       )}
       {current && (
-        <div className="grid items-start gap-4 lg:grid-cols-[320px_1fr]">
-          <Card><CardContent className="space-y-1 p-3">
-            <p className="px-2 py-1 text-xs text-muted-foreground">{terms.length} modelos · {terms.filter((term) => term.enabled).length} ativos</p>
-            {terms.map((term) => (
-              <button key={term.term_key} type="button" aria-current={term.term_key === current.term_key ? 'true' : undefined}
-                onClick={() => setSelected(term.term_key)}
-                className="flex w-full items-center gap-3 rounded-lg p-2 text-left hover:bg-muted aria-[current=true]:bg-secondary">
-                <Signature className={`h-5 w-5 shrink-0 ${term.enabled ? 'text-primary' : 'text-muted-foreground'}`} aria-hidden="true" />
-                <span className="min-w-0 flex-1">
-                  <span className="block text-sm font-medium">{modelOf(term).name}</span>
-                  <span className="block text-xs text-muted-foreground">versão {term.version} · {new Date(term.updated_at).toLocaleDateString('pt-BR')}</span>
-                </span>
-                <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${term.enabled ? 'bg-success-soft' : 'bg-muted'}`}>{term.enabled ? 'Ativo' : 'Desativado'}</span>
-              </button>
-            ))}
-            <p className="px-2 pt-2 text-xs text-muted-foreground">Desativar um modelo esconde o botão de gerar no app. Documentos já gerados continuam válidos.</p>
-          </CardContent></Card>
+        <div className="grid items-start gap-5 lg:grid-cols-[320px_1fr]">
+          <div>
+            <Card className="overflow-hidden">
+              <p className="border-b border-hairline px-4 py-2.5 text-xs font-medium text-muted-foreground">{terms.length} modelos · {terms.filter((term) => term.enabled).length} ativos</p>
+              <ul className="divide-y divide-hairline">
+                {terms.map((term) => (
+                  <li key={term.term_key}>
+                    <button type="button" aria-current={term.term_key === current.term_key ? 'true' : undefined}
+                      onClick={() => setSelected(term.term_key)}
+                      className="flex min-h-[60px] w-full items-center gap-3 px-3.5 py-2.5 text-left outline-none hover:bg-fill/[0.06] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring aria-[current=true]:bg-fill/[0.12]">
+                      <ModelTile model={modelOf(term)} enabled={term.enabled} size="sm" />
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-sm font-medium">{modelOf(term).name}</span>
+                        <span className="block text-xs text-muted-foreground">{term.enabled ? 'Ativo' : 'Desativado'} · versão {term.version} · {shortDate(term.updated_at)}</span>
+                      </span>
+                      <span className={`shrink-0 rounded-[6px] px-2 py-0.5 text-xs font-semibold ${term.enabled ? 'bg-success-soft text-success-foreground' : 'bg-fill/[0.12] text-muted-foreground'}`}>{term.enabled ? 'Ativo' : 'Desativado'}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </Card>
+            <p className="px-1 pt-2.5 text-xs leading-4 text-muted-foreground">Desativar um modelo esconde o botão de gerar no app. Documentos já gerados continuam válidos.</p>
+          </div>
           <TermDetail key={`${current.term_key}:${current.version}`} term={current}
             onSaved={() => queryClient.invalidateQueries({ queryKey: QUERY_KEY })} />
         </div>
@@ -214,14 +222,17 @@ function TermDetail({ term, onSaved }: { term: TermSetting; onSaved: () => Promi
   const id = (suffix: string) => `${term.term_key}-${suffix}`;
   return (
     <Card role="region" aria-label={model.name}>
-      <CardContent className="space-y-4 p-5">
+      <CardContent className="space-y-5 p-6">
         <div className="flex flex-wrap items-start justify-between gap-4">
-          <div>
-            <h2 className="text-lg font-semibold">{model.name}</h2>
-            <p className="text-sm text-muted-foreground">{model.when}</p>
-            <p className="mt-1 text-xs text-muted-foreground">
-              Última alteração: <strong>{term.updated_by_name ?? 'configuração inicial'}</strong> · {dateTime(term.updated_at)} · versão {term.version}
-            </p>
+          <div className="flex min-w-0 flex-1 items-start gap-3.5">
+            <ModelTile model={model} enabled={draft.enabled} size="lg" />
+            <div className="min-w-0">
+              <h2 className="text-[22px] font-semibold leading-7">{model.name}</h2>
+              <p className="mt-0.5 text-sm leading-5 text-muted-foreground">{model.when}</p>
+              <p className="mt-1.5 text-xs text-muted-foreground">
+                Última alteração: <strong className="font-semibold text-foreground">{term.updated_by_name ?? 'configuração inicial'}</strong> · {dateTime(term.updated_at)} · versão {term.version}
+              </p>
+            </div>
           </div>
           <div className="flex items-center gap-2">
             <Label htmlFor={id('enabled')}>Ativo{changed('enabled')}</Label>
@@ -235,9 +246,9 @@ function TermDetail({ term, onSaved }: { term: TermSetting; onSaved: () => Promi
           <TabsList><TabsTrigger value="config">Configuração</TabsTrigger><TabsTrigger value="history">Histórico</TabsTrigger></TabsList>
           <TabsContent value="config" className="space-y-4">
             {(term.term_key === 'interdiction_term' || model.toggles.length > 0) && (
-              <fieldset className="space-y-3 rounded-lg border p-3">
-                <legend className="sr-only">Campos e regras</legend>
-                <p aria-hidden="true" className="text-sm font-semibold">Campos e regras</p>
+              <fieldset>
+                <legend className="mb-2 text-[13px] font-semibold text-muted-foreground">Campos e regras</legend>
+                <div className="divide-y divide-hairline rounded-[10px] border border-hairline">
                 {term.term_key === 'interdiction_term' && (
                   <ToggleRow id={id('cpf')} label="Exigir CPF do notificado" mark={changed('require_cpf')}
                     help={draft.require_cpf ? 'CPF é dado pessoal sensível: ligue só com base legal definida.' : 'Sem campo de CPF no app, sem linha no PDF e nada gravado.'}
@@ -247,23 +258,26 @@ function TermDetail({ term, onSaved }: { term: TermSetting; onSaved: () => Promi
                   <ToggleRow key={toggle.key} id={id(toggle.key)} label={toggle.label} mark={changed(toggle.key)}
                     help={`${toggle.help} ${PENDING_NOTE}`} checked={toggleValue(draft, toggle)} onChange={(on) => setSetting(toggle.key, on)} />
                 ))}
+                </div>
               </fieldset>
             )}
-            <fieldset className="space-y-3">
-              <legend className="text-sm font-semibold">Textos do documento</legend>
-              <div className="space-y-1.5">
+            <fieldset>
+              <legend className="mb-2 text-[13px] font-semibold text-muted-foreground">Textos do documento</legend>
+              <div className="divide-y divide-hairline rounded-[10px] border border-hairline">
+              <div className="space-y-1.5 px-3.5 py-3">
                 <Label htmlFor={id('title')}>Título{changed('title')}</Label>
                 <Input id={id('title')} maxLength={120} value={draft.title} onChange={(event) => patch({ title: event.target.value })} />
                 <p className="text-xs text-muted-foreground">{PENDING_NOTE}</p>
               </div>
               {model.texts.map((field) => (
-                <div key={field.key} className="space-y-1.5">
+                <div key={field.key} className="space-y-1.5 px-3.5 py-3">
                   <Label htmlFor={id(field.key)}>{field.label}{changed(field.key)}</Label>
                   <Textarea id={id(field.key)} rows={3} maxLength={4000} placeholder="Vazio: texto padrão do documento"
                     value={String(draft.settings[field.key] ?? '')} onChange={(event) => setSetting(field.key, event.target.value)} />
                   <p className="text-xs text-muted-foreground">{PENDING_NOTE}</p>
                 </div>
               ))}
+              </div>
             </fieldset>
           </TabsContent>
           <TabsContent value="history"><History term={term} model={model} /></TabsContent>
@@ -299,13 +313,21 @@ function ToggleRow({ id, label, mark, help, checked, onChange }: {
   id: string; label: string; mark: React.ReactNode; help: string; checked: boolean; onChange: (checked: boolean) => void;
 }) {
   return (
-    <div className="flex items-start justify-between gap-4">
+    <div className="flex items-center justify-between gap-4 px-3.5 py-3">
       <div>
-        <Label htmlFor={id}>{label}</Label>{mark}
+        <Label htmlFor={id} className="font-semibold">{label}</Label>{mark}
         <p id={`${id}-help`} className="text-xs text-muted-foreground">{help}</p>
       </div>
       <Switch id={id} aria-describedby={`${id}-help`} checked={checked} onCheckedChange={onChange} />
     </div>
+  );
+}
+
+function ModelTile({ model, enabled, size }: { model: Model; enabled: boolean; size: 'sm' | 'lg' }) {
+  return (
+    <span aria-hidden="true" className={`grid shrink-0 place-items-center text-white dark:text-black ${enabled ? model.tile ?? 'bg-tile-gray' : 'bg-tile-gray'} ${size === 'lg' ? 'h-11 w-11 rounded-[10px]' : 'h-[30px] w-[30px] rounded-[7px]'}`}>
+      <Sym.signature className={size === 'lg' ? '!size-6' : '!size-[17px]'} strokeWidth={2} />
+    </span>
   );
 }
 

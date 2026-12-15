@@ -35,8 +35,8 @@ describe('Eventos técnicos unificados', () => {
   it('mantém composição comum e contexto específico da sincronização', () => {
     render(<MemoryRouter><TechnicalEventsPage category="sync" title="Sincronização" /></MemoryRouter>);
     expect(screen.getByRole('heading', { level: 1, name: 'Sincronização' })).toBeVisible();
-    expect(screen.getByText('Filtros da investigação')).toBeVisible();
-    expect(screen.queryByLabelText('Filtrar categoria')).not.toBeInTheDocument();
+    expect(screen.getByRole('searchbox', { name: 'Buscar por ID do cliente ou versão' })).toBeVisible();
+    expect(screen.getByRole('radio', { name: 'Sincronização' })).toBeChecked();
     expect(screen.getByText('Conflito resolvido pelo servidor')).toBeVisible();
     expect(screen.getByText('Defesa Civil')).toBeVisible();
     expect(screen.queryByRole('link', { name: 'Defesa Civil' })).not.toBeInTheDocument();

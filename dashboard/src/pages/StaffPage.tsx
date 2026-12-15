@@ -19,11 +19,12 @@ import { Label } from '@/components/ui/Label';
 import { HighRiskDialog } from '@/components/ui/HighRiskDialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/Select';
 import { Segmented } from '@/components/ui/Segmented';
+import { PersonAvatar } from '@/components/ui/PersonAvatar';
+import { ToolbarActions, useHideGlobalSearch } from '@/components/layout/Toolbar';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/Table';
 import { useAuth } from '@/contexts/AuthContext';
 import { useAdministrativeMutation } from '@/hooks/useAdministrativeMutation';
 import { supabase } from '@/lib/supabase';
-import { cn } from '@/lib/utils';
 import type { InternalPermission } from '@/types/internal';
 
 interface Draft {
@@ -215,6 +216,8 @@ export function StaffPage() {
   }
 
   const selectedName = selected?.display_name || 'Sem nome cadastrado';
+  // Prancha: a página tem a própria busca no Diretório; a barra fica só com a ação.
+  useHideGlobalSearch();
 
   return (
     <section className="page-stack">
@@ -224,24 +227,18 @@ export function StaffPage() {
         </p>
       )}
 
-      <form
-        id="staff-create-form"
-        className="hidden"
-        onSubmit={(event) => {
-          event.preventDefault();
-          openNewMember();
-        }}
-      />
+      {canManage && (
+        <ToolbarActions>
+          <Button onClick={openNewMember}>
+            <Plus />
+            Adicionar pessoa
+          </Button>
+        </ToolbarActions>
+      )}
 
       <PageHeader
         title="Pessoas e acessos"
         description="Equipe interna TCS · papéis, permissões e estado de acesso"
-        actions={canManage ? (
-          <Button className="sm:hidden" onClick={openNewMember}>
-            <Plus />
-            Adicionar membro
-          </Button>
-        ) : undefined}
       />
 
       <AsyncBoundary
@@ -265,7 +262,7 @@ export function StaffPage() {
               <label className="relative sm:w-60">
                 <span className="sr-only">Buscar por nome ou ID</span>
                 <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-                <Input className="h-9 pl-8" value={memberSearch} onChange={(event) => setMemberSearch(event.target.value)} placeholder="Buscar por nome ou ID" />
+                <Input type="search" className="h-9 border-0 bg-fill/[0.12] pl-8" value={memberSearch} onChange={(event) => setMemberSearch(event.target.value)} placeholder="Buscar por nome ou ID" />
               </label>
               <Segmented label="Filtrar por papel" value={memberRole} options={roleFilters} onChange={setMemberRole} />
             </ConsoleSectionHeader>
@@ -290,9 +287,7 @@ export function StaffPage() {
                     >
                       <TableCell className="w-full max-w-0 py-2 pl-4">
                         <div className="flex min-w-0 items-center gap-2.5">
-                          <span aria-hidden="true" className={cn('grid h-8 w-8 shrink-0 place-items-center rounded-full text-[13px] font-semibold', member.role === 'owner' ? 'bg-primary text-primary-foreground' : 'bg-info-soft text-info')}>
-                            {initials(member.display_name)}
-                          </span>
+                          <PersonAvatar name={member.display_name || '—'} size={32} />
                           <div className="min-w-0">
                             <Button
                               type="button"
@@ -355,9 +350,7 @@ export function StaffPage() {
             >
               <InspectorSection>
                 <div className="flex items-center gap-3">
-                  <span aria-hidden="true" className={cn('grid h-[52px] w-[52px] shrink-0 place-items-center rounded-full text-lg font-semibold', selected.role === 'owner' ? 'bg-primary text-primary-foreground' : 'bg-info-soft text-info')}>
-                    {initials(selected.display_name)}
-                  </span>
+                  <PersonAvatar name={selected.display_name || '—'} size={52} />
                   <div className="min-w-0">
                     <p className="truncate text-[17px] font-semibold">{selectedName}</p>
                   </div>
@@ -625,15 +618,6 @@ function staffStats(rows: StaffRow[]) {
   };
 }
 
-function initials(value: string | null) {
-  return value
-    ?.split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0])
-    .join('')
-    .toUpperCase() || '—';
-}
 
 function formatDate(value: string) {
   const date = new Date(value);

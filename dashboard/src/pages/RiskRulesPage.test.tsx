@@ -55,7 +55,7 @@ describe('Regras de risco', () => {
 
     expect(screen.getByRole('heading', { level: 1, name: 'Regras de risco' })).toBeVisible();
     expect(screen.getByRole('heading', { name: 'Testar com respostas' })).toBeVisible();
-    expect(screen.getByRole('heading', { name: 'Escopo municipal' })).toBeVisible();
+    expect(screen.getByRole('radiogroup', { name: 'Escopo municipal' })).toBeVisible();
     expect(screen.getByRole('heading', { name: 'Faixas de classificação' })).toBeVisible();
     expect(screen.getByRole('heading', { name: 'Histórico de versões' })).toBeVisible();
     expect(screen.getAllByText('R4').length).toBeGreaterThan(0);

@@ -2,20 +2,17 @@ import { useDeferredValue, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
-import {
-  AlertTriangle,
-  Boxes,
-  CheckCircle2,
-  Database,
-  FilterX,
-  RefreshCw,
-  ScrollText,
-} from 'lucide-react';
+import { FilterX, RefreshCw } from 'lucide-react';
+import { Sym, type IconComponent } from '@/components/icons/TcsSymbols';
+import { ToolbarActions, ToolbarSearch } from '@/components/layout/Toolbar';
+import { KpiCard, KpiGrid } from '@/components/ui/KpiCard';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/Popover';
+import { Segmented } from '@/components/ui/Segmented';
 import { PageHeader } from '@/components/domain/PageHeader';
 import { StatusBadge } from '@/components/domain/Badges';
 import { AsyncBoundary } from '@/components/states/AsyncBoundary';
 import { Button } from '@/components/ui/Button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
+import { Card } from '@/components/ui/Card';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/Dialog';
 import { Input } from '@/components/ui/Input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/Table';
@@ -44,17 +41,17 @@ const pageCopy = {
   sync: {
     eyebrow: 'Operação técnica',
     description: 'Sincronização, armazenamento e logs do aplicativo, por cliente, versão e plataforma.',
-    Icon: RefreshCw,
+    Icon: Sym.sync,
   },
   storage: {
     eyebrow: 'Infraestrutura de dados',
     description: 'Observe gravações, uploads e falhas de persistência sem expor conteúdo sensível.',
-    Icon: Database,
+    Icon: Sym.layers,
   },
   logs: {
     eyebrow: 'Observabilidade',
     description: 'Investigue eventos sanitizados com correlação, severidade e contexto operacional.',
-    Icon: ScrollText,
+    Icon: Sym.terminal,
   },
 } as const;
 
@@ -67,7 +64,7 @@ export function TechnicalEventsPage({
 }) {
   const { can, user, profile } = useAuth();
   const page = pageCopy[fixedCategory === 'sync' ? 'sync' : fixedCategory === 'storage' ? 'storage' : 'logs'];
-  const [customer, setCustomer] = useState('');
+  const [search, setSearch] = useState('');
   const [version, setVersion] = useState('');
   const [platform, setPlatform] = useState('all');
   const [category, setCategory] = useState(fixedCategory || 'all');
@@ -75,8 +72,11 @@ export function TechnicalEventsPage({
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  /** A busca da barra aceita ID do cliente ou versão: "1.4.0" vai para versão, o resto para cliente. */
+  const searchIsVersion = /^v?\d+(\.\d+)+/i.test(search.trim());
+  const customer = searchIsVersion ? '' : search.trim();
   const deferredCustomer = useDeferredValue(customer);
-  const deferredVersion = useDeferredValue(version);
+  const deferredVersion = useDeferredValue(searchIsVersion ? search.trim().replace(/^v/i, '') : version);
   const invalidDateRange = Boolean(from && to && from > to);
 
   const query = useQuery({
@@ -109,9 +109,10 @@ export function TechnicalEventsPage({
   }, [invalidDateRange, query.data]);
 
   const selectedEvent = query.data?.find((event) => event.id === selectedId) ?? null;
-  const hasFilters = Boolean(customer || version || platform !== 'all' || severity !== 'all' || from || to || (!fixedCategory && category !== 'all'));
+  const moreFilters = [version, platform !== 'all', from, to].filter(Boolean).length;
+  const hasFilters = Boolean(search || moreFilters || severity !== 'all' || category !== (fixedCategory || 'all'));
   function clearFilters() {
-    setCustomer('');
+    setSearch('');
     setVersion('');
     setPlatform('all');
     setCategory(fixedCategory || 'all');
@@ -122,44 +123,64 @@ export function TechnicalEventsPage({
 
   return (
     <div className="page-stack">
-      <PageHeader
-        title={title}
-        description={page.description}
-        actions={(
-          <Button variant="outline" disabled={query.isFetching || invalidDateRange} onClick={() => void query.refetch()}>
-            <RefreshCw className={query.isFetching ? 'h-4 w-4 animate-spin motion-reduce:animate-none' : 'h-4 w-4'} />
-            {query.isFetching ? 'Atualizando…' : 'Atualizar'}
-          </Button>
-        )}
-      />
+      <ToolbarActions>
+        <ToolbarSearch value={search} onChange={setSearch} label="Buscar por ID do cliente ou versão" placeholder="ID do cliente ou versão" />
+        <Button disabled={query.isFetching || invalidDateRange} onClick={() => void query.refetch()}>
+          <RefreshCw className={query.isFetching ? 'h-4 w-4 animate-spin motion-reduce:animate-none' : 'h-4 w-4'} />
+          {query.isFetching ? 'Atualizando…' : 'Atualizar'}
+        </Button>
+      </ToolbarActions>
+      <PageHeader title={title} description={page.description} />
 
       <TechnicalPulse metrics={metrics} primaryIcon={page.Icon} />
 
-      <Card className="shadow-none">
-        <CardHeader className="flex-row items-center justify-between gap-3">
-          <div>
-            <CardTitle>Filtros da investigação</CardTitle>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Os filtros valem só para esta página.
-            </p>
-          </div>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="text-[20px] font-semibold leading-[25px]">Eventos</h2>
+        <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
+          <Segmented
+            label="Filtrar categoria"
+            className="max-w-full sm:flex"
+            value={category}
+            onChange={setCategory}
+            options={[
+              { value: 'all', label: 'Todas' },
+              { value: 'sync', label: 'Sincronização' },
+              { value: 'storage', label: 'Armazenamento' },
+              { value: 'runtime', label: 'Logs do app' },
+              ...(['all', 'sync', 'storage', 'runtime'].includes(category) ? [] : [{ value: category, label: ptBrLabel(category) }]),
+            ]}
+          />
+          <Segmented
+            label="Filtrar severidade"
+            className="max-w-full sm:flex"
+            value={severity}
+            onChange={setSeverity}
+            options={[{ value: 'all', label: 'Todas' }, { value: 'error', label: 'Erros' }, { value: 'warning', label: 'Avisos' }]}
+          />
+          <Popover>
+            <PopoverTrigger asChild>
+              <Button variant="secondary" size="sm">
+                <Sym.sliders className="!size-4" aria-hidden="true" />
+                Mais filtros{moreFilters ? ` · ${moreFilters}` : ''}
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent align="end" collisionPadding={8} className="w-[300px] space-y-3">
+              <Input value={version} disabled={searchIsVersion} onChange={(event) => setVersion(event.target.value)} placeholder="Versão do app" aria-label="Filtrar versão" />
+              <FilterSelect label="Filtrar plataforma" value={platform} onValueChange={setPlatform} values={['android', 'ios', 'web', 'server', 'unknown']} all="Todas as plataformas" />
+              <div className="grid grid-cols-2 gap-2">
+                <Input type="date" value={from} onChange={(event) => setFrom(event.target.value)} aria-label="Data inicial" />
+                <Input type="date" value={to} onChange={(event) => setTo(event.target.value)} aria-label="Data final" />
+              </div>
+            </PopoverContent>
+          </Popover>
           {hasFilters && (
             <Button variant="ghost" size="sm" onClick={clearFilters}>
               <FilterX className="h-4 w-4" />
               Limpar
             </Button>
           )}
-        </CardHeader>
-        <CardContent className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          <Input value={customer} onChange={(event) => setCustomer(event.target.value)} placeholder="ID do cliente" aria-label="Filtrar cliente" />
-          <Input value={version} onChange={(event) => setVersion(event.target.value)} placeholder="Versão do app" aria-label="Filtrar versão" />
-          <FilterSelect label="Filtrar plataforma" value={platform} onValueChange={setPlatform} values={['android', 'ios', 'web', 'server', 'unknown']} all="Todas as plataformas" />
-          {!fixedCategory && <FilterSelect label="Filtrar categoria" value={category} onValueChange={setCategory} values={['version', 'build', 'sync', 'storage', 'runtime', 'configuration']} all="Todas as categorias" />}
-          <FilterSelect label="Filtrar severidade" value={severity} onValueChange={setSeverity} values={['debug', 'info', 'warning', 'error', 'critical']} all="Todas as severidades" />
-          <Input type="date" value={from} onChange={(event) => setFrom(event.target.value)} aria-label="Data inicial" />
-          <Input type="date" value={to} onChange={(event) => setTo(event.target.value)} aria-label="Data final" />
-        </CardContent>
-      </Card>
+        </div>
+      </div>
 
       {invalidDateRange ? (
         <p role="alert" className="rounded-lg border border-warning/30 bg-warning-soft p-4 text-sm text-foreground">
@@ -177,7 +198,7 @@ export function TechnicalEventsPage({
       >
         {!invalidDateRange && query.data && (
           <section aria-label={`Eventos de ${title.toLowerCase()}`}>
-            <Card className="overflow-hidden shadow-none">
+            <Card className="overflow-hidden">
               <Table>
                 <TableHeader>
                   <TableRow>
@@ -267,27 +288,18 @@ function parseTechnicalEvent(value: Json): EventRow | null {
 
 function TechnicalPulse({
   metrics,
-  primaryIcon: PrimaryIcon,
+  primaryIcon,
 }: {
   metrics: { total: number; critical: number; warnings: number; customers: number };
-  primaryIcon: typeof RefreshCw;
+  primaryIcon: IconComponent;
 }) {
-  const indicators = [
-    { label: 'Eventos retornados', value: metrics.total, icon: PrimaryIcon, tone: 'bg-info-soft text-info' },
-    { label: 'Erros', value: metrics.critical, icon: AlertTriangle, tone: 'bg-destructive-soft text-destructive' },
-    { label: 'Avisos', value: metrics.warnings, icon: Boxes, tone: 'bg-warning-soft text-warning' },
-    { label: 'Clientes afetados', value: metrics.customers, icon: CheckCircle2, tone: 'bg-success-soft text-success' },
-  ];
   return (
-    <section className="grid grid-cols-2 gap-3 xl:grid-cols-4" aria-label="Panorama técnico">
-      {indicators.map(({ label, value, icon: Icon, tone }) => (
-        <div key={label} className="rounded-lg border border-border bg-card p-4">
-          <span className={`grid h-9 w-9 place-items-center rounded-lg ${tone}`}><Icon className="h-[18px] w-[18px]" aria-hidden="true" /></span>
-          <p className="mt-3 text-xs font-semibold text-muted-foreground">{label}</p>
-          <p className="mt-1 text-2xl font-bold tabular-nums tracking-[-0.02em]">{value}</p>
-        </div>
-      ))}
-    </section>
+    <KpiGrid label="Panorama técnico">
+      <KpiCard label="Eventos retornados" value={metrics.total} icon={primaryIcon} tone="blue" />
+      <KpiCard label="Erros" value={metrics.critical} icon={Sym.warn} tone="red" />
+      <KpiCard label="Avisos" value={metrics.warnings} icon={Sym.info} tone="orange" />
+      <KpiCard label="Clientes afetados" value={metrics.customers} icon={Sym.building} tone="indigo" />
+    </KpiGrid>
   );
 }
 

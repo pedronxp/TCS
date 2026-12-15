@@ -14,6 +14,7 @@ import { Input } from '@/components/ui/Input';
 import { Label } from '@/components/ui/Label';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { Segmented } from '@/components/ui/Segmented';
+import { ToolbarActions, useHideGlobalSearch } from '@/components/layout/Toolbar';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/Table';
 import { useAdministrativeMutation } from '@/hooks/useAdministrativeMutation';
 import { useTokenAnalytics, type TokenAnalytics, type TokenStatus } from '@/hooks/useTokenAnalytics';
@@ -149,23 +150,24 @@ export function TokensConsolePage({ view = 'list' }: { view?: TokensView }) {
     setRevealedToken(nextToken); saveRecoverableToken(nextToken);
   };
   const summary = tokens.data?.summary;
+  // Prancha: a barra leva só "Gerar token"; a busca é a do Monitoramento.
+  useHideGlobalSearch();
 
   return (
     <section className="page-stack">
+      <ToolbarActions>
+        <Button onClick={() => { setDraft({ role: 'agent', municipio: '', uf: '', expiresInMinutes: '1440' }); forgetRevealedToken(); }}><Plus />Gerar token</Button>
+      </ToolbarActions>
       <PageHeader
         title="Tokens de convite"
         description="Convites de uso único para criar conta no app"
-        actions={(
-          <>
-            <Segmented
-              label="Seção"
-              value={view}
-              options={[{ value: 'list', label: 'Tokens' }, { value: 'analysis', label: 'Análise' }]}
-              onChange={(next) => navigate(next === 'analysis' ? '/app/tokens/analise' : '/app/tokens')}
-              className="self-center"
-            />
-            <Button onClick={() => { setDraft({ role: 'agent', municipio: '', uf: '', expiresInMinutes: '1440' }); forgetRevealedToken(); }}><Plus />Gerar token</Button>
-          </>
+        segments={(
+          <Segmented
+            label="Seção"
+            value={view}
+            options={[{ value: 'list', label: 'Tokens' }, { value: 'analysis', label: 'Análise' }]}
+            onChange={(next) => navigate(next === 'analysis' ? '/app/tokens/analise' : '/app/tokens')}
+          />
         )}
       />
 
@@ -204,7 +206,7 @@ export function TokensConsolePage({ view = 'list' }: { view?: TokensView }) {
               <label className="relative sm:w-60">
                 <span className="sr-only">Pesquisar tokens</span>
                 <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-                <Input value={filterSearch} onChange={(event) => setFilterSearch(event.target.value)} className="h-9 pl-8" placeholder="Município, perfil ou emissor" />
+                <Input type="search" value={filterSearch} onChange={(event) => setFilterSearch(event.target.value)} className="h-9 border-0 bg-fill/[0.12] pl-8" placeholder="Município, perfil ou emissor" />
               </label>
               <Segmented label="Filtrar por situação" value={filterStatus} options={statusFilters} onChange={setFilterStatus} />
             </ConsoleSectionHeader>

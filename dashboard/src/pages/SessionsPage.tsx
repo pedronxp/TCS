@@ -151,7 +151,7 @@ export function SessionsPage() {
             <label className="relative sm:w-60">
               <span className="sr-only">Pesquisar sessões</span>
               <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-              <Input value={search} onChange={(event) => setSearch(event.target.value)} className="h-9 pl-8" placeholder="Usuário, organização ou dispositivo" />
+              <Input type="search" value={search} onChange={(event) => setSearch(event.target.value)} className="h-9 border-0 bg-fill/[0.12] pl-8" placeholder="Usuário, organização ou dispositivo" />
             </label>
             <Segmented label="Filtrar sessões" value={filter} options={sessionFilters} onChange={setFilter} />
           </ConsoleSectionHeader>
@@ -172,8 +172,8 @@ export function SessionsPage() {
                       <TableHead className="h-[34px] pl-4">Usuário</TableHead>
                       <TableHead className="hidden h-[34px] lg:table-cell">Organização</TableHead>
                       <TableHead className="hidden h-[34px] md:table-cell">Dispositivo</TableHead>
-                      <TableHead className="hidden h-[34px] 2xl:table-cell">Início</TableHead>
-                      <TableHead className="hidden h-[34px] sm:table-cell">Última atividade</TableHead>
+                      <TableHead className="hidden h-[34px] xl:table-cell">Início</TableHead>
+                      <TableHead className="hidden h-[34px] whitespace-nowrap sm:table-cell">Última atividade</TableHead>
                       <TableHead className="h-[34px] pr-4">Estado</TableHead>
                     </TableRow>
                   </TableHeader>
@@ -211,7 +211,7 @@ export function SessionsPage() {
                             <p>{session.device_name || 'Dispositivo genérico'}</p>
                             <p className="text-[13px] text-muted-foreground">{platformLabel(session.platform)}</p>
                           </TableCell>
-                          <TableCell className="hidden whitespace-nowrap py-2 tabular-nums 2xl:table-cell">{formatShort(session.started_at)}</TableCell>
+                          <TableCell className="hidden whitespace-nowrap py-2 tabular-nums xl:table-cell">{formatShort(session.started_at)}</TableCell>
                           <TableCell className="hidden whitespace-nowrap py-2 tabular-nums sm:table-cell">{relativeActivity(session.last_heartbeat_at)}</TableCell>
                           <TableCell className="py-2 pr-4">
                             <ConsoleStatus tone={risk ? 'red' : session.status === 'active' ? 'green' : 'gray'}>

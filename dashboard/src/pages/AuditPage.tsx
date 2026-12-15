@@ -1,6 +1,6 @@
 import { useDeferredValue, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { AlertTriangle, CheckCircle2, Copy, FileSearch, Search, UsersRound } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Copy, Download, FileSearch, Search, UsersRound } from 'lucide-react';
 import { ConsoleKpi, ConsoleKpiGrid, ConsoleStatus } from '@/components/console/ConsoleKpi';
 import { PageHeader } from '@/components/domain/PageHeader';
 import { AsyncBoundary } from '@/components/states/AsyncBoundary';
@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Inspector, InspectorField, InspectorSection } from '@/components/ui/Inspector';
 import { Segmented } from '@/components/ui/Segmented';
+import { ToolbarActions, useHideGlobalSearch } from '@/components/layout/Toolbar';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/Table';
 import { jsonArray, jsonObject, jsonString } from '@/lib/json';
 import { ptBrLabel } from '@/lib/ptBrLabels';
@@ -55,7 +56,7 @@ export function AuditPage() {
   const [search, setSearch] = useState('');
   const [sourceFilter, setSourceFilter] = useState<SourceFilter>('all');
   const [resultFilter, setResultFilter] = useState<ResultFilter>('all');
-  const [timeRange, setTimeRange] = useState<TimeRange>('30d');
+  const [timeRange, setTimeRange] = useState<TimeRange>('today');
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
   const [copied, setCopied] = useState<string | null>(null);
   const deferredSearch = useDeferredValue(search);
@@ -92,6 +93,9 @@ export function AuditPage() {
     actors: new Set(rows.map((row) => row.actor).filter((actor) => actor !== 'Sistema')).size,
   }), [rows]);
 
+  // Prancha: a barra leva só "Exportar trilha"; a busca é a da trilha.
+  useHideGlobalSearch();
+
   function copyRecord(row: AuditRow) {
     const text = [
       `Ação: ${auditActionLabel(row.type)}`,
@@ -108,19 +112,17 @@ export function AuditPage() {
 
   return (
     <div className="page-stack">
-      <form
-        id="audit-export-form"
-        className="sr-only"
-        onSubmit={(event) => {
-          event.preventDefault();
-          exportAuditRows(rows);
-        }}
-      />
+      <ToolbarActions>
+        <Button disabled={!rows.length} onClick={() => exportAuditRows(rows)}>
+          <Download />
+          Exportar trilha
+        </Button>
+      </ToolbarActions>
 
       <PageHeader
         title="Auditoria"
         description="Trilha imutável de ações na plataforma · contexto sanitizado"
-        actions={<Segmented label="Período" value={timeRange} options={timeRanges} onChange={setTimeRange} className="self-center" />}
+        segments={<Segmented label="Período" value={timeRange} options={timeRanges} onChange={setTimeRange} />}
       />
 
       <ConsoleKpiGrid label="Resumo da auditoria">
@@ -132,14 +134,14 @@ export function AuditPage() {
 
       <div className="flex flex-col items-start gap-5 xl:flex-row">
         <div className="w-full min-w-0 flex-1 space-y-3">
-          <div className="flex flex-col gap-2 lg:flex-row lg:flex-wrap lg:items-center">
-            <label className="relative lg:w-60">
+          <div className="flex flex-col gap-2 lg:flex-row lg:flex-wrap lg:items-center xl:flex-nowrap">
+            <label className="relative lg:w-60 lg:shrink-0 xl:mr-auto">
               <span className="sr-only">Buscar auditoria</span>
               <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-              <Input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Pessoa, recurso ou identificador" className="h-9 pl-8" />
+              <Input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Pessoa, recurso ou identificador" className="h-9 border-0 bg-fill/[0.12] pl-8" />
             </label>
-            <Segmented label="Fonte" value={sourceFilter} options={sourceFilters} onChange={setSourceFilter} />
-            <Segmented label="Resultado" value={resultFilter} options={resultFilters} onChange={setResultFilter} />
+            <Segmented label="Fonte" value={sourceFilter} options={sourceFilters} onChange={setSourceFilter} className="sm:flex" />
+            <Segmented label="Resultado" value={resultFilter} options={resultFilters} onChange={setResultFilter} className="sm:flex" />
           </div>
 
           <div className="overflow-hidden rounded-lg border border-border bg-card">
@@ -155,7 +157,7 @@ export function AuditPage() {
                       <TableHead className="hidden h-[34px] pl-4 sm:table-cell">Quando</TableHead>
                       <TableHead className="h-[34px] pl-4 sm:pl-2">Ação</TableHead>
                       <TableHead className="hidden h-[34px] md:table-cell">Responsável</TableHead>
-                      <TableHead className="hidden h-[34px] 2xl:table-cell">Recurso</TableHead>
+                      <TableHead className="hidden h-[34px] xl:table-cell">Recurso</TableHead>
                       <TableHead className="h-[34px] pr-4">Resultado</TableHead>
                     </TableRow>
                   </TableHeader>
@@ -189,7 +191,7 @@ export function AuditPage() {
                             </p>
                           </TableCell>
                           <TableCell className="hidden max-w-[12rem] truncate py-2 md:table-cell">{row.actor}</TableCell>
-                          <TableCell className="hidden max-w-[14rem] truncate py-2 text-muted-foreground 2xl:table-cell">
+                          <TableCell className="hidden max-w-[14rem] truncate py-2 text-[13px] text-muted-foreground xl:table-cell">
                             {auditEntityLabel(row.entity)}{row.entityId ? ` · ${shortId(row.entityId)}` : ''}
                           </TableCell>
                           <TableCell className="py-2 pr-4"><ConsoleStatus tone={resultTone(row.result)}>{auditResultLabel(row.result)}</ConsoleStatus></TableCell>

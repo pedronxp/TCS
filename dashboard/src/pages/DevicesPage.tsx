@@ -72,7 +72,7 @@ export function DevicesPage() {
               <label className="relative sm:w-60">
                 <span className="sr-only">Pesquisar dispositivos</span>
                 <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-                <Input value={search} onChange={(event) => setSearch(event.target.value)} className="h-9 pl-8" placeholder="Nome ou organização" />
+                <Input type="search" value={search} onChange={(event) => setSearch(event.target.value)} className="h-9 border-0 bg-fill/[0.12] pl-8" placeholder="Nome ou organização" />
               </label>
               <Segmented label="Filtrar estado" value={state} options={stateFilters} onChange={setState} />
             </ConsoleSectionHeader>

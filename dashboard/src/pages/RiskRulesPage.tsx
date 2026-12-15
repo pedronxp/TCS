@@ -3,7 +3,6 @@ import { useQuery } from '@tanstack/react-query';
 import {
   Braces,
   FlaskConical,
-  History,
   Minus,
   Plus,
   RotateCcw,
@@ -24,6 +23,9 @@ import { useAdministrativeMutation } from '@/hooks/useAdministrativeMutation';
 import { jsonArray, jsonNumber, jsonObject, jsonString } from '@/lib/json';
 import { supabase } from '@/lib/supabase';
 import { cn } from '@/lib/utils';
+import { PageHeader } from '@/components/domain/PageHeader';
+import { Segmented } from '@/components/ui/Segmented';
+import { ToolbarActions, useHideGlobalSearch } from '@/components/layout/Toolbar';
 import { RISK_NAME } from '@/lib/riskLevels';
 import type { Json } from '@/types/supabase';
 
@@ -239,38 +241,54 @@ export function RiskRulesPage() {
   const canPrepare = can('configuration.prepare');
   const canPublish = can('configuration.publish');
   const canAct = simulationReady && municipality.trim().length > 0;
+  // Prancha: a barra só leva as ações de publicação.
+  useHideGlobalSearch(canPrepare || canPublish);
+  const publishedVersion = selected?.versions.find((version) => version.status === 'published');
 
   return (
-    <section className="page-stack max-w-[1180px]" aria-labelledby="risk-rules-title">
-      <header className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 id="risk-rules-title" className="text-[28px] font-bold leading-[34px] tracking-[-0.01em]">Regras de risco</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Configure faixas por município, simule o resultado e publique com segurança.
-          </p>
-        </div>
-        {(canPrepare || canPublish) && (
-          <div className="flex flex-wrap gap-2">
-            {canPrepare && (
-              <Button variant="outline" disabled={!canAct || savingDraft} onClick={() => setDraftOpen(true)}>
-                {savingDraft ? 'Salvando…' : 'Salvar rascunho'}
-              </Button>
-            )}
-            {canPublish && (
-              <Button
-                disabled={!canAct}
-                onClick={() => {
-                  setAction('publish');
-                  setTargetVersion(null);
-                  setConfirming(true);
-                }}
-              >
-                Publicar regras
+    <section className="page-stack">
+      {(canPrepare || canPublish) && (
+        <ToolbarActions>
+          {canPrepare && (
+            <Button variant="secondary" disabled={!canAct || savingDraft} onClick={() => setDraftOpen(true)}>
+              {savingDraft ? 'Salvando…' : 'Salvar rascunho'}
+            </Button>
+          )}
+          {canPublish && (
+            <Button
+              disabled={!canAct}
+              onClick={() => {
+                setAction('publish');
+                setTargetVersion(null);
+                setConfirming(true);
+              }}
+            >
+              Publicar regras
+            </Button>
+          )}
+        </ToolbarActions>
+      )}
+      <PageHeader
+        title="Regras de risco"
+        description={publishedVersion
+          ? `Versão ${publishedVersion.version} · publicada em ${new Date(publishedVersion.createdAt).toLocaleDateString('pt-BR')}`
+          : 'Configure faixas por município, simule o resultado e publique com segurança.'}
+        segments={query.data && query.data.length > 0 ? (
+          <div className="flex flex-wrap items-center gap-2">
+            <Segmented
+              label="Escopo municipal"
+              value={selected ? municipality : ''}
+              onChange={(value) => { const item = query.data?.find((row) => row.municipality === value); if (item) selectMunicipality(item); }}
+              options={query.data.map((item) => ({ value: item.municipality, label: item.municipality }))}
+            />
+            {(canPrepare || canPublish) && (
+              <Button variant="secondary" size="icon" onClick={createConfiguration} aria-label="Adicionar município" title="Adicionar município">
+                <Plus aria-hidden="true" />
               </Button>
             )}
           </div>
-        )}
-      </header>
+        ) : undefined}
+      />
 
       <AsyncBoundary
         loading={query.isLoading}
@@ -281,7 +299,7 @@ export function RiskRulesPage() {
         {query.data && (
           <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
             <div className="min-w-0 space-y-5">
-              <MunicipalityPanel
+              {(!selected || !query.data.length) && <MunicipalityPanel
                 items={query.data}
                 selected={municipality}
                 canCreate={canPrepare || canPublish}
@@ -291,7 +309,7 @@ export function RiskRulesPage() {
                   setMunicipality(value);
                   setSimulation(null);
                 }}
-              />
+              />}
               <TierPanel
                 municipality={municipality}
                 selected={selected}
@@ -321,6 +339,7 @@ export function RiskRulesPage() {
                 }}
                 simulation={simulation}
                 level={simulatedLevel}
+                tiers={tiers}
               />
               <HistoryPanel
                 selected={selected}
@@ -406,6 +425,7 @@ function TestPanel({
   onClear,
   simulation,
   level,
+  tiers,
 }: {
   score: string;
   onScoreChange: (value: string) => void;
@@ -413,26 +433,31 @@ function TestPanel({
   onClear: () => void;
   simulation: Json | null;
   level: RiskTier['level'] | null;
+  tiers: RiskTier[];
 }) {
   const row = jsonObject(simulation);
   return (
-    <Card className="p-5 shadow-none" aria-labelledby="simulation-title">
-      <h2 id="simulation-title" className="text-base font-bold">Testar com respostas</h2>
-      <p className="mt-1 text-xs text-muted-foreground">Simule antes de publicar. Usa as faixas deste rascunho.</p>
+    <Card className="p-5" aria-labelledby="simulation-title">
+      <h2 id="simulation-title" className="text-[17px] font-semibold leading-[22px]">Testar com respostas</h2>
+      <p className="mt-0.5 text-[13px] text-muted-foreground">Simule antes de publicar. Usa as faixas deste rascunho.</p>
       <div className="mt-4 flex items-end gap-2">
         <div className="min-w-0 flex-1">
           <Label htmlFor="risk-score" className="text-xs font-semibold text-muted-foreground">Pontuação</Label>
           <Input id="risk-score" type="number" value={score} onChange={(event) => onScoreChange(event.target.value)} className="mt-1" />
         </div>
-        <Button variant="outline" onClick={onSimulate}><FlaskConical />Simular</Button>
+        <Button variant="secondary" onClick={onSimulate}><FlaskConical />Simular</Button>
         <Button variant="ghost" onClick={onClear}>Limpar</Button>
       </div>
-      <div className="mt-4 rounded-lg bg-muted/60 p-3" aria-live="polite">
+      <div className="mt-4 rounded-[12px] bg-fill/[0.08] p-4" aria-live="polite">
         <p className="text-xs font-semibold text-muted-foreground">Resultado simulado</p>
         {simulation && level ? (
-          <div className="mt-2 space-y-1">
-            <RiskBadge risk={level} />
-            <p className="text-xs text-muted-foreground">{jsonString(row?.descricao) || 'Intervalo validado com sucesso.'}</p>
+          <div className="mt-1.5 space-y-2">
+            <div className="flex items-center justify-between gap-3">
+              <p className="flex items-baseline gap-1.5"><span className="font-rounded text-[34px] font-bold leading-10 tabular-nums">{score}</span><span className="text-[15px] text-muted-foreground">pontos</span></p>
+              <RiskBadge risk={level} />
+            </div>
+            <BandBar tiers={tiers} marker={Number(score)} compact />
+            <p className="text-sm font-semibold">{jsonString(row?.descricao) || 'Intervalo validado com sucesso.'}</p>
           </div>
         ) : simulation ? (
           <div className="mt-2 flex items-start gap-2 text-xs text-foreground">
@@ -470,8 +495,8 @@ function MunicipalityPanel({
 }) {
   const isNew = !items.some((item) => item.municipality === selected);
   return (
-    <Card className="p-5 shadow-none">
-      <h2 className="text-base font-bold">Escopo municipal</h2>
+    <Card className="p-5">
+      <h2 className="text-[17px] font-semibold leading-[22px]">Escopo municipal</h2>
       <p className="mt-1 text-xs text-muted-foreground">Selecione a configuração</p>
       {isNew && (
         <div className="mt-4">
@@ -540,11 +565,11 @@ function TierPanel({
 }) {
   const currentVersion = selected?.versions[0];
   return (
-    <Card className="min-w-0 overflow-hidden shadow-none">
+    <Card className="min-w-0 overflow-hidden">
       <div className="flex flex-wrap items-start justify-between gap-2 p-5 pb-3">
         <div>
-          <h2 className="text-base font-bold">Faixas de classificação</h2>
-          <p className="mt-1 text-xs text-muted-foreground">
+          <h2 className="text-[17px] font-semibold leading-[22px]">Faixas de classificação</h2>
+          <p className="mt-0.5 text-[13px] text-muted-foreground">
             A soma ponderada das respostas define a faixa. Ajuste onde cada faixa começa.
           </p>
         </div>
@@ -553,6 +578,7 @@ function TierPanel({
       <p className="px-5 pb-3 text-xs text-muted-foreground">
         {municipality || 'Novo município'}{currentVersion ? ` · v${currentVersion.version}` : ''}
       </p>
+      {tiers.length > 0 && <div className="px-5 pb-4"><BandBar tiers={tiers} /></div>}
 
       {tiers.length ? (
         <Table>
@@ -599,7 +625,7 @@ function TierPanel({
       <details
         open={advancedOpen}
         onToggle={(event) => onAdvancedOpenChange(event.currentTarget.open)}
-        className="border-t border-border"
+        className="border-t border-hairline"
       >
         <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-5 py-3 text-xs font-semibold">
           <span className="inline-flex items-center gap-2"><Braces className="h-4 w-4" />Configuração avançada (JSON)</span>
@@ -637,22 +663,22 @@ function HistoryPanel({
   onRollback: () => void;
 }) {
   return (
-    <Card className="p-5 shadow-none">
-      <h2 className="flex items-center gap-2 text-base font-bold"><History className="h-4 w-4" aria-hidden="true" />Histórico de versões</h2>
-      <p className="mt-1 text-xs text-muted-foreground">Cada publicação fica na auditoria.</p>
-      <ul className="mt-3 space-y-1">
+    <Card className="p-5">
+      <h2 className="text-[17px] font-semibold leading-[22px]">Histórico de versões</h2>
+      <p className="mt-0.5 text-[13px] text-muted-foreground">Cada publicação fica na auditoria.</p>
+      <ul className="mt-3 divide-y divide-hairline border-t border-hairline">
         {selected?.versions.slice(0, 5).map((version) => (
           <li key={version.version}>
             <Button
               type="button"
               variant="ghost"
               aria-pressed={targetVersion === version.version}
-              className={cn('h-auto w-full justify-between px-2 py-2.5 text-xs font-normal', targetVersion === version.version && 'bg-secondary')}
+              className={cn('h-auto min-h-11 w-full justify-start gap-3 rounded-none px-1 py-2 text-sm font-normal', targetVersion === version.version && 'bg-fill/[0.12]')}
               onClick={() => onSelectVersion(version)}
             >
-              <span className="font-bold text-foreground">v{version.version}</span>
-              <span className="text-muted-foreground">{version.status === 'published' ? 'Publicada' : version.status === 'retired' ? 'Substituída' : 'Rascunho'}</span>
-              <span className="text-[11px] text-muted-foreground">{formatDate(version.createdAt)}</span>
+              <span className="w-8 shrink-0 text-left font-mono text-xs text-muted-foreground">v{version.version}</span>
+              <span className="min-w-0 flex-1 text-left text-[13px] text-muted-foreground">{formatDate(version.createdAt)}</span>
+              <span className={cn('shrink-0 rounded-[6px] px-2 py-0.5 text-xs font-semibold', version.status === 'published' ? 'bg-success-soft text-success-foreground' : 'bg-fill/[0.12] text-muted-foreground')}>{version.status === 'published' ? 'Publicada' : version.status === 'retired' ? 'Substituída' : 'Rascunho'}</span>
             </Button>
           </li>
         ))}
@@ -700,6 +726,31 @@ function normalizeLevel(value: string | null): RiskTier['level'] | null {
   return normalized === 'R1' || normalized === 'R2' || normalized === 'R3' || normalized === 'R4'
     ? normalized
     : null;
+}
+
+const BAND_BG: Record<RiskTier['level'], string> = { R1: 'bg-risk-r1', R2: 'bg-risk-r2', R3: 'bg-risk-r3', R4: 'bg-risk-r4' };
+
+/** Faixas coloridas numa régua de 0 a 100, com marcador opcional (pontuação simulada). */
+function BandBar({ tiers, marker, compact = false }: { tiers: RiskTier[]; marker?: number; compact?: boolean }) {
+  const clamp = (value: number) => Math.max(0, Math.min(100, value));
+  const showMarker = marker !== undefined && Number.isFinite(marker);
+  return (
+    <div aria-hidden="true">
+      <div className="relative flex h-3 gap-[2px]">
+        {tiers.map((tier) => {
+          const start = clamp(tier.min);
+          const end = clamp(tier.max >= 9999 ? 100 : tier.max + 1);
+          return end > start ? <span key={tier.level} className={cn('h-full rounded-[3px]', BAND_BG[tier.level])} style={{ width: `${end - start}%` }} /> : null;
+        })}
+        {showMarker && <span className="absolute -top-1 h-5 w-[3px] -translate-x-1/2 rounded-full bg-foreground ring-2 ring-card" style={{ left: `${clamp(marker as number)}%` }} />}
+      </div>
+      {!compact && (
+        <div className="mt-1.5 flex justify-between font-mono text-[11px] text-muted-foreground">
+          {[0, 25, 50, 75, 100].map((tick) => <span key={tick}>{tick}</span>)}
+        </div>
+      )}
+    </div>
+  );
 }
 
 function formatRange(min: number, max: number) {
