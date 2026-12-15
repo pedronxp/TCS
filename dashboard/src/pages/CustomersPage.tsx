@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ChevronLeft, ChevronRight, Download, FilterX, Plus } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Copy, Download, FilterX, Plus } from 'lucide-react';
 import { toast } from 'sonner';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { OrganizationFormDialog } from '@/components/customers/OrganizationFormDialog';
@@ -8,8 +8,9 @@ import { BrazilMunicipalityPicker, BrazilStateSelect } from '@/components/Brazil
 import { ChangeClientPasswordDialog } from '@/components/domain/ChangeClientPasswordDialog';
 import { PageHeader } from '@/components/domain/PageHeader';
 import { Sym } from '@/components/icons/TcsSymbols';
-import { ToolbarActions } from '@/components/layout/Toolbar';
+import { ToolbarActions, useHideGlobalSearch } from '@/components/layout/Toolbar';
 import { StatusBadge } from '@/components/domain/Badges';
+import { Badge } from '@/components/ui/Badge';
 import { AsyncBoundary } from '@/components/states/AsyncBoundary';
 import { Button } from '@/components/ui/Button';
 import { KpiCard, KpiGrid } from '@/components/ui/KpiCard';
@@ -26,15 +27,23 @@ import type { CustomerRecord } from '@/types/domain';
 import { customerDetailPath } from '@/lib/customerRoutes';
 import { cn } from '@/lib/utils';
 
+/** Onboarding e Piloto aparecem em azul na prancha. */
+function CustomerStatusBadge({ value }: { value: string }) {
+  if (value === 'onboarding' || value === 'pilot') return <Badge variant="info">{value === 'pilot' ? 'Piloto' : 'Onboarding'}</Badge>;
+  return <StatusBadge value={value} />;
+}
+
 function formatActivity(value: string | null) {
   if (!value) return '—';
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return '—';
-  const elapsed = Date.now() - date.getTime();
-  if (elapsed >= 0 && elapsed < 24 * 60 * 60 * 1000) {
-    return `Hoje, ${new Intl.DateTimeFormat('pt-BR', { hour: '2-digit', minute: '2-digit' }).format(date)}`;
-  }
-  return new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: 'short', year: 'numeric' }).format(date);
+  const time = new Intl.DateTimeFormat('pt-BR', { hour: '2-digit', minute: '2-digit' }).format(date);
+  const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  const days = Math.round((startOfDay(new Date()) - startOfDay(date)) / 86_400_000);
+  if (days === 0) return `Hoje, ${time}`;
+  if (days === 1) return `Ontem, ${time}`;
+  const short = new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: '2-digit' }).format(date);
+  return days > 0 && date.getFullYear() === new Date().getFullYear() ? `${short}, ${time}` : new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' }).format(date);
 }
 
 const statusFilters = [
@@ -92,6 +101,7 @@ export function CustomersPage() {
   const activityPreset = params.get('atividade') ?? 'all';
   const rawPage = Number(params.get('page') ?? '0');
   const page = Number.isInteger(rawPage) && rawPage >= 0 ? rawPage : 0;
+  useHideGlobalSearch();
   const navigate = useNavigate();
   const { can } = useAuth();
   const [inspectedId, setInspectedId] = useState<string | null>(null);
@@ -207,7 +217,7 @@ export function CustomersPage() {
       <KpiGrid label="Visão geral da carteira">
         <KpiCard label="Total da base" icon={Sym.building} tone="blue" value={totals.all} to={kpiHref('all')} />
         <KpiCard label="Operação ativa" icon={Sym.check_circle} tone="green" value={totals.active} foot={`${activePercent}% da base`} to={kpiHref('active')} />
-        <KpiCard label="Em onboarding" icon={Sym.flag} tone="blue" value={totals.onboarding} foot={`${totals.pilot} em piloto`} to={kpiHref('onboarding')} />
+        <KpiCard label="Em onboarding" icon={Sym.flag} tone="indigo" value={totals.onboarding} foot={`${totals.pilot} em piloto`} to={kpiHref('onboarding')} />
         <KpiCard label="Exigem atenção" icon={Sym.warn} tone="orange" value={totals.suspended} foot="Suspensos, requer revisão" to={kpiHref('suspended')} />
       </KpiGrid>
 
@@ -298,7 +308,7 @@ export function CustomersPage() {
                       <TableCell className="whitespace-nowrap">{customer.plan_name || 'Sem plano'}</TableCell>
                       <TableCell className="text-right tabular-nums">{customer.active_users}</TableCell>
                       <TableCell className="whitespace-nowrap text-muted-foreground">{formatActivity(customer.last_activity_at)}</TableCell>
-                      <TableCell><StatusBadge value={customer.status} /></TableCell>
+                      <TableCell><CustomerStatusBadge value={customer.status} /></TableCell>
                     </TableRow>
                   ))}
                 </TableBody>
@@ -352,12 +362,23 @@ export function CustomersPage() {
                     <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-primary text-primary-foreground" aria-hidden="true">
                       {inspected.kind === 'organization' ? <Sym.building className="h-5 w-5" /> : <Sym.person className="h-5 w-5" />}
                     </span>
-                    <div className="min-w-0">
+                    <div className="min-w-0 flex-1">
                       <p className="truncate text-[17px] font-semibold leading-6">{inspected.display_name}</p>
                       <p className="text-sm text-muted-foreground">{inspected.kind === 'organization' ? 'Organização municipal' : 'Conta individual'}</p>
                     </div>
+                    <ActionMenu
+                      label="Mais ações do cliente"
+                      items={[{
+                        label: 'Copiar identificador',
+                        icon: Copy,
+                        onSelect: () => {
+                          void navigator.clipboard?.writeText(inspected.customer_id);
+                          toast.success('Identificador copiado.');
+                        },
+                      }]}
+                    />
                   </div>
-                  <div className="mt-3"><StatusBadge value={inspected.status} /></div>
+                  <div className="mt-3"><CustomerStatusBadge value={inspected.status} /></div>
                 </InspectorSection>
                 <InspectorSection title="Conta e plano">
                   <dl className="space-y-2">

@@ -1,12 +1,13 @@
 import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { CheckCircle2, GitBranch, Plus, Rocket } from 'lucide-react';
+import { GitBranch, Plus } from 'lucide-react';
 import { PageHeader } from '@/components/domain/PageHeader';
 import { Sym } from '@/components/icons/TcsSymbols';
 import { AsyncBoundary } from '@/components/states/AsyncBoundary';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
-import { DataTable } from '@/components/ui/AsyncState';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/Table';
+import { useHideGlobalSearch } from '@/components/layout/Toolbar';
 import { KpiCard, KpiGrid } from '@/components/ui/KpiCard';
 import { Segmented } from '@/components/ui/Segmented';
 import { Card, CardContent } from '@/components/ui/Card';
@@ -26,7 +27,6 @@ import { useAdministrativeMutation } from '@/hooks/useAdministrativeMutation';
 import { useAuth } from '@/contexts/AuthContext';
 import { supabase } from '@/lib/supabase';
 import { BuildsPanel } from '@/pages/BuildsPage';
-import { cn } from '@/lib/utils';
 
 type VersionRow = {
   version: string;
@@ -156,6 +156,7 @@ export function VersionsPage() {
     setReason('');
   }
 
+  useHideGlobalSearch();
   const [tab, setTab] = useState<'versions' | 'builds'>('versions');
 
   return (
@@ -198,7 +199,7 @@ export function VersionsPage() {
                   label="Em produção"
                   icon={Sym.check_circle}
                   tone="green"
-                  value={<span className="font-mono">{query.data.settings.published_version || '—'}</span>}
+                  value={<span className="font-mono text-[26px]">{query.data.settings.published_version || '—'}</span>}
                   foot={(
                     <>
                       <span className="block">Referência em uso pela operação.</span>
@@ -215,13 +216,13 @@ export function VersionsPage() {
                   label="Mínima suportada"
                   icon={Sym.shield}
                   tone="red"
-                  value={<span className="font-mono">{query.data.settings.minimum_version || '—'}</span>}
+                  value={<span className="font-mono text-[26px]">{query.data.settings.minimum_version || '—'}</span>}
                   foot={(
                     <>
                       <span className="block">Piso aceito para permanecer compatível.</span>
                       {belowMinimumCount > 0 && <span className="mt-1 block text-destructive">{belowMinimumCount} {belowMinimumCount === 1 ? 'evento' : 'eventos'} abaixo da mínima.</span>}
                       {can('configuration.publish') && (
-                        <Button type="button" variant="secondary" size="sm" className="mt-3 text-accent-foreground" onClick={() => openEditor('set_minimum')}>Definir versão mínima</Button>
+                        <Button type="button" variant="tinted" size="sm" className="mt-3" onClick={() => openEditor('set_minimum')}>Definir versão mínima</Button>
                       )}
                     </>
                   )}
@@ -230,7 +231,7 @@ export function VersionsPage() {
                   label="Em desenvolvimento"
                   icon={Sym.terminal}
                   tone="indigo"
-                  value={<span className="font-mono">{query.data.settings.development_version || '—'}</span>}
+                  value={<span className="font-mono text-[26px]">{query.data.settings.development_version || '—'}</span>}
                   foot="Próxima entrega em preparação."
                 />
               </KpiGrid>
@@ -243,15 +244,20 @@ export function VersionsPage() {
                   </div>
                   {canPrepare && <Button variant="secondary" onClick={() => openEditor()}><Plus />Nova versão</Button>}
                 </div>
-                <DataTable headers={['Versão', 'Canal', 'Changelog', 'Publicada', 'Adoção']} minWidth={760}>
+                <div className="overflow-hidden rounded-lg bg-card shadow-card">
+                <Table style={{ minWidth: 760 }}>
+                  <TableHeader>
+                    <TableRow>{['Versão', 'Canal', 'Changelog', 'Publicada', 'Adoção'].map((header) => <TableHead key={header} scope="col">{header}</TableHead>)}</TableRow>
+                  </TableHeader>
+                  <TableBody>
                   {catalog.map((row) => {
                     const channel = channelOf(row, query.data.settings);
                     const share = totalAdoption ? row.adoption * 100 / totalAdoption : 0;
                     const entries = changelogEntries(row.changelog);
                     return (
-                      <tr
+                      <TableRow
                         key={row.version}
-                        className="cursor-pointer border-t hover:bg-secondary/60"
+                        className="h-[52px] cursor-pointer border-b"
                         onClick={() => setNotesVersion(row)}
                         tabIndex={0}
                         onKeyDown={(event) => {
@@ -261,25 +267,27 @@ export function VersionsPage() {
                           }
                         }}
                       >
-                        <td className="p-3 font-mono text-sm font-semibold">{row.version}</td>
-                        <td className="p-3"><Badge variant={channel.variant}>{channel.label}</Badge></td>
-                        <td className="p-3">
+                        <TableCell className="font-mono font-semibold">{row.version}</TableCell>
+                        <TableCell><Badge variant={channel.variant}>{channel.label}</Badge></TableCell>
+                        <TableCell>
                           <p className="max-w-[360px] truncate font-medium">{entries[0]?.text ?? '—'}</p>
                           {entries.length > 0 && <p className="mt-0.5 text-xs text-muted-foreground">{changeSummary(entries)}</p>}
-                        </td>
-                        <td className="p-3 text-sm">{row.published_at ? new Date(row.published_at).toLocaleDateString('pt-BR') : '—'}</td>
-                        <td className="p-3">
+                        </TableCell>
+                        <TableCell>{row.published_at ? new Date(row.published_at).toLocaleDateString('pt-BR') : '—'}</TableCell>
+                        <TableCell>
                           <span className="flex items-center gap-3">
                             <span className="h-1.5 w-28 overflow-hidden rounded-full bg-muted" aria-hidden="true">
                               <span className="block h-full rounded-full bg-success" style={{ width: `${Math.min(100, share)}%` }} />
                             </span>
                             <span className="w-9 text-right text-sm tabular-nums">{share === 0 ? '—' : share < 1 ? '<1%' : `${Math.round(share)}%`}</span>
                           </span>
-                        </td>
-                      </tr>
+                        </TableCell>
+                      </TableRow>
                     );
                   })}
-                </DataTable>
+                  </TableBody>
+                </Table>
+                </div>
               </section>
 
               <CandidateChanges
@@ -458,20 +466,9 @@ function CandidateChanges({ version }: { version: VersionRow }) {
 }
 
 function ChangeBadge({ kind }: { kind: ReturnType<typeof classifyChange> }) {
-  const styles = {
-    new: 'bg-info-soft text-foreground',
-    improvement: 'bg-secondary text-foreground',
-    fix: 'bg-destructive-soft text-foreground',
-    security: 'bg-warning-soft text-foreground',
-  };
+  const variants = { new: 'info', improvement: 'secondary', fix: 'destructive', security: 'warning' } as const;
   const labels = { new: 'Novo', improvement: 'Melhoria', fix: 'Correção', security: 'Segurança' };
-  const Icon = kind === 'new' ? Rocket : CheckCircle2;
-  return (
-    <span className={cn('inline-flex w-fit items-center gap-1 rounded-full px-2.5 py-1 text-[10px] font-bold', styles[kind])}>
-      <Icon className="h-3 w-3" aria-hidden="true" />
-      {labels[kind]}
-    </span>
-  );
+  return <Badge variant={variants[kind]}>{labels[kind]}</Badge>;
 }
 
 function fallbackVersion(version: string, status: string): VersionRow {
