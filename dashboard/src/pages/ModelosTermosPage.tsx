@@ -8,6 +8,7 @@ import { Card, CardContent } from '@/components/ui/Card';
 import { HighRiskDialog } from '@/components/ui/HighRiskDialog';
 import { Input } from '@/components/ui/Input';
 import { Label } from '@/components/ui/Label';
+import { PageHeader } from '@/components/domain/PageHeader';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { Switch } from '@/components/ui/Switch';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/Tabs';
@@ -131,10 +132,7 @@ export function ModelosTermosPage() {
 
   return (
     <section className="page-stack mx-auto w-full max-w-[1200px]">
-      <div>
-        <h1 className="text-[28px] font-bold leading-[34px] tracking-[-0.01em]">Modelos de termos</h1>
-        <p className="mt-1 text-sm text-muted-foreground">Documentos que o app gera. Ative e configure. Toda alteração pede justificativa e a sua senha.</p>
-      </div>
+      <PageHeader eyebrow="Produto" title="Modelos de termos" description="Documentos que o app gera. Ative e configure. Toda alteração pede justificativa e a sua senha." />
       <Alert><AlertDescription>O site e o PDF gerado no servidor ainda não leem esta configuração.</AlertDescription></Alert>
 
       {query.isLoading && (
@@ -155,7 +153,7 @@ export function ModelosTermosPage() {
         <Card><CardContent className="space-y-2 p-8 text-center">
           <Signature className="mx-auto h-8 w-8 text-muted-foreground" aria-hidden="true" />
           <p className="font-semibold">Nenhum modelo de termo</p>
-          <p className="text-sm text-muted-foreground">Os modelos aparecem aqui quando a equipe técnica publica o primeiro.</p>
+          <p className="text-sm text-muted-foreground">Os modelos aparecem aqui quando a equipe técnica publica o primeiro. Até lá, o app não oferece documentos para gerar.</p>
         </CardContent></Card>
       )}
       {current && (
