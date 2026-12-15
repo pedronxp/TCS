@@ -10,7 +10,7 @@ import {
   ViewStyle,
 } from 'react-native';
 import { useTheme } from '../../context/ThemeContext';
-import { FontSize, FontWeight } from '../../constants/Typography';
+import { FontSize, FontWeight, TextStyles } from '../../constants/Typography';
 import { ComponentSize, Spacing, SpacingAlias } from '../../constants/Spacing';
 
 export interface FormFieldProps extends Omit<TextInputProps, 'style'> {
@@ -85,7 +85,7 @@ export const FormField = forwardRef<React.ComponentRef<typeof TextInput>, FormFi
 
 const styles = StyleSheet.create({
   container: { gap: Spacing[2] },
-  label: { fontSize: FontSize.sm, fontWeight: FontWeight.semibold },
+  label: { ...TextStyles.subhead, fontWeight: FontWeight.semibold },
   input: {
     minHeight: ComponentSize.input,
     borderWidth: 1,

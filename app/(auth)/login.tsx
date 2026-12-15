@@ -274,9 +274,10 @@ export default function LoginScreen() {
                   <View style={[styles.dividerLine, { backgroundColor: theme.divider }]} />
                 </View>
                 <Button
-                  variant="secondary"
+                  variant="ghost"
                   size="lg"
                   fullWidth
+                  style={{ backgroundColor: theme.surface, borderColor: theme.borderStrong }}
                   loading={googleLoading}
                   disabled={googleLoading || loading}
                   onPress={handleGoogle}

@@ -5,7 +5,7 @@ import Constants from 'expo-constants';
 import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { OpeningBackground, ProductIdentity, RiskBar } from '../../components/brand';
+import { ProductIdentity, RiskBar } from '../../components/brand';
 import { Button, IconTile, InsetGroup, InsetRow } from '../../components/ui';
 import { useConnectivity } from '../../context/ConnectivityContext';
 import { useTheme } from '../../context/ThemeContext';
@@ -25,8 +25,6 @@ export default function WelcomeScreen() {
   return (
     <View style={[styles.root, { backgroundColor: theme.background }]}>
       <StatusBar style={isDark ? 'light' : 'dark'} />
-      {/* Arte de marca vinda de components/brand (linhas de grade em theme.border), sem cor literal. */}
-      <OpeningBackground />
       <ScrollView
         contentContainerStyle={[
           styles.content,
