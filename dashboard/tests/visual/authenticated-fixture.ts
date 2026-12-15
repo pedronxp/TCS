@@ -284,6 +284,39 @@ const accountLinksOverview = {
   ],
 };
 const termState = { enabled: true, require_cpf: false, title: '', settings: {} as Record<string, unknown> };
+const planCatalog = {
+  features: [
+    { code: 'inspection_standard', name: 'Vistoria padrão', category: 'operacao', description: null, active: true },
+    { code: 'reports_basic', name: 'Relatórios básicos', category: 'relatorios', description: null, active: true },
+    { code: 'municipal_coordination', name: 'Coordenação municipal', category: 'gestao', description: null, active: true },
+  ],
+  plans: [
+    ['plan-individual', 'individual_basic', 'Individual', 'individual', 30, 1, 10, 1073741824, 'Para o agente que vistoria por conta própria.'],
+    ['plan-municipal-basic', 'municipal_basic', 'Municipal Básico', 'organization', 300, 10, 50, 21474836480, 'Prefeituras e defesas civis de pequeno porte.'],
+    ['plan-municipal-pro', 'municipal_professional', 'Municipal Profissional', 'organization', 1000, 30, 200, 107374182400, 'Equipe maior, com coordenação e indicadores.'],
+  ].map(([id, code, name, audience, inspections, users, invitations, storage, description]) => ({
+    id, code, name, description, audience, status: 'active', current_version: 3,
+    plan_features: [
+      { feature_code: 'inspection_standard', enabled: true },
+      { feature_code: 'reports_basic', enabled: true },
+      { feature_code: 'municipal_coordination', enabled: audience === 'organization' },
+    ],
+    plan_limits: [
+      { resource_code: 'users', hard_limit: users, warning_percent: 80 },
+      { resource_code: 'inspections', hard_limit: inspections, warning_percent: 80 },
+      { resource_code: 'invitations', hard_limit: invitations, warning_percent: 80 },
+      { resource_code: 'storage_bytes', hard_limit: storage, warning_percent: 80 },
+    ],
+    plan_versions: [{ version: 3, configuration: { commercial: { currency: 'BRL', trial_days: 30, grace_days: 15, overage_policy: 'manual_review', support_tier: 'priority', support_channels: ['E-mail'], support_hours: 'Dias úteis, 8h às 18h' } }, published_at: '2026-11-20T12:00:00Z' }],
+    support_sla_policies: [
+      { priority: 'low', response_minutes: 1440, resolution_minutes: 4320, escalation_minutes: 720 },
+      { priority: 'normal', response_minutes: 480, resolution_minutes: 2880, escalation_minutes: 240 },
+      { priority: 'high', response_minutes: 240, resolution_minutes: 1440, escalation_minutes: 120 },
+      { priority: 'critical', response_minutes: 120, resolution_minutes: 720, escalation_minutes: 60 },
+    ],
+  })),
+};
+
 const termSettings = [
   { term_key: 'interdiction_term', title: 'Termo de interdição', enabled: true, require_cpf: true, settings: { require_agent_signature: true }, version: 3, updated_at: '2026-10-05T14:00:00Z', updated_by_name: 'Patrícia Owner' },
   { term_key: 'inspection_report', title: 'Relatório de vistoria', enabled: true, require_cpf: false, settings: {}, version: 1, updated_at: '2026-09-01T10:00:00Z', updated_by_name: null },
@@ -327,6 +360,8 @@ export function rpcResponse(name: string, role: InternalRole): unknown {
       return protocolInspection;
     case 'internal_account_links_overview':
       return accountLinksOverview;
+    case 'list_internal_plan_catalog':
+      return planCatalog;
     case 'get_document_term_settings':
       return termSettings;
     case 'get_document_term_history':

@@ -29,8 +29,8 @@ describe('Catálogo de planos', () => {
   it('reproduz catálogo, versionamento e comparativo comercial', () => {
     render(<PlansPage demo />);
 
-    expect(screen.getByRole('heading', { level: 1, name: 'Catálogo de Planos' })).toBeVisible();
-    expect(screen.getByRole('heading', { name: 'Versionamento Comercial Auditável' })).toBeVisible();
+    expect(screen.getByRole('heading', { level: 1, name: 'Planos' })).toBeVisible();
+    expect(screen.getByText(/Toda alteração pede a sua senha e gera uma nova versão/)).toBeVisible();
     expect(screen.getByRole('heading', { name: 'Municipal Básico' })).toBeVisible();
     expect(screen.getByRole('heading', { name: 'Versões Publicadas' })).toBeVisible();
     expect(screen.getByRole('heading', { name: 'Resumo de Recursos e Preços' })).toBeVisible();

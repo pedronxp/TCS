@@ -9,15 +9,15 @@ import {
   Gauge,
   Loader2,
   LockKeyhole,
-  Rocket,
+
   Save,
   Sparkles,
-  CheckCircle2,
-} from 'lucide-react';
+  CheckCircle2, Info } from 'lucide-react';
 import { formatLimitValue, isValidLimitInput, limitFromInput, limitToInput } from '@/lib/planLimits';
 import { supabase } from '@/lib/supabase';
 import { jsonArray, jsonNumber, jsonObject, jsonString } from '@/lib/json';
 import { useBillingActive } from '@/hooks/useBillingActive';
+import { Segmented } from '@/components/ui/Segmented';
 import { useAuth } from '@/contexts/AuthContext';
 import { HighRiskDialog } from '@/components/ui/HighRiskDialog';
 import { usePlanMutation } from '@/hooks/usePlanMutation';
@@ -234,32 +234,22 @@ export function PlansPage({ demo = false }: { demo?: boolean }) {
     <div className="page-stack space-y-6 max-w-7xl mx-auto" aria-labelledby="plans-title">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <PageHeader
-          title="Catálogo de Planos"
-          description="Versões, limites de recursos, tabelas de SLA e condições comerciais da operação."
+          title="Planos"
+          description="Versões, limites de recursos, SLA e condições comerciais do catálogo."
         />
-        <div className="inline-flex rounded-xl border border-border/80 bg-card p-1 shadow-xs self-start sm:self-center" role="group" aria-label="Filtrar planos por público">
-          {([
-            ['organization', 'Municipais'],
-            ['individual', 'Individuais'],
-            ['all', 'Todos os planos'],
-          ] as const).map(([value, label]) => (
-            <button
-              key={value}
-              type="button"
-              aria-pressed={audienceFilter === value}
-              className={cn(
-                'rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-all',
-                audienceFilter === value
-                  ? 'bg-primary text-primary-foreground shadow-xs'
-                  : 'text-muted-foreground hover:text-foreground hover:bg-secondary/60',
-              )}
-              onClick={() => setAudienceFilter(value)}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
       </div>
+
+      <Segmented
+        label="Filtrar planos por público"
+        value={audienceFilter}
+        onChange={setAudienceFilter}
+        className="w-full sm:max-w-[420px]"
+        options={[
+          { value: 'organization', label: 'Municipais' },
+          { value: 'individual', label: 'Individuais' },
+          { value: 'all', label: 'Todos' },
+        ]}
+      />
 
       {demo && <DemoBadge />}
 
@@ -272,27 +262,13 @@ export function PlansPage({ demo = false }: { demo?: boolean }) {
         emptyTitle="Nenhum plano comercial"
         emptyDescription="Os planos cadastrados aparecerão aqui."
       >
-        {/* Banner Informativo */}
-        <Card className="rounded-lg border-border/70 bg-gradient-to-r from-primary/10 via-card to-card p-5 shadow-xs">
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex items-center gap-3.5">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-xs">
-                <Rocket className="h-5 w-5" />
-              </div>
-              <div>
-                <h2 className="text-sm font-bold text-foreground">Versionamento Comercial Auditável</h2>
-                <p className="mt-0.5 text-xs text-muted-foreground">
-                  Toda atualização cria uma versão rastreável e mantém a integridade dos contratos ativos.
-                </p>
-              </div>
-            </div>
-            <div className="flex items-center gap-2">
-              <Badge variant="outline" className="rounded-lg bg-card px-3 py-1 font-semibold">
-                {draftCount} {draftCount === 1 ? 'rascunho em elaboração' : 'rascunhos em elaboração'}
-              </Badge>
-            </div>
-          </div>
-        </Card>
+        <div className="flex items-start gap-3 rounded-lg border border-border bg-card p-4 text-sm">
+          <Info className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+          <p className="text-muted-foreground">
+            Toda alteração pede a sua senha e gera uma nova versão. Versões anteriores ficam disponíveis na auditoria.
+            {draftCount > 0 && <strong className="ml-1 font-semibold text-foreground">{draftCount} {draftCount === 1 ? 'rascunho em elaboração' : 'rascunhos em elaboração'}.</strong>}
+          </p>
+        </div>
 
         {notice && (
           <div role="status" className="flex items-center gap-2.5 rounded-xl border border-success/30 bg-success-soft px-4 py-3 text-xs font-medium text-success-foreground">
@@ -304,12 +280,12 @@ export function PlansPage({ demo = false }: { demo?: boolean }) {
         {/* Grid de Planos e Histórico */}
         <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_300px]">
           <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
-            {visiblePlans.map((plan, index) => (
+            {visiblePlans.map((plan) => (
               <PlanCard
                 key={plan.id}
                 plan={plan}
                 features={features}
-                featured={audienceFilter === 'organization' && index === Math.min(1, visiblePlans.length - 1)}
+                featured={false}
                 onEdit={canWrite ? () => { setError(null); setEditing(plan); } : undefined}
               />
             ))}
@@ -407,7 +383,7 @@ export function PlansPage({ demo = false }: { demo?: boolean }) {
           open
           title="Confirmar publicação de versão"
           description={billingActive ? 'Preços, limites de consumo e políticas de SLA serão vinculados a esta versão na auditoria.' : 'Limites de consumo e políticas de SLA serão vinculados a esta versão na auditoria.'}
-          confirmLabel="Salvar Versão Comercial"
+          confirmLabel="Publicar nova versão"
           onClose={() => setPendingSave(null)}
           onConfirm={async reason => {
             await savePlan(pendingSave.plan, pendingSave.draft, reason);
@@ -441,7 +417,7 @@ function PlanCard({ plan, features, featured, onEdit }: { plan: PlanRow; feature
                 v{plan.current_version}
               </span>
             </div>
-            <h3 className="text-xl font-bold tracking-tight">{plan.name}</h3>
+            <h2 className="text-xl font-bold tracking-tight">{plan.name}</h2>
           </div>
           {featured && (
             <span className="rounded-full bg-primary-foreground px-2.5 py-0.5 text-[9px] font-extrabold uppercase text-primary tracking-wider">
@@ -484,7 +460,7 @@ function PlanCard({ plan, features, featured, onEdit }: { plan: PlanRow; feature
               className={cn('w-full rounded-xl gap-2 font-semibold', featured && 'bg-primary-foreground text-primary hover:bg-primary-foreground/90')}
               onClick={onEdit}
             >
-              <Edit3 className="h-4 w-4" /> Editar Proposta
+              <Edit3 className="h-4 w-4" /> Editar limites
             </Button>
           ) : (
             <p className={cn('text-center text-xs', featured ? 'text-primary-foreground/70' : 'text-muted-foreground')}>
