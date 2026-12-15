@@ -134,14 +134,14 @@ export function WhatsAppPairingDialog({ sessionId, open, onOpenChange }: WhatsAp
         ) : (
           <div className="space-y-4 px-5 py-5 sm:px-6">
             {method === 'qr' ? <>
-              <div className="grid min-h-64 place-items-center rounded-2xl border border-dashed bg-secondary/15 p-4">
+              <div className="grid min-h-64 place-items-center rounded-lg border border-dashed bg-secondary/15 p-4">
                 {qrImage ? <img alt="QR Code de vinculação do WhatsApp" className="h-56 w-56 rounded-xl bg-white p-2" src={qrImage} /> : qrLoading ? <div className="text-center"><LoaderCircle className="mx-auto h-8 w-8 animate-spin text-primary motion-reduce:animate-none" /><p className="mt-3 text-sm font-medium">Preparando QR Code</p></div> : <div className="max-w-xs text-center"><QrCode className="mx-auto h-8 w-8 text-muted-foreground" /><p className="mt-3 text-sm font-medium">QR Code ainda não disponível</p></div>}
               </div>
               {qrError && <p className="rounded-xl border border-warning/30 bg-warning-soft px-4 py-3 text-sm leading-5" role="status">{qrError}{qrAttempt < MAX_QR_ATTEMPTS ? ` Tentativa automática ${Math.min(qrAttempt + 1, MAX_QR_ATTEMPTS)} de ${MAX_QR_ATTEMPTS}.` : ''}</p>}
               {qrAttempt >= MAX_QR_ATTEMPTS && <Button type="button" className="w-full" variant="outline" disabled={restart.isPending} onClick={() => restart.mutate()}>{restart.isPending ? <LoaderCircle className="animate-spin motion-reduce:animate-none" /> : <RefreshCw />}{restart.isPending ? 'Reiniciando conexão…' : 'Tentar novamente'}</Button>}
               <p className="text-xs leading-5 text-muted-foreground">No celular: WhatsApp → Aparelhos conectados → Conectar aparelho. O QR é renovado de forma controlada.</p>
             </> : <>
-              <div className="rounded-2xl border border-success/25 bg-success-soft p-6 text-center" role="status"><p className="text-xs text-muted-foreground">Digite este código no WhatsApp.</p><p className="mt-3 font-mono text-2xl font-semibold tracking-[0.2em]">{code}</p></div>
+              <div className="rounded-lg border border-success/25 bg-success-soft p-6 text-center" role="status"><p className="text-xs text-muted-foreground">Digite este código no WhatsApp.</p><p className="mt-3 font-mono text-2xl font-semibold tracking-[0.2em]">{code}</p></div>
               <p className="text-xs leading-5 text-muted-foreground">No celular: WhatsApp → Aparelhos conectados → Vincular com número de telefone.</p>
             </>}
             <Button type="button" variant="ghost" className="w-full" onClick={resetIdentification}><ArrowLeft />Corrigir número ou método</Button>

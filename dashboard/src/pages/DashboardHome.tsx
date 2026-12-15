@@ -223,7 +223,7 @@ function MetricGrid({ metrics, technical }: { metrics: DashboardMetric[]; techni
           const config = metricPresentation(metric);
           return (
             <article key={metric.key} className={cn(
-              'min-w-0 rounded-2xl border border-border/75 bg-card p-5 shadow-sm transition-all duration-200 motion-reduce:transition-none hover:-translate-y-0.5 hover:border-foreground/15 hover:shadow-md',
+              'min-w-0 rounded-lg border border-border/75 bg-card p-5 shadow-sm transition-all duration-200 motion-reduce:transition-none hover:-translate-y-0.5 hover:border-foreground/15 hover:shadow-md',
               technical ? 'xl:col-span-1' : metricSpan(metric.key),
               urgent && 'border-warning/35 bg-warning-soft/35',
             )}>
@@ -311,7 +311,7 @@ function ExecutiveBrief({ metrics, attention, can, billingActive }: { metrics: D
                   : `${billingActive ? `${renewals} renovação(ões), ` : ''}${support} chamado(s) abertos e ${onboarding} implantação(ões) estão no radar.`}
               </p>
             </div>
-            <span className={cn('grid h-12 w-12 place-items-center rounded-2xl', hasCritical ? 'bg-warning-soft text-warning' : 'bg-success-soft text-success')}>
+            <span className={cn('grid h-12 w-12 place-items-center rounded-lg', hasCritical ? 'bg-warning-soft text-warning' : 'bg-success-soft text-success')}>
               {hasCritical ? <AlertTriangle className="h-5 w-5" aria-hidden="true" /> : <CheckCircle2 className="h-5 w-5" aria-hidden="true" />}
             </span>
           </div>

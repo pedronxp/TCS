@@ -274,7 +274,7 @@ export function PlansPage({ demo = false }: { demo?: boolean }) {
         emptyDescription="Os planos cadastrados aparecerão aqui."
       >
         {/* Banner Informativo */}
-        <Card className="rounded-2xl border-border/70 bg-gradient-to-r from-primary/10 via-card to-card p-5 shadow-xs">
+        <Card className="rounded-lg border-border/70 bg-gradient-to-r from-primary/10 via-card to-card p-5 shadow-xs">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-center gap-3.5">
               <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-xs">
@@ -288,7 +288,7 @@ export function PlansPage({ demo = false }: { demo?: boolean }) {
               </div>
             </div>
             <div className="flex items-center gap-2">
-              <Badge variant="outline" className="rounded-lg bg-card/80 px-3 py-1 font-semibold">
+              <Badge variant="outline" className="rounded-lg bg-card px-3 py-1 font-semibold">
                 {draftCount} {draftCount === 1 ? 'rascunho em elaboração' : 'rascunhos em elaboração'}
               </Badge>
             </div>
@@ -317,7 +317,7 @@ export function PlansPage({ demo = false }: { demo?: boolean }) {
           </div>
 
           {/* Painel Lateral: Histórico de Versões */}
-          <Card className="rounded-2xl border-border/80 bg-card/90 backdrop-blur-sm shadow-xs h-fit">
+          <Card className="rounded-lg border-border/80 bg-card shadow-xs h-fit">
             <CardContent className="p-5">
               <div className="flex items-center justify-between gap-3 border-b border-border/60 pb-4">
                 <div>
@@ -357,7 +357,7 @@ export function PlansPage({ demo = false }: { demo?: boolean }) {
         </div>
 
         {/* Quadro Comparativo */}
-        <Card className="rounded-2xl border-border/80 bg-card/80 backdrop-blur-sm shadow-xs p-6">
+        <Card className="rounded-lg border-border/80 bg-card shadow-xs p-6">
           <div className="mb-5 flex items-center justify-between gap-4 border-b border-border/60 pb-4">
             <div>
               <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Visão Rápida</p>
@@ -383,7 +383,7 @@ export function PlansPage({ demo = false }: { demo?: boolean }) {
         </Card>
 
         {compatibility && (
-          <div className="flex items-center gap-3 rounded-2xl border border-dashed border-border/80 bg-muted/40 p-4 text-xs text-muted-foreground">
+          <div className="flex items-center gap-3 rounded-lg border border-dashed border-border/80 bg-muted/40 p-4 text-xs text-muted-foreground">
             <LockKeyhole className="h-4 w-4 text-muted-foreground shrink-0" aria-hidden="true" />
             <div>
               <b className="text-foreground">{compatibility.name}</b>: plano técnico reservado para migração de clientes legados.
@@ -428,7 +428,7 @@ function PlanCard({ plan, features, featured, onEdit }: { plan: PlanRow; feature
 
   return (
     <Card className={cn(
-      'flex flex-col rounded-2xl transition-all duration-200 overflow-hidden shadow-xs border',
+      'flex flex-col rounded-lg transition-all duration-200 overflow-hidden shadow-xs border',
       featured ? 'border-primary bg-primary text-primary-foreground shadow-md' : 'border-border/80 bg-card text-card-foreground hover:border-primary/40'
     )}>
       <CardContent className="p-6 flex flex-col h-full">
@@ -522,7 +522,7 @@ function PlanEditor({ plan, featureCatalog, saving, error, onClose, onSave }: {
 
   return (
     <Dialog open onOpenChange={(open) => { if (!open && !saving) onClose(); }}>
-      <DialogContent className="max-w-4xl max-h-[90vh] flex flex-col rounded-2xl border-border/80 bg-card/95 backdrop-blur-xl p-0 shadow-2xl overflow-hidden">
+      <DialogContent className="max-w-4xl max-h-[90vh] flex flex-col rounded-lg border-border/80 bg-card-xl p-0 shadow-2xl overflow-hidden">
         <header className="flex items-center justify-between border-b border-border/60 px-6 py-4 bg-muted/30">
           <div className="flex items-center gap-3">
             <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary/10 text-primary">
@@ -694,7 +694,7 @@ function PlanEditor({ plan, featureCatalog, saving, error, onClose, onSave }: {
 
 function EditorSection({ icon, title, description, children }: { icon: React.ReactNode; title: string; description: string; children: React.ReactNode }) {
   return (
-    <div className="rounded-2xl border border-border/70 bg-card p-5 space-y-4">
+    <div className="rounded-lg border border-border/70 bg-card p-5 space-y-4">
       <div className="flex items-center gap-3 border-b border-border/50 pb-3">
         <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-primary/10 text-primary shrink-0">
           {icon}

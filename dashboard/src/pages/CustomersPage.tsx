@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ChevronLeft, ChevronRight, Copy, CreditCard, Download, FilterX, MoreHorizontal, Phone, Plus, Search, Smartphone, Users, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Copy, CreditCard, Download, Eye, FilterX, Phone, Plus, Search, Smartphone, Users, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { OrganizationFormDialog } from '@/components/customers/OrganizationFormDialog';
@@ -15,9 +15,10 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/DropdownMenu';
+import { ActionMenu } from '@/components/ui/ActionMenu';
+import { Inspector, InspectorField, InspectorSection } from '@/components/ui/Inspector';
 import { Input } from '@/components/ui/Input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/Table';
 import { useAuth } from '@/contexts/AuthContext';
@@ -95,6 +96,7 @@ export function CustomersPage() {
   const navigate = useNavigate();
   const { can } = useAuth();
   const [selected, setSelected] = useState<Set<string>>(() => new Set());
+  const [inspectedId, setInspectedId] = useState<string | null>(null);
   const activityFrom = activityFromFor(activityPreset);
   const activityTo = '';
   const query = useCustomers({ search, status: status === 'all' ? '' : status, municipio, uf, activityFrom, activityTo, page });
@@ -183,13 +185,14 @@ export function CustomersPage() {
     });
   };
   const selectedItems = visibleItems.filter((customer) => selected.has(customer.customer_id));
+  const inspected = visibleItems.find((customer) => customer.customer_id === inspectedId) ?? null;
 
   return (
     <div className="page-stack">
       <PageHeader
         eyebrow="Carteira de clientes"
         title="Clientes"
-        description="Filtre a carteira inteira, gerencie acessos da equipe, ajuste assinatura e exporte o que precisar — tudo daqui."
+        description="Carteira completa: filtre, veja o detalhe ao lado, gerencie acessos e exporte."
         actions={can('customer.write') ? (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
@@ -213,7 +216,7 @@ export function CustomersPage() {
         kpiHref={kpiHref}
       />
 
-      <Card className="bg-card/80 shadow-none">
+      <Card className="bg-card shadow-none">
         <CardContent className="flex flex-col gap-3 p-3 sm:p-4">
           <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
             <label className="relative min-w-0 flex-1 xl:max-w-[420px]">
@@ -242,7 +245,7 @@ export function CustomersPage() {
                   className={cn(
                     'h-8 rounded-full px-3 text-[11px] font-semibold',
                     status === filter.value
-                      ? 'border-success bg-success-soft text-success-foreground hover:bg-success-soft'
+                      ? 'border-primary bg-accent text-accent-foreground hover:bg-accent'
                       : 'text-muted-foreground hover:text-foreground',
                   )}
                 >
@@ -273,7 +276,7 @@ export function CustomersPage() {
                   className={cn(
                     'h-8 px-2.5 text-[11px] font-semibold',
                     activityPreset === preset.value
-                      ? 'border-success bg-success-soft text-success-foreground hover:bg-success-soft'
+                      ? 'border-primary bg-accent text-accent-foreground hover:bg-accent'
                       : 'text-muted-foreground hover:text-foreground',
                   )}
                 >
@@ -300,8 +303,8 @@ export function CustomersPage() {
         emptyDescription="Ajuste os filtros ou crie o primeiro cliente para iniciar a implantação."
       >
         {query.data && query.data.items.length > 0 ? (
-          <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_300px]">
-            <Card className="min-w-0 overflow-hidden shadow-none">
+          <div className="flex flex-col items-start gap-5 xl:flex-row">
+            <Card className="w-full min-w-0 flex-1 overflow-hidden shadow-none">
               <div className="flex items-center justify-between gap-4 border-b border-border px-6 py-4">
                 <h2 className="stat-label">Carteira completa</h2>
                 <p className="text-xs font-medium text-muted-foreground">
@@ -309,8 +312,8 @@ export function CustomersPage() {
                 </p>
               </div>
               {selected.size > 0 && (
-                <div className="flex flex-wrap items-center gap-2 border-b border-border bg-success-soft/60 px-6 py-2.5">
-                  <p className="text-xs font-semibold text-success-foreground">{selected.size} selecionado(s)</p>
+                <div className="flex flex-wrap items-center gap-2 border-b border-border bg-accent px-6 py-2.5">
+                  <p className="text-xs font-semibold text-accent-foreground">{selected.size} selecionado(s)</p>
                   <Button
                     variant="outline"
                     size="sm"
@@ -348,7 +351,12 @@ export function CustomersPage() {
                 </TableHeader>
                 <TableBody>
                   {visibleItems.map((customer) => (
-                    <TableRow key={customer.customer_id}>
+                    <TableRow
+                      key={customer.customer_id}
+                      data-state={customer.customer_id === inspectedId ? 'selected' : undefined}
+                      className="cursor-pointer"
+                      onClick={() => setInspectedId(customer.customer_id)}
+                    >
                       <TableCell className="pl-6">
                         <Checkbox
                           checked={selected.has(customer.customer_id)}
@@ -390,42 +398,29 @@ export function CustomersPage() {
                       <TableCell className="text-[11px] text-muted-foreground">{formatActivity(customer.last_activity_at)}</TableCell>
                       <TableCell><StatusBadge value={customer.status} /></TableCell>
                       <TableCell className="pr-6 text-right">
-                        <DropdownMenu>
-                          <DropdownMenuTrigger asChild>
-                            <Button variant="ghost" size="icon" className="h-8 w-8" aria-label={`Ações de ${customer.display_name}`}>
-                              <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
-                            </Button>
-                          </DropdownMenuTrigger>
-                          <DropdownMenuContent align="end" className="w-52">
-                            <DropdownMenuItem onSelect={() => navigate(customerDetailPath(customer.customer_id))}>
-                              Abrir cadastro
-                            </DropdownMenuItem>
-                            <DropdownMenuItem onSelect={() => navigate(`${customerDetailPath(customer.customer_id)}/assinatura`)}>
-                              <CreditCard className="h-4 w-4" aria-hidden="true" />
-                              Assinatura e plano
-                            </DropdownMenuItem>
-                            <DropdownMenuItem onSelect={() => navigate(`${customerDetailPath(customer.customer_id)}/sessoes`)}>
-                              <Smartphone className="h-4 w-4" aria-hidden="true" />
-                              Sessões do cliente
-                            </DropdownMenuItem>
-                            {customer.kind === 'organization' && (
-                              <DropdownMenuItem onSelect={() => navigate(`${customerDetailPath(customer.customer_id)}/equipe`)}>
-                                <Users className="h-4 w-4" aria-hidden="true" />
-                                Equipe e acessos
-                              </DropdownMenuItem>
-                            )}
-                            <DropdownMenuSeparator />
-                            <DropdownMenuItem
-                              onSelect={() => {
-                                void navigator.clipboard?.writeText(customer.customer_id);
-                                toast.success('Identificador copiado.');
-                              }}
-                            >
-                              <Copy className="h-4 w-4" aria-hidden="true" />
-                              Copiar identificador
-                            </DropdownMenuItem>
-                          </DropdownMenuContent>
-                        </DropdownMenu>
+                        <span onClick={(event) => event.stopPropagation()}>
+                          <ActionMenu
+                            label={`Ações de ${customer.display_name}`}
+                            items={[
+                              { label: 'Ver detalhe', icon: Eye, onSelect: () => setInspectedId(customer.customer_id) },
+                              { label: 'Abrir cadastro', onSelect: () => navigate(customerDetailPath(customer.customer_id)) },
+                              { label: 'Assinatura e plano', icon: CreditCard, onSelect: () => navigate(`${customerDetailPath(customer.customer_id)}/assinatura`) },
+                              { label: 'Sessões do cliente', icon: Smartphone, onSelect: () => navigate(`${customerDetailPath(customer.customer_id)}/sessoes`) },
+                              ...(customer.kind === 'organization'
+                                ? [{ label: 'Equipe e acessos', icon: Users, onSelect: () => navigate(`${customerDetailPath(customer.customer_id)}/equipe`) }]
+                                : []),
+                              { type: 'separator' as const },
+                              {
+                                label: 'Copiar identificador',
+                                icon: Copy,
+                                onSelect: () => {
+                                  void navigator.clipboard?.writeText(customer.customer_id);
+                                  toast.success('Identificador copiado.');
+                                },
+                              },
+                            ]}
+                          />
+                        </span>
                       </TableCell>
                     </TableRow>
                   ))}
@@ -459,10 +454,46 @@ export function CustomersPage() {
                 </div>
               </div>
             </Card>
-            <div className="grid gap-5">
-              <StatusDonut totals={totals} />
-              <OnboardingRadar totals={totals} />
-            </div>
+            {inspected ? (
+              <Inspector
+                title={inspected.display_name}
+                subtitle={inspected.kind === 'organization' ? 'Organização' : 'Conta individual'}
+                onClose={() => setInspectedId(null)}
+                footer={(
+                  <>
+                    <Button asChild size="sm">
+                      <Link to={customerDetailPath(inspected.customer_id)}>Abrir ficha completa</Link>
+                    </Button>
+                    {inspected.contact_email && (
+                      <Button asChild size="sm" variant="outline">
+                        <a href={`mailto:${inspected.contact_email}`}>Enviar mensagem</a>
+                      </Button>
+                    )}
+                  </>
+                )}
+              >
+                <InspectorSection title="Conta e plano">
+                  <dl className="space-y-2">
+                    <InspectorField label="Situação"><StatusBadge value={inspected.status} /></InspectorField>
+                    <InspectorField label="Plano">{inspected.plan_name || 'Sem plano'}</InspectorField>
+                    <InspectorField label="Município">{[inspected.municipality_name, inspected.state_code].filter(Boolean).join(' · ') || '—'}</InspectorField>
+                    <InspectorField label="Usuários ativos">{inspected.active_users}</InspectorField>
+                    <InspectorField label="Última atividade">{formatActivity(inspected.last_activity_at)}</InspectorField>
+                  </dl>
+                </InspectorSection>
+                <InspectorSection title="Contato principal">
+                  <dl className="space-y-2">
+                    <InspectorField label="Nome">{inspected.contact_name || '—'}</InspectorField>
+                    <InspectorField label="E-mail">{inspected.contact_email || '—'}</InspectorField>
+                  </dl>
+                </InspectorSection>
+              </Inspector>
+            ) : (
+              <div className="grid w-full gap-5 xl:w-[300px] xl:shrink-0">
+                <StatusDonut totals={totals} />
+                <OnboardingRadar totals={totals} />
+              </div>
+            )}
           </div>
         ) : null}
       </AsyncBoundary>
@@ -511,7 +542,7 @@ function CustomerOverview({
             aria-current={isFiltering ? 'true' : undefined}
             title={isFiltering ? 'Filtro aplicado — clique para manter ou trocar' : `Filtrar carteira por ${item.label.toLowerCase()}`}
             className={cn(
-              'min-w-0 rounded-2xl border bg-card p-5 shadow-sm outline-none transition-all duration-200 focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none hover:-translate-y-0.5 hover:shadow-md',
+              'min-w-0 rounded-lg border bg-card p-5 shadow-sm outline-none transition-all duration-200 focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none hover:-translate-y-0.5 hover:shadow-md',
               isFiltering ? 'border-success/60' : 'border-border/75 hover:border-foreground/15',
             )}
           >

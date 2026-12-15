@@ -74,7 +74,7 @@ export function PlansCatalogPage() {
         );
       })}
 
-      {billingActive && <Card className="rounded-2xl border-border/80 bg-card p-6 shadow-xs" aria-label="Como os valores anuais são calculados">
+      {billingActive && <Card className="rounded-lg border-border/80 bg-card p-6 shadow-xs" aria-label="Como os valores anuais são calculados">
         <CardContent className="p-0">
           <div className="flex items-center gap-2 text-primary font-bold text-sm mb-1">
             <Sparkles className="h-4 w-4" /> Transparência nos preços
@@ -92,7 +92,7 @@ export function PlansCatalogPage() {
 function PlanCard({ plan, billingActive }: { plan: PublicPlan; billingActive: boolean }) {
   const isMunicipal = plan.audience === 'municipal';
   return (
-    <Card role="article" className={`flex flex-col rounded-2xl border p-6 transition-all duration-200 shadow-xs ${plan.highlighted ? 'border-primary bg-primary text-primary-foreground shadow-md' : 'border-border/80 bg-card text-card-foreground hover:border-primary/40'}`}>
+    <Card role="article" className={`flex flex-col rounded-lg border p-6 transition-all duration-200 shadow-xs ${plan.highlighted ? 'border-primary bg-primary text-primary-foreground shadow-md' : 'border-border/80 bg-card text-card-foreground hover:border-primary/40'}`}>
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <h3 className="text-2xl font-bold tracking-tight">{plan.name}</h3>
         {plan.highlighted && (

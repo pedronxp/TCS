@@ -131,7 +131,7 @@ export function SessionsPage() {
         ) : null}
       </AsyncBoundary>
 
-      <Card className="rounded-2xl border-border/70 bg-card/80 backdrop-blur-sm shadow-sm overflow-hidden">
+      <Card className="rounded-lg border-border/70 bg-card shadow-sm overflow-hidden">
         <div className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between border-b border-border/60 bg-muted/30">
           <div className="flex items-center gap-2.5">
             <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-primary/10 text-primary">
@@ -346,7 +346,7 @@ function SessionPulse({
   customers: number;
 }) {
   return (
-    <Card className="rounded-2xl border-border/80 bg-card/90 backdrop-blur-md text-foreground shadow-sm overflow-hidden">
+    <Card className="rounded-lg border-border/80 bg-card text-foreground shadow-sm overflow-hidden">
       <CardContent className="p-6 grid grid-cols-1 md:grid-cols-4 gap-6 items-center divide-y md:divide-y-0 md:divide-x divide-border/60">
         <div className="md:pr-4">
           <div className="flex items-center gap-2">
@@ -425,7 +425,7 @@ function AnomalyMap({ sessions, anomalies }: { sessions: SessionRow[]; anomalies
   const max = Math.max(...slots.map((slot) => slot.total), 1);
 
   return (
-    <Card className="rounded-2xl border-border/80 bg-card/70 backdrop-blur-sm shadow-sm">
+    <Card className="rounded-lg border-border/80 bg-card/70 shadow-sm">
       <CardContent className="p-6">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
@@ -494,7 +494,7 @@ function PolicyCard({ policy }: { policy: PolicySummary }) {
     ['Revogação remota', policy.remoteRevocation ? 'Disponível' : 'Restrita'],
   ];
   return (
-    <Card className="rounded-2xl border-border/80 bg-card/70 backdrop-blur-sm shadow-sm">
+    <Card className="rounded-lg border-border/80 bg-card/70 shadow-sm">
       <CardContent className="p-6">
         <h2 className="text-base font-bold text-foreground">Diretrizes de Sessão</h2>
         <div className="mt-3">
@@ -523,7 +523,7 @@ function RiskAlert({
   onSelect: (session: SessionRow) => void;
 }) {
   return (
-    <Card className={cn("rounded-2xl shadow-sm transition-all", anomalies.length ? "border-warning/40 bg-warning-soft/30" : "border-border/80 bg-card/70")}>
+    <Card className={cn("rounded-lg shadow-sm transition-all", anomalies.length ? "border-warning/40 bg-warning-soft/30" : "border-border/80 bg-card/70")}>
       <CardContent className="p-6">
         <div className="flex items-center gap-2">
           <AlertTriangle className={cn("h-4 w-4", anomalies.length ? "text-warning-foreground" : "text-muted-foreground")} />
@@ -544,7 +544,7 @@ function RiskAlert({
                 key={item.session.id}
                 type="button"
                 onClick={() => onSelect(item.session)}
-                className="flex w-full items-center justify-between rounded-xl border border-warning/30 bg-card/90 p-3 text-left hover:border-warning/60 transition-all group"
+                className="flex w-full items-center justify-between rounded-xl border border-warning/30 bg-card p-3 text-left hover:border-warning/60 transition-all group"
               >
                 <div className="min-w-0">
                   <strong className="block truncate text-xs font-mono text-foreground">{shortId(item.session.user_id)}</strong>
@@ -580,7 +580,7 @@ function SessionReviewDialog({
   const risk = findSessionAnomalies([session])[0];
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-w-md rounded-2xl border-border/80 bg-card/95 backdrop-blur-xl p-6 shadow-2xl">
+      <DialogContent className="max-w-md rounded-lg border-border/80 bg-card-xl p-6 shadow-2xl">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2.5 text-base font-bold text-foreground">
             <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-primary/10 text-primary">

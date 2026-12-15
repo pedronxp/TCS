@@ -6,13 +6,7 @@ import { AsyncBoundary, AsyncError, AsyncLoading } from '@/components/states/Asy
 import { Button } from '@/components/ui/Button';
 import { Card, CardContent } from '@/components/ui/Card';
 import { DataTable } from '@/components/ui/AsyncState';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/Dialog';
+import { Inspector, InspectorSection } from '@/components/ui/Inspector';
 import { Input } from '@/components/ui/Input';
 import { Label } from '@/components/ui/Label';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/Popover';
@@ -202,6 +196,8 @@ export function SupportPage() {
         emptyTitle="Fila vazia"
         emptyDescription="Nenhum chamado corresponde aos filtros."
       >
+        <div className="flex flex-col items-start gap-5 xl:flex-row">
+        <div className="w-full min-w-0 flex-1 space-y-5">
         <SupportPulse
           open={summary.open.length}
           total={query.data?.total ?? 0}
@@ -211,7 +207,7 @@ export function SupportPage() {
         />
 
         {view === 'board' && (
-          <div className="grid gap-6 xl:grid-cols-[minmax(0,810px)_260px]">
+          <div className="grid gap-6 2xl:grid-cols-[minmax(0,810px)_260px]">
             <div>
               <h2 className="text-[17px] font-bold">Fila por prioridade</h2>
               <p className="mt-1 text-xs text-muted-foreground">
@@ -247,10 +243,9 @@ export function SupportPage() {
             </Card>
           </div>
         )}
-      </AsyncBoundary>
-
-      {selected && (
-        <TicketDialog
+        </div>
+        {selected && (
+        <TicketInspector
           ticket={selected}
           assignees={query.data?.assignees || []}
           busy={mutation.isPending}
@@ -258,7 +253,9 @@ export function SupportPage() {
           onClose={() => setSelectedId(null)}
           onUpdate={update}
         />
-      )}
+        )}
+        </div>
+      </AsyncBoundary>
     </section>
   );
 }
@@ -276,7 +273,7 @@ function TicketColumn({
 }) {
   const line = { danger: 'bg-destructive', warning: 'bg-warning', info: 'bg-primary' };
   return (
-    <section className="min-h-[518px] rounded-2xl border border-border/85 bg-muted/45 p-3">
+    <section className="min-h-[518px] rounded-lg border border-border/85 bg-muted/45 p-3">
       <div className="flex items-center justify-between px-1 py-2">
         <h3 className="flex items-center gap-2 text-[13px] font-bold"><span className={cn('h-2 w-2 rounded-full', line[tone])} />{title}</h3>
         <span className="rounded-full bg-card px-3 py-1 text-[11px] font-semibold tabular-nums">{tickets.length}</span>
@@ -285,7 +282,7 @@ function TicketColumn({
         {tickets.slice(0, 4).map((ticket) => (
           <div key={ticket.id}>
             <button
-              className="w-full rounded-2xl border border-border/85 bg-card p-4 text-left transition-[border-color,transform] duration-150 ease-out hover:border-primary/40 active:scale-[0.98] focus-visible:border-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transform-none"
+              className="w-full rounded-lg border border-border/85 bg-card p-4 text-left transition-[border-color,transform] duration-150 ease-out hover:border-primary/40 active:scale-[0.98] focus-visible:border-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transform-none"
               onClick={() => onSelect(ticket.id)}
             >
               <div className="flex items-center justify-between gap-3">
@@ -322,7 +319,7 @@ function SlaTower({ tickets }: { tickets: Ticket[] }) {
   const priorities = ['critical', 'high', 'normal', 'low'];
   const categories = Array.from(new Set(tickets.filter((ticket) => ticket.priority === 'critical').map((ticket) => ticket.category).filter(Boolean)));
   return (
-    <aside className="rounded-2xl border border-border/80 bg-card p-6 text-foreground shadow-sm">
+    <aside className="rounded-lg border border-border bg-card p-6 text-foreground">
       <p className="text-[10px] font-bold uppercase tracking-wide text-muted-foreground">Panorama de SLA</p>
       <strong className="mt-4 block text-[30px] tabular-nums">{percent}%</strong>
       <p className="text-[11px] text-muted-foreground">{percent}% da fila aberta dentro do prazo · cálculo sobre {tickets.length} {tickets.length === 1 ? 'chamado' : 'chamados'}</p>
@@ -495,7 +492,7 @@ function SupportPulse({ open, total, nearSla, critical, escalated }: { open: num
     { code: 'C', label: 'Críticos', value: critical, detail: `${escalated} escalados`, tone: 'danger' as const },
   ];
   return (
-    <section className="rounded-2xl border border-border/85 bg-muted/45 p-3 sm:p-4" aria-label="Panorama de suporte">
+    <section className="rounded-lg border border-border/85 bg-muted/45 p-3 sm:p-4" aria-label="Panorama de suporte">
       <div className="grid divide-y divide-border sm:grid-cols-3 sm:divide-x sm:divide-y-0">
         {metrics.map((metric) => (
           <div key={metric.code} className="flex items-center gap-4 px-3 py-3 sm:px-5">
@@ -514,7 +511,7 @@ function SupportPulse({ open, total, nearSla, critical, escalated }: { open: num
   );
 }
 
-function TicketDialog({
+function TicketInspector({
   ticket,
   assignees,
   busy,
@@ -545,15 +542,12 @@ function TicketDialog({
   }
 
   return (
-    <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-w-3xl">
-        <DialogHeader>
-          <p className="font-mono text-xs text-muted-foreground">{ticket.code}</p>
-          <DialogTitle>{ticket.subject}</DialogTitle>
-          <DialogDescription>{ticket.customerName} · {ticket.planName || 'Sem plano'}</DialogDescription>
-        </DialogHeader>
+    <Inspector title={ticket.subject} subtitle={`${ticket.code} · ${ticket.customerName} · ${ticket.planName || 'Sem plano'}`} onClose={onClose}>
+      <InspectorSection>
         <p className="whitespace-pre-wrap text-sm">{ticket.description}</p>
-        <div className="grid gap-3 sm:grid-cols-3">
+      </InspectorSection>
+      <InspectorSection title="Atendimento">
+        <div className="grid gap-3">
           <FilterSelect value={ticket.status} onChange={(value) => void act('status', value)} label="Status" disabled={busy || !canWrite}>
             {['open', 'in_progress', 'waiting_customer', 'resolved', 'closed'].map((value) => <option key={value} value={value}>{ptBrLabel(value)}</option>)}
           </FilterSelect>
@@ -565,19 +559,21 @@ function TicketDialog({
             {assignees.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
           </FilterSelect>
         </div>
-        <div className={cn('rounded-xl border p-4 text-sm', ticket.breached || ticket.escalated ? 'border-destructive/20 bg-destructive-soft text-destructive' : 'bg-secondary')}>
+        <div className={cn('rounded-lg border p-3 text-sm', ticket.breached || ticket.escalated ? 'border-destructive/20 bg-destructive-soft text-destructive' : 'bg-secondary')}>
           <strong>SLA:</strong> resposta {date(ticket.responseDue)} · resolução {date(ticket.resolutionDue)} · escalonamento {date(ticket.escalateAt)}
         </div>
-        {canWrite && (
-          <div className="grid gap-4 md:grid-cols-2">
+      </InspectorSection>
+      {canWrite && (
+        <InspectorSection title="Conversa">
+          <div className="grid gap-4">
             <Composer icon={<Send />} title="Mensagem compartilhada" value={message} onChange={setMessage} onSend={() => void act('message', '', message)} disabled={busy} />
             <Composer icon={<StickyNote />} title="Nota interna" value={note} onChange={setNote} onSend={() => void act('note', '', note)} disabled={busy} />
           </div>
-        )}
-        {error && <p className="rounded-lg bg-destructive-soft p-3 text-sm text-destructive" role="alert">{error}</p>}
-        <SupportEvents ticketId={ticket.id} />
-      </DialogContent>
-    </Dialog>
+        </InspectorSection>
+      )}
+      {error && <InspectorSection><p className="rounded-lg bg-destructive-soft p-3 text-sm text-destructive" role="alert">{error}</p></InspectorSection>}
+      <InspectorSection><SupportEvents ticketId={ticket.id} /></InspectorSection>
+    </Inspector>
   );
 }
 

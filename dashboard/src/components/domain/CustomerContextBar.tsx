@@ -5,7 +5,7 @@ import { customerDetailPath } from '@/lib/customerRoutes';
 
 export function CustomerContextBar({ customerId, name, status, detail }: { customerId: string; name: string; status?: string | null; detail?: string }) {
   return (
-    <aside className="sticky top-[84px] z-20 flex flex-col gap-3 rounded-lg border bg-card/95 px-4 py-3 shadow-sm backdrop-blur sm:flex-row sm:items-center" aria-label="Contexto persistente do cliente">
+    <aside className="sticky top-[84px] z-20 flex flex-col gap-3 rounded-lg border bg-card px-4 py-3 shadow-sm sm:flex-row sm:items-center" aria-label="Contexto persistente do cliente">
       <div className="flex min-w-0 flex-1 items-center gap-3">
         <span className="rounded-lg bg-accent p-2 text-accent-foreground"><Building2 className="h-4 w-4" aria-hidden="true" /></span>
         <div className="min-w-0">

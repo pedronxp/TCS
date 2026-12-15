@@ -245,7 +245,7 @@ function TechnicalPulse({
     { label: 'Clientes afetados', value: metrics.customers, icon: CheckCircle2, tone: 'bg-success-soft text-success' },
   ];
   return (
-    <section className="rounded-2xl border border-border/85 bg-muted/45 p-3 sm:p-4" aria-label="Panorama técnico">
+    <section className="rounded-lg border border-border/85 bg-muted/45 p-3 sm:p-4" aria-label="Panorama técnico">
       <div className="grid divide-y divide-border sm:grid-cols-2 sm:divide-x sm:divide-y-0 xl:grid-cols-4">
         {indicators.map(({ label, value, icon: Icon, tone }) => (
           <div key={label} className="flex min-w-0 items-center gap-3 px-3 py-3 sm:px-5 xl:first:pl-2">

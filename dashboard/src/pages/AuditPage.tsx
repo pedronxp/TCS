@@ -337,7 +337,7 @@ function AuditPulse({ metrics }: { metrics: { total: number; successful: number;
     { label: 'Responsáveis', value: metrics.actors, icon: UsersRound, tone: 'bg-secondary text-muted-foreground' },
   ];
   return (
-    <section className="rounded-2xl border border-border/85 bg-muted/45 p-3 sm:p-4" aria-label="Resumo da auditoria">
+    <section className="rounded-lg border border-border/85 bg-muted/45 p-3 sm:p-4" aria-label="Resumo da auditoria">
       <div className="grid divide-y divide-border sm:grid-cols-2 sm:divide-x sm:divide-y-0 xl:grid-cols-4">
         {indicators.map(({ label, value, icon: Icon, tone }) => (
           <div key={label} className="flex min-w-0 items-center gap-3 px-3 py-3 sm:px-5 xl:first:pl-2">

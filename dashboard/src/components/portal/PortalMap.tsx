@@ -129,7 +129,7 @@ function PortalMapCanvas({ points }: { points: LocatedPortalMapPoint[] }) {
         <div ref={container} className="portal-map h-[520px] min-h-[360px] w-full bg-secondary" data-map-ready={ready} />
         {!ready && !failed && <div className="pointer-events-none absolute inset-0 grid place-items-center bg-background/60"><span className="rounded-full border border-border bg-card px-4 py-2 text-xs font-semibold">Carregando mapa…</span></div>}
         {failed && <p className="absolute inset-x-4 top-4 rounded-md border border-warning/30 bg-warning-soft p-3 text-sm text-warning">O mapa-base não respondeu. Use a lista textual abaixo.</p>}
-        <p className="pointer-events-none absolute bottom-4 left-4 flex items-center gap-2 rounded-md border border-border bg-card/95 px-3 py-2 text-xs"><MapPin className="h-4 w-4 text-primary" />Selecione um marcador para detalhes</p>
+        <p className="pointer-events-none absolute bottom-4 left-4 flex items-center gap-2 rounded-md border border-border bg-card px-3 py-2 text-xs"><MapPin className="h-4 w-4 text-primary" />Selecione um marcador para detalhes</p>
       </div>
     </section>
   );

@@ -66,7 +66,7 @@ export function CommercialMetricsPage() {
         onRetry={() => void query.refetch()}
         empty={false}
       >
-        <section className="rounded-2xl border border-border/85 bg-muted/45 p-3 sm:p-4" aria-label="Panorama comercial">
+        <section className="rounded-lg border border-border/85 bg-muted/45 p-3 sm:p-4" aria-label="Panorama comercial">
           <div className="grid divide-y divide-border sm:grid-cols-2 sm:divide-x sm:divide-y-0 xl:grid-cols-4">
             {businessMetrics.map((metric) => (
               <div key={metric.key} className="min-w-0 px-4 py-3 sm:px-5 xl:first:pl-2">
@@ -134,7 +134,7 @@ function QuickLink({ to, icon: Icon, label }: { to: string; icon: typeof Sparkle
 }
 
 function EmptyPriorities() {
-  return <div className="rounded-2xl border border-dashed border-border p-8 text-center"><Sparkles className="mx-auto h-6 w-6 text-primary" /><p className="mt-3 font-semibold">Nenhuma prioridade retornada</p><p className="mt-1 text-sm text-muted-foreground">Acompanhe as rotas operacionais para confirmar a situação.</p></div>;
+  return <div className="rounded-lg border border-dashed border-border p-8 text-center"><Sparkles className="mx-auto h-6 w-6 text-primary" /><p className="mt-3 font-semibold">Nenhuma prioridade retornada</p><p className="mt-1 text-sm text-muted-foreground">Acompanhe as rotas operacionais para confirmar a situação.</p></div>;
 }
 
 function labelFor(key: string) {

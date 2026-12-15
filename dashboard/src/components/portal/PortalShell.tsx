@@ -68,7 +68,7 @@ export function PortalShell() {
       <aside className="fixed inset-y-0 left-0 z-50 hidden w-[248px] flex-col border-r border-border bg-card text-foreground lg:flex">
         <PortalBrand audienceLabel={audienceLabel} />
         {roleMunicipalityTag && <RoleMunicipalityTag tag={roleMunicipalityTag} />}
-        <PortalNavigation items={navigation} home={home} billingActive={access.billingActive} />
+        <PortalNavigation items={navigation} home={home} billingActive={Boolean(access.billingActive)} />
         <PortalIdentity name={access.displayName} detail={identityDetail} onSignOut={handleSignOut} signingOut={signingOut} error={signOutError} />
       </aside>
 
@@ -93,13 +93,13 @@ export function PortalShell() {
               </DialogPrimitive.Close>
             </div>
             {roleMunicipalityTag && <RoleMunicipalityTag tag={roleMunicipalityTag} />}
-            <PortalNavigation items={navigation} home={home} billingActive={access.billingActive} onNavigate={() => setMobileOpen(false)} />
+            <PortalNavigation items={navigation} home={home} billingActive={Boolean(access.billingActive)} onNavigate={() => setMobileOpen(false)} />
             <PortalIdentity name={access.displayName} detail={identityDetail} onSignOut={handleSignOut} signingOut={signingOut} error={signOutError} />
           </DialogPrimitive.Content>
         </DialogPrimitive.Portal>
 
       <div className="lg:pl-[248px]">
-        <header className="sticky top-0 z-30 flex min-h-[52px] items-center justify-between gap-4 border-b bg-card/90 px-4 py-2 backdrop-blur sm:px-6 lg:px-8">
+        <header className="sticky top-0 z-30 flex min-h-[52px] items-center justify-between gap-4 border-b bg-card/90 backdrop-blur px-4 py-2 sm:px-6 lg:px-8">
           <div className="flex min-w-0 items-center gap-3">
             <DialogPrimitive.Trigger asChild>
               <Button variant="ghost" size="icon" className="shrink-0 lg:hidden" aria-label="Abrir menu">

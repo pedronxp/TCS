@@ -76,7 +76,7 @@ export function GuidedTutorial({
       {open && (
         <aside
           aria-label={`Tutorial: ${title}`}
-          className="fixed bottom-4 right-4 z-50 w-[min(22rem,calc(100vw-2rem))] rounded-2xl border bg-background p-4 shadow-2xl sm:bottom-6 sm:right-6"
+          className="fixed bottom-4 right-4 z-50 w-[min(22rem,calc(100vw-2rem))] rounded-lg border bg-background p-4 shadow-2xl sm:bottom-6 sm:right-6"
         >
           <div className="flex items-start justify-between gap-4">
             <div className="min-w-0">

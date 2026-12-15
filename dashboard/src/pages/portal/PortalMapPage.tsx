@@ -94,7 +94,7 @@ export function PortalMapPage() {
           <h1 className="mt-2 text-3xl font-semibold tracking-[-0.025em]">Mapa de vistorias</h1>
           <p className="mt-2 text-sm leading-6 text-muted-foreground">Localize os registros autorizados para seu escopo. A lista abaixo oferece a mesma informação sem depender do mapa.</p>
         </div>
-        <div className="mt-5 grid gap-2 rounded-2xl border bg-card p-3 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-8" aria-label="Filtros do mapa">
+        <div className="mt-5 grid gap-2 rounded-lg border bg-card p-3 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-8" aria-label="Filtros do mapa">
           <label className="relative">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
             <span className="sr-only">Buscar vistoria ou endereço</span>

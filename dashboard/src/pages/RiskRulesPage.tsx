@@ -312,7 +312,7 @@ export function RiskRulesPage() {
         )}
       </AsyncBoundary>
 
-      {error && <p className="rounded-2xl bg-destructive-soft p-4 text-sm text-foreground" role="alert">{error}</p>}
+      {error && <p className="rounded-lg bg-destructive-soft p-4 text-sm text-foreground" role="alert">{error}</p>}
 
       <HighRiskDialog
         open={confirming}
@@ -352,7 +352,7 @@ function SimulationHero({
 }) {
   const row = jsonObject(simulation);
   return (
-    <section className="grid min-h-[156px] gap-5 rounded-2xl border border-border/85 bg-muted/55 p-5 shadow-sm sm:p-6 lg:grid-cols-[minmax(0,1fr)_188px_366px] lg:items-center" aria-labelledby="simulation-title">
+    <section className="grid min-h-[156px] gap-5 rounded-lg border border-border/85 bg-muted/55 p-5 shadow-sm sm:p-6 lg:grid-cols-[minmax(0,1fr)_188px_366px] lg:items-center" aria-labelledby="simulation-title">
       <div>
         <span className="inline-flex rounded-full bg-primary px-3 py-1 text-[9px] font-bold uppercase tracking-wide text-primary-foreground">Obrigatória</span>
         <h2 id="simulation-title" className="mt-3 text-lg font-bold">Simule antes de publicar</h2>
@@ -361,7 +361,7 @@ function SimulationHero({
         </p>
       </div>
 
-      <div className="rounded-xl bg-card/80 p-4">
+      <div className="rounded-xl bg-card p-4">
         <Label htmlFor="risk-score" className="text-[10px] font-bold uppercase tracking-wide text-muted-foreground">Pontuação</Label>
         <div className="mt-1 flex items-end gap-2">
           <Input
@@ -376,7 +376,7 @@ function SimulationHero({
         <Button size="sm" variant="outline" className="mt-2 w-full" onClick={onSimulate}><FlaskConical />Simular</Button>
       </div>
 
-      <div className="min-h-[100px] rounded-xl bg-card/80 p-5" aria-live="polite">
+      <div className="min-h-[100px] rounded-xl bg-card p-5" aria-live="polite">
         <p className="text-[10px] font-bold uppercase tracking-wide text-muted-foreground">Resultado simulado</p>
         {simulation && level ? (
           <div className="mt-3 flex items-center gap-3">
@@ -422,7 +422,7 @@ function MunicipalityPanel({
 }) {
   const isNew = !items.some((item) => item.municipality === selected);
   return (
-    <Card className="rounded-2xl border-border/85 p-5 shadow-sm sm:p-6 md:col-span-1">
+    <Card className="rounded-lg border-border/85 p-5 shadow-sm sm:p-6 md:col-span-1">
       <h2 className="text-base font-bold">Escopo municipal</h2>
       <p className="mt-1 text-xs text-muted-foreground">Selecione a configuração</p>
       {isNew && (
@@ -493,7 +493,7 @@ function TierPanel({
 }) {
   const currentVersion = selected?.versions[0];
   return (
-    <Card className="min-w-0 rounded-2xl border-border/85 p-5 shadow-sm sm:p-6 md:col-span-1">
+    <Card className="min-w-0 rounded-lg border-border/85 p-5 shadow-sm sm:p-6 md:col-span-1">
       <h2 className="text-base font-bold">Faixas de classificação</h2>
       <p className="mt-1 truncate text-xs text-muted-foreground">
         {municipality || 'Novo município'}{currentVersion ? ` · ${currentVersion.status === 'draft' ? 'rascunho' : 'versão'} v${currentVersion.version}` : ''}
@@ -573,7 +573,7 @@ function VersionPanel({
 }) {
   const latest = selected?.versions[0];
   return (
-    <aside className="flex min-h-[544px] flex-col rounded-2xl border border-border/85 bg-card p-5 shadow-sm sm:p-6 md:col-span-2 xl:col-span-1" aria-labelledby="risk-version-title">
+    <aside className="flex min-h-[544px] flex-col rounded-lg border border-border/85 bg-card p-5 shadow-sm sm:p-6 md:col-span-2 xl:col-span-1" aria-labelledby="risk-version-title">
       <p className="text-[10px] font-bold uppercase tracking-wide text-muted-foreground">Versão atual</p>
       <h2 id="risk-version-title" className="mt-3 text-lg font-bold">
         {municipality || 'Novo município'}{latest ? ` · v${latest.version}` : ''}

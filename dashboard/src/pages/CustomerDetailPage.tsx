@@ -243,7 +243,7 @@ export function CustomerDetailWorkspace({
       )}
 
       <nav
-        className="flex min-h-[56px] items-stretch overflow-x-auto rounded-2xl border border-border/70 bg-card/85 px-2 shadow-sm"
+        className="flex min-h-[56px] items-stretch overflow-x-auto rounded-lg border border-border/70 bg-card px-2 shadow-sm"
         aria-label="Seções do cliente"
       >
         {primarySections.map(([key, label]) => (
@@ -1600,12 +1600,12 @@ function MemberAccessSheet({ customerId, user, onOpenChange }: {
           <SheetDescription>{user.email || 'E-mail protegido'} · Equipe da organização</SheetDescription>
         </SheetHeader>
         <div className="mt-7 space-y-6">
-          <section className="rounded-2xl border border-border/80 bg-card p-4">
+          <section className="rounded-lg border border-border/80 bg-card p-4">
             <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Identidade e acesso</p>
             <div className="mt-3 flex flex-wrap items-center justify-between gap-3"><div className="flex items-center gap-2"><StatusBadge value={user.status} /><AccountPermissionBadge role={user.role} /></div><span className="text-xs text-muted-foreground">Último acesso: {formatDate(user.last_login)}</span></div>
             {canManage && <div className="mt-4">{user.status === 'active' ? <Button variant="outline" onClick={() => setPendingAction('block')} disabled={mutation.isPending}><LockKeyhole />Bloquear acesso</Button> : <Button onClick={() => setPendingAction('unblock')} disabled={mutation.isPending}><UnlockKeyhole />Liberar acesso</Button>}</div>}
           </section>
-          {canManage && <section className="rounded-2xl border border-border/85 bg-card p-4">
+          {canManage && <section className="rounded-lg border border-border/85 bg-card p-4">
             <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Credencial temporária</p>
             <Label htmlFor="customer-user-password" className="mt-3 block">Nova senha temporária</Label>
             <Input id="customer-user-password" type="password" value={password} onChange={(event) => setPassword(event.target.value)} autoComplete="new-password" className="mt-2" />

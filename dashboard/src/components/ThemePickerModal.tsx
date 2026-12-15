@@ -78,7 +78,7 @@ export function ThemePickerModal({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-3xl rounded-2xl border-border/80 bg-card/95 backdrop-blur-xl p-6 shadow-2xl">
+      <DialogContent className="max-w-3xl rounded-lg border-border/80 bg-card-xl p-6 shadow-2xl">
         <DialogHeader className="pb-4 border-b border-border/60">
           <div className="flex items-center gap-3">
             <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary/10 text-primary border border-primary/20">

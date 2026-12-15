@@ -205,7 +205,7 @@ function DocumentWorkspace({ kind, inspection, onUpdated }: { kind: WorkspaceKin
 
   const signatureGateModal = signatureModal && (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4" role="dialog" aria-modal="true">
-      <div className="max-h-[calc(100dvh-2rem)] w-full max-w-2xl overflow-y-auto rounded-2xl border bg-background p-6 shadow-xl">
+      <div className="max-h-[calc(100dvh-2rem)] w-full max-w-2xl overflow-y-auto rounded-lg border bg-background p-6 shadow-xl">
         <h2 className="text-lg font-bold">Assinatura obrigatória</h2>
         <p className="mt-1 text-sm text-muted-foreground">O {titles[signatureModal]} ainda não foi assinado. Escolha como deseja assinar antes da emissão.</p>
         <div className="mt-4">

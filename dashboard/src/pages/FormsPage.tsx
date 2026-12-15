@@ -198,7 +198,7 @@ export function FormsPage() {
       >
         {query.data && forms.length > 0 && (
           <>
-            <section className="grid gap-3 rounded-2xl border border-border/85 bg-muted/45 p-5 sm:grid-cols-2 xl:grid-cols-4 sm:p-6" aria-label="Resumo dos formulários">
+            <section className="grid gap-3 rounded-lg border border-border/85 bg-muted/45 p-5 sm:grid-cols-2 xl:grid-cols-4 sm:p-6" aria-label="Resumo dos formulários">
               <FormMetric label="Ativados" value={active} hint="visíveis no aplicativo" icon={CircleCheck} />
               <FormMetric label="Em manutenção" value={maintenance} hint="temporariamente indisponíveis" icon={Wrench} tone="warning" />
               <FormMetric label="Desativados" value={inactive} hint="fora do catálogo do app" icon={CircleOff} tone="info" />
@@ -206,7 +206,7 @@ export function FormsPage() {
             </section>
 
             <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_350px]">
-              <Card className="min-w-0 overflow-hidden rounded-2xl border-border/85 shadow-sm">
+              <Card className="min-w-0 overflow-hidden rounded-lg border-border/85 shadow-sm">
                 <div className="p-5 sm:p-6">
                   <h2 className="text-base font-bold">Catálogo de formulários</h2>
                   <p className="mt-1 text-xs text-muted-foreground">Versões publicadas e rascunhos</p>
@@ -382,7 +382,7 @@ function FormPreview({
   const rollbackVersions = form.versions.filter((version) => version.version !== form.version);
 
   return (
-    <aside className="flex min-h-[602px] flex-col rounded-2xl border border-border/85 bg-card p-5 shadow-sm sm:p-6" aria-labelledby="form-preview-title">
+    <aside className="flex min-h-[602px] flex-col rounded-lg border border-border/85 bg-card p-5 shadow-sm sm:p-6" aria-labelledby="form-preview-title">
       <p className="text-[10px] font-bold uppercase tracking-wide text-muted-foreground">Pré-visualização</p>
       <h2 id="form-preview-title" className="mt-3 text-lg font-bold">{form.title}</h2>
       <div className="mt-2 flex flex-wrap items-center gap-2">
@@ -636,7 +636,7 @@ function FormEditorContent({
                   <Button type="button" variant="outline" size="sm" onClick={() => setPhases((current) => [...current, newPhase()])}><Plus />Adicionar etapa</Button>
                 </div>
                 {phases.map((phase, phaseIndex) => (
-                  <div key={phase.id} className="rounded-2xl border border-border/85 bg-secondary/30 p-4">
+                  <div key={phase.id} className="rounded-lg border border-border/85 bg-secondary/30 p-4">
                     <div className="flex items-end gap-3">
                       <div className="min-w-0 flex-1">
                         <Label htmlFor={`phase-${phase.id}`}>Nome da etapa</Label>
@@ -682,7 +682,7 @@ function FormEditorContent({
               </div>
             </div>
 
-            <aside className="rounded-2xl border border-border/85 bg-secondary/35 p-4" aria-label="Pré-visualização das perguntas">
+            <aside className="rounded-lg border border-border/85 bg-secondary/35 p-4" aria-label="Pré-visualização das perguntas">
               <p className="flex items-center gap-2 font-bold"><Eye className="h-4 w-4" />Pré-visualização</p>
               {preview.length ? (
                 <ol className="mt-4 space-y-2">

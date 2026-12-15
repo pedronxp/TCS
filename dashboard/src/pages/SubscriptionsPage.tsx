@@ -310,7 +310,7 @@ function RevenuePortfolio({ metrics }: { metrics: ReturnType<typeof subscription
     ['Exigem atenção', metrics.atRisk.length, metrics.atRisk.length ? 'priorize antes do vencimento' : 'nenhum ciclo crítico'],
   ] as const;
   return (
-    <section className="overflow-hidden rounded-2xl border border-border/80 bg-card px-6 py-7 sm:px-8 shadow-sm">
+    <section className="overflow-hidden rounded-lg border border-border/80 bg-card px-6 py-7 sm:px-8 shadow-sm">
       <div className="grid gap-7 xl:grid-cols-[minmax(240px,1.25fr)_repeat(3,minmax(0,1fr))] xl:items-end">
         <div>
           <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-muted-foreground">Carteira recorrente</p>
@@ -339,7 +339,7 @@ function RenewalRadar({ metrics }: { metrics: ReturnType<typeof subscriptionMetr
     ['Em risco', metrics.atRisk.length, 'bg-destructive', 'text-destructive'],
   ] as const;
   return (
-    <aside className="rounded-2xl border border-border/80 bg-muted/70 p-6">
+    <aside className="rounded-lg border border-border/80 bg-muted/70 p-6">
       <p className="text-[10px] font-bold uppercase tracking-wider text-primary">Radar de renovação</p>
       <strong className="mt-4 block text-[24px]">{billingActive ? formatCompactCurrency(metrics.renewalCents) : metrics.renewals.length}</strong>
       <p className="mt-1 text-[11px] text-muted-foreground">em ciclos nos próximos 30 dias</p>

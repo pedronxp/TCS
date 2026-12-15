@@ -279,11 +279,11 @@ export function DocumentAcknowledgementLinkPage() {
 
   if (submissionResult) {
     const resultCopy = acknowledgementResultCopy(submissionResult.outcome);
-    return <main className="flex min-h-screen items-center justify-center bg-muted/30 p-4 sm:p-8"><section className="w-full max-w-lg rounded-2xl border bg-card p-8 text-center shadow-sm" role="status"><div className="mx-auto flex h-14 w-14 items-center justify-center rounded-xl bg-primary/10"><CheckCircle2 className="h-8 w-8 text-primary" /></div><p className="mt-5 text-xs font-extrabold tracking-[0.14em] text-primary">TCS · DEFESA CIVIL</p><h1 className="mt-2 text-2xl font-bold">{resultCopy.title}</h1><p className="mt-3 leading-6 text-muted-foreground">{resultCopy.text}</p><dl className="mt-6 rounded-xl border bg-muted/40 px-4 py-3 text-sm"><dt className="text-xs text-muted-foreground">Protocolo auditável</dt><dd className="mt-1 font-bold">{submissionResult.protocol}</dd></dl><p className="mt-5 text-xs leading-5 text-muted-foreground">O resultado foi vinculado à versão exibida do documento. Este link foi encerrado e não pode ser utilizado novamente.</p></section></main>;
+    return <main className="flex min-h-screen items-center justify-center bg-muted/30 p-4 sm:p-8"><section className="w-full max-w-lg rounded-lg border bg-card p-8 text-center shadow-sm" role="status"><div className="mx-auto flex h-14 w-14 items-center justify-center rounded-xl bg-primary/10"><CheckCircle2 className="h-8 w-8 text-primary" /></div><p className="mt-5 text-xs font-extrabold tracking-[0.14em] text-primary">TCS · DEFESA CIVIL</p><h1 className="mt-2 text-2xl font-bold">{resultCopy.title}</h1><p className="mt-3 leading-6 text-muted-foreground">{resultCopy.text}</p><dl className="mt-6 rounded-xl border bg-muted/40 px-4 py-3 text-sm"><dt className="text-xs text-muted-foreground">Protocolo auditável</dt><dd className="mt-1 font-bold">{submissionResult.protocol}</dd></dl><p className="mt-5 text-xs leading-5 text-muted-foreground">O resultado foi vinculado à versão exibida do documento. Este link foi encerrado e não pode ser utilizado novamente.</p></section></main>;
   }
 
   if (error && !document) {
-    return <main className="flex min-h-screen items-center justify-center bg-muted/30 p-4 sm:p-8"><section className="w-full max-w-lg rounded-3xl border border-destructive/30 bg-card p-8 text-center"><AlertCircle className="mx-auto h-10 w-10 text-destructive" /><h1 className="mt-4 text-xl font-bold">Link indisponível</h1><p className="mt-2 text-muted-foreground">{error}</p></section></main>;
+    return <main className="flex min-h-screen items-center justify-center bg-muted/30 p-4 sm:p-8"><section className="w-full max-w-lg rounded-xl border border-destructive/30 bg-card p-8 text-center"><AlertCircle className="mx-auto h-10 w-10 text-destructive" /><h1 className="mt-4 text-xl font-bold">Link indisponível</h1><p className="mt-2 text-muted-foreground">{error}</p></section></main>;
   }
 
   const documentTitle = document?.type === 'interdiction_term' ? 'Termo de interdição' : 'Relatório de vistoria';
@@ -306,7 +306,7 @@ export function DocumentAcknowledgementLinkPage() {
         <p className="mt-2 text-sm leading-6 text-muted-foreground sm:text-base">Confira a versão apresentada, identifique quem recebeu e registre ciência, recusa ou impossibilidade de assinatura.</p>
       </div>
 
-      <ol className="mt-6 grid grid-cols-3 overflow-hidden rounded-2xl border bg-card" aria-label="Etapas da ciência eletrônica">
+      <ol className="mt-6 grid grid-cols-3 overflow-hidden rounded-lg border bg-card" aria-label="Etapas da ciência eletrônica">
         {[
           { label: 'Documento', icon: FileText },
           { label: 'Identificação', icon: UserRound },
@@ -315,7 +315,7 @@ export function DocumentAcknowledgementLinkPage() {
       </ol>
 
       <div className="mt-6 grid items-start gap-6 lg:grid-cols-[minmax(0,1.18fr)_minmax(23rem,.82fr)]">
-        <section className="overflow-hidden rounded-2xl border bg-card shadow-sm lg:sticky lg:top-6">
+        <section className="overflow-hidden rounded-lg border bg-card shadow-sm lg:sticky lg:top-6">
           <div className="p-4 sm:p-5">
             <div className="flex items-start gap-3">
               <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary"><FileText className="h-5 w-5" /></div>
@@ -331,7 +331,7 @@ export function DocumentAcknowledgementLinkPage() {
           <div id="document-preview" hidden={!showDocument} className="border-t bg-muted/30 p-2 sm:p-4">{signedUrl && <iframe className="h-[58vh] min-h-[390px] w-full rounded-xl border bg-white lg:h-[680px]" title="Documento apresentado" src={signedUrl} />}</div>
         </section>
 
-        <form onSubmit={submit} className="overflow-hidden rounded-2xl border bg-card shadow-sm">
+        <form onSubmit={submit} className="overflow-hidden rounded-lg border bg-card shadow-sm">
           <section className="border-b p-4 sm:p-5">
             <div className="flex items-center gap-3"><span className="flex h-8 w-8 items-center justify-center rounded-full bg-primary text-sm font-extrabold text-primary-foreground">2</span><div><h2 className="font-bold">Identificação do destinatário</h2><p className="text-xs text-muted-foreground">Dados de quem recebeu o documento</p></div></div>
             <label className="mt-5 block text-sm font-bold">Nome completo <span className="text-destructive">*</span><input required autoComplete="name" value={name} onChange={(event) => setName(event.target.value)} placeholder="Digite o nome de quem recebeu" className="mt-2 min-h-12 w-full rounded-xl border bg-background px-4 font-normal outline-none ring-primary focus:ring-2" /></label>

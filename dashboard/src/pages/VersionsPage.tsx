@@ -321,7 +321,7 @@ function ReleasePosture({
     { label: 'Em produção', value: published, description: 'Referência em uso pela operação.' },
   ];
   return (
-    <section className="rounded-2xl border border-border/85 bg-card p-5 shadow-sm sm:p-6" aria-labelledby="release-posture-title">
+    <section className="rounded-lg border border-border/85 bg-card p-5 shadow-sm sm:p-6" aria-labelledby="release-posture-title">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <p id="release-posture-title" className="text-[10px] font-bold uppercase tracking-wider text-primary">Postura de publicação</p>
@@ -370,7 +370,7 @@ function AdoptionPanel({
   belowMinimum: number;
 }) {
   return (
-    <aside className="rounded-2xl border border-border/85 bg-muted/55 p-5 shadow-sm" aria-labelledby="adoption-title">
+    <aside className="rounded-lg border border-border/85 bg-muted/55 p-5 shadow-sm" aria-labelledby="adoption-title">
       <p id="adoption-title" className="text-[10px] font-bold uppercase tracking-wider text-primary">Adoção observada</p>
       <strong className="mt-4 block text-[32px] tracking-[-0.04em]">{percent}%</strong>
       <p className="mt-1 text-xs leading-5 text-muted-foreground">dos eventos na versão publicada</p>

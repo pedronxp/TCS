@@ -24,7 +24,7 @@ class AuthCallbackBoundary extends Component<
     if (this.state.failed) {
       return (
         <main className="grid min-h-screen place-items-center bg-background px-4 py-12">
-          <section className="w-full max-w-md rounded-2xl border border-border bg-card p-8 text-center text-card-foreground">
+          <section className="w-full max-w-md rounded-lg border border-border bg-card p-8 text-center text-card-foreground">
             <p className="text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">TCS</p>
             <h1 className="mt-4 text-xl font-semibold">Não foi possível abrir a autenticação</h1>
             <p className="mt-3 text-sm leading-6 text-muted-foreground">

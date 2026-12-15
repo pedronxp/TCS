@@ -24,7 +24,7 @@ export function CookieConsent() {
     <section
       aria-label="Preferências de privacidade"
       aria-live="polite"
-      className="fixed inset-x-3 bottom-3 z-[100] mx-auto max-w-[760px] rounded-2xl border bg-card p-4 shadow-preview sm:bottom-5 sm:p-5"
+      className="fixed inset-x-3 bottom-3 z-[100] mx-auto max-w-[760px] rounded-lg border bg-card p-4 shadow-preview sm:bottom-5 sm:p-5"
       role="dialog"
     >
       <div className="flex items-start gap-3">

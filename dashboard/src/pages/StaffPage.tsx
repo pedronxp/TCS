@@ -216,7 +216,7 @@ export function StaffPage() {
         emptyTitle="Sem equipe interna"
         emptyDescription="Nenhum perfil interno foi cadastrado."
       >
-        <section className="grid gap-7 rounded-2xl border border-border/80 bg-card p-6 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end shadow-sm">
+        <section className="grid gap-7 rounded-lg border border-border/80 bg-card p-6 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end shadow-sm">
           <div>
             <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-muted-foreground">Postura de acesso</p>
             <h2 className="mt-3 text-2xl font-bold tracking-[-0.03em]">
@@ -301,7 +301,7 @@ export function StaffPage() {
           </Card>
 
           <div className="space-y-5">
-            <aside className="rounded-2xl border border-border bg-muted/70 p-6">
+            <aside className="rounded-lg border border-border bg-muted/70 p-6">
               <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-primary">Cobertura de papéis</p>
               <div className="mt-6 space-y-5">
                 <CoverageBar label="Owners" value={stats.total ? stats.owner * 100 / stats.total : 0} tone="primary" />

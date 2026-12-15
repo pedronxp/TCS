@@ -154,11 +154,11 @@ export function CustomerMap({ points }: { points: CustomerMapPoint[] }) {
       <div className="relative">
         <div ref={node} data-testid="customer-map" data-map-ready={mapReady} className="h-[520px] min-h-[360px] w-full bg-muted sm:h-[560px]" />
         {!mapReady && !mapError && (
-          <div className="pointer-events-none absolute inset-0 grid place-items-center bg-background/60 backdrop-blur-[1px]" role="status">
+          <div className="pointer-events-none absolute inset-0 grid place-items-center bg-background/60-[1px]" role="status">
             <span className="rounded-full border bg-card px-4 py-2 text-xs font-semibold shadow-sm">Carregando mapa…</span>
           </div>
         )}
-        <div className="pointer-events-none absolute bottom-4 left-4 flex items-center gap-2 rounded-lg border bg-background/95 px-3 py-2 text-[11px] shadow-sm backdrop-blur">
+        <div className="pointer-events-none absolute bottom-4 left-4 flex items-center gap-2 rounded-lg border bg-background/95 px-3 py-2 text-[11px] shadow-sm">
           <MapPin className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
           Selecione um marcador ou use a lista textual
         </div>
