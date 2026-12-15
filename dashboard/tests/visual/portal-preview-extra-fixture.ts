@@ -185,12 +185,44 @@ function comunicados() {
   ];
 }
 
+/** Chamados nas situações que o Suporte agrupa, com conversa pública no primeiro. */
+function chamados() {
+  const c = (n: number, extra: Record<string, unknown>) => ({ id: `69000000-0000-4000-8000-${String(n).padStart(12, '0')}`, subtitle: `SUP-2026/0${190 - n}`, ...extra });
+  return [
+    c(1, { title: 'Fotos não sincronizam no tablet da Joana', status: 'waiting_customer', priority: 'high', category: 'tecnico', created_at: dia(3, 9, 40), description: 'Desde ontem o tablet da Joana não envia as fotos das vistorias. As vistorias aparecem no portal sem imagens (TCS-EXEMPLO-0001 e TCS-EXEMPLO-0003).' }),
+    c(2, { title: 'Dúvida sobre o limite de vistorias do ciclo', status: 'in_progress', priority: 'normal', category: 'financeiro', created_at: dia(4, 16, 10), description: 'Queremos entender como o limite do plano é contado quando uma vistoria é devolvida.' }),
+    c(3, { title: 'Incluir o bairro Jardim Paraíso no território', status: 'open', priority: 'normal', category: 'operacao', created_at: dia(5, 11, 0), description: 'O bairro novo ainda não aparece como destino dos comunicados.' }),
+    c(4, { title: 'Erro ao gerar o laudo em PDF', status: 'resolved', priority: 'high', category: 'tecnico', created_at: dia(15, 8, 20), description: 'O laudo da vistoria TCS-EXEMPLO-0006 não abria.' }),
+  ];
+}
+
+function conversaDoChamado(ticketId: string) {
+  if (ticketId !== chamados()[0].id) return { events: [] };
+  return {
+    events: [
+      { id: 'evt-1', event_type: 'support_message', visibility: 'shared', message: 'Obrigado. Vimos que o tablet está com o app 3.8.0 e pouco espaço livre. As fotos ficam na fila até haver espaço.', created_at: dia(3, 11, 5) },
+      { id: 'evt-2', event_type: 'support_message', visibility: 'shared', message: 'Pode pedir à Joana para atualizar para a versão 3.9.2 e liberar espaço? Depois, abra Vistorias e toque em Sincronizar. Fico aguardando o retorno.', created_at: dia(0, 13, 22) },
+    ],
+  };
+}
+
 /** Resposta da prévia para o RPC, ou `undefined` para cair no fixture padrão. */
-export function portalExtraRpc(rpc: string, payload: Record<string, unknown>): unknown {
+export function portalExtraRpc(rpc: string, payload: Record<string, unknown>, fixture = 'organization'): unknown {
   if (rpc === 'portal_get_workspace') {
     const section = String(payload.p_section ?? '');
     if (section === 'vistorias') return { section, items: vistorias(), summary: { inspections: vistoriasBase.length, generated_at: dia(0) } };
     if (section === 'agenda') return { section, items: agenda(), summary: {} };
+    if (section === 'consumo' && fixture === 'organization') {
+      return {
+        section,
+        items: [
+          { id: 'usage-1', title: 'Vistorias', subtitle: '1.236 de 1.500 utilizadas', status: '82%' },
+          { id: 'usage-2', title: 'Armazenamento', subtitle: '46,3 GB de 100 GB', status: '46%' },
+        ],
+        summary: { inspections: 1236 },
+      };
+    }
+    if (section === 'suporte') { const items = chamados(); return { section, items, summary: { open: items.filter((item) => item.status !== 'resolved').length, total: items.length } }; }
     if (section === 'equipe') return { section, items: equipe(), summary: {} };
     if (section === 'convites') return { section, items: convites(), summary: {} };
     if (section === 'documentos') return { section, items: documentos(), summary: { inspections: vistoriasBase.length, generated_at: dia(0) } };
@@ -199,6 +231,7 @@ export function portalExtraRpc(rpc: string, payload: Record<string, unknown>): u
   if (rpc === 'portal_get_map_workspace') return { section: 'mapa', items: vistorias(), summary: {} };
   if (rpc === 'portal_list_acknowledgements') return ciencias();
   if (rpc === 'portal_list_comunicados') return comunicados();
+  if (rpc === 'portal_get_support_timeline') return conversaDoChamado(String(payload.p_ticket_id ?? ''));
   if (rpc === 'portal_list_bairros') return BAIRROS;
   return undefined;
 }

@@ -1,7 +1,8 @@
 import { useQuery } from '@tanstack/react-query';
 import { CheckCircle2, Link, LogOut, MonitorSmartphone } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
-import { PortalAvatar, PortalSegmented } from '@/components/portal/PortalKit';
+import { PersonAvatar } from '@/components/ui/PersonAvatar';
+import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/Button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/Dialog';
 import { usePortalAuth } from '@/contexts/PortalAuthContext';
@@ -99,20 +100,23 @@ export function PortalProfilePage() {
   const failed = query.isError || (query.isLoading && timedOut);
 
   return (
-    <div className="page-stack mx-auto max-w-[880px]">
+    <div className="page-stack">
       {logoutMessage && <p className="rounded-lg border border-destructive/30 bg-destructive-soft p-3 text-sm text-destructive" role="alert">{logoutMessage}</p>}
       <header className="flex items-center gap-4">
-        <PortalAvatar name={access.displayName} size={64} />
+        <PersonAvatar name={access.displayName} size={64} />
         <div className="min-w-0">
-          <p className="text-xs font-semibold text-muted-foreground">Perfil e segurança</p>
+          <p className="sr-only">Perfil e segurança</p>
           <h1 className="break-words text-[28px] font-bold leading-[34px] tracking-[-0.01em]">{access.displayName}</h1>
-          <p className="mt-0.5 text-sm text-muted-foreground">{roleText}</p>
+          <p className="mt-0.5 text-[15px] text-muted-foreground">{roleText}</p>
         </div>
       </header>
 
+      <div className="grid items-start gap-x-6 gap-y-5 lg:grid-cols-2">
+      <div className="space-y-5">
+
       <ProfileSection title="Dados pessoais" note="Nome e e-mail vêm do cadastro da conta.">
         <ProfileRow label="Nome" value={access.displayName} />
-        <ProfileRow label="E-mail verificado" value={user?.email ?? '—'} />
+        <ProfileRow label="E-mail verificado" value={user?.email ?? '—'} verified={Boolean(user?.email)} />
         <ProfileRow label="Papel" value={access.accountKind === 'organization' ? (access.role ? roleLabels[access.role] : '—') : 'Uso individual'} />
       </ProfileSection>
 
@@ -143,10 +147,33 @@ export function PortalProfilePage() {
         )}
       </ProfileSection>
 
+      <ProfileSection title="Sair" note="A saída global revoga os tokens de atualização. Tokens de acesso já emitidos em outros dispositivos podem permanecer válidos até expirar.">
+        <div className="px-4 py-3">
+          <Button variant="secondary" className="bg-destructive/10 text-destructive-ink hover:bg-destructive/15" disabled={loggingOut} onClick={() => void logoutEverywhere()}><LogOut aria-hidden="true" />{loggingOut ? 'Saindo…' : 'Sair de todos os dispositivos'}</Button>
+        </div>
+      </ProfileSection>
+
+      </div>
+      <div className="space-y-5">
       <ProfileSection title="Aparência" note="Vale só para você, neste navegador.">
-        <div className="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
-          <p className="text-sm font-medium">Tema</p>
-          <PortalSegmented<'light' | 'dark'> label="Tema" value={theme === 'light' ? 'light' : 'dark'} onChange={setTheme} className="w-full sm:w-56" options={[{ value: 'light', label: 'Claro' }, { value: 'dark', label: 'Escuro' }]} />
+        <div className="grid grid-cols-2 gap-3 p-4" role="radiogroup" aria-label="Tema">
+          {([['light', 'Claro'], ['dark', 'Escuro']] as const).map(([value, label]) => {
+            const active = (theme === 'light' ? 'light' : 'dark') === value;
+            return (
+              <button key={value} type="button" role="radio" aria-checked={active} onClick={() => setTheme(value)} className="group rounded-lg text-center focus-visible:outline-none">
+                <span className={cn('block overflow-hidden rounded-[10px] border-[0.5px] border-hairline p-0.5 group-focus-visible:ring-2 group-focus-visible:ring-ring', active && 'border-transparent ring-2 ring-primary')}>
+                  <span className={cn('flex h-[68px] gap-1.5 rounded-[8px] p-2', value === 'light' ? 'bg-[#e9e9ee]' : 'bg-[#1c1c1e]')} aria-hidden="true">
+                    <span className={cn('w-1/4 rounded-[4px]', value === 'light' ? 'bg-white/70' : 'bg-white/10')} />
+                    <span className="flex flex-1 flex-col justify-center gap-1.5">
+                      <span className={cn('h-3 rounded-[3px]', value === 'light' ? 'bg-white' : 'bg-white/20')} />
+                      <span className={cn('h-3 rounded-[3px]', value === 'light' ? 'bg-white' : 'bg-white/20')} />
+                    </span>
+                  </span>
+                </span>
+                <span className={cn('mt-1.5 block text-[13px]', active && 'font-semibold')}>{label}</span>
+              </button>
+            );
+          })}
         </div>
       </ProfileSection>
 
@@ -155,7 +182,7 @@ export function PortalProfilePage() {
         {failed && <div className="space-y-3 px-4 py-3 text-sm" role="alert"><p className="font-semibold text-destructive">Não foi possível carregar os registros.</p><Button variant="outline" size="sm" onClick={() => void query.refetch()}>Tentar novamente</Button></div>}
         {query.data?.map((session) => (
           <div key={session.id} className="flex items-start gap-3 px-4 py-3">
-            <MonitorSmartphone className="mt-0.5 h-5 w-5 shrink-0 text-muted-foreground" aria-hidden="true" />
+            <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-fill/[0.12] text-muted-foreground" aria-hidden="true"><MonitorSmartphone className="h-4 w-4" /></span>
             <div className="min-w-0">
               <p className="text-sm font-medium">{session.device_name}</p>
               <p className="text-[13px] text-muted-foreground">{session.platform} · atividade em {new Date(session.last_heartbeat_at).toLocaleString('pt-BR')}</p>
@@ -166,11 +193,8 @@ export function PortalProfilePage() {
         {query.data?.length === 0 && <p className="px-4 py-3 text-sm text-muted-foreground">Nenhum dispositivo registrado como ativo.</p>}
       </ProfileSection>
 
-      <ProfileSection title="Sair" note="A saída global revoga os tokens de atualização. Tokens de acesso já emitidos em outros dispositivos podem permanecer válidos até expirar.">
-        <div className="px-4 py-3">
-          <Button variant="outline" className="text-destructive" disabled={loggingOut} onClick={() => void logoutEverywhere()}><LogOut aria-hidden="true" />{loggingOut ? 'Saindo…' : 'Sair de todos os dispositivos'}</Button>
-        </div>
-      </ProfileSection>
+      </div>
+      </div>
 
       <Dialog open={linkingNotice} onOpenChange={setLinkingNotice}><DialogContent className="max-w-md"><DialogHeader><DialogTitle className="flex items-center gap-2"><CheckCircle2 className="h-5 w-5 text-success" aria-hidden="true" />Google autenticado</DialogTitle><DialogDescription>Sua conta Google foi vinculada com sucesso. Estamos encaminhando você para a tela de login.</DialogDescription></DialogHeader><div className="flex items-center justify-center gap-2 text-sm text-muted-foreground" role="status"><span className="inline-block h-4 w-4 animate-spin rounded-full border-2 border-primary border-t-transparent align-middle motion-reduce:animate-none" aria-hidden="true" />Direcionando…</div></DialogContent></Dialog>
     </div>
@@ -187,18 +211,18 @@ const roleLabels: Record<string, string> = {
 function ProfileSection({ title, note, children }: { title: string; note?: string; children: ReactNode }) {
   return (
     <section aria-label={title}>
-      <h2 className="text-[17px] font-semibold leading-[22px]">{title}</h2>
-      <div className="mt-2.5 divide-y divide-border overflow-hidden rounded-xl border border-border bg-card">{children}</div>
+      <h2 className="px-1 text-[13px] font-semibold text-muted-foreground">{title}</h2>
+      <div className="mt-1.5 divide-y divide-hairline overflow-hidden rounded-lg bg-card shadow-card">{children}</div>
       {note && <p className="mt-1.5 px-1 text-[13px] leading-5 text-muted-foreground">{note}</p>}
     </section>
   );
 }
 
-function ProfileRow({ label, value }: { label: string; value: string }) {
+function ProfileRow({ label, value, verified = false }: { label: string; value: string; verified?: boolean }) {
   return (
-    <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-4 gap-y-0.5 px-4 py-2.5 text-sm">
-      <span className="text-muted-foreground">{label}</span>
-      <span className="min-w-0 break-all text-right font-medium">{value}</span>
+    <div className="flex min-h-[52px] flex-wrap items-center justify-between gap-x-4 gap-y-0.5 px-4 py-2.5 text-sm">
+      <span>{label}</span>
+      <span className="flex min-w-0 items-center gap-1.5 break-all text-right text-muted-foreground">{verified && <CheckCircle2 className="h-4 w-4 shrink-0 text-tile-green" aria-hidden="true" />}{value}</span>
     </div>
   );
 }

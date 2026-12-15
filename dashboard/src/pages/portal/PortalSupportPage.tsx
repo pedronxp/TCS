@@ -1,10 +1,15 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { AlertCircle, MessageCircle, Plus, X } from 'lucide-react';
-import { PortalListCard, PortalListEmpty, PortalSegmented, PortalStat } from '@/components/portal/PortalKit';
+import { AlertCircle, CircleHelp, Clock, MessageCircle, Plus, Send, X } from 'lucide-react';
+import { PortalListCard, PortalListEmpty } from '@/components/portal/PortalKit';
+import { ToolbarActions, ToolbarSearch } from '@/components/layout/Toolbar';
+import { Inspector, InspectorSection } from '@/components/ui/Inspector';
+import { KpiCard, KpiGrid } from '@/components/ui/KpiCard';
+import { Segmented } from '@/components/ui/Segmented';
+import { Textarea } from '@/components/ui/Textarea';
+import { cn } from '@/lib/utils';
 import { Badge, type BadgeProps } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/Dialog';
 import { Input } from '@/components/ui/Input';
 import { usePortalAuth } from '@/contexts/PortalAuthContext';
 import { fetchPortalWorkspace } from '@/lib/portal';
@@ -84,7 +89,10 @@ export function PortalSupportPage() {
     acc[key] = (acc[key] ?? 0) + 1;
     return acc;
   }, {}), [all]);
-  const tickets = filter === 'all' ? all : all.filter((ticket) => ticketFilterOf(ticket.status) === filter);
+  const [search, setSearch] = useState('');
+  const term = search.trim().toLocaleLowerCase('pt-BR');
+  const tickets = (filter === 'all' ? all : all.filter((ticket) => ticketFilterOf(ticket.status) === filter))
+    .filter((ticket) => !term || [ticket.title, ticket.subtitle, categoryLabel(ticket.category)].some((value) => String(value ?? '').toLocaleLowerCase('pt-BR').includes(term)));
   const failed = query.isError || (query.isLoading && timedOut);
   const summaryOpen = typeof query.data?.summary.open === 'number' ? query.data.summary.open : counts.open ?? 0;
 
@@ -128,20 +136,37 @@ export function PortalSupportPage() {
   }
 
   return (
-    <div className="page-stack mx-auto max-w-[1120px]">
-      <header className="flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
+    <div className="page-stack">
+      <ToolbarActions>
+        <ToolbarSearch value={search} onChange={setSearch} label="Buscar chamado" />
+        {mayCreate && <Button ref={triggerRef} className="shrink-0" variant={open ? 'secondary' : 'default'} aria-expanded={open} aria-controls="portal-support-form" onClick={() => open ? closeForm() : setOpen(true)}>{open ? <X aria-hidden="true" /> : <Plus aria-hidden="true" />}{open ? 'Fechar formulário' : 'Novo chamado'}</Button>}
+      </ToolbarActions>
+      <header className="mb-1 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div className="min-w-0">
           <h1 ref={pageTitleRef} tabIndex={-1} className="text-[28px] font-bold leading-[34px] tracking-[-0.01em] outline-none">Suporte</h1>
-          <p className="mt-1 text-sm leading-5 text-muted-foreground">Atendimento da equipe TCS para dúvidas, falhas e pedidos do seu escopo.</p>
+          <p className="mt-0.5 text-[15px] leading-5 text-muted-foreground">Atendimento da equipe TCS para dúvidas, falhas e pedidos do seu escopo.</p>
         </div>
-        {mayCreate && <Button ref={triggerRef} className="shrink-0" variant={open ? 'outline' : 'default'} aria-expanded={open} aria-controls="portal-support-form" onClick={() => open ? closeForm() : setOpen(true)}>{open ? <X aria-hidden="true" /> : <Plus aria-hidden="true" />}{open ? 'Fechar formulário' : 'Abrir chamado'}</Button>}
+        {all.length > 0 && (
+          <Segmented
+            label="Situação do chamado"
+            value={filter}
+            onChange={setFilter}
+            className="max-w-full"
+            options={[
+              { value: 'open', label: 'Em aberto' },
+              { value: 'waiting', label: 'Aguardando você' },
+              { value: 'resolved', label: 'Resolvidos' },
+              { value: 'all', label: 'Todos' },
+            ]}
+          />
+        )}
       </header>
-      {!mayCreate && <p className="rounded-lg border border-border bg-card p-3 text-sm text-muted-foreground" role="status">Seu acesso permite consultar chamados, mas não abrir novas solicitações.</p>}
+      {!mayCreate && <p className="rounded-lg bg-fill/[0.06] p-3 text-sm text-muted-foreground" role="status">Seu acesso permite consultar chamados, mas não abrir novas solicitações.</p>}
       {successMessage && <p className="rounded-lg border border-success/25 bg-success-soft p-3 text-sm" role="status">{successMessage}</p>}
       {errorMessage && <p className="rounded-lg border border-destructive/30 bg-destructive-soft p-3 text-sm text-destructive" role="alert">{errorMessage}</p>}
       {open && mayCreate && (
-        <section id="portal-support-form" aria-labelledby="portal-support-form-title" className="rounded-xl border border-border bg-card">
-          <div className="border-b border-border px-5 py-3.5">
+        <section id="portal-support-form" aria-labelledby="portal-support-form-title" className="rounded-lg bg-card shadow-card">
+          <div className="border-b border-hairline px-5 py-3.5">
             <h2 id="portal-support-form-title" ref={formTitleRef} tabIndex={-1} className="text-[17px] font-semibold leading-[22px] outline-none">Novo chamado</h2>
             <p className="mt-0.5 text-[13px] text-muted-foreground">Descreva o que aconteceu. A resposta chega aqui e na Caixa de mensagens.</p>
           </div>
@@ -151,54 +176,44 @@ export function PortalSupportPage() {
               <label className="text-sm font-medium">Prioridade<select className="mt-1.5 h-10 w-full rounded-lg border border-input bg-card px-3 max-lg:h-11" value={priority} onChange={(event) => setPriority(event.target.value)}><option value="low">Baixa</option><option value="normal">Normal</option><option value="high">Alta</option><option value="critical">Crítica</option></select></label>
             </div>
             <label className="text-sm font-medium">Assunto<Input className="mt-1.5" value={subject} onChange={(event) => setSubject(event.target.value)} minLength={3} maxLength={200} required /></label>
-            <label className="text-sm font-medium">Descrição<textarea className="mt-1.5 min-h-32 w-full rounded-lg border border-input bg-card p-3 text-sm" value={description} onChange={(event) => setDescription(event.target.value)} minLength={10} required /></label>
+            <label className="text-sm font-medium">Descrição<Textarea className="mt-1.5 min-h-32" value={description} onChange={(event) => setDescription(event.target.value)} minLength={10} required /></label>
             <p className="text-[13px] text-muted-foreground">Preencha o assunto (3 letras ou mais) e a descrição (10 letras ou mais).</p>
-            <div className="flex flex-wrap gap-2"><Button disabled={submitting || !mayCreate}>{submitting ? 'Enviando…' : 'Enviar chamado'}</Button><Button type="button" variant="outline" onClick={closeForm}>Cancelar</Button></div>
+            <div className="flex flex-wrap gap-2"><Button disabled={submitting || !mayCreate}>{submitting ? 'Enviando…' : 'Enviar chamado'}</Button><Button type="button" variant="secondary" onClick={closeForm}>Cancelar</Button></div>
           </form>
         </section>
       )}
 
       {query.data && !failed && (
-        <section aria-label="Resumo dos chamados" className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-          <PortalStat label="Em aberto" value={summaryOpen} detail={summaryOpen === 1 ? 'chamado' : 'chamados'} />
-          <PortalStat label="Aguardando você" value={counts.waiting ?? 0} detail="Pedem uma resposta sua" />
-          <PortalStat label="Total" value={typeof query.data.summary.total === 'number' ? query.data.summary.total : all.length} detail="No seu escopo" />
-        </section>
+        <KpiGrid label="Resumo dos chamados" className="lg:grid-cols-3">
+          <KpiCard label="Em aberto" icon={CircleHelp} tone="blue" value={summaryOpen} unit={summaryOpen === 1 ? 'chamado' : 'chamados'} />
+          <KpiCard label="Aguardando você" icon={Clock} tone="orange" value={counts.waiting ?? 0} foot="Pedem uma resposta sua" />
+          <KpiCard label="Total" icon={MessageCircle} tone="gray" value={typeof query.data.summary.total === 'number' ? query.data.summary.total : all.length} foot="No seu escopo" />
+        </KpiGrid>
       )}
 
-      {all.length > 0 && <PortalSegmented
-        label="Situação do chamado"
-        value={filter}
-        onChange={setFilter}
-        className="w-full sm:max-w-[640px]"
-        options={[
-          { value: 'open', label: 'Em aberto', count: counts.open ?? 0 },
-          { value: 'waiting', label: 'Aguardando você', count: counts.waiting ?? 0 },
-          { value: 'resolved', label: 'Resolvidos', count: counts.resolved ?? 0 },
-          { value: 'all', label: 'Todos', count: all.length },
-        ]}
-      />}
-
-      <PortalListCard>
+      <div className="flex flex-col gap-4 xl:flex-row xl:items-start">
+      <div className="min-w-0 flex-1">
+      <PortalListCard footer={query.data && !failed && tickets.length > 0 ? `${tickets.length} ${tickets.length === 1 ? 'chamado' : 'chamados'}` : undefined}>
         {tickets.length > 0 && (
           <div role="table" aria-label="Chamados">
-            <div role="row" className="hidden h-[34px] items-center gap-4 border-b border-border px-4 text-xs font-semibold text-muted-foreground sm:flex">
+            <div role="row" className="hidden h-[34px] items-center gap-4 border-b border-hairline px-4 text-xs font-semibold text-muted-foreground sm:flex">
               <span role="columnheader" className="min-w-0 flex-1">Chamado</span>
               <span role="columnheader" className="w-24 shrink-0">Prioridade</span>
-              <span role="columnheader" className="w-44 shrink-0">Situação</span>
-              <span role="columnheader" className="w-28 shrink-0 text-right">Aberto em</span>
+              <span role="columnheader" className="w-36 shrink-0">Situação</span>
+              <span role="columnheader" className="w-24 shrink-0 text-right">Aberto em</span>
             </div>
             {tickets.map((ticket) => {
               const title = ticketText(ticket.title, 'Chamado sem assunto');
+              const active = selectedTicket !== null && String(selectedTicket.id) === String(ticket.id);
               return (
-                <div role="row" key={String(ticket.id)} className="relative flex min-h-12 flex-wrap items-center gap-x-4 gap-y-1 border-b border-border px-4 py-2 text-sm transition-colors last:border-b-0 hover:bg-muted/60 sm:flex-nowrap">
+                <div role="row" key={String(ticket.id)} className={cn('relative flex min-h-[52px] flex-wrap items-center gap-x-4 gap-y-1 border-b border-hairline px-4 py-[7px] text-sm transition-colors last:border-b-0 hover:bg-fill/[0.07] sm:flex-nowrap', active && 'bg-fill/[0.12] hover:bg-fill/[0.12]')}>
                   <span role="cell" className="min-w-0 flex-1">
-                    <button type="button" onClick={() => setSelectedTicket(ticket)} aria-label={`Ver detalhes de ${title}`} className="block max-w-full truncate rounded text-left font-medium outline-none after:absolute after:inset-0 focus-visible:ring-2 focus-visible:ring-ring">{title}</button>
-                    <span className="block truncate text-[13px] text-muted-foreground">{ticketText(ticket.subtitle, 'Sem protocolo')} · {categoryLabel(ticket.category)}</span>
+                    <button type="button" onClick={() => setSelectedTicket(ticket)} aria-pressed={active} aria-label={`Ver detalhes de ${title}`} className="block max-w-full truncate rounded text-left font-medium outline-none after:absolute after:inset-0 focus-visible:ring-2 focus-visible:ring-ring">{title}</button>
+                    <span className="block truncate text-[13px] text-muted-foreground"><span className="font-mono text-xs">{ticketText(ticket.subtitle, 'Sem protocolo')}</span> · {categoryLabel(ticket.category)}</span>
                   </span>
                   <span role="cell" className="text-muted-foreground sm:w-24 sm:shrink-0">{priorityLabel(ticket.priority)}</span>
-                  <span role="cell" className="sm:w-44 sm:shrink-0"><Badge variant={statusVariants[ticketText(ticket.status, 'open')] ?? 'secondary'}>{statusLabel(ticket.status)}</Badge></span>
-                  <span role="cell" className="text-[13px] text-muted-foreground sm:w-28 sm:shrink-0 sm:text-right">{formatTicketDate(ticket.created_at)}</span>
+                  <span role="cell" className="sm:w-36 sm:shrink-0"><Badge variant={statusVariants[ticketText(ticket.status, 'open')] ?? 'secondary'}>{statusLabel(ticket.status)}</Badge></span>
+                  <span role="cell" className="whitespace-nowrap text-xs tabular-nums text-muted-foreground sm:w-24 sm:shrink-0 sm:text-right">{formatTicketDay(ticket.created_at)}</span>
                 </div>
               );
             })}
@@ -219,15 +234,29 @@ export function PortalSupportPage() {
         )}
       </PortalListCard>
 
-      <Dialog open={Boolean(selectedTicket)} onOpenChange={(nextOpen) => !nextOpen && setSelectedTicket(null)}>
-        <DialogContent className="max-w-lg">
-          <DialogHeader>
-            <DialogTitle>{ticketText(selectedTicket?.title, 'Chamado')}</DialogTitle>
-            <DialogDescription>{ticketText(selectedTicket?.subtitle, 'Sem protocolo')}</DialogDescription>
-          </DialogHeader>
-          {selectedTicket && <div className="space-y-4 text-sm"><dl className="grid gap-3 rounded-xl bg-muted/60 p-4 sm:grid-cols-2"><TicketInfo label="Situação" value={statusLabel(selectedTicket.status)} /><TicketInfo label="Prioridade" value={priorityLabel(selectedTicket.priority)} /><TicketInfo label="Categoria" value={categoryLabel(selectedTicket.category)} /><TicketInfo label="Aberto em" value={formatTicketDate(selectedTicket.created_at)} /></dl><div><p className="text-xs font-semibold text-muted-foreground">Descrição</p><p className="mt-1.5 whitespace-pre-wrap leading-6 text-foreground">{ticketText(selectedTicket.description, 'Nenhuma descrição disponível.')}</p></div><PublicResponseTimeline ticketId={String(selectedTicket.id ?? '')} userId={access?.userId ?? null} canReply={can('support.create') && !['closed', 'canceled', 'cancelled'].includes(String(selectedTicket.status))} onReplied={() => void query.refetch()} /></div>}
-        </DialogContent>
-      </Dialog>
+      </div>
+
+      {selectedTicket && (
+        <Inspector title="Conversa" aria-label={`Conversa: ${ticketText(selectedTicket.title, 'Chamado')}`} onClose={() => setSelectedTicket(null)} className="xl:sticky xl:top-[68px] xl:max-h-[calc(100dvh-84px)]">
+          <InspectorSection>
+            <p className="flex flex-wrap items-center gap-2">
+              <span className="font-mono text-xs text-muted-foreground">{ticketText(selectedTicket.subtitle, 'Sem protocolo')}</span>
+              <Badge variant={statusVariants[ticketText(selectedTicket.status, 'open')] ?? 'secondary'}>{statusLabel(selectedTicket.status)}</Badge>
+            </p>
+            <h3 className="mt-2 text-[17px] font-semibold leading-[22px]">{ticketText(selectedTicket.title, 'Chamado')}</h3>
+            <p className="mt-1 text-[13px] text-muted-foreground">{categoryLabel(selectedTicket.category)} · Prioridade {priorityLabel(selectedTicket.priority).toLocaleLowerCase('pt-BR')} · aberto em {formatTicketDate(selectedTicket.created_at)}</p>
+          </InspectorSection>
+          <PublicResponseTimeline
+            ticketId={String(selectedTicket.id ?? '')}
+            userId={access?.userId ?? null}
+            description={ticketText(selectedTicket.description, 'Nenhuma descrição disponível.')}
+            openedAt={formatTicketDate(selectedTicket.created_at)}
+            canReply={can('support.create') && !['closed', 'canceled', 'cancelled'].includes(String(selectedTicket.status))}
+            onReplied={() => void query.refetch()}
+          />
+        </Inspector>
+      )}
+      </div>
     </div>
   );
 }
@@ -251,14 +280,16 @@ function categoryLabel(value: unknown) {
   return categoryLabels[key] ?? key;
 }
 
+function formatTicketDay(value: unknown) {
+  const date = typeof value === 'string' ? new Date(value) : null;
+  if (!date || Number.isNaN(date.getTime())) return '—';
+  return date.toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' });
+}
+
 function formatTicketDate(value: unknown) {
   const date = typeof value === 'string' ? new Date(value) : null;
   if (!date || Number.isNaN(date.getTime())) return 'Data não disponível';
   return date.toLocaleDateString('pt-BR', { day: '2-digit', month: 'short', year: 'numeric' });
-}
-
-function TicketInfo({ label, value }: { label: string; value: string }) {
-  return <div><dt className="text-xs text-muted-foreground">{label}</dt><dd className="mt-0.5 font-medium text-foreground">{value}</dd></div>;
 }
 
 function asRecord(value: unknown): Record<string, unknown> | null {
@@ -280,7 +311,7 @@ export function parsePublicSupportTimeline(value: unknown): Array<Record<string,
   });
 }
 
-function PublicResponseTimeline({ ticketId, userId, canReply, onReplied }: { ticketId: string; userId: string | null; canReply: boolean; onReplied: () => void }) {
+function PublicResponseTimeline({ ticketId, userId, description, openedAt, canReply, onReplied }: { ticketId: string; userId: string | null; description: string; openedAt: string; canReply: boolean; onReplied: () => void }) {
   const [reply, setReply] = useState('');
   const [sending, setSending] = useState(false);
   const [replyError, setReplyError] = useState<string | null>(null);
@@ -316,79 +347,68 @@ function PublicResponseTimeline({ ticketId, userId, canReply, onReplied }: { tic
     onReplied();
   }
 
+  const shared = Array.isArray(query.data) ? query.data.filter((event) => event.visibility === 'shared') : null;
   return (
-    <div className="rounded-lg border p-4" aria-label="Conversa do chamado">
-      <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-        <MessageCircle className="h-4 w-4" aria-hidden="true" />Conversa
-      </p>
+    <div className="flex min-h-0 flex-1 flex-col" aria-label="Conversa do chamado">
+      <ol className="flex-1 space-y-3 overflow-y-auto px-5 py-4" role="list">
+        <li className="flex flex-col items-end">
+          <p className="mb-1 text-[11px] text-muted-foreground">Abertura do chamado · {openedAt}</p>
+          <p className="max-w-[88%] whitespace-pre-wrap rounded-[14px] rounded-br-[4px] bg-primary px-3 py-2 text-sm leading-5 text-primary-foreground">{description}</p>
+        </li>
+        {shared?.map((event) => {
+          const message = ticketText(event.message, '');
+          const mine = event.event_type === 'client_message';
+          const author = mine
+            ? (userId && event.actor_id === userId ? 'Você' : 'Sua equipe')
+            : message ? 'Suporte TCS' : 'Atualização do atendimento';
+          return (
+            <li key={String(event.id)} className={cn('flex flex-col', mine ? 'items-end' : 'items-start')}>
+              <p className="mb-1 text-[11px] text-muted-foreground"><span>{author}</span> · <time>{formatTicketDate(event.created_at)}</time></p>
+              {message && (
+                <p className={cn('max-w-[88%] whitespace-pre-wrap rounded-[14px] px-3 py-2 text-sm leading-5', mine ? 'rounded-br-[4px] bg-primary text-primary-foreground' : 'rounded-bl-[4px] bg-fill/[0.12] text-foreground')}>{message}</p>
+              )}
+            </li>
+          );
+        })}
+      </ol>
 
-      {query.isLoading && !timelineTimedOut && (
-        <p className="mt-3 text-sm text-muted-foreground" role="status">Carregando respostas…</p>
-      )}
-
-      {(query.isError || (query.isLoading && timelineTimedOut)) && (
-        <div className="mt-3 space-y-3" role="alert">
-          <div className="flex items-start gap-3 rounded-md border border-warning/30 bg-warning-soft p-3 text-sm text-foreground">
-            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-warning" aria-hidden="true" />
-            <div>
-              <p className="font-medium">Respostas em integração</p>
-              <p className="mt-1 text-xs leading-5 text-muted-foreground">
-                Acompanhe o andamento do chamado pela situação acima. A linha do tempo de respostas
-                da equipe aparecerá aqui assim que o contrato de eventos do portal for liberado, sem
-                nova implantação. Suas mensagens permanecem registradas no protocolo.
-              </p>
+      <div className="px-5" aria-live="polite">
+        {query.isLoading && !timelineTimedOut && <p className="pb-3 text-sm text-muted-foreground" role="status">Carregando respostas…</p>}
+        {(query.isError || (query.isLoading && timelineTimedOut)) && (
+          <div className="space-y-2 pb-3" role="alert">
+            <div className="flex items-start gap-3 rounded-lg bg-warning-soft p-3 text-sm text-foreground">
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-warning" aria-hidden="true" />
+              <div>
+                <p className="font-medium">Respostas em integração</p>
+                <p className="mt-1 text-xs leading-5 text-muted-foreground">
+                  Acompanhe o andamento do chamado pela situação acima. A linha do tempo de respostas
+                  da equipe aparecerá aqui assim que o contrato de eventos do portal for liberado, sem
+                  nova implantação. Suas mensagens permanecem registradas no protocolo.
+                </p>
+              </div>
             </div>
+            <p className="text-xs text-muted-foreground">Notas internas da equipe nunca são exibidas neste espaço.</p>
           </div>
-          <p className="text-xs text-muted-foreground">
-            Notas internas da equipe nunca são exibidas neste espaço.
-          </p>
-        </div>
-      )}
-
-      {query.data && query.data.length === 0 && (
-        <p className="mt-3 text-sm text-muted-foreground">Nenhuma resposta registrada ainda.</p>
-      )}
-
-      {query.data && query.data.length > 0 && (() => {
-        const publicEvents = query.data.filter((event) => event.visibility === 'shared');
-        if (publicEvents.length === 0) return <p className="mt-3 text-sm text-muted-foreground">Nenhuma resposta registrada ainda.</p>;
-        return (
-          <ol className="mt-3 space-y-3" role="list">
-            {publicEvents.map((event) => {
-              const message = ticketText(event.message, '');
-              const createdAt = formatTicketDate(event.created_at);
-              return (
-                <li key={String(event.id)} className="rounded-md border bg-muted/30 p-3">
-                  <div className="flex items-center justify-between gap-3">
-                    <p className="text-xs font-medium text-foreground">
-                      {event.event_type === 'client_message'
-                        ? (userId && event.actor_id === userId ? 'Você' : 'Sua equipe')
-                        : message ? 'Suporte TCS' : 'Atualização do atendimento'}
-                    </p>
-                    <time className="text-xs text-muted-foreground">{createdAt}</time>
-                  </div>
-                  {message && <p className="mt-1 whitespace-pre-wrap leading-6 text-foreground">{message}</p>}
-                </li>
-              );
-            })}
-          </ol>
-        );
-      })()}
+        )}
+        {query.data && shared?.length === 0 && (
+          <p className="pb-3 text-sm text-muted-foreground">Nenhuma resposta registrada ainda.</p>
+        )}
+      </div>
 
       {canReply && (
-        <form className="mt-4 space-y-2 border-t border-border pt-4" onSubmit={sendReply}>
-          <label className="block text-sm font-medium" htmlFor={`support-reply-${ticketId}`}>Responder</label>
-          <textarea
+        <form className="space-y-2 border-t border-hairline px-5 py-3" onSubmit={sendReply}>
+          <label className="block text-[13px] font-medium" htmlFor={`support-reply-${ticketId}`}>Responder</label>
+          <Textarea
             id={`support-reply-${ticketId}`}
-            className="min-h-20 w-full rounded-lg border border-input bg-card p-3 text-sm"
+            className="min-h-16"
             value={reply}
             onChange={(changeEvent) => { setReply(changeEvent.target.value); setReplySent(false); }}
             maxLength={8000}
-            placeholder="Escreva sua mensagem para o suporte"
+            placeholder="Responder ao suporte"
           />
-          {replyError && <p className="rounded-md border border-destructive/30 bg-destructive-soft p-3 text-sm text-foreground" role="alert">{replyError}</p>}
+          {replyError && <p className="rounded-lg bg-destructive-soft p-3 text-sm text-foreground" role="alert">{replyError}</p>}
           <p className="sr-only" role="status">{replySent ? 'Resposta enviada ao suporte.' : ''}</p>
-          <Button type="submit" size="sm" disabled={sending || reply.trim().length === 0}>{sending ? 'Enviando…' : 'Enviar resposta'}</Button>
+          <Button type="submit" size="sm" className="w-full" disabled={sending || reply.trim().length === 0}><Send aria-hidden="true" />{sending ? 'Enviando…' : 'Enviar resposta'}</Button>
         </form>
       )}
     </div>

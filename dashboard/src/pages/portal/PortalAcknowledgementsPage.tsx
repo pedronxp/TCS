@@ -73,9 +73,9 @@ type AcknowledgementItem = {
 type EvidenceAsset = 'document' | 'signature';
 type AuthorizedEvidence = { eventId: string; asset: EvidenceAsset; mode: 'view' | 'download'; url: string };
 
-const statusMeta: Record<AcknowledgementStatus, { label: string; tone: 'warning' | 'success' | 'destructive' | 'outline'; icon: typeof Clock }> = {
+const statusMeta: Record<AcknowledgementStatus, { label: string; tone: 'warning' | 'success' | 'destructive' | 'outline' | 'info'; icon: typeof Clock }> = {
   pending: { label: 'Pendente', tone: 'warning', icon: Clock },
-  link_sent: { label: 'Link enviado', tone: 'outline', icon: Send },
+  link_sent: { label: 'Link enviado', tone: 'info', icon: Send },
   acknowledged: { label: 'Concluída', tone: 'success', icon: CheckCircle2 },
   refused: { label: 'Recusada', tone: 'destructive', icon: XCircle },
   unable_to_sign: { label: 'Impossível assinar', tone: 'destructive', icon: AlertCircle },

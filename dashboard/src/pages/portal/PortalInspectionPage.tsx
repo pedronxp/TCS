@@ -109,7 +109,7 @@ export function PortalInspectionPage() {
 
   return (
     <div className="page-stack">
-      <header className="space-y-3">
+      <header className="flex flex-col gap-3">
         <Button asChild variant="ghost" size="sm" className="-ml-2 text-primary lg:hidden"><Link to={returnDestination.path}><ChevronLeft aria-hidden="true" />{returnDestination.label}</Link></Button>
         <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
           <div className="min-w-0">

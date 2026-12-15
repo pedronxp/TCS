@@ -144,7 +144,7 @@ export function PortalAgendaPage() {
         <Button ref={formTriggerRef} onClick={() => setFormOpen(true)} disabled={!access.creationAllowed} aria-expanded={open} aria-haspopup="dialog"><CalendarPlus aria-hidden="true" />Novo agendamento</Button>
       </ToolbarActions>
 
-      <section className="flex min-h-0 min-w-0 flex-1 flex-col" aria-busy={agenda.isLoading} aria-labelledby="agenda-title">
+      <section className="flex min-h-0 min-w-0 flex-1 flex-col bg-card" aria-busy={agenda.isLoading} aria-labelledby="agenda-title">
         <header className="flex flex-wrap items-center gap-x-4 gap-y-3 px-4 pb-3 pt-5 sm:px-6">
           <div className="mr-auto flex min-w-0 items-baseline gap-3">
             <h1 id="agenda-title" className="text-[28px] font-bold leading-[34px] tracking-[-0.01em]"><span className="sr-only">Agenda · </span>{monthTitle}</h1>
@@ -360,7 +360,7 @@ function TimeGrid({ days, events, selectedEventId, onSelectEvent }: { days: Date
   return (
     <div className="min-h-0 flex-1 overflow-auto border-t-[0.5px] border-hairline" role="region" aria-label={days.length === 1 ? 'Compromissos do dia por hora' : 'Compromissos da semana por hora'} tabIndex={0}>
       <div className={cn(days.length > 1 && 'min-w-[720px]')}>
-        <div className="sticky top-0 z-10 grid border-b-[0.5px] border-hairline bg-background" style={columns}>
+        <div className="sticky top-0 z-10 grid border-b-[0.5px] border-hairline bg-card" style={columns}>
           <span aria-hidden="true" />
           {days.map((date, index) => {
             const isToday = keys[index] === today;

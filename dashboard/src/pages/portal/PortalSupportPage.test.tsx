@@ -107,7 +107,7 @@ describe('Suporte do portal municipal', () => {
     expect(screen.getByText('Falha na sincronização do aplicativo')).toBeVisible();
     await user.click(screen.getByRole('button', { name: /Ver detalhes de Falha na sincronização do aplicativo/i }));
 
-    await waitFor(() => expect(screen.getByText('PROTO-001')).toBeVisible());
+    await waitFor(() => expect(screen.getAllByText('PROTO-001').at(-1)).toBeVisible());
     expect(screen.getByText(/O aplicativo não envia vistorias offline/i)).toBeVisible();
   });
 

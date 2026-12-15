@@ -101,7 +101,7 @@ export function PortalTeamMemberPage() {
   }
 
   return (
-    <div className="page-stack">
+    <div className="flex flex-col gap-4">
       <Link to="/portal/municipal/equipe" className="inline-flex w-fit items-center gap-1 rounded text-[13px] font-semibold text-primary outline-none focus-visible:ring-2 focus-visible:ring-ring sm:hidden"><ArrowLeft className="h-4 w-4" aria-hidden="true" />Equipe</Link>
       {query.isLoading && !timedOut && <Card><CardContent className="p-6 text-sm text-muted-foreground" role="status">Carregando pessoa…</CardContent></Card>}
       {(query.isError || (query.isLoading && timedOut)) && <Card><CardContent className="space-y-3 p-6 text-sm" role="alert"><p className="font-semibold text-destructive">Não foi possível carregar a equipe.</p><Button variant="outline" size="sm" onClick={() => void query.refetch()}>Tentar novamente</Button></CardContent></Card>}

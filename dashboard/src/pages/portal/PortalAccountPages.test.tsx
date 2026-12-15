@@ -219,7 +219,7 @@ describe('conta e administração do portal', () => {
   it('move o foco para o formulário de suporte e o restaura ao cancelar', async () => {
     const user = userEvent.setup();
     const { container } = render(<PortalSupportPage />);
-    const trigger = screen.getByRole('button', { name: 'Abrir chamado' });
+    const trigger = screen.getByRole('button', { name: 'Novo chamado' });
 
     await user.click(trigger);
     expect(trigger).toHaveAttribute('aria-expanded', 'true');
@@ -232,7 +232,7 @@ describe('conta e administração do portal', () => {
   it('fecha o formulário de suporte e restaura foco seguro quando a permissão é removida', async () => {
     const user = userEvent.setup();
     const view = render(<PortalSupportPage />);
-    await user.click(screen.getByRole('button', { name: 'Abrir chamado' }));
+    await user.click(screen.getByRole('button', { name: 'Novo chamado' }));
     expect(screen.getByRole('heading', { name: 'Novo chamado' })).toBeVisible();
 
     state.access.permissions = state.access.permissions.filter((permission) => permission !== 'support.create');
@@ -301,7 +301,7 @@ describe('conta e administração do portal', () => {
     const user = userEvent.setup();
     state.rpc.mockResolvedValueOnce({ data: null, error: { message: 'failed' } });
     render(<PortalSupportPage />);
-    await user.click(screen.getByRole('button', { name: 'Abrir chamado' }));
+    await user.click(screen.getByRole('button', { name: 'Novo chamado' }));
     await user.type(screen.getByLabelText('Assunto'), 'Falha no mapa');
     await user.type(screen.getByLabelText('Descrição'), 'Detalhes suficientes para reproduzir');
     await user.click(screen.getByRole('button', { name: 'Enviar chamado' }));
@@ -392,9 +392,10 @@ describe('conta e administração do portal', () => {
 
     await user.click(screen.getByRole('button', { name: 'Ver detalhes de Teste web Técnico' }));
 
-    expect(screen.getByRole('dialog', { name: 'Teste web Técnico' })).toHaveTextContent('O mapa não conclui o carregamento');
-    expect(screen.getByRole('dialog', { name: 'Teste web Técnico' })).toHaveTextContent('Prioridade');
-    expect(screen.getByRole('dialog', { name: 'Teste web Técnico' })).toHaveTextContent('Alta');
+    const conversa = screen.getByRole('complementary', { name: 'Conversa: Teste web Técnico' });
+    expect(conversa).toHaveTextContent('O mapa não conclui o carregamento');
+    expect(conversa).toHaveTextContent('Prioridade');
+    expect(conversa).toHaveTextContent(/alta/i);
   });
 
   it('explica o limite temporário de envio da senha TCS sem usar aviso destrutivo', async () => {

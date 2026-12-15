@@ -439,6 +439,7 @@ export function PortalComunicadosPage() {
       <ToolbarActions>
             <ToolbarSearch value={busca} onChange={setBusca} label="Buscar comunicado" />
             <GuidedTutorial
+              autoOpen={false}
               workspace="organization"
               organizationId={organizationId}
               tutorialKey="defesa-civil-comunicados"

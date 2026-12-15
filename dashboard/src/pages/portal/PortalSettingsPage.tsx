@@ -1,11 +1,15 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
+import { Building2, Lock } from 'lucide-react';
 import { PageHeader } from '@/components/domain/PageHeader';
+import { ToolbarActions } from '@/components/layout/Toolbar';
+import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/Dialog';
 import { Input } from '@/components/ui/Input';
+import { Textarea } from '@/components/ui/Textarea';
 import { usePortalAuth } from '@/contexts/PortalAuthContext';
 import { fetchPortalWorkspace, portalHome } from '@/lib/portal';
 import { supabase } from '@/lib/supabase';
@@ -113,6 +117,12 @@ export function PortalSettingsPage() {
   const failed = query.isError || (query.isLoading && timedOut);
   const profilePath = `${portalHome(access?.accountKind ?? 'organization')}/perfil`;
 
+  const [section, setSection] = useState<'organizacao' | 'seguranca'>('organizacao');
+  const sections = [
+    { key: 'organizacao' as const, title: 'Organização', hint: 'Nome e contato do órgão', icon: Building2, tile: 'bg-tile-blue' },
+    { key: 'seguranca' as const, title: 'Segurança', hint: 'Sessão e auditoria', icon: Lock, tile: 'bg-tile-gray' },
+  ];
+
   function discard() {
     setDisplayName(baseline.displayName);
     setContactName(baseline.contactName);
@@ -122,25 +132,47 @@ export function PortalSettingsPage() {
   }
 
   return (
-    <div className="page-stack mx-auto max-w-[880px]">
+    <div className="page-stack">
+      {mayManage && item && (
+        <ToolbarActions>
+          {dirty && <Button type="button" variant="secondary" onClick={discard}>Descartar</Button>}
+          <Button type="button" disabled={!dirty} onClick={() => { setErrorMessage(null); setConfirmOpen(true); }}>Salvar alterações</Button>
+        </ToolbarActions>
+      )}
       <PageHeader
         title="Configurações"
         description={`${access?.organizationName ?? 'Sua organização'} · alterações ficam registradas na auditoria`}
-        actions={mayManage && item ? (
-          <>
-            {dirty && <Button type="button" variant="outline" onClick={discard}>Descartar</Button>}
-            <Button type="button" disabled={!dirty} onClick={() => { setErrorMessage(null); setConfirmOpen(true); }}>Salvar alterações</Button>
-          </>
-        ) : undefined}
       />
-      {dirty && <p className="rounded-lg border border-warning/30 bg-warning-soft p-2.5 text-sm" role="status">Alterações não salvas.</p>}
-      {savedAt && !dirty && <p className="rounded-lg border border-success/30 bg-success-soft p-2.5 text-sm" role="status">Salvo agora e registrado na auditoria.</p>}
-      {!mayManage && item && <p className="rounded-lg border border-border bg-card p-3 text-sm text-muted-foreground" role="status">Seu papel permite consultar estas configurações, mas não alterá-las.</p>}
-      {query.isLoading && !timedOut && <p className="rounded-xl border border-border bg-card p-6 text-sm text-muted-foreground" role="status">Carregando configurações…</p>}
-      {failed && <div className="space-y-3 rounded-xl border border-border bg-card p-6 text-sm" role="alert"><p className="font-semibold text-destructive">Não foi possível carregar as configurações.</p><Button variant="outline" size="sm" onClick={() => void query.refetch()}>Tentar novamente</Button></div>}
+      {dirty && <p className="rounded-lg bg-warning-soft p-2.5 text-sm" role="status">Alterações não salvas.</p>}
+      {savedAt && !dirty && <p className="rounded-lg bg-success-soft p-2.5 text-sm" role="status">Salvo agora e registrado na auditoria.</p>}
+      {!mayManage && item && <p className="rounded-lg bg-fill/[0.06] p-3 text-sm text-muted-foreground" role="status">Seu papel permite consultar estas configurações, mas não alterá-las.</p>}
+      {query.isLoading && !timedOut && <p className="rounded-lg bg-card p-6 shadow-card text-sm text-muted-foreground" role="status">Carregando configurações…</p>}
+      {failed && <div className="space-y-3 rounded-lg bg-card p-6 shadow-card text-sm" role="alert"><p className="font-semibold text-destructive">Não foi possível carregar as configurações.</p><Button variant="outline" size="sm" onClick={() => void query.refetch()}>Tentar novamente</Button></div>}
       {item && (
-        <>
-          <SettingsSection title="Organização" description="Identidade operacional que aparece nos laudos, convites e mensagens.">
+        <div className="grid items-start gap-6 lg:grid-cols-[260px_minmax(0,1fr)]">
+          <nav aria-label="Seções das configurações" className="flex gap-1 overflow-x-auto lg:flex-col">
+            {sections.map((entry) => {
+              const active = section === entry.key;
+              const Icon = entry.icon;
+              return (
+                <button
+                  key={entry.key}
+                  type="button"
+                  aria-current={active ? 'page' : undefined}
+                  onClick={() => setSection(entry.key)}
+                  className={cn('flex min-h-11 shrink-0 items-center gap-3 rounded-lg px-2.5 py-2 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring', active ? 'bg-primary text-primary-foreground' : 'hover:bg-fill/[0.08]')}
+                >
+                  <span className={cn('grid h-7 w-7 shrink-0 place-items-center rounded-[7px] text-white', active ? 'bg-white/20' : entry.tile)} aria-hidden="true"><Icon className="h-4 w-4" /></span>
+                  <span className="min-w-0">
+                    <span className="block text-sm font-semibold leading-[18px]">{entry.title}</span>
+                    <span className={cn('block text-xs leading-4', active ? 'text-primary-foreground/80' : 'text-muted-foreground')}>{entry.hint}</span>
+                  </span>
+                </button>
+              );
+            })}
+          </nav>
+          <div className="min-w-0">
+          {section === 'organizacao' && <SettingsSection title="Organização" description="Identidade operacional que aparece nos laudos, convites e mensagens.">
             <SettingsRow label="Nome de exibição" htmlFor="settings-display-name">
               <Input id="settings-display-name" value={displayName} onChange={(event) => setDisplayName(event.target.value)} minLength={3} maxLength={120} disabled={!mayManage} required />
             </SettingsRow>
@@ -150,22 +182,23 @@ export function PortalSettingsPage() {
             <SettingsRow label="E-mail de contato" htmlFor="settings-contact-email">
               <Input id="settings-contact-email" type="email" value={contactEmail} onChange={(event) => setContactEmail(event.target.value)} disabled={!mayManage} />
             </SettingsRow>
-          </SettingsSection>
+          </SettingsSection>}
 
-          <SettingsSection title="Segurança" description="Política de sessão para toda a equipe no portal.">
+          {section === 'seguranca' && <SettingsSection title="Segurança" description="Política de sessão para toda a equipe no portal.">
             <SettingsRow label="Encerrar sessão inativa após" htmlFor="settings-session-timeout">
-              <select id="settings-session-timeout" className="h-10 w-full rounded-lg border border-input bg-card px-3 text-sm disabled:opacity-60 max-lg:h-11" value={sessionTimeout} onChange={(event) => setSessionTimeout(event.target.value)} disabled={!mayManage}>
+              <select id="settings-session-timeout" className="h-[30px] w-auto rounded-md border-[0.5px] border-hairline bg-card px-2.5 text-[13px] font-medium shadow-sm disabled:opacity-60 max-lg:h-11" value={sessionTimeout} onChange={(event) => setSessionTimeout(event.target.value)} disabled={!mayManage}>
                 {timeoutOptions.map((value) => <option key={value} value={value}>{timeoutLabel(value)}</option>)}
               </select>
             </SettingsRow>
             <SettingsRow label="Auditoria">
-              <p className="flex min-h-10 items-center justify-between gap-3 text-sm"><span className="text-muted-foreground">Toda alteração fica registrada</span><Badge variant="secondary">Sempre ligada</Badge></p>
+              <p className="flex items-center justify-end gap-3 text-sm"><span className="text-muted-foreground">Toda alteração fica registrada</span><Badge variant="secondary">Sempre ligada</Badge></p>
             </SettingsRow>
             <SettingsRow label="Suas sessões ativas">
-              <p className="flex min-h-10 items-center text-sm"><Link to={profilePath} className="font-semibold text-primary underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">Abrir perfil</Link></p>
+              <p className="flex items-center justify-end text-sm"><Link to={profilePath} className="font-semibold text-primary underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">Abrir perfil</Link></p>
             </SettingsRow>
-          </SettingsSection>
-        </>
+          </SettingsSection>}
+          </div>
+        </div>
       )}
 
       <Dialog open={confirmOpen} onOpenChange={(next) => { if (!submitting) setConfirmOpen(next); }}>
@@ -185,7 +218,7 @@ export function PortalSettingsPage() {
             </dl>
             <div>
               <label className="text-sm font-medium">Justificativa
-                <textarea className="mt-1.5 min-h-20 w-full rounded-lg border border-input bg-card p-2.5 text-sm" value={reason} onChange={(event) => setReason(event.target.value)} minLength={10} required aria-describedby="settings-reason-hint" />
+                <Textarea className="mt-1.5 min-h-20" value={reason} onChange={(event) => setReason(event.target.value)} minLength={10} required aria-describedby="settings-reason-hint" />
               </label>
               <p id="settings-reason-hint" className="mt-1 text-[13px] text-muted-foreground">A alteração fica registrada na auditoria com seu nome, data e justificativa.</p>
             </div>
@@ -217,18 +250,18 @@ function timeoutLabel(value: string) {
 function SettingsSection({ title, description, children }: { title: string; description: string; children: ReactNode }) {
   return (
     <section aria-label={title}>
-      <h2 className="text-[17px] font-semibold leading-[22px]">{title}</h2>
+      <h2 className="text-[22px] font-bold leading-7">{title}</h2>
       <p className="mt-0.5 text-[13px] text-muted-foreground">{description}</p>
-      <div className="mt-3 divide-y divide-border overflow-hidden rounded-xl border border-border bg-card">{children}</div>
+      <div className="mt-4 divide-y divide-hairline overflow-hidden rounded-lg bg-card shadow-card">{children}</div>
     </section>
   );
 }
 
 function SettingsRow({ label, htmlFor, children }: { label: string; htmlFor?: string; children: ReactNode }) {
   return (
-    <div className="grid gap-1.5 px-4 py-3 sm:grid-cols-[220px_minmax(0,1fr)] sm:items-center sm:gap-4">
-      {htmlFor ? <label htmlFor={htmlFor} className="text-sm font-medium">{label}</label> : <p className="text-sm font-medium">{label}</p>}
-      <div className="min-w-0">{children}</div>
+    <div className="grid min-h-[56px] gap-1.5 px-4 py-2.5 sm:grid-cols-[minmax(0,1fr)_minmax(0,340px)] sm:items-center sm:gap-4">
+      {htmlFor ? <label htmlFor={htmlFor} className="text-sm">{label}</label> : <p className="text-sm">{label}</p>}
+      <div className="min-w-0 sm:text-right">{children}</div>
     </div>
   );
 }

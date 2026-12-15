@@ -115,19 +115,20 @@ export function PortalMapPage() {
               aria-pressed={active}
               onClick={() => updateFilter('risco', active ? 'all' : code)}
               className={cn(
-                'inline-flex min-h-7 items-center gap-1.5 rounded-[7px] px-2 text-xs font-bold tabular-nums transition-shadow focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring max-lg:min-h-11',
+                'inline-flex min-h-7 items-center gap-1.5 rounded-full px-2.5 text-[13px] tabular-nums transition-shadow focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring max-lg:min-h-11',
                 RISK_COUNT_CHIP[code],
                 active ? 'ring-2 ring-foreground ring-offset-1 ring-offset-card' : risk !== 'all' && 'opacity-60',
               )}
             >
-              <span>{code}</span>
+              <span className={cn('h-2 w-2 rounded-full', RISK_DOT[code])} aria-hidden="true" />
+              <span className="font-bold">{code}</span>
               <span className="sr-only">{RISK_LABELS[code]}</span>
-              <span className="font-semibold">{count}</span>
+              <span>{count}</span>
             </button>
           );
         })}
       </div>
-      <div className="flex flex-wrap items-center gap-1.5">
+      <div className="flex items-center gap-1.5">
         <MapSelect label="Filtrar mapa por agente" value={agent} onChange={(value) => updateFilter('usuario', value)}>
           <option value="all">Agente</option>
           {agentOptions.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
@@ -138,8 +139,9 @@ export function PortalMapPage() {
         </MapSelect>
         <Popover>
           <PopoverTrigger asChild>
-            <Button type="button" variant="ghost" size="sm" className="h-[30px] px-2 text-[13px] max-lg:h-11">
-              <SlidersHorizontal aria-hidden="true" />Mais{moreFilters ? ` · ${moreFilters}` : ''}
+            <Button type="button" variant="ghost" size="icon" className="relative h-[30px] w-[30px] max-lg:h-11 max-lg:w-11" aria-label={moreFilters ? `Mais filtros, ${moreFilters} ativos` : 'Mais filtros'} title="Mais filtros">
+              <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
+              {moreFilters && <span className="absolute right-0.5 top-0.5 h-2 w-2 rounded-full bg-primary" aria-hidden="true" />}
             </Button>
           </PopoverTrigger>
           <PopoverContent align="start" collisionPadding={8} className="w-[280px] space-y-3">
@@ -244,13 +246,14 @@ export function PortalMapPage() {
   );
 }
 
-// Contagem por faixa com fundo na cor oficial (R2 com texto escuro para AA).
+// Contagem por faixa: fundo claro e bolinha na cor oficial, mesmas cores AA do selo de risco.
 const RISK_COUNT_CHIP: Record<RiskCode, string> = {
-  R1: 'bg-risk-r1 text-white',
-  R2: 'bg-risk-r2 text-black',
-  R3: 'bg-risk-r3 text-white',
-  R4: 'bg-risk-r4 text-white',
+  R1: 'bg-risk-r1/[0.12] text-tile-green',
+  R2: 'bg-risk-r2/20 text-warning',
+  R3: 'bg-risk-r3/[0.10] text-tile-orange',
+  R4: 'bg-risk-r4/[0.12] text-destructive-ink',
 };
+const RISK_DOT: Record<RiskCode, string> = { R1: 'bg-risk-r1', R2: 'bg-risk-r2', R3: 'bg-risk-r3', R4: 'bg-risk-r4' };
 
 function MapSelect({ label, value, onChange, children, className }: { label: string; value: string; onChange: (value: string) => void; children: ReactNode; className?: string }) {
   return <SharedFilterSelect label={label} value={value} onChange={onChange} className={className}>{children}</SharedFilterSelect>;

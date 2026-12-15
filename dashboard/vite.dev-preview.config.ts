@@ -104,15 +104,23 @@ async function fakeSupabase(req: IncomingMessage, res: ServerResponse) {
       const base = internal.rpcResponse(rpc, fixture) as { permissions?: string[] };
       body = { ...base, permissions: [...(base.permissions ?? []), 'token.manage', 'notification.manage', 'communication.manage'] };
     }
-    // A prévia mostra também Comunicados (o fixture dos testes visuais não tem essa permissão).
+    // A prévia mostra também Comunicados (o fixture dos testes visuais não tem essa permissão)
+    // e um ciclo com vistorias acima de 80% do limite, para conferir o aviso e os anéis do Consumo.
     else if (rpc === 'get_portal_access_context' && fixture === 'organization') {
-      const base = portal.rpcResponse(rpc, payload, fixture, {}) as { permissions: string[] };
-      body = { ...base, permissions: [...base.permissions, 'communication.read', 'communication.manage'] };
+      const base = portal.rpcResponse(rpc, payload, fixture, {}) as { permissions: string[]; usage: Record<string, number> };
+      const now = new Date();
+      body = {
+        ...base,
+        permissions: [...base.permissions, 'communication.read', 'communication.manage'],
+        usage: { ...base.usage, inspections: 1236 },
+        period_start: new Date(now.getFullYear(), now.getMonth(), 1).toISOString(),
+        period_end: new Date(now.getFullYear(), now.getMonth() + 1, 0, 23, 59).toISOString(),
+      };
     }
     // Pessoas, Tokens, Sessões, Dispositivos e Auditoria: dados extras da prévia, em arquivo separado.
     else if ((fixture === 'owner' || fixture === 'developer') && consoleExtra.consoleExtraRpc(rpc, payload) !== undefined) body = consoleExtra.consoleExtraRpc(rpc, payload);
     // Portal: vistorias, mapa, documentos e ciências com dados para conferir as telas (arquivo separado).
-    else if (isPortal && portalExtraRpc(rpc, payload) !== undefined) body = portalExtraRpc(rpc, payload);
+    else if (isPortal && portalExtraRpc(rpc, payload, fixture) !== undefined) body = portalExtraRpc(rpc, payload, fixture);
     // Mensagens, Avisos push e Comunicados: dados extras da prévia, em arquivo separado.
     else if (consoleCommsRpc(rpc, payload, fixture) !== undefined) body = consoleCommsRpc(rpc, payload, fixture);
     else body = isPortal

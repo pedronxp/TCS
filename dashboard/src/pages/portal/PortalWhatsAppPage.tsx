@@ -224,6 +224,7 @@ export function PortalWhatsAppPage() {
         actions={(
           <>
             <GuidedTutorial
+              autoOpen={false}
               workspace="organization"
               organizationId={organizationId}
               tutorialKey="whatsapp-operations"

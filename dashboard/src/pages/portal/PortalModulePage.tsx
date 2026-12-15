@@ -1,7 +1,7 @@
 import { csvCell } from '@/lib/csv';
 import { useMemo, useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { AlertTriangle, CalendarPlus, ClipboardCheck, Download, Eye, FileText, LockKeyhole, MapPin, Search, X } from 'lucide-react';
+import { AlertTriangle, ArrowRight, CalendarPlus, ClipboardCheck, Download, Eye, FileText, LockKeyhole, MapPin, Search, Users, X } from 'lucide-react';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { Button } from '@/components/ui/Button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
@@ -491,9 +491,9 @@ function ConsumptionModule() {
     ? new Date(access.periodEnd).toLocaleDateString('pt-BR')
     : null;
   const meters = [
-    { key: 'inspections', label: 'Vistorias no ciclo', noun: 'vistorias', used: access?.usage.inspections ?? 0, limit: access?.limits.inspections ?? null },
+    { key: 'inspections', label: 'Vistorias no ciclo', noun: 'disponíveis', used: access?.usage.inspections ?? 0, limit: access?.limits.inspections ?? null, icon: ClipboardCheck, tone: 'blue' as const },
     ...(access?.limits.users !== undefined || access?.usage.users !== undefined
-      ? [{ key: 'users', label: 'Usuários ativos', noun: 'vagas', used: access?.usage.users ?? 0, limit: access?.limits.users ?? null }]
+      ? [{ key: 'users', label: 'Usuários ativos', noun: 'vagas para convidar', used: access?.usage.users ?? 0, limit: access?.limits.users ?? null, icon: Users, tone: 'indigo' as const }]
       : []),
   ];
   const nearLimit = meters.find((meter) => meter.limit !== null && meter.limit > 0 && meter.used / meter.limit >= 0.8);
@@ -510,29 +510,36 @@ function ConsumptionModule() {
 
   return (
     <div className="page-stack">
+      {canAskSupport && (
+        <ToolbarActions>
+          <Button asChild><Link to={`${root}/suporte`}><ArrowRight aria-hidden="true" />Falar com a equipe</Link></Button>
+        </ToolbarActions>
+      )}
       <PageHeader
         title="Consumo"
         description={[access?.planName ? `Plano ${access.planName}` : 'Plano não definido', renewal ? `renova em ${renewal}` : null].filter(Boolean).join(' · ')}
-        actions={canAskSupport ? <Button asChild variant="outline"><Link to={`${root}/suporte`}>Falar com a equipe</Link></Button> : undefined}
       />
 
       {nearLimit && nearLimit.limit !== null && (
-        <div className="flex gap-3 rounded-xl border border-warning/30 bg-warning-soft p-4 text-sm" role="status">
+        <div className="flex gap-3 rounded-lg bg-warning-soft px-4 py-3.5 text-[13px] leading-5" role="status">
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warning-foreground" aria-hidden="true" />
-          <p>
-            <span className="font-semibold">{nearLimit.used >= nearLimit.limit ? `${nearLimit.label} atingiu o limite do plano. ` : `${nearLimit.label} passou de 80% do limite. `}</span>
-            {nearLimit.used < nearLimit.limit && `Restam ${(nearLimit.limit - nearLimit.used).toLocaleString('pt-BR')} ${nearLimit.noun}. `}
-            Para ampliar os limites, fale com a equipe TCS.
-          </p>
+          <div>
+            <p className="text-sm font-semibold">{nearLimit.used >= nearLimit.limit ? `${nearLimit.label}: limite do plano atingido` : `${nearLimit.label}: acima de 80% do limite`}</p>
+            <p className="mt-0.5">
+              {nearLimit.used < nearLimit.limit && `Restam ${(nearLimit.limit - nearLimit.used).toLocaleString('pt-BR')} de ${nearLimit.limit.toLocaleString('pt-BR')}. `}
+              Para ampliar os limites, fale com a equipe TCS.
+            </p>
+          </div>
         </div>
       )}
 
-      <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3" aria-label="Consumo disponível">
+      <section className={cn('grid gap-3 sm:grid-cols-2 lg:gap-4', meters.length > 2 && 'xl:grid-cols-3')} aria-label="Consumo disponível">
         {meters.map(({ key, ...meter }) => <UsageMeter key={key} {...meter} />)}
       </section>
 
+      <div className="grid items-start gap-4 lg:grid-cols-2">
       {byAgent && (
-        <section className="overflow-hidden rounded-xl border border-border bg-card" aria-labelledby="consumption-by-agent">
+        <section className="overflow-hidden rounded-lg bg-card shadow-card" aria-labelledby="consumption-by-agent">
           <header className="px-4 pb-2 pt-4 sm:px-5">
             <h2 id="consumption-by-agent" className="text-[17px] font-semibold leading-[22px]">Vistorias por agente</h2>
             <p className="mt-0.5 text-[13px] text-muted-foreground">
@@ -540,22 +547,22 @@ function ConsumptionModule() {
             </p>
           </header>
           {byAgent.rows.length === 0 ? (
-            <p className="border-t border-border px-5 py-6 text-center text-sm text-muted-foreground">Nenhuma vistoria no ciclo atual.</p>
+            <p className="border-t border-hairline px-5 py-6 text-center text-sm text-muted-foreground">Nenhuma vistoria no ciclo atual.</p>
           ) : (
-            <ul className="divide-y divide-border border-t border-border">
+            <ul className="divide-y divide-hairline border-t border-hairline">
               {byAgent.rows.map((row) => (
-                <li key={row.label} className="flex min-h-12 items-center justify-between gap-3 px-4 py-2.5 text-sm sm:px-5">
+                <li key={row.label} className="flex min-h-[52px] items-center justify-between gap-3 px-4 py-[7px] text-sm sm:px-5">
                   <span className="font-medium">{row.label}</span>
                   <span className="tabular-nums">{row.count.toLocaleString('pt-BR')}</span>
                 </li>
               ))}
             </ul>
           )}
-          {byAgent.truncated && <p className="border-t border-border px-4 py-2.5 text-[13px] text-muted-foreground sm:px-5">Contagem parcial: a leitura parou nas {HOME_WINDOW_LIMIT} vistorias mais recentes.</p>}
+          {byAgent.truncated && <p className="border-t border-hairline px-4 py-2.5 text-[13px] text-muted-foreground sm:px-5">Contagem parcial: a leitura parou nas {HOME_WINDOW_LIMIT} vistorias mais recentes.</p>}
         </section>
       )}
 
-      <section className="overflow-hidden rounded-xl border border-border bg-card" aria-labelledby="consumption-resources" aria-busy={query.isLoading}>
+      <section className="overflow-hidden rounded-lg bg-card shadow-card" aria-labelledby="consumption-resources" aria-busy={query.isLoading}>
         <header className="px-4 pb-2 pt-4 sm:px-5">
           <h2 id="consumption-resources" className="text-[17px] font-semibold leading-[22px]">Recursos medidos no ciclo</h2>
           <p className="mt-0.5 text-[13px] text-muted-foreground">Contadores registrados pelo servidor para o seu plano</p>
@@ -566,11 +573,11 @@ function ConsumptionModule() {
         {query.isError && <PortalState kind="error" title="Não foi possível carregar este módulo" description="Nenhum dado foi estimado ou substituído." action={<RetryButton onRetry={() => void query.refetch()} />} />}
         {query.data && items.length === 0 && <PortalState title="Nenhum consumo registrado" description="Nenhum consumo foi registrado para o período atual." headingLevel={3} className="min-h-40" />}
         {query.data && items.length > 0 && (
-          <ul className="divide-y divide-border border-t border-border">
+          <ul className="divide-y divide-hairline border-t border-hairline">
             {items.map((item, index) => {
               const title = String(item.title ?? `Recurso ${index + 1}`);
               return (
-                <li key={String(item.id ?? index)} className="flex min-h-12 items-center justify-between gap-3 px-4 py-2.5 text-sm sm:px-5">
+                <li key={String(item.id ?? index)} className="flex min-h-[52px] items-center justify-between gap-3 px-4 py-[7px] text-sm sm:px-5">
                   <span className="font-medium">{resourceLabels[title] ?? statusLabel(title, title)}</span>
                   <span className="text-right tabular-nums text-muted-foreground">{String(item.subtitle ?? '—')}</span>
                 </li>
@@ -579,33 +586,46 @@ function ConsumptionModule() {
           </ul>
         )}
       </section>
+      </div>
     </div>
   );
 }
 
-function UsageMeter({ label, noun, used, limit }: { label: string; noun: string; used: number; limit: number | null }) {
+const METER_TONE = {
+  blue: { label: 'text-tile-blue', ring: 'var(--tile-blue)' },
+  indigo: { label: 'text-tile-indigo', ring: 'var(--tile-indigo)' },
+} as const;
+
+function UsageMeter({ label, noun, used, limit, icon: Icon, tone }: { label: string; noun: string; used: number; limit: number | null; icon: typeof Users; tone: keyof typeof METER_TONE }) {
   const percent = limit && limit > 0 ? Math.min(100, Math.round((used / limit) * 100)) : null;
   const state = percent === null ? null : percent >= 100 ? 'Limite atingido' : percent >= 80 ? 'Passou de 80%' : 'Dentro do limite';
-  const tone = percent === null ? '' : percent >= 100 ? 'bg-destructive' : percent >= 80 ? 'bg-warning' : 'bg-primary';
+  const ring = percent === null ? METER_TONE[tone].ring : percent >= 100 ? 'var(--tile-red)' : percent >= 80 ? 'var(--tile-orange)' : METER_TONE[tone].ring;
+  const radius = 42;
+  const length = 2 * Math.PI * radius;
   return (
-    <Card className="rounded-xl">
-      <CardContent className="p-5">
-        <div className="flex items-start justify-between gap-3">
-          <p className="text-xs font-semibold text-muted-foreground">{label}</p>
-          {state && <StatusPill value={percent! >= 100 ? 'failed' : percent! >= 80 ? 'pending' : 'completed'} label={state} />}
-        </div>
-        <p className="mt-3 text-3xl font-bold tabular-nums">{percent === null ? used.toLocaleString('pt-BR') : `${percent}%`}</p>
-        <p className="mt-1 text-sm tabular-nums">{limit === null ? 'Sem limite no plano' : `${used.toLocaleString('pt-BR')} de ${limit.toLocaleString('pt-BR')}`}</p>
+    <div className="rounded-lg bg-card p-5 shadow-card">
+      <p className={cn('flex items-center gap-1.5 text-[13px] font-medium', METER_TONE[tone].label)}><Icon className="h-4 w-4" aria-hidden="true" />{label}</p>
+      <div className="mt-3 flex items-center gap-4">
         {percent !== null && (
-          <>
-            <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-muted" role="progressbar" aria-label={`${label}: ${percent}% usado`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent}>
-              <div className={cn('h-full rounded-full', tone)} style={{ width: `${percent}%` }} />
-            </div>
-            <p className="mt-2 text-xs text-muted-foreground">{Math.max((limit ?? 0) - used, 0).toLocaleString('pt-BR')} {noun} disponíveis</p>
-          </>
+          <div className="relative h-[100px] w-[100px] shrink-0" role="progressbar" aria-label={`${label}: ${percent}% usado`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent}>
+            <svg viewBox="0 0 100 100" className="h-full w-full -rotate-90" aria-hidden="true">
+              <circle cx="50" cy="50" r={radius} fill="none" strokeWidth="9" style={{ stroke: `color-mix(in srgb, ${ring} 18%, transparent)` }} />
+              <circle cx="50" cy="50" r={radius} fill="none" strokeWidth="9" strokeLinecap="round" strokeDasharray={`${(percent / 100) * length} ${length}`} style={{ stroke: ring }} />
+            </svg>
+            <span className="absolute inset-0 grid place-items-center text-xl font-bold tabular-nums">{percent}%</span>
+          </div>
         )}
-      </CardContent>
-    </Card>
+        <div className="min-w-0">
+          <p className="tabular-nums"><span className="text-[34px] font-bold leading-[40px] tracking-[-0.01em]">{used.toLocaleString('pt-BR')}</span>{limit !== null && <span className="ml-1.5 text-[15px] text-muted-foreground">de {limit.toLocaleString('pt-BR')}</span>}</p>
+          <p className="text-[13px] text-muted-foreground">{limit === null ? 'Sem limite no plano' : `${Math.max(limit - used, 0).toLocaleString('pt-BR')} ${noun}`}</p>
+          {state && (
+            <p className={cn('mt-1.5 flex items-center gap-1 text-[13px] font-medium', percent! >= 100 ? 'text-destructive-ink' : percent! >= 80 ? 'text-warning-foreground' : 'text-tile-green')}>
+              {percent! >= 80 && <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />}{state}
+            </p>
+          )}
+        </div>
+      </div>
+    </div>
   );
 }
 
