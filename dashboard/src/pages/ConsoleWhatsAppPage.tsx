@@ -1,6 +1,8 @@
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
+import { AI_ENABLED } from '@/config/modules';
+import { PageHeader } from '@/components/domain/PageHeader';
 import { useQuery } from '@tanstack/react-query';
-import { Bot, Building2, ChevronRight, CircleAlert, MessageCircleMore, Smartphone, Users } from 'lucide-react';
+import { Bot, Building2, ChevronRight, CircleAlert, Smartphone, Users } from 'lucide-react';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
@@ -31,22 +33,21 @@ export function ConsoleWhatsAppPage() {
 
   return (
     <div className="page-stack">
-      <header>
-        <p className="text-xs font-semibold text-muted-foreground">Suporte · Organizações</p>
-        <h1 className="mt-1 flex items-center gap-2 text-[28px] font-bold leading-[34px] tracking-[-0.01em]"><MessageCircleMore className="h-7 w-7 text-primary" aria-hidden="true" />WhatsApp</h1>
-        <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">
-          Acompanhe a conexão dos números e encontre rapidamente organizações que precisam de configuração ou suporte.
-        </p>
-      </header>
+      <PageHeader
+        eyebrow="Comunicação"
+        title="WhatsApp e IA"
+        description="Bot das organizações, comunidades de alerta e automação com IA."
+        actions={AI_ENABLED ? <Button variant="outline" asChild><Link to="/app/ia"><Bot aria-hidden="true" />IA e automação</Link></Button> : undefined}
+      />
 
       <section className="grid gap-3 sm:grid-cols-3" aria-label="Resumo das organizações no WhatsApp">
-        <Summary label="Organizações online" value={connected} icon={Smartphone} />
-        <Summary label="Comunidades ativas" value={communities} icon={Users} />
-        <Summary label="Precisam de atenção" value={needsAttention} icon={CircleAlert} warning={needsAttention > 0} />
+        <Summary label="Organizações online" value={connected} hint="Bot respondendo normalmente" icon={Smartphone} />
+        <Summary label="Precisam de atenção" value={needsAttention} hint="Reconexão, QR, número banido ou falha de envio" icon={CircleAlert} warning={needsAttention > 0} />
+        <Summary label="Comunidades ativas" value={communities} hint="Com chat vinculado" icon={Users} />
       </section>
 
       <Card>
-        <CardHeader><CardTitle className="flex items-center gap-2"><Building2 />Organizações</CardTitle></CardHeader>
+        <CardHeader><CardTitle className="flex items-center gap-2"><Building2 />Organizações</CardTitle><p className="text-sm text-muted-foreground">Clique para ver conexão, fila e recuperação.</p></CardHeader>
         <CardContent>
           {organizationsQuery.isLoading && <p className="text-sm text-muted-foreground">Carregando organizações…</p>}
           {organizationsQuery.isError && <div className="space-y-3 text-sm text-destructive" role="alert"><p>Não foi possível carregar o status do WhatsApp.</p><Button variant="outline" size="sm" onClick={() => void organizationsQuery.refetch()}>Tentar novamente</Button></div>}
@@ -87,6 +88,6 @@ export function ConsoleWhatsAppPage() {
   );
 }
 
-function Summary({ label, value, icon: Icon, warning = false }: { label: string; value: number; icon: typeof Smartphone; warning?: boolean }) {
-  return <Card><CardContent className="flex items-center justify-between gap-4 p-5"><div><p className="text-xs font-medium text-muted-foreground">{label}</p><p className="mt-1 text-2xl font-semibold">{value}</p></div><span className={`rounded-lg p-2.5 ${warning ? 'bg-warning-soft text-warning' : 'bg-primary/10 text-primary'}`}><Icon className="h-5 w-5" /></span></CardContent></Card>;
+function Summary({ label, value, hint, icon: Icon, warning = false }: { label: string; value: number; hint: string; icon: typeof Smartphone; warning?: boolean }) {
+  return <Card><CardContent className="flex items-center justify-between gap-4 p-5"><div><p className="text-xs font-semibold text-muted-foreground">{label}</p><p className="mt-1 text-2xl font-semibold">{value}</p><p className="mt-1 text-xs text-muted-foreground">{hint}</p></div><span className={`rounded-lg p-2.5 ${warning ? 'bg-warning-soft text-warning' : 'bg-primary/10 text-primary'}`}><Icon className="h-5 w-5" /></span></CardContent></Card>;
 }

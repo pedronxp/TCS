@@ -5,14 +5,14 @@ const ITEMS = [
   { to: '/app/ia', label: 'Visão geral', end: true },
   { to: '/app/ia/chaves', label: 'Chaves de API', end: false },
   { to: '/app/ia/agente', label: 'Agente WhatsApp', end: false },
-  { to: '/app/ia/rollout', label: 'IA: rollout', end: false },
-  { to: '/app/ia/acessos', label: 'Liberação do projeto', end: false },
+  { to: '/app/ia/rollout', label: 'Liberação', end: false },
+  { to: '/app/ia/acessos', label: 'Acessos', end: false },
   { to: '/app/ia/logs', label: 'Uso e sessões', end: false },
 ];
 
 export function IaNav() {
   return (
-    <nav aria-label="Módulo IA" className="flex flex-wrap gap-2">
+    <nav aria-label="Módulo IA" className="flex flex-wrap gap-1 rounded-lg bg-foreground/[0.06] p-0.5">
       {ITEMS.map((item) => (
         <NavLink
           key={item.to}
@@ -20,10 +20,10 @@ export function IaNav() {
           end={item.end}
           className={({ isActive }) =>
             cn(
-              'rounded-full border px-4 py-1.5 text-sm font-medium transition-colors',
+              'h-8 rounded-md px-3 py-1.5 text-sm outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none',
               isActive
-                ? 'border-primary bg-primary text-primary-foreground'
-                : 'border-border bg-card text-muted-foreground hover:text-foreground',
+                ? 'bg-card font-semibold text-foreground shadow-sm'
+                : 'font-medium text-foreground/80 hover:text-foreground',
             )}
         >
           {item.label}
