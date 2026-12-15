@@ -9,6 +9,7 @@ import { Input } from '@/components/ui/Input';
 import { Inspector, InspectorField, InspectorSection } from '@/components/ui/Inspector';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { PageHeader } from '@/components/domain/PageHeader';
+import { ToolbarActions } from '@/components/layout/Toolbar';
 import { usePortalAuth } from '@/contexts/PortalAuthContext';
 import { fetchPortalWorkspace, portalHome } from '@/lib/portal';
 import { cn } from '@/lib/utils';
@@ -232,33 +233,31 @@ function RecordsModule({ section }: { section: 'vistorias' | 'documentos' }) {
 
   return (
     <div className="page-stack">
+      <ToolbarActions>
+        <Button variant={isInspections ? 'secondary' : 'default'} onClick={exportRows} disabled={visibleRows.length === 0}>
+          <Download aria-hidden="true" />{isInspections ? 'Exportar' : 'Exportar lista'}
+        </Button>
+        {isInspections && (canSchedule
+          ? <Button asChild><Link to={`${root}/agenda?novo=1`}><CalendarPlus aria-hidden="true" />Novo agendamento</Link></Button>
+          : <Button disabled title="Ação indisponível para este acesso"><CalendarPlus aria-hidden="true" />Novo agendamento</Button>)}
+      </ToolbarActions>
       <PageHeader
         title={moduleCopy[section].title}
         description={description}
-        actions={(
-          <>
-            <Button variant="outline" onClick={exportRows} disabled={visibleRows.length === 0}>
-              <Download aria-hidden="true" />{isInspections ? 'Exportar' : 'Exportar lista'}
-            </Button>
-            {isInspections && (canSchedule
-              ? <Button asChild><Link to={`${root}/agenda?novo=1`}><CalendarPlus aria-hidden="true" />Novo agendamento</Link></Button>
-              : <Button disabled title="Ação indisponível para este acesso"><CalendarPlus aria-hidden="true" />Novo agendamento</Button>)}
-          </>
-        )}
+        segments={isInspections
+          ? <Segmented label="Período" value={period} options={periodOptions} onChange={(value) => updateFilter('periodo', value)} />
+          : undefined}
       />
 
-      {isInspections && (
-        <Segmented label="Período" value={period} options={periodOptions} onChange={(value) => updateFilter('periodo', value)} className="w-full sm:w-auto" />
-      )}
-
       <div className="flex flex-col items-start gap-4 xl:flex-row">
-        <section className="w-full min-w-0 flex-1 overflow-hidden rounded-xl border border-border bg-card" aria-busy={query.isLoading} aria-label={`Lista de ${moduleCopy[section].title.toLocaleLowerCase('pt-BR')}`}>
-          <div className="flex flex-col gap-2 border-b border-border p-3 lg:flex-row lg:flex-wrap lg:items-center">
-            <label className="relative min-w-0 flex-1 lg:min-w-[220px]">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+        <div className="w-full min-w-0 flex-1 space-y-3">
+          <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+            <label className="relative min-w-0 sm:w-[260px]">
+              <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
               <span className="sr-only">Buscar em {moduleCopy[section].title}</span>
               <Input
-                className="h-10 pl-9"
+                type="search"
+                className="border-0 bg-fill/[0.12] pl-8"
                 placeholder={isInspections ? 'Buscar endereço, protocolo ou agente' : 'Buscar por nome, protocolo ou endereço'}
                 value={search}
                 onChange={(event) => updateFilter('busca', event.target.value)}
@@ -281,9 +280,10 @@ function RecordsModule({ section }: { section: 'vistorias' | 'documentos' }) {
                   {agentOptions.map((option) => <option key={option} value={option}>{option}</option>)}
                 </FilterSelect>
               )}
-              {hasFilters && <Button type="button" variant="ghost" className="h-10" onClick={clearFilters}><X aria-hidden="true" />Limpar</Button>}
+              {hasFilters && <Button type="button" variant="ghost" size="sm" onClick={clearFilters}><X aria-hidden="true" />Limpar</Button>}
             </div>
           </div>
+        <section className="w-full min-w-0 overflow-hidden rounded-lg bg-card shadow-card" aria-busy={query.isLoading} aria-label={`Lista de ${moduleCopy[section].title.toLocaleLowerCase('pt-BR')}`}>
           <p className="sr-only" aria-live="polite">{query.isFetching && !query.isLoading ? 'Atualizando dados sem alterar sua posição…' : ''}</p>
 
           {query.isLoading && (timedOut ? moduleError : <ModuleSkeleton />)}
@@ -306,7 +306,7 @@ function RecordsModule({ section }: { section: 'vistorias' | 'documentos' }) {
             <>
               <div className="overflow-x-auto">
                 <table className="w-full text-sm">
-                  <thead className="border-b border-border text-left text-xs text-muted-foreground">
+                  <thead className="border-b border-hairline text-left text-xs text-muted-foreground">
                     <tr>
                       <th scope="col" className="h-9 w-full px-4 font-semibold">{isInspections ? 'Endereço e protocolo' : 'Nome'}</th>
                       {isInspections && showRisk && <th scope="col" className="hidden h-9 px-3 font-semibold md:table-cell">Risco</th>}
@@ -316,23 +316,26 @@ function RecordsModule({ section }: { section: 'vistorias' | 'documentos' }) {
                       <th scope="col" className="hidden h-9 px-4 text-right font-semibold sm:table-cell">Data</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-border">
+                  <tbody className="divide-y divide-hairline">
                     {visibleRows.map((row) => (
-                      <tr key={row.id} className={cn('cursor-pointer transition-colors hover:bg-muted/60', row.id === selected?.id && 'bg-primary/10 hover:bg-primary/10')} onClick={() => select(row)}>
-                        <td className="max-w-0 px-4 py-2">
+                      <tr key={row.id} className={cn('h-[52px] cursor-pointer transition-colors hover:bg-fill/[0.07]', row.id === selected?.id && 'bg-fill/[0.12] hover:bg-fill/[0.12]')} onClick={() => select(row)}>
+                        <td className="max-w-0 px-4 py-[7px]">
+                          <span className="flex min-w-0 items-center gap-3">
+                          {!isInspections && <span aria-hidden="true" className="grid h-[30px] w-[30px] shrink-0 place-items-center rounded-[7px] bg-tile-blue text-white dark:text-black"><FileText className="h-4 w-4" /></span>}
                           <button
                             type="button"
                             className="block w-full min-w-0 rounded text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                             aria-pressed={row.id === selected?.id}
                             onClick={(event) => { event.stopPropagation(); select(row); }}
                           >
-                            <span className="block truncate font-semibold">{isInspections ? row.address : 'Laudo técnico de vistoria'}</span>
-                            <span className="block truncate text-xs text-muted-foreground">
+                            <span className="block truncate font-medium leading-[19px]">{isInspections ? row.address : 'Laudo técnico de vistoria'}</span>
+                            <span className="block truncate text-[13px] leading-[18px] text-muted-foreground">
                               {isInspections
                                 ? [row.protocol, row.neighborhood, row.formulario ? formularioLabel(row.formulario) : null].filter(Boolean).join(' · ')
                                 : `${row.protocol} · ${row.address}`}
                             </span>
                           </button>
+                          </span>
                         </td>
                         {isInspections && showRisk && <td className="hidden px-3 py-2 md:table-cell"><RiskTag risk={row.risk} /></td>}
                         {isInspections && showAgent && <td className="hidden whitespace-nowrap px-3 py-2 lg:table-cell">{row.agent ?? '—'}</td>}
@@ -346,12 +349,13 @@ function RecordsModule({ section }: { section: 'vistorias' | 'documentos' }) {
                   </tbody>
                 </table>
               </div>
-              <p className="border-t border-border px-4 py-2 text-xs text-muted-foreground">
+              <p className="border-t border-hairline px-4 py-2.5 text-[13px] text-muted-foreground">
                 {visibleRows.length.toLocaleString('pt-BR')} de {rows.length.toLocaleString('pt-BR')} {isInspections ? 'vistorias' : 'documentos'} · selecione uma linha para ver o resumo
               </p>
             </>
           )}
         </section>
+        </div>
 
         {selected && (
           <div id="portal-record-inspector" className="w-full scroll-mt-20 xl:sticky xl:top-20 xl:w-auto">
@@ -368,7 +372,7 @@ function RecordsModule({ section }: { section: 'vistorias' | 'documentos' }) {
 function FilterSelect({ label, value, onChange, children }: { label: string; value: string; onChange: (value: string) => void; children: ReactNode }) {
   return (
     <label className="min-w-0 flex-1 sm:flex-none">
-      <select aria-label={label} className="h-10 w-full rounded-md border border-border bg-card px-3 pr-8 text-sm sm:w-auto sm:min-w-40" value={value} onChange={(event) => onChange(event.target.value)}>
+      <select aria-label={label} className="h-[30px] w-full rounded-[7px] border-0 bg-fill/[0.12] px-2.5 pr-7 text-[13px] font-medium text-foreground max-lg:h-11 sm:w-auto" value={value} onChange={(event) => onChange(event.target.value)}>
         {children}
       </select>
     </label>

@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { AlertTriangle, Inbox, LockKeyhole, RefreshCw, type LucideIcon } from 'lucide-react';
 import { Badge } from '@/components/ui/Badge';
+import { RiskBadge } from '@/components/domain/Badges';
 import { Button } from '@/components/ui/Button';
 import { cn } from '@/lib/utils';
 import { RISK_LABELS, type RiskCode, statusLabel, statusTone } from '@/pages/portal/portalPresentation';
@@ -22,6 +23,8 @@ export function RiskTag({ risk, showLabel = true, tile = false, className }: { r
       ? <span className={cn('text-xs text-muted-foreground', className)}>Sem classificação</span>
       : <span className={cn('grid place-items-center bg-muted font-bold leading-none text-muted-foreground', chip, className)} title="Sem classificação"><span aria-hidden="true">—</span><span className="sr-only">Sem classificação</span></span>;
   }
+  // Com rótulo e fora das listas: a mesma etiqueta do console (fundo claro + quadradinho).
+  if (showLabel && !tile) return <span className={className}><RiskBadge risk={risk} /></span>;
   return (
     <span className={cn('inline-flex items-center gap-1.5 whitespace-nowrap text-xs font-medium', className)} title={showLabel ? undefined : RISK_LABELS[risk]}>
       <span className={cn('grid shrink-0 place-items-center font-bold leading-none', chip, RISK_CHIP[risk])}>{risk}</span>
@@ -79,30 +82,8 @@ export function RetryButton({ onRetry, retrying = false, label = 'Tentar novamen
 }
 
 /** Controle segmentado (radiogroup) no padrão macOS. */
-export function Segmented<T extends string>({ label, value, options, onChange, className }: { label: string; value: T; options: Array<{ value: T; label: string }>; onChange: (value: T) => void; className?: string }) {
-  return (
-    <div role="radiogroup" aria-label={label} className={cn('inline-flex rounded-lg bg-muted p-0.5', className)}>
-      {options.map((option) => {
-        const active = option.value === value;
-        return (
-          <button
-            key={option.value}
-            type="button"
-            role="radio"
-            aria-checked={active}
-            onClick={() => onChange(option.value)}
-            className={cn(
-              'min-h-8 flex-1 whitespace-nowrap rounded-md px-3 text-[13px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-              active ? 'bg-card text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground',
-            )}
-          >
-            {option.label}
-          </button>
-        );
-      })}
-    </div>
-  );
-}
+/** O seletor segmentado do portal é o mesmo do console (setas, Home/End, raio e altura da prancha). */
+export { Segmented } from '@/components/ui/Segmented';
 
 /** Cartão de seção V4: título 17/22, subtítulo e ação à direita. */
 export function SectionCard({ title, subtitle, action, children, className, bodyClassName, titleId }: { title: string; subtitle?: ReactNode; action?: ReactNode; children: ReactNode; className?: string; bodyClassName?: string; titleId?: string }) {

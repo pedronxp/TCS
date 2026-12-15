@@ -18,7 +18,6 @@ import {
 } from 'lucide-react';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
-import { Card, CardContent } from '@/components/ui/Card';
 import { Input } from '@/components/ui/Input';
 import { Inspector, InspectorField, InspectorSection } from '@/components/ui/Inspector';
 import {
@@ -32,10 +31,13 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/AlertDialog';
 import { PageHeader } from '@/components/domain/PageHeader';
+import { PersonAvatar } from '@/components/ui/PersonAvatar';
+import { ToolbarActions } from '@/components/layout/Toolbar';
+import { KpiCard, KpiGrid } from '@/components/ui/KpiCard';
 import { csvCell } from '@/lib/csv';
 import { cn } from '@/lib/utils';
 import { PortalState, RetryButton, Segmented } from '@/pages/portal/PortalParts';
-import { downloadCsv, initials, longDateTime, officialProtocol, shortDate } from '@/pages/portal/portalPresentation';
+import { downloadCsv, longDateTime, officialProtocol, shortDate } from '@/pages/portal/portalPresentation';
 import { usePortalAuth } from '@/contexts/PortalAuthContext';
 import { fetchPortalWorkspace, portalRestrictionMessage } from '@/lib/portal';
 import { buildAcknowledgementUrl, parseAcknowledgementLinkResult } from '@/lib/documentAcknowledgementLinks';
@@ -231,10 +233,24 @@ export function PortalAcknowledgementsPage() {
 
   return (
     <div className="page-stack">
+      <ToolbarActions>
+        <Button onClick={exportList} disabled={visibleItems.length === 0}><Download aria-hidden="true" />Exportar</Button>
+      </ToolbarActions>
       <PageHeader
         title="Ciências"
         description={`Recebimento de laudos e termos pela população${access?.organizationName ? ` · ${access.organizationName}` : ''}`}
-        actions={<Button variant="outline" onClick={exportList} disabled={visibleItems.length === 0}><Download aria-hidden="true" />Exportar</Button>}
+        segments={query.data && items.length > 0 ? (
+          <Segmented
+            label="Filtrar ciências"
+            value={filter}
+            onChange={setFilter}
+            options={[
+              { value: 'abertas', label: `Pendentes · ${counts.pending + counts.link_sent}` },
+              { value: 'encerradas', label: `Encerradas · ${counts.acknowledged + counts.refused + counts.unable_to_sign}` },
+              { value: 'todas', label: 'Todas' },
+            ]}
+          />
+        ) : undefined}
       />
       {subscriptionBlocks && (
         <p className="rounded-xl border border-warning/30 bg-warning-soft p-3 text-sm text-foreground" role="status">
@@ -246,34 +262,25 @@ export function PortalAcknowledgementsPage() {
       {error && <p className="rounded-xl border border-warning/30 bg-warning-soft p-3 text-sm text-foreground" role="alert">{error}</p>}
 
       {query.data && items.length > 0 && (
-        <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4" aria-label="Situação das ciências">
-          <CountCard label="Aguardando envio" value={counts.pending} hint="sem link ativo" />
-          <CountCard label="Link enviado" value={counts.link_sent} hint="aguardando o destinatário" />
-          <CountCard label="Concluídas" value={counts.acknowledged} hint="assinadas pelo destinatário" />
-          <CountCard label="Recusadas" value={counts.refused + counts.unable_to_sign} hint="ou impossível assinar" />
-        </section>
+        <KpiGrid label="Situação das ciências">
+          <KpiCard label="Aguardando envio" icon={Clock} tone="orange" value={counts.pending} foot="sem link ativo" />
+          <KpiCard label="Link enviado" icon={Send} tone="blue" value={counts.link_sent} foot="aguardando o destinatário" />
+          <KpiCard label="Concluídas" icon={CheckCircle2} tone="green" value={counts.acknowledged} foot="assinadas pelo destinatário" />
+          <KpiCard label="Recusadas" icon={XCircle} tone="red" value={counts.refused + counts.unable_to_sign} foot="ou impossível assinar" />
+        </KpiGrid>
       )}
 
       <div className="flex flex-col items-start gap-4 xl:flex-row">
-        <section className="w-full min-w-0 flex-1 overflow-hidden rounded-xl border border-border bg-card" aria-busy={query.isLoading} aria-label="Ciências do escopo">
-          <div className={cn('flex flex-col gap-2 border-b border-border p-3 sm:flex-row sm:items-center', query.data && items.length === 0 && 'hidden')}>
-            <Segmented
-              label="Filtrar ciências"
-              value={filter}
-              onChange={setFilter}
-              options={[
-                { value: 'todas', label: 'Todas' },
-                { value: 'abertas', label: `Pendentes · ${counts.pending + counts.link_sent}` },
-                { value: 'encerradas', label: `Encerradas · ${counts.acknowledged + counts.refused + counts.unable_to_sign}` },
-              ]}
-            />
-            <label className="relative min-w-0 flex-1">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+        <div className="w-full min-w-0 flex-1 space-y-3">
+          <div className={cn('flex flex-col gap-2 sm:flex-row sm:items-center', query.data && items.length === 0 && 'hidden')}>
+            <label className="relative min-w-0 sm:w-[260px]">
+              <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
               <span className="sr-only">Buscar ciências</span>
-              <Input className="h-10 pl-9" placeholder="Buscar pessoa ou protocolo" value={search} onChange={(event) => setSearch(event.target.value)} />
+              <Input type="search" className="border-0 bg-fill/[0.12] pl-8" placeholder="Buscar pessoa ou protocolo" value={search} onChange={(event) => setSearch(event.target.value)} />
             </label>
             {query.isError && <RetryButton onRetry={() => void query.refetch()} />}
           </div>
+        <section className="w-full min-w-0 overflow-hidden rounded-lg bg-card shadow-card" aria-busy={query.isLoading} aria-label="Ciências do escopo">
           {query.isLoading && !timedOut && (
             <div className="space-y-2 p-4" role="status" aria-label="Carregando ciências">
               <span className="sr-only">Carregando ciências…</span>
@@ -291,7 +298,7 @@ export function PortalAcknowledgementsPage() {
             <PortalState icon={Search} title="Nenhuma ciência encontrada" description="Ajuste a busca ou o filtro." action={<Button variant="outline" onClick={() => { setSearch(''); setFilter('todas'); }}>Limpar busca</Button>} />
           )}
           {visibleItems.length > 0 && (
-            <ul className="divide-y divide-border">
+            <ul className="divide-y divide-hairline">
               {visibleItems.map((item, index) => {
                 const status = resolveStatus(String(item.status ?? 'pending'));
                 const meta = statusMeta[status];
@@ -303,12 +310,12 @@ export function PortalAcknowledgementsPage() {
                       type="button"
                       aria-pressed={active}
                       onClick={() => setSelectedId(item.id)}
-                      className={cn('flex w-full items-center gap-3 px-4 py-2.5 text-left transition-colors hover:bg-muted/60 focus-visible:bg-muted focus-visible:outline-none', active && 'bg-primary/10 hover:bg-primary/10')}
+                      className={cn('flex min-h-[52px] w-full items-center gap-3 px-4 py-[7px] text-left transition-colors hover:bg-fill/[0.07] focus-visible:bg-fill/[0.12] focus-visible:outline-none', active && 'bg-fill/[0.12] hover:bg-fill/[0.12]')}
                     >
-                      <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-muted text-xs font-semibold text-muted-foreground" aria-hidden="true">{initials(name)}</span>
+                      <PersonAvatar name={name} size={30} />
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate text-sm font-semibold">{name}</span>
-                        <span className="block truncate text-xs text-muted-foreground">{[officialProtocol(item.inspection_protocol ?? item.title), item.recipient_relationship].filter(Boolean).join(' · ')}</span>
+                        <span className="block truncate text-sm font-medium leading-[19px]">{name}</span>
+                        <span className="block truncate text-[13px] leading-[18px] text-muted-foreground">{[officialProtocol(item.inspection_protocol ?? item.title), item.recipient_relationship].filter(Boolean).join(' · ')}</span>
                       </span>
                       <Badge variant={meta.tone} className="hidden shrink-0 sm:inline-flex" aria-hidden="true">{item.statusLabel ?? meta.label}</Badge>
                       <span className="hidden w-12 shrink-0 text-right text-xs tabular-nums text-muted-foreground md:block">{shortDate(item.created_at) ?? ''}</span>
@@ -319,9 +326,10 @@ export function PortalAcknowledgementsPage() {
             </ul>
           )}
           {visibleItems.length > 0 && (
-            <p className="border-t border-border px-4 py-2 text-xs text-muted-foreground">{visibleItems.length} de {items.length} · links valem 72 horas</p>
+            <p className="border-t border-hairline px-4 py-2.5 text-[13px] text-muted-foreground">{visibleItems.length} de {items.length} · links valem 72 horas</p>
           )}
         </section>
+        </div>
 
         {selected && (
           <AcknowledgementInspector
@@ -373,18 +381,6 @@ function countByStatus(items: AcknowledgementItem[]) {
   const counts: Record<AcknowledgementStatus, number> = { pending: 0, link_sent: 0, acknowledged: 0, refused: 0, unable_to_sign: 0 };
   items.forEach((item) => { counts[resolveStatus(String(item.status ?? 'pending'))] += 1; });
   return counts;
-}
-
-function CountCard({ label, value, hint }: { label: string; value: number; hint: string }) {
-  return (
-    <Card className="rounded-xl">
-      <CardContent className="p-4">
-        <p className="text-xs font-semibold text-muted-foreground">{label}</p>
-        <p className="mt-2 text-2xl font-bold tabular-nums">{value.toLocaleString('pt-BR')}</p>
-        <p className="mt-0.5 text-xs text-muted-foreground">{hint}</p>
-      </CardContent>
-    </Card>
-  );
 }
 
 function AcknowledgementInspector({

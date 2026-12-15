@@ -77,6 +77,7 @@ describe('mapa operacional do portal', () => {
   it('persiste busca e status na URL e aplica o mesmo filtro à lista e ao mapa', () => {
     renderPage();
     fireEvent.change(screen.getByPlaceholderText('Buscar vistoria ou endereço'), { target: { value: 'Rua B' } });
+    fireEvent.click(screen.getByRole('button', { name: /Mais/ }));
     fireEvent.change(screen.getByLabelText('Filtrar mapa por status'), { target: { value: 'pendente' } });
     expect(screen.getByLabelText('Mapa de vistorias')).toHaveTextContent('TCS-002');
     expect(screen.queryByText('TCS-001')).not.toBeInTheDocument();

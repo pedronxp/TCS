@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { useToolbarCrumb } from '@/components/layout/Toolbar';
+import { ToolbarActions, useToolbarCrumb } from '@/components/layout/Toolbar';
 import { useQuery } from '@tanstack/react-query';
 import { CalendarPlus, ChevronLeft, Copy, Download, Eye, FileText, MapPin } from 'lucide-react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
@@ -121,12 +121,12 @@ export function PortalInspectionPage() {
               {context && <span>{context}</span>}
             </div>
           </div>
-          <div className="flex shrink-0 items-center gap-2">
+          <ToolbarActions>
             {canReadDocument && inspection.document_available && (
               <Button onClick={() => void doc.openDocument(inspectionId, 'view')} disabled={doc.documentMode !== null}><Eye aria-hidden="true" />{doc.documentMode === 'view' ? 'Autorizando…' : 'Visualizar laudo'}</Button>
             )}
-            <ActionMenu label="Mais ações" items={menuItems} className="h-11 w-11 border border-border bg-card" />
-          </div>
+            <ActionMenu label="Mais ações" items={menuItems} className="h-[30px] w-[30px] bg-fill/[0.12] max-lg:h-11 max-lg:w-11" />
+          </ToolbarActions>
         </div>
         <p className="sr-only" role="status">{copied ? 'Protocolo copiado.' : ''}</p>
       </header>
@@ -134,7 +134,7 @@ export function PortalInspectionPage() {
       <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_340px]">
         <div className="min-w-0 space-y-4">
           <SectionCard title="Resumo técnico" subtitle="Dados registrados na vistoria" titleId="summary-title" bodyClassName="px-4 pb-4 sm:px-5">
-            <dl className="grid gap-x-6 gap-y-3 sm:grid-cols-2">
+            <dl className="grid grid-cols-2 gap-2 lg:grid-cols-4">
               <Info label="Risco">{risk ? <RiskTag risk={risk} /> : 'Não classificado'}</Info>
               <Info label="Pontuação">{inspection.score?.toLocaleString('pt-BR') ?? '—'}</Info>
               <Info label="Responsável">{inspection.agent_name ?? 'Não informado'}</Info>
@@ -234,7 +234,8 @@ function InspectionSkeleton() {
 }
 
 function Info({ label, children }: { label: string; children: ReactNode }) {
-  return <div className="flex items-center justify-between gap-4 border-b border-border pb-2 text-sm"><dt className="text-muted-foreground">{label}</dt><dd className="text-right font-medium">{children}</dd></div>;
+  // Prancha: bloco por dado (rótulo 12 e valor 15 semibold) em grade de quatro.
+  return <div className="min-w-0 rounded-[10px] bg-fill/[0.06] px-3 py-2.5"><dt className="text-xs text-muted-foreground">{label}</dt><dd className="mt-0.5 truncate text-[15px] font-semibold">{children}</dd></div>;
 }
 
 function isInspectionDetail(value: unknown): value is InspectionDetail {

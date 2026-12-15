@@ -6,6 +6,8 @@ import { Link } from 'react-router-dom';
 import { Button } from '@/components/ui/Button';
 import { MetricCard } from '@/components/domain/MetricCard';
 import { PageHeader } from '@/components/domain/PageHeader';
+import { RiskBadge } from '@/components/domain/Badges';
+import { ToolbarActions } from '@/components/layout/Toolbar';
 import { PortalState, RetryButton, Segmented } from '@/pages/portal/PortalParts';
 import { normalizeRisk, riskOptionLabel, type RiskCode } from '@/pages/portal/portalPresentation';
 import { usePortalAuth } from '@/contexts/PortalAuthContext';
@@ -297,7 +299,7 @@ export function PortalReportsPage() {
     return (
       <div className="page-stack">
         <PageHeader title="Relatórios" description={`Indicadores ${scope} no recorte autorizado para o seu papel`} />
-        <div className="rounded-xl border border-border bg-card">
+        <div className="rounded-lg bg-card shadow-card">
           <PortalState
             kind="locked"
             icon={ChartNoAxesCombined}
@@ -320,21 +322,19 @@ export function PortalReportsPage() {
       <PageHeader
         title="Relatórios"
         description={`Indicadores ${scope} no recorte autorizado para o seu papel`}
-        actions={(
-          <>
-            <Button variant="outline" onClick={() => exportRecorte('csv')} disabled={exportDisabled} title={exportTitle}>
+        segments={<Segmented label="Período" value={filters.period} options={periodOptions} onChange={(value) => updateFilter('period', value)} />}
+      />
+      <ToolbarActions>
+            <Button variant="secondary" onClick={() => exportRecorte('csv')} disabled={exportDisabled} title={exportTitle}>
               {exporting === 'csv' ? <LoaderCircle className="animate-spin motion-reduce:animate-none" aria-hidden="true" /> : <FileSpreadsheet aria-hidden="true" />}Exportar CSV
             </Button>
             <Button onClick={() => exportRecorte('pdf')} disabled={exportDisabled} title={exportTitle}>
               {exporting === 'pdf' ? <LoaderCircle className="animate-spin motion-reduce:animate-none" aria-hidden="true" /> : <FileText aria-hidden="true" />}Exportar PDF
             </Button>
-          </>
-        )}
-      />
+      </ToolbarActions>
 
-      <div className="flex flex-col gap-2 rounded-xl border border-border bg-card p-3 lg:flex-row lg:flex-wrap lg:items-center" role="group" aria-label="Filtros do recorte">
-        <Segmented label="Período" value={filters.period} options={periodOptions} onChange={(value) => updateFilter('period', value)} />
-        <div className="grid flex-1 gap-2 sm:grid-cols-2 xl:grid-cols-4">
+      <div role="group" aria-label="Filtros do recorte">
+        <div className="flex flex-wrap items-center gap-1.5">
           <ReportSelect label="Formulário" value={filters.form} onChange={(value) => updateFilter('form', value)}>
             <option value="all">Todos os formulários</option>
             {forms.map((form) => <option key={form} value={form}>{form}</option>)}
@@ -356,14 +356,14 @@ export function PortalReportsPage() {
       {exportError && <p className="rounded-xl border border-warning/30 bg-warning-soft p-3 text-sm text-foreground" role="alert">{exportError}</p>}
 
       {query.isLoading && !timedOut && (
-        <div className="flex min-h-64 flex-col items-center justify-center gap-3 rounded-xl border border-border bg-card p-8 text-center" role="status" aria-label="Carregando relatório" aria-busy="true">
+        <div className="flex min-h-64 flex-col items-center justify-center gap-3 rounded-lg bg-card shadow-card p-8 text-center" role="status" aria-label="Carregando relatório" aria-busy="true">
           <LoaderCircle className="h-6 w-6 animate-spin text-primary motion-reduce:animate-none" aria-hidden="true" />
           <p className="text-sm text-muted-foreground">Carregando indicadores do escopo…</p>
         </div>
       )}
 
       {(query.isError || (query.isLoading && timedOut)) && (
-        <div className="rounded-xl border border-border bg-card">
+        <div className="rounded-lg bg-card shadow-card">
           <PortalState
             kind="error"
             title="Não foi possível carregar os relatórios"
@@ -379,7 +379,7 @@ export function PortalReportsPage() {
       )}
 
       {query.data && query.data.indicators.length === 0 && query.data.rows.length === 0 && (
-        <div className="rounded-xl border border-border bg-card">
+        <div className="rounded-lg bg-card shadow-card">
           <PortalState icon={FileText} title="Nenhum dado para este recorte" description="Ajuste os filtros ou amplie o período. Nenhum valor foi estimado ou substituído." />
         </div>
       )}
@@ -401,23 +401,23 @@ export function PortalReportsPage() {
       )}
 
       {query.data && query.data.rows.length > 0 && (
-        <section className="overflow-hidden rounded-xl border border-border bg-card" aria-labelledby="report-table-title">
+        <section className="overflow-hidden rounded-lg bg-card shadow-card" aria-labelledby="report-table-title">
           <header className="px-4 pb-2 pt-4 sm:px-5">
             <h2 id="report-table-title" className="text-[17px] font-semibold leading-[22px]">Tabela do recorte</h2>
             <p className="mt-0.5 text-[13px] text-muted-foreground">{query.data.rows.length} registros no filtro atual</p>
           </header>
-          <div className="overflow-x-auto border-t border-border" role="region" aria-label="Tabela de resultados do recorte" tabIndex={0}>
+          <div className="overflow-x-auto border-t border-hairline" role="region" aria-label="Tabela de resultados do recorte" tabIndex={0}>
             <table className="w-full text-sm">
-              <thead className="border-b border-border text-left">
+              <thead className="border-b border-hairline text-left">
                 <tr>{Object.keys(query.data.rows[0] ?? {}).map((column) => (
                   <th key={column} scope="col" className="h-9 whitespace-nowrap px-4 text-xs font-semibold text-muted-foreground">{humanize(column)}</th>
                 ))}</tr>
               </thead>
-              <tbody className="divide-y divide-border">
+              <tbody className="divide-y divide-hairline">
                 {query.data.rows.map((row, index) => (
-                  <tr key={String(row.id ?? index)} className="hover:bg-muted/60">
+                  <tr key={String(row.id ?? index)} className="hover:bg-fill/[0.07]">
                     {Object.keys(query.data.rows[0] ?? {}).map((column) => (
-                      <td key={column} className="h-12 whitespace-nowrap px-4">{formatCell(row[column], column)}</td>
+                      <td key={column} className="h-[52px] whitespace-nowrap px-4">{formatCell(row[column], column)}</td>
                     ))}
                   </tr>
                 ))}
@@ -436,7 +436,7 @@ export function PortalReportsPage() {
 
 function ReportSelect({ label, value, onChange, children }: { label: string; value: string; onChange: (value: string) => void; children: ReactNode }) {
   return (
-    <select aria-label={label} className="h-10 w-full rounded-md border border-border bg-card px-3 pr-8 text-sm" value={value} onChange={(event) => onChange(event.target.value)}>
+    <select aria-label={label} className="h-[30px] max-w-full rounded-[7px] border-0 bg-fill/[0.12] px-2.5 pr-7 text-[13px] font-medium max-lg:h-11" value={value} onChange={(event) => onChange(event.target.value)}>
       {children}
     </select>
   );
@@ -449,18 +449,21 @@ function BarChartCard({ chart }: { chart: ReportingResult['charts'][number] }) {
   const total = chart.series.reduce((sum, point) => sum + point.value, 0);
   if (chart.kind === 'columns') return <ColumnChartCard chart={chart} maxValue={maxValue} />;
   return (
-    <section className="rounded-xl border border-border bg-card p-4 sm:p-5" aria-label={chart.label}>
+    <section className="rounded-lg bg-card shadow-card p-4 sm:p-5" aria-label={chart.label}>
       <h2 className="text-[17px] font-semibold leading-[22px]">{chart.label}</h2>
       <p className="mt-0.5 text-[13px] text-muted-foreground">{chart.subtitle ?? `${total.toLocaleString('pt-BR')} no recorte`}</p>
       <ul className="mt-4 space-y-3" role="list">
         {chart.series.map((point) => {
           const percent = Math.round((point.value / maxValue) * 100);
           const risk = chart.key === 'risk' ? normalizeRisk(point.label.split(' ')[0]) : null;
+          const share = total > 0 ? Math.round((point.value / total) * 100) : 0;
           return (
-            <li key={point.label} className="space-y-1">
-              <div className="flex items-center justify-between gap-3 text-xs">
-                <span className="text-foreground">{point.label}{point.detail && <span className="text-muted-foreground"> · {point.detail}</span>}</span>
-                <span className="font-semibold tabular-nums">{point.value.toLocaleString('pt-BR')}</span>
+            <li key={point.label} className="space-y-1.5">
+              <div className="flex items-center justify-between gap-3 text-[13px]">
+                {risk
+                  ? <RiskBadge risk={risk} />
+                  : <span className="text-foreground">{point.label}{point.detail && <span className="text-muted-foreground"> · {point.detail}</span>}</span>}
+                <span className="tabular-nums"><span className="font-semibold">{point.value.toLocaleString('pt-BR')}</span>{risk && <span className="text-muted-foreground"> · {share}%</span>}</span>
               </div>
               <div className="h-2 w-full overflow-hidden rounded-full bg-muted" role="presentation">
                 <div className={`h-full rounded-full ${risk ? RISK_BAR[risk] : 'bg-primary'}`} style={{ width: `${percent}%` }} />
@@ -477,7 +480,7 @@ function BarChartCard({ chart }: { chart: ReportingResult['charts'][number] }) {
 function ColumnChartCard({ chart, maxValue }: { chart: ReportingResult['charts'][number]; maxValue: number }) {
   const last = chart.series.length - 1;
   return (
-    <section className="rounded-xl border border-border bg-card p-4 sm:p-5 lg:col-span-2" aria-label={chart.label}>
+    <section className="rounded-lg bg-card shadow-card p-4 sm:p-5 lg:col-span-2" aria-label={chart.label}>
       <h2 className="text-[17px] font-semibold leading-[22px]">{chart.label}</h2>
       {chart.subtitle && <p className="mt-0.5 text-[13px] text-muted-foreground">{chart.subtitle}</p>}
       <ul className="mt-4 flex h-40 items-end gap-1" role="list">

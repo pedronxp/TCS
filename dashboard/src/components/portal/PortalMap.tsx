@@ -1,3 +1,4 @@
+import { cn } from '@/lib/utils';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Maximize2 } from 'lucide-react';
 import * as maplibregl from 'maplibre-gl';
@@ -45,7 +46,7 @@ const rasterStyle: maplibregl.StyleSpecification = {
   layers: [{ id: 'openstreetmap', type: 'raster', source: 'openstreetmap' }],
 };
 
-export function PortalMap({ points, selectedId = null, onSelect }: { points: PortalMapPoint[] } & SelectionProps) {
+export function PortalMap({ points, selectedId = null, onSelect, fill = false }: { points: PortalMapPoint[]; fill?: boolean } & SelectionProps) {
   const located = useMemo(
     () => points.filter((point): point is LocatedPortalMapPoint =>
       typeof point.latitude === 'number'
@@ -60,12 +61,12 @@ export function PortalMap({ points, selectedId = null, onSelect }: { points: Por
   );
 
   if (located.length === 0) {
-    return <div className="grid min-h-80 place-items-center rounded-xl border border-dashed border-border bg-card p-8 text-center text-sm text-muted-foreground">Nenhuma vistoria com coordenadas neste escopo.</div>;
+    return <div className={cn('grid min-h-80 place-items-center rounded-lg bg-card p-8 text-center text-sm text-muted-foreground shadow-card', fill && 'h-full')}>Nenhuma vistoria com coordenadas neste escopo.</div>;
   }
-  return <PortalMapCanvas points={located} selectedId={selectedId} onSelect={onSelect} />;
+  return <PortalMapCanvas points={located} selectedId={selectedId} onSelect={onSelect} fill={fill} />;
 }
 
-function PortalMapCanvas({ points, selectedId, onSelect }: { points: LocatedPortalMapPoint[] } & SelectionProps) {
+function PortalMapCanvas({ points, selectedId, onSelect, fill = false }: { points: LocatedPortalMapPoint[]; fill?: boolean } & SelectionProps) {
   const latestSelect = useRef(onSelect);
   useEffect(() => {
     latestSelect.current = onSelect;
@@ -139,13 +140,13 @@ function PortalMapCanvas({ points, selectedId, onSelect }: { points: LocatedPort
     fitMapToPoints(map.current, points);
   }
   return (
-    <section className="overflow-hidden rounded-xl border border-border bg-card" aria-label="Mapa de vistorias">
-      <div className="relative">
-        <div ref={container} className="portal-map h-[520px] min-h-[360px] w-full bg-secondary" data-map-ready={ready} />
+    <section className={cn('overflow-hidden rounded-lg bg-card shadow-card', fill && 'h-full')} aria-label="Mapa de vistorias">
+      <div className={cn('relative', fill && 'h-full')}>
+        <div ref={container} className={cn('portal-map min-h-[360px] w-full bg-secondary', fill ? 'h-full' : 'h-[520px]')} data-map-ready={ready} />
         {!ready && !failed && <div className="pointer-events-none absolute inset-0 grid place-items-center bg-background/60"><span className="rounded-full border border-border bg-card px-4 py-2 text-xs font-semibold">Carregando mapa…</span></div>}
         {failed && <p className="absolute inset-x-4 top-4 rounded-md border border-warning/30 bg-warning-soft p-3 text-sm text-foreground">O mapa-base não respondeu. Use a lista de vistorias.</p>}
-        <Button variant="outline" size="sm" className="absolute left-3 top-3 min-h-9 bg-card shadow-sm" onClick={fit}><Maximize2 aria-hidden="true" />Enquadrar</Button>
-        <div className="pointer-events-none absolute bottom-3 left-3 rounded-lg border border-border bg-card/95 px-3 py-2 text-xs shadow-sm">
+        <Button variant="secondary" size="sm" className="absolute right-[52px] top-3 bg-card shadow-card" onClick={fit}><Maximize2 aria-hidden="true" />Enquadrar</Button>
+        <div className="pointer-events-none absolute left-3 top-3 rounded-[10px] bg-card/95 px-3 py-2 text-xs shadow-card">
           <p className="mb-1 font-semibold">Risco</p>
           <ul className="space-y-1">
             {RISK_LEGEND.map(([code, label]) => (

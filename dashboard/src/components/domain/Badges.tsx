@@ -21,7 +21,7 @@ export function RiskBadge({ risk }: { risk: 'R1' | 'R2' | 'R3' | 'R4' | null | u
   const chip = { R1: 'bg-risk-r1 text-white', R2: 'bg-risk-r2 text-black', R3: 'bg-risk-r3 text-white', R4: 'bg-risk-r4 text-white' };
   return (
     <Badge className={cn('gap-1.5 pl-1', classes[risk])}>
-      <span aria-hidden="true" className={cn('grid h-4 min-w-4 place-items-center rounded-[4px] px-[3px] text-[10px] font-bold leading-none', chip[risk])}>{risk}</span>
+      <span className={cn('grid h-4 min-w-4 place-items-center rounded-[4px] px-[3px] text-[10px] font-bold leading-none', chip[risk])}>{risk}</span>
       {RISK_NAME[risk]}
     </Badge>
   );

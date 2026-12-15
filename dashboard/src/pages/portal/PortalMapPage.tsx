@@ -1,11 +1,12 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { CalendarPlus, List, MapPin, Search, X } from 'lucide-react';
+import { CalendarPlus, List, MapPin, Search, SlidersHorizontal, X } from 'lucide-react';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Skeleton } from '@/components/ui/Skeleton';
-import { PageHeader } from '@/components/domain/PageHeader';
+import { ToolbarActions } from '@/components/layout/Toolbar';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/Popover';
 import { PortalMap, type PortalMapPoint } from '@/components/portal/PortalMap';
 import { usePortalAuth } from '@/contexts/PortalAuthContext';
 import { fetchPortalWorkspace, portalHome } from '@/lib/portal';
@@ -78,6 +79,7 @@ export function PortalMapPage() {
   });
   const selectedNeighborhood = selected && selectedFactsQuery.data instanceof Map ? selectedFactsQuery.data.get(selected.id)?.neighborhood ?? null : null;
   const timedOut = useAsyncTimeout(query.isLoading);
+  const moreFilters = [status !== 'all', Boolean(from), Boolean(to)].filter(Boolean).length || null;
   const hasFilters = Boolean(location.search && Array.from(searchParams.keys()).some((key) => ['busca', 'status', 'formulario', 'risco', 'usuario', 'de', 'ate'].includes(key)));
   const returnTo = `${location.pathname}${location.search}`;
   const canSchedule = access?.creationAllowed === true;
@@ -95,81 +97,114 @@ export function PortalMapPage() {
     ? `${locatedCount} de ${visiblePoints.length} ${visiblePoints.length === 1 ? 'vistoria possui' : 'vistorias possuem'} coordenadas disponíveis.`
     : 'Localize os registros autorizados para o seu escopo.';
 
-  return (
-    <div className="page-stack">
-      <PageHeader
-        title="Mapa"
-        description={description}
-        actions={<Button asChild variant="outline"><Link to={`${root}/vistorias`}><List aria-hidden="true" />Ver em lista</Link></Button>}
-      />
-
-      <div className="flex flex-col gap-2 rounded-xl border border-border bg-card p-3" aria-label="Filtros do mapa" role="group">
-        <div className="flex flex-col gap-2 2xl:flex-row 2xl:items-center">
-          <label className="relative min-w-0 flex-1">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-            <span className="sr-only">Buscar vistoria ou endereço</span>
-            <Input className="h-10 pl-9" placeholder="Buscar vistoria ou endereço" value={search} onChange={(event) => updateFilter('busca', event.target.value)} />
-          </label>
-          <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filtrar mapa por risco">
-            {riskCounts.map(([code, count]) => {
-              const active = risk === code;
-              return (
-                <button
-                  key={code}
-                  type="button"
-                  aria-pressed={active}
-                  onClick={() => updateFilter('risco', active ? 'all' : code)}
-                  className={cn(
-                    'inline-flex min-h-10 items-center gap-1.5 rounded-full border px-2.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-                    active ? 'border-foreground bg-muted' : 'border-border bg-card hover:bg-muted/60',
-                  )}
-                >
-                  <RiskTag risk={code} />
-                  <span className="tabular-nums text-muted-foreground">{count}</span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-        <div className="grid grid-cols-2 gap-2 xl:grid-cols-3 2xl:grid-cols-[repeat(3,minmax(0,1fr))_repeat(2,minmax(0,0.8fr))_auto]">
-          <MapSelect className="col-span-2 sm:col-span-1" label="Filtrar mapa por formulário" value={formulario} onChange={(value) => updateFilter('formulario', value)}>
-            <option value="all">Todos os formulários</option>
-            {formularioOptions.map((option) => <option key={option} value={option}>{formularioLabel(option)}</option>)}
-          </MapSelect>
-          <MapSelect label="Filtrar mapa por status" value={status} onChange={(value) => updateFilter('status', value)}>
-            <option value="all">Todas as situações</option>
-            {statusOptions.map((option) => <option key={option} value={option}>{statusLabel(option)}</option>)}
-          </MapSelect>
-          <MapSelect label="Filtrar mapa por agente" value={agent} onChange={(value) => updateFilter('usuario', value)}>
-            <option value="all">Todos os agentes</option>
-            {agentOptions.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
-          </MapSelect>
-          <label><span className="sr-only">Data inicial</span><Input type="date" className="h-10 px-2" value={from} onChange={(event) => updateFilter('de', event.target.value)} /></label>
-          <label><span className="sr-only">Data final</span><Input type="date" className="h-10 px-2" value={to} onChange={(event) => updateFilter('ate', event.target.value)} /></label>
-          <Button type="button" variant="ghost" className="col-span-2 h-10 sm:col-span-1" disabled={!hasFilters} onClick={() => setSearchParams({}, { replace: true })}><X aria-hidden="true" />Limpar</Button>
-        </div>
+  const filtersPanel = (
+    <div className="space-y-2.5 border-b border-hairline p-3" role="group" aria-label="Filtros do mapa">
+      <label className="relative block">
+        <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+        <span className="sr-only">Buscar vistoria ou endereço</span>
+        <Input type="search" className="border-0 bg-fill/[0.12] pl-8" placeholder="Buscar vistoria ou endereço" value={search} onChange={(event) => updateFilter('busca', event.target.value)} />
+      </label>
+      <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filtrar mapa por risco">
+        {riskCounts.map(([code, count]) => {
+          const active = risk === code;
+          return (
+            <button
+              key={code}
+              type="button"
+              aria-pressed={active}
+              onClick={() => updateFilter('risco', active ? 'all' : code)}
+              className={cn(
+                'inline-flex min-h-[30px] items-center gap-1.5 rounded-[7px] px-2 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring max-lg:min-h-11',
+                active ? 'bg-foreground/[0.14] text-foreground' : 'bg-fill/[0.08] hover:bg-fill/[0.14]',
+              )}
+            >
+              <RiskTag risk={code} showLabel={false} />
+              <span className="tabular-nums text-muted-foreground">{count}</span>
+            </button>
+          );
+        })}
       </div>
+      <div className="flex flex-wrap items-center gap-1.5">
+        <MapSelect label="Filtrar mapa por agente" value={agent} onChange={(value) => updateFilter('usuario', value)}>
+          <option value="all">Agente</option>
+          {agentOptions.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
+        </MapSelect>
+        <MapSelect label="Filtrar mapa por formulário" value={formulario} onChange={(value) => updateFilter('formulario', value)}>
+          <option value="all">Formulário</option>
+          {formularioOptions.map((option) => <option key={option} value={option}>{formularioLabel(option)}</option>)}
+        </MapSelect>
+        <Popover>
+          <PopoverTrigger asChild>
+            <Button type="button" variant="ghost" size="sm" className="h-[30px] px-2 text-[13px] max-lg:h-11">
+              <SlidersHorizontal aria-hidden="true" />Mais{moreFilters ? ` · ${moreFilters}` : ''}
+            </Button>
+          </PopoverTrigger>
+          <PopoverContent align="start" collisionPadding={8} className="w-[280px] space-y-3">
+            <MapSelect label="Filtrar mapa por status" value={status} onChange={(value) => updateFilter('status', value)} className="block">
+              <option value="all">Todas as situações</option>
+              {statusOptions.map((option) => <option key={option} value={option}>{statusLabel(option)}</option>)}
+            </MapSelect>
+            <label className="block text-xs text-muted-foreground">De<Input type="date" className="mt-1" value={from} onChange={(event) => updateFilter('de', event.target.value)} /></label>
+            <label className="block text-xs text-muted-foreground">Até<Input type="date" className="mt-1" value={to} onChange={(event) => updateFilter('ate', event.target.value)} /></label>
+          </PopoverContent>
+        </Popover>
+        {hasFilters && <Button type="button" variant="ghost" size="sm" className="h-[30px] px-2 text-[13px] max-lg:h-11" onClick={() => setSearchParams({}, { replace: true })}><X aria-hidden="true" />Limpar</Button>}
+      </div>
+    </div>
+  );
 
-      {query.isLoading && !timedOut ? (
-        <div role="status" aria-label="Carregando mapa" className="grid gap-4 xl:grid-cols-[320px_minmax(0,1fr)]"><span className="sr-only">Carregando mapa…</span><Skeleton className="h-[520px] rounded-xl motion-reduce:animate-none" /><Skeleton className="h-[520px] rounded-xl motion-reduce:animate-none" /></div>
-      ) : query.isError || (query.isLoading && timedOut) ? (
-        <div className="rounded-xl border border-border bg-card">
-          <PortalState kind="error" title="Não foi possível carregar as vistorias do mapa" description="Nenhum ponto foi estimado ou exibido fora do seu escopo." action={<RetryButton onRetry={() => void query.refetch()} />} />
+  const selectedCard = selected ? (
+    <section className="absolute inset-x-3 bottom-3 z-10 rounded-lg bg-card p-3.5 shadow-card sm:left-auto sm:w-[340px]" aria-label={`Detalhe: ${selected.address}`}>
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2">
+            <RiskTag risk={selected.risk} />
+            {selected.status && <StatusPill value={selected.status} />}
+          </div>
+          <p className="mt-2 text-xs text-muted-foreground">{selected.protocol}</p>
+          <h3 className="text-[17px] font-semibold leading-[22px]">{selected.address}</h3>
+          <p className="mt-1 text-[13px] text-muted-foreground">
+            {[selectedNeighborhood, selected.formularioId ? formularioLabel(selected.formularioId) : null].filter(Boolean).join(' · ') || null}
+          </p>
+          <p className="text-[13px] text-muted-foreground">
+            {[selected.agentName, selected.occurredAt ? `${shortDate(selected.occurredAt)} às ${shortTime(selected.occurredAt)}` : null].filter(Boolean).join(' · ')}
+          </p>
         </div>
-      ) : visiblePoints.length === 0 ? (
-        <div className="rounded-xl border border-border bg-card">
+        <Button type="button" variant="ghost" size="icon" className="-mr-1.5 h-8 w-8 shrink-0" onClick={() => setSelectedId(null)} aria-label="Fechar detalhe"><X className="h-4 w-4" aria-hidden="true" /></Button>
+      </div>
+      <div className="mt-3 flex flex-wrap gap-2">
+        <Button asChild size="sm"><Link to={`${root}/vistorias/${encodeURIComponent(selected.id)}?returnTo=${encodeURIComponent(returnTo)}`}>Abrir vistoria</Link></Button>
+        {canSchedule && <Button asChild size="sm" variant="secondary"><Link to={`${root}/agenda?novo=1`}><CalendarPlus aria-hidden="true" />Agendar retorno</Link></Button>}
+      </div>
+    </section>
+  ) : null;
+
+  return (
+    <div className="grid gap-4 lg:h-[calc(100dvh-124px)] lg:min-h-[560px] lg:grid-cols-[340px_minmax(0,1fr)]">
+      <ToolbarActions>
+        <Button asChild variant="secondary"><Link to={`${root}/vistorias`}><List aria-hidden="true" />Ver em lista</Link></Button>
+      </ToolbarActions>
+      <aside className="flex min-h-0 flex-col overflow-hidden rounded-lg bg-card shadow-card">
+        <header className="px-3 pb-2 pt-3">
+          <h1 className="text-[22px] font-bold leading-7 tracking-[-0.01em]">Mapa</h1>
+          <p className="text-[13px] text-muted-foreground">{description}</p>
+        </header>
+        {filtersPanel}
+        {query.isLoading && !timedOut ? (
+          <div role="status" aria-label="Carregando mapa" className="space-y-2 p-3"><span className="sr-only">Carregando mapa…</span><Skeleton className="h-12 rounded-md motion-reduce:animate-none" /><Skeleton className="h-12 rounded-md motion-reduce:animate-none" /></div>
+        ) : query.isError || (query.isLoading && timedOut) ? (
+          <PortalState kind="error" title="Não foi possível carregar as vistorias do mapa" description="Nenhum ponto foi estimado ou exibido fora do seu escopo." action={<RetryButton onRetry={() => void query.refetch()} />} />
+        ) : visiblePoints.length === 0 ? (
           <PortalState
             icon={MapPin}
             title={points.length === 0 ? 'Nenhuma vistoria no mapa' : 'Nenhum ponto corresponde aos filtros'}
             description={points.length === 0 ? 'Quando houver registros no seu escopo, eles aparecerão aqui.' : 'Ative outros níveis de risco ou limpe a busca.'}
-            action={points.length > 0 ? <Button variant="outline" onClick={() => setSearchParams({}, { replace: true })}>Limpar filtros</Button> : undefined}
+            action={points.length > 0 ? <Button variant="secondary" onClick={() => setSearchParams({}, { replace: true })}>Limpar filtros</Button> : undefined}
           />
-        </div>
-      ) : (
-        <div className="grid items-start gap-4 xl:grid-cols-[320px_minmax(0,1fr)]">
-          <section className="order-2 overflow-hidden rounded-xl border border-border bg-card xl:order-1" aria-labelledby="map-list-title">
-            <h2 id="map-list-title" className="border-b border-border px-4 py-2.5 text-[13px] font-semibold text-muted-foreground">Lista das vistorias exibidas</h2>
-            <ul className="max-h-[520px] divide-y divide-border overflow-y-auto">
+        ) : (
+          <section className="flex min-h-0 flex-1 flex-col" aria-labelledby="map-list-title">
+            <h2 id="map-list-title" className="px-3 pb-1 pt-2.5 text-xs font-semibold text-muted-foreground">Lista das vistorias exibidas</h2>
+            <ul className="max-h-[420px] min-h-0 flex-1 divide-y divide-hairline overflow-y-auto lg:max-h-none">
               {visiblePoints.map((point) => {
                 const located = point.latitude !== null && point.longitude !== null;
                 const active = point.id === selected?.id;
@@ -179,11 +214,11 @@ export function PortalMapPage() {
                       type="button"
                       aria-pressed={active}
                       onClick={() => setSelectedId(active ? null : point.id)}
-                      className={cn('flex w-full items-start gap-3 px-4 py-2.5 text-left transition-colors hover:bg-muted/60 focus-visible:bg-muted focus-visible:outline-none', active && 'bg-primary/10 hover:bg-primary/10')}
+                      className={cn('flex w-full items-center gap-3 px-3 py-2 text-left transition-colors hover:bg-fill/[0.07] focus-visible:bg-fill/[0.12] focus-visible:outline-none', active && 'bg-fill/[0.12] hover:bg-fill/[0.12]')}
                     >
-                      <span className="pt-0.5"><RiskTag risk={point.risk} showLabel={false} /></span>
+                      <RiskTag risk={point.risk} showLabel={false} tile />
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate text-sm font-semibold">{point.address}</span>
+                        <span className="block truncate text-sm font-medium">{point.address}</span>
                         <span className="block truncate text-xs text-muted-foreground">{[point.protocol, point.agentName].filter(Boolean).join(' · ')}</span>
                         {!located && <span className="block text-xs text-warning-foreground">Sem coordenadas · aparece só na lista</span>}
                       </span>
@@ -194,38 +229,14 @@ export function PortalMapPage() {
               })}
             </ul>
           </section>
-          <div className="order-1 space-y-3 xl:order-2">
-            <PortalMap points={visiblePoints} selectedId={selected?.id ?? null} onSelect={(id) => setSelectedId(id)} />
-            {selected ? (
-              <section className="rounded-xl border border-border bg-card p-4" aria-label={`Detalhe: ${selected.address}`}>
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <RiskTag risk={selected.risk} />
-                      {selected.status && <StatusPill value={selected.status} />}
-                    </div>
-                    <p className="mt-2 text-xs text-muted-foreground">{selected.protocol}</p>
-                    <h3 className="text-[17px] font-semibold leading-[22px]">{selected.address}</h3>
-                    <p className="mt-1 text-sm text-muted-foreground">
-                      {[selectedNeighborhood, selected.formularioId ? formularioLabel(selected.formularioId) : null].filter(Boolean).join(' · ') || null}
-                    </p>
-                    <p className="text-sm text-muted-foreground">
-                      {[selected.agentName, selected.occurredAt ? `${shortDate(selected.occurredAt)} às ${shortTime(selected.occurredAt)}` : null].filter(Boolean).join(' · ')}
-                    </p>
-                  </div>
-                  <Button type="button" variant="ghost" size="icon" className="-mr-2 h-8 w-8 shrink-0" onClick={() => setSelectedId(null)} aria-label="Fechar detalhe"><X className="h-4 w-4" aria-hidden="true" /></Button>
-                </div>
-                <div className="mt-3 flex flex-wrap gap-2">
-                  <Button asChild size="sm"><Link to={`${root}/vistorias/${encodeURIComponent(selected.id)}?returnTo=${encodeURIComponent(returnTo)}`}>Abrir vistoria</Link></Button>
-                  {canSchedule && <Button asChild size="sm" variant="outline"><Link to={`${root}/agenda?novo=1`}><CalendarPlus aria-hidden="true" />Agendar retorno</Link></Button>}
-                </div>
-              </section>
-            ) : (
-              <p className="px-1 text-xs text-muted-foreground">Selecione um marcador ou uma linha da lista para ver os detalhes.</p>
-            )}
-          </div>
-        </div>
-      )}
+        )}
+      </aside>
+      <div className="relative min-h-[360px] lg:min-h-0">
+        {query.isLoading && !timedOut
+          ? <Skeleton className="h-full min-h-[360px] rounded-lg motion-reduce:animate-none" />
+          : <PortalMap points={visiblePoints} selectedId={selected?.id ?? null} onSelect={(id) => setSelectedId(id)} fill />}
+        {selectedCard}
+      </div>
     </div>
   );
 }
@@ -233,7 +244,7 @@ export function PortalMapPage() {
 function MapSelect({ label, value, onChange, children, className }: { label: string; value: string; onChange: (value: string) => void; children: ReactNode; className?: string }) {
   return (
     <label className={className}>
-      <select aria-label={label} className="h-10 w-full rounded-md border border-border bg-card px-3 pr-8 text-sm" value={value} onChange={(event) => onChange(event.target.value)}>
+      <select aria-label={label} className="h-[30px] w-full max-w-[150px] rounded-[7px] border-0 bg-fill/[0.12] px-2.5 pr-7 text-[13px] font-medium max-lg:h-11 [.block_&]:max-w-none" value={value} onChange={(event) => onChange(event.target.value)}>
         {children}
       </select>
     </label>
