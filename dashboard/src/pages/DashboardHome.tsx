@@ -5,7 +5,6 @@ import {
   Boxes,
   Building2,
   CalendarClock,
-  CheckCircle2,
   CircleAlert,
   CircleDollarSign,
   CreditCard,
@@ -33,6 +32,7 @@ import { supabase } from '@/lib/supabase';
 import { cn } from '@/lib/utils';
 import { customerDetailPath } from '@/lib/customerRoutes';
 import type { InternalPermission } from '@/types/internal';
+import { ExecutiveOverview } from '@/components/domain/ExecutiveOverview';
 import { BotServiceStatus } from '@/components/bot/BotServiceStatus';
 
 export interface DashboardMetric {
@@ -150,22 +150,21 @@ export function DashboardHome() {
   const metrics = (data?.metrics ?? []).filter((metric) => billingActive || !isBillingSignal(metric.key));
   const attention = (data?.attention ?? []).filter((item) => billingActive || !isBillingSignal(item.type));
   const actions = (technical ? technicalActions : executiveActions).filter((action) => can(action.permission));
+  const updatedLabel = query.dataUpdatedAt ? new Date(query.dataUpdatedAt).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '';
   const todayLabel = new Intl.DateTimeFormat('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date());
 
   return (
     <div className="mx-auto max-w-[1240px] space-y-7 pb-8">
-      <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+      <header className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div className="max-w-3xl">
-          <p className="text-xs font-semibold text-muted-foreground">
-            {technical ? 'Saúde técnica' : 'Visão geral'}
-          </p>
-          <h1 className="mt-1 text-[28px] font-bold leading-[34px] tracking-[-0.01em]">
-            {technical ? 'O que exige investigação agora' : 'O que exige decisão agora'}
+          {technical && <p className="text-xs font-semibold text-muted-foreground">Saúde técnica</p>}
+          <h1 className="text-[28px] font-bold leading-[34px] tracking-[-0.01em]">
+            {technical ? 'O que exige investigação agora' : 'Visão geral'}
           </h1>
           <p className="mt-1 text-sm leading-5 text-muted-foreground">
             {technical
               ? `${capitalize(todayLabel)}. Acompanhe builds, falhas recentes e versões ativas sem misturar indicadores comerciais.`
-              : `${capitalize(todayLabel)}. Acompanhe carteira, assinaturas e filas operacionais sem substituir dados por estimativas.`}
+              : `${capitalize(todayLabel)}${updatedLabel ? ` · dados até ${updatedLabel}` : ''}`}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -173,18 +172,13 @@ export function DashboardHome() {
             <RefreshCw className={cn(query.isFetching && 'animate-spin motion-reduce:animate-none')} aria-hidden="true" />
             {query.isFetching ? 'Atualizando…' : 'Atualizar dados'}
           </Button>
-          <Badge variant="outline" className="w-fit shrink-0">
-            {technical ? 'Perfil developer' : 'Perfil owner'}
-          </Badge>
         </div>
       </header>
 
       <BotServiceStatus workspace="internal" hideWhenHealthy />
 
-      {!technical && <ExecutiveBrief metrics={metrics} attention={attention} can={can} billingActive={billingActive} />}
-
       {metrics.length > 0 ? (
-        <MetricGrid metrics={metrics} technical={technical} />
+        technical ? <MetricGrid metrics={metrics} technical /> : <ExecutiveOverview metrics={metrics} can={can} billingActive={billingActive} />
       ) : (
         <EmptyPanel
           icon={CircleAlert}
@@ -244,10 +238,6 @@ function MetricGrid({ metrics, technical }: { metrics: DashboardMetric[]; techni
   );
 }
 
-function metricValue(metrics: DashboardMetric[], key: string) {
-  return metrics.find((metric) => metric.key === key)?.value ?? 0;
-}
-
 function metricPresentation(metric: DashboardMetric): { icon: LucideIcon; iconClassName: string } {
   switch (metric.key) {
     case 'customers': return { icon: UsersRound, iconClassName: 'bg-primary/10 text-primary' };
@@ -278,79 +268,6 @@ function metricHint(metric: DashboardMetric, technical: boolean) {
     case 'onboarding': return 'Organizações em onboarding ou piloto';
     default: return 'Dado fornecido pelo painel';
   }
-}
-
-function ExecutiveBrief({ metrics, attention, can, billingActive }: { metrics: DashboardMetric[]; attention: DashboardAttention[]; can: CanAccess; billingActive: boolean }) {
-  const pastDue = metricValue(metrics, 'past_due');
-  const sla = metricValue(metrics, 'sla');
-  const renewals = metricValue(metrics, 'renewals');
-  const support = metricValue(metrics, 'support');
-  const onboarding = metricValue(metrics, 'onboarding');
-  const hasCritical = pastDue > 0 || sla > 0;
-  const primaryAction = pastDue > 0
-    ? { to: '/app/assinaturas', permission: 'commercial.read' as const, label: 'Abrir contas em risco' }
-    : sla > 0
-      ? { to: '/app/suporte', permission: 'support.read' as const, label: 'Tratar SLAs violados' }
-      : renewals > 0
-        ? { to: '/app/assinaturas', permission: 'commercial.read' as const, label: 'Planejar renovações' }
-        : null;
-
-  return (
-    <section className="grid gap-4 lg:grid-cols-[minmax(0,1.25fr)_minmax(360px,0.75fr)]" aria-label="Resumo para decisão">
-      <Card className={cn('overflow-hidden shadow-none', hasCritical ? 'border-warning/40' : 'border-success/25')}>
-        <CardContent className="p-6">
-          <div className="flex flex-wrap items-start justify-between gap-4">
-            <div className="max-w-xl">
-              <p className="text-xs font-semibold text-muted-foreground">Leitura do momento</p>
-              <h2 className="mt-2 text-xl font-semibold tracking-[-0.025em]">
-                {hasCritical ? 'Há itens que exigem ação antes da próxima rotina.' : 'Atenção direcionada às próximas decisões operacionais.'}
-              </h2>
-              <p className="mt-2 text-sm leading-6 text-muted-foreground">
-                {hasCritical
-                  ? `${pastDue} assinatura(s) em risco e ${sla} SLA(s) violado(s) foram retornados pelo serviço.`
-                  : `${billingActive ? `${renewals} renovação(ões), ` : ''}${support} chamado(s) abertos e ${onboarding} implantação(ões) estão no radar.`}
-              </p>
-            </div>
-            <span className={cn('grid h-12 w-12 place-items-center rounded-lg', hasCritical ? 'bg-warning-soft text-warning' : 'bg-success-soft text-success')}>
-              {hasCritical ? <AlertTriangle className="h-5 w-5" aria-hidden="true" /> : <CheckCircle2 className="h-5 w-5" aria-hidden="true" />}
-            </span>
-          </div>
-          <div className="mt-5 flex flex-wrap items-center gap-3">
-            {primaryAction && can(primaryAction.permission) ? <Button asChild size="sm"><Link to={primaryAction.to}>{primaryAction.label}<ArrowRight aria-hidden="true" /></Link></Button> : null}
-            <span className="text-xs text-muted-foreground">{attention.length} prioridade(s) disponíveis para revisão abaixo.</span>
-          </div>
-        </CardContent>
-      </Card>
-      <Card className="bg-muted/40 shadow-none">
-        <CardContent className={cn('grid gap-2.5 p-4', billingActive ? 'grid-cols-3' : 'grid-cols-2')}>
-          {billingActive && <BriefStat label="Renovações" value={renewals} icon={CalendarClock} tone="info" to="/app/assinaturas" />}
-          <BriefStat label="Chamados" value={support} icon={Headphones} tone="warning" to="/app/suporte" />
-          <BriefStat label="Implantação" value={onboarding} icon={TrendingUp} tone="success" to="/app/clientes" />
-        </CardContent>
-      </Card>
-    </section>
-  );
-}
-
-const BRIEF_TONES = {
-  info: 'bg-info-soft text-info',
-  warning: 'bg-warning-soft text-warning',
-  success: 'bg-success-soft text-success',
-} as const;
-
-function BriefStat({ label, value, icon: Icon, tone, to }: { label: string; value: number; icon: LucideIcon; tone: keyof typeof BRIEF_TONES; to: string }) {
-  return (
-    <Link to={to} className="group rounded-xl bg-card p-4 outline-none transition-all duration-200 motion-reduce:transition-none hover:-translate-y-0.5 hover:border-success/40 hover:shadow-md focus-visible:ring-2 focus-visible:ring-ring">
-      <span className={cn('grid h-8 w-8 place-items-center rounded-lg', BRIEF_TONES[tone])}>
-        <Icon className="h-4 w-4" aria-hidden="true" />
-      </span>
-      <p className="mt-3.5 text-2xl font-bold tabular-nums tracking-[-0.03em]">{value.toLocaleString('pt-BR')}</p>
-      <p className="mt-1 flex items-center gap-1 text-[11px] font-medium text-muted-foreground">
-        {label}
-        <ArrowRight className="h-3 w-3 opacity-0 transition-opacity group-hover:opacity-100" aria-hidden="true" />
-      </p>
-    </Link>
-  );
 }
 
 function ReleasePanel({ release }: { release: DashboardData['release'] }) {

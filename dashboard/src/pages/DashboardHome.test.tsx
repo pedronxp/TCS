@@ -70,7 +70,7 @@ const authState = vi.hoisted(() => ({
 
 vi.mock('@tanstack/react-query', () => ({
   useQuery: (options: { queryKey?: readonly unknown[]; enabled?: boolean }) => {
-    queryState.options = options;
+    if (options.queryKey?.[0] === 'internal-dashboard') queryState.options = options;
     return queryState;
   },
 }));
@@ -106,10 +106,12 @@ describe('painel interno por perfil', () => {
     queryState.data = executiveData;
     render(<MemoryRouter><DashboardHome /></MemoryRouter>);
 
-    expect(screen.getByRole('heading', { level: 1, name: 'O que exige decisão agora' })).toBeVisible();
-    expect(screen.getByText('Perfil owner')).toBeVisible();
-    expect(screen.getByText('Clientes')).toBeVisible();
-    expect(screen.getByText('Assinaturas em risco')).toBeVisible();
+    expect(screen.getByRole('heading', { level: 1, name: 'Visão geral' })).toBeVisible();
+    expect(screen.getByText('Clientes cadastrados')).toBeVisible();
+    expect(screen.getByText('Chamados abertos')).toBeVisible();
+    expect(screen.getByRole('heading', { name: 'Resumo para decisão' })).toBeVisible();
+    expect(screen.getByRole('link', { name: /Abrir contas em risco/ })).toHaveAttribute('href', '/app/assinaturas');
+    expect(screen.getByRole('link', { name: /Tratar SLAs violados/ })).toHaveAttribute('href', '/app/suporte');
     expect(screen.getByText('Prefeitura de Aurora')).toBeVisible();
     expect(screen.getByRole('link', { name: 'Abrir' })).toHaveAttribute('href', '/app/clientes/organizacoes/aurora');
     expect(screen.getByRole('link', { name: /Abrir clientes/ })).toHaveAttribute('href', '/app/clientes');
@@ -129,7 +131,6 @@ describe('painel interno por perfil', () => {
     render(<MemoryRouter><DashboardHome /></MemoryRouter>);
 
     expect(screen.getByRole('heading', { level: 1, name: 'O que exige investigação agora' })).toBeVisible();
-    expect(screen.getByText('Perfil developer')).toBeVisible();
     expect(screen.getByText('Builds com falha (7d)')).toBeVisible();
     expect(screen.getByText('Referência de versões')).toBeVisible();
     expect(screen.getByText('2.17.0')).toBeVisible();
