@@ -463,13 +463,13 @@ function TicketList({ tickets, selectedId, onSelect, canWrite }: { tickets: Tick
                 }}
               >
                 <TableCell>
-                  <p className="max-w-[340px] truncate font-medium">{ticket.subject}</p>
+                  <p className="max-w-[260px] truncate font-medium">{ticket.subject}</p>
                   <p className="text-xs leading-4 text-muted-foreground"><span className="font-mono">{ticket.code}</span> · {ticket.customerName}</p>
                   {ticket.escalated && <span className="text-xs font-bold text-destructive"><AlertTriangle className="mr-1 inline h-3 w-3" />Escalonado</span>}
                 </TableCell>
                 <TableCell><TicketBadge kind="priority" value={ticket.priority} /></TableCell>
-                <TableCell>{ticket.assignedName || <span className="text-muted-foreground">Não atribuído</span>}</TableCell>
-                <TableCell className={sla.className}>{sla.text}</TableCell>
+                <TableCell className="whitespace-nowrap">{ticket.assignedName || <span className="text-muted-foreground">Não atribuído</span>}</TableCell>
+                <TableCell className={cn('whitespace-nowrap', sla.className)}>{sla.text}</TableCell>
                 <TableCell><TicketBadge kind="status" value={ticket.status} />{!canWrite && <span className="sr-only">Somente leitura</span>}</TableCell>
               </TableRow>
             );
