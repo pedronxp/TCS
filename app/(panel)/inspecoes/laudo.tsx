@@ -30,6 +30,8 @@ import {
   getObservacaoCondicionalRiscoKey,
   getPerguntaIdFromObservacaoCondicionalRiscoKey,
 } from '../../../utils/formulariosAssets';
+import { protocolDisplay } from '../../../utils/protocoloDisplay';
+import { TermoInterdicaoModal } from '../../../components/TermoInterdicaoModal';
 import { AppHeader, Badge, Button, FormField, IconTile, InsetGroup, LoadingState, RiskBadge, RiskPill, StateBanner, type RiskCode } from '../../../components/ui';
 import { Spacing, SpacingAlias } from '../../../constants/Spacing';
 import { TabularNums, TextStyles } from '../../../constants/Typography';
@@ -420,7 +422,8 @@ export default function LaudoScreen() {
     <View style={[styles.container, { backgroundColor: theme.background }]}>
       <AppHeader
         title="Laudo técnico"
-        subtitle="Relatório oficial da vistoria"
+        subtitle={vistoria ? protocolDisplay(vistoria.protocolo).value : 'Relatório oficial da vistoria'}
+        backLabel="Vistoria"
         onBack={() => router.back()}
         actionIcon="download"
         actionLabel="Gerar PDF"
@@ -548,124 +551,19 @@ export default function LaudoScreen() {
         )}
       </ScrollView>
 
-      {/* ═══════════════ MODAL TERMO DE INTERDIÇÃO ═══════════════ */}
-      <Modal visible={showTermoModal} animationType={reduzirMovimento ? 'fade' : 'slide'} transparent>
-        <View style={[styles.modalOverlay, { backgroundColor: theme.overlay }]}>
-          <KeyboardAvoidingView
-            behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-            style={styles.modalKav}
-          >
-            <View style={[styles.modalCard, { backgroundColor: theme.surfaceHighlight }]}>
-              <View style={[styles.modalHeader, { borderBottomColor: theme.border }]}>
-                <IconTile icon="alert-triangle" color="red" size={40} />
-                <View style={{ flex: 1 }}>
-                  <Text style={[styles.modalTitle, { color: theme.text }]}>Termo de Interdição</Text>
-                  <Text style={[styles.modalSubtitle, { color: theme.textSecondary }]}>
-                    Revise os dados do notificado
-                  </Text>
-                </View>
-                <TouchableOpacity
-                  onPress={() => setShowTermoModal(false)}
-                  accessibilityRole="button"
-                  accessibilityLabel="Fechar"
-                  style={styles.modalClose}
-                >
-                  <Feather name="x" size={22} color={theme.textSecondary} />
-                </TouchableOpacity>
-              </View>
-
-              <ScrollView contentContainerStyle={styles.modalScroll} keyboardShouldPersistTaps="handled">
-                <FormField
-                  label="Nome do Notificado"
-                  required
-                  error={termoNomeErro ? 'Campo obrigatório' : undefined}
-                  placeholder="Nome completo"
-                  value={termoForm.nomeNotificado}
-                  onChangeText={t => { setTermoForm(f => ({ ...f, nomeNotificado: t })); setTermoNomeErro(false); }}
-                />
-
-                {exigirCpf ? (
-                  <FormField
-                    label="CPF"
-                    required
-                    error={cpfErro}
-                    placeholder="000.000.000-00"
-                    keyboardType="numeric"
-                    maxLength={14}
-                    value={termoForm.cpfNotificado}
-                    onChangeText={t => { setCpfErro(undefined); handleCpfChange(t); }}
-                  />
-                ) : null}
-
-                <View style={styles.modalRow}>
-                  <FormField
-                    label="Rua"
-                    containerStyle={{ flex: 3 }}
-                    placeholder="Logradouro"
-                    value={termoForm.enderecoRua}
-                    onChangeText={t => setTermoForm(f => ({ ...f, enderecoRua: t }))}
-                  />
-                  <FormField
-                    label="Nº"
-                    containerStyle={{ flex: 1 }}
-                    placeholder="Nº"
-                    keyboardType="numeric"
-                    value={termoForm.enderecoNumero}
-                    onChangeText={t => setTermoForm(f => ({ ...f, enderecoNumero: t }))}
-                  />
-                </View>
-
-                <View style={styles.modalRow}>
-                  <FormField
-                    label="Complemento"
-                    containerStyle={{ flex: 1 }}
-                    placeholder="Apto, Bloco..."
-                    value={termoForm.complemento}
-                    onChangeText={t => setTermoForm(f => ({ ...f, complemento: t }))}
-                  />
-                  <FormField
-                    label="Bairro"
-                    containerStyle={{ flex: 1 }}
-                    placeholder="Bairro"
-                    value={termoForm.bairro}
-                    onChangeText={t => setTermoForm(f => ({ ...f, bairro: t }))}
-                  />
-                </View>
-
-                <View style={styles.modalRow}>
-                  <FormField
-                    label="Cidade"
-                    containerStyle={{ flex: 1 }}
-                    placeholder="Município"
-                    value={termoForm.cidade}
-                    onChangeText={t => setTermoForm(f => ({ ...f, cidade: t }))}
-                  />
-                  <FormField
-                    label="Telefone"
-                    containerStyle={{ flex: 1 }}
-                    placeholder="(00) 00000-0000"
-                    keyboardType="phone-pad"
-                    maxLength={15}
-                    value={termoForm.telefone}
-                    onChangeText={handlePhoneChange}
-                  />
-                </View>
-              </ScrollView>
-
-              <View style={[styles.modalActions, { borderTopColor: theme.border }]}>
-                <Button label="Cancelar" variant="ghost" onPress={() => setShowTermoModal(false)} style={styles.modalCancelBtn} />
-                <Button
-                  label="Gerar Termo"
-                  variant="danger"
-                  onPress={gerarTermoInterdicao}
-                  iconLeft={<Feather name="file-text" size={18} color={theme.onError} />}
-                  style={styles.modalGerarBtn}
-                />
-              </View>
-            </View>
-          </KeyboardAvoidingView>
-        </View>
-      </Modal>
+      <TermoInterdicaoModal
+        visible={showTermoModal}
+        form={termoForm}
+        onField={(campo, valor) => { setTermoForm(f => ({ ...f, [campo]: valor })); if (campo === 'nomeNotificado') setTermoNomeErro(false); }}
+        exigirCpf={exigirCpf}
+        cpfErro={cpfErro}
+        nomeErro={termoNomeErro}
+        onCpfChange={t => { setCpfErro(undefined); handleCpfChange(t); }}
+        onPhoneChange={handlePhoneChange}
+        onClose={() => setShowTermoModal(false)}
+        onConfirm={gerarTermoInterdicao}
+        protocolo={protocolDisplay(vistoria?.protocolo).value}
+      />
 
     </View>
   );

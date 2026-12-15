@@ -8,7 +8,6 @@ import {
   ScrollView,
   Share,
   StyleSheet,
-  Switch,
   Text,
   TextInput,
   View,
@@ -38,6 +37,7 @@ import {
 // Importados direto do arquivo: o teste de teclado substitui o índice do kit por um mock parcial.
 import { IconTile } from '../../../components/ui/IconTile';
 import { InsetGroup, InsetRow } from '../../../components/ui/InsetGroup';
+import { Switch } from '../../../components/ui/Switch';
 import { Segmented } from '../../../components/ui/Segmented';
 import { Spacing, SpacingAlias } from '../../../constants/Spacing';
 import { TextStyles } from '../../../constants/Typography';
@@ -354,8 +354,9 @@ export default function ElectronicAcknowledgementScreen() {
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
       <AppHeader
-        title="Ciência eletrônica"
+        title="Ciência do morador"
         subtitle={`Versão ${document.documentVersion} · ${DOCUMENT_LABELS[document.documentType]}`}
+        backLabel="Voltar"
         onBack={() => safeBack(`/(panel)/inspecoes/${document.vistoriaId}`)}
         style={{ paddingTop: insets.top + Spacing[2], minHeight: insets.top + 72 }}
       />
@@ -363,7 +364,7 @@ export default function ElectronicAcknowledgementScreen() {
       <ScrollView
         ref={scrollRef}
         style={styles.container}
-        contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + Spacing[8] }]}
+        contentContainerStyle={[styles.content, { paddingBottom: Spacing[8] }]}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="none"
         scrollEnabled={!signatureInteractionActive}
@@ -373,6 +374,13 @@ export default function ElectronicAcknowledgementScreen() {
             variant="warning"
             title="Modo de teste"
             description="Este registro não possui validade operacional."
+          />
+        )}
+        {!event && !document.trainingMode && terms.acknowledgement_receipt.enabled && !isOnlineReal && (
+          <StateBanner
+            variant="warning"
+            title="Registro offline"
+            description="A ciência será salva neste aparelho. O protocolo definitivo será emitido após a sincronização."
           />
         )}
 
@@ -532,38 +540,44 @@ export default function ElectronicAcknowledgementScreen() {
             />
             <Text style={[styles.hint, { color: theme.textSecondary }]}>Selecione como o destinatário recebeu o documento</Text>
 
-            <View testID="recipient-name-field" onLayout={({ nativeEvent }) => { fieldPositions.current.recipientName = nativeEvent.layout.y; }}>
-              <FormField
-                ref={recipientNameRef}
-                label="Nome do destinatário"
-                required
-                value={recipientName}
-                error={recipientNameError}
-                onChangeText={(value) => {
-                  setRecipientName(value);
-                  if (value.trim().length >= 2) setRecipientNameError(undefined);
-                }}
-                placeholder="Nome completo do destinatário"
-              />
-            </View>
-            <View testID="recipient-relationship-field" onLayout={({ nativeEvent }) => { fieldPositions.current.relationship = nativeEvent.layout.y; }}>
-              <FormField
-                ref={relationshipRef}
-                label="Relação com o atendimento"
-                required
-                value={relationship}
-                error={relationshipError}
-                onChangeText={(value) => {
-                  setRelationship(value);
-                  if (value.trim().length >= 2) setRelationshipError(undefined);
-                }}
-                placeholder="Ex.: morador, proprietário ou responsável"
-              />
-            </View>
+            <InsetGroup header="Destinatário" style={styles.group}>
+              <View testID="recipient-name-field" onLayout={({ nativeEvent }) => { fieldPositions.current.recipientName = nativeEvent.layout.y; }}>
+                <FormField
+                  ref={recipientNameRef}
+                  variant="settings"
+                  label="Nome"
+                  accessibilityLabel="Nome do destinatário"
+                  required
+                  value={recipientName}
+                  error={recipientNameError}
+                  onChangeText={(value) => {
+                    setRecipientName(value);
+                    if (value.trim().length >= 2) setRecipientNameError(undefined);
+                  }}
+                  placeholder="Nome completo do destinatário"
+                />
+              </View>
+              <View testID="recipient-relationship-field" onLayout={({ nativeEvent }) => { fieldPositions.current.relationship = nativeEvent.layout.y; }}>
+                <FormField
+                  ref={relationshipRef}
+                  variant="settings"
+                  label="Relação"
+                  accessibilityLabel="Relação com o atendimento"
+                  required
+                  value={relationship}
+                  error={relationshipError}
+                  onChangeText={(value) => {
+                    setRelationship(value);
+                    if (value.trim().length >= 2) setRelationshipError(undefined);
+                  }}
+                  placeholder="Ex.: morador, proprietário ou responsável"
+                />
+              </View>
+            </InsetGroup>
 
             {outcome === 'acknowledged' ? (
               <>
-                <InsetGroup header="Declaração" style={styles.group}>
+                <InsetGroup header="Declaração" footer="Registro de ciência eletrônica; não substitui assinatura digital qualificada." style={styles.group}>
                   <View style={styles.cell}>
                     <Text style={[styles.declarationText, { color: theme.text }]}>{INITIAL_ACKNOWLEDGEMENT_DECLARATION.text}</Text>
                   </View>
@@ -608,17 +622,15 @@ export default function ElectronicAcknowledgementScreen() {
               />
             )}
 
-            {!isOnlineReal && !document.trainingMode && (
-              <StateBanner
-                variant="warning"
-                title="Registro offline"
-                description="A ciência será salva neste aparelho. O protocolo definitivo será emitido após a sincronização."
-              />
-            )}
-            <Button label="Registrar resultado" onPress={handleSubmit} loading={submitting} fullWidth />
           </>
         )}
       </ScrollView>
+
+      {!event && terms.acknowledgement_receipt.enabled ? (
+        <View style={[styles.footer, { backgroundColor: theme.background, borderTopColor: theme.border, paddingBottom: Math.max(insets.bottom, Spacing[4]) }]}>
+          <Button label="Registrar resultado" onPress={handleSubmit} loading={submitting} fullWidth size="lg" />
+        </View>
+      ) : null}
     </KeyboardAvoidingView>
   );
 }
@@ -639,4 +651,5 @@ const styles = StyleSheet.create({
   declarationText: { ...TextStyles.callout },
   rowButtons: { flexDirection: 'row', gap: Spacing[2] },
   rowButton: { flex: 1 },
+  footer: { padding: Spacing[4], borderTopWidth: StyleSheet.hairlineWidth },
 });

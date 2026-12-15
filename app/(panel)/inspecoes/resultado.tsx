@@ -23,6 +23,7 @@ import { useDocumentTerms } from '../../../context/DocumentTermsContext';
 import { dadosDoNotificado, erroDoCpf, MODELO_DESATIVADO } from '../../../utils/documentTerms';
 import { formatarPontuacaoRisco, normalizarNivelRisco, resolverApresentacaoRisco } from '../../../utils/riscoUtils';
 import { protocolDisplay } from '../../../utils/protocoloDisplay';
+import { TermoInterdicaoModal } from '../../../components/TermoInterdicaoModal';
 import { buildShareMessage } from '../../../utils/shareUtils';
 import { uploadLaudoPdf } from '../../../services/StorageService';
 import { useConnectivity } from '../../../context/ConnectivityContext';
@@ -1186,6 +1187,7 @@ export default function ResultadoScreen() {
       <AppHeader
         title="Resultado da vistoria"
         subtitle={protocolDisplay(vistoria?.protocolo).value}
+        backLabel="Vistorias"
         onBack={() => safeBack(formalTrainingMode ? '/(panel)/treinamento' : '/(panel)/inspecoes')}
         style={{ paddingTop: insets.top + Spacing[2], minHeight: insets.top + 72 }}
       />
@@ -1438,137 +1440,19 @@ export default function ResultadoScreen() {
         onDismiss={() => setVersionsSheetVisible(false)}
       />
 
-      {/* ═══════════════ MODAL TERMO DE INTERDIÇÃO ═══════════════ */}
-      <Modal visible={showTermoModal} animationType={reduzirMovimento ? 'fade' : 'slide'} transparent>
-        <View style={[styles.modalOverlay, { backgroundColor: theme.overlay }]}>
-          <KeyboardAvoidingView
-            behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-            style={styles.modalKav}
-          >
-            <View style={[styles.modalCard, { backgroundColor: theme.surfaceHighlight }]}>
-              {/* Header do Modal */}
-              <View style={[styles.modalHeader, { borderBottomColor: theme.border }]}>
-                <View style={[styles.modalHeaderIcon, { backgroundColor: theme.errorLight }]}>
-                  <Feather name="alert-triangle" size={20} color={theme.error} />
-                </View>
-                <View style={{ flex: 1 }}>
-                  <Text style={[styles.modalTitle, { color: theme.text }]}>Termo de Interdição</Text>
-                  <Text style={[styles.modalSubtitle, { color: theme.textSecondary }]}>
-                    Preencha os dados do notificado
-                  </Text>
-                </View>
-                <TouchableOpacity onPress={() => setShowTermoModal(false)} style={styles.modalClose} accessibilityRole="button" accessibilityLabel="Fechar">
-                  <Feather name="x" size={22} color={theme.textSecondary} />
-                </TouchableOpacity>
-              </View>
-
-              <ScrollView contentContainerStyle={styles.modalScroll} keyboardShouldPersistTaps="handled">
-                <FormField
-                  label="Nome do Notificado"
-                  containerStyle={styles.modalField}
-                  placeholder="Nome completo"
-                  required
-                  error={termoNomeErro ? 'Campo obrigatório' : undefined}
-                  value={termoForm.nomeNotificado}
-                  onChangeText={t => { setTermoForm(f => ({ ...f, nomeNotificado: t })); setTermoNomeErro(false); }}
-                />
-
-                {exigirCpf ? (
-                  <FormField
-                    label="CPF"
-                    required
-                    error={cpfErro}
-                    containerStyle={styles.modalField}
-                    placeholder="000.000.000-00"
-                    keyboardType="numeric"
-                    maxLength={14}
-                    value={termoForm.cpfNotificado}
-                    onChangeText={t => { setCpfErro(undefined); handleCpfChange(t); }}
-                  />
-                ) : null}
-
-                <View style={styles.modalRow}>
-                  <View style={{ flex: 3 }}>
-                    <FormField
-                      label="Rua"
-                      containerStyle={styles.modalField}
-                      placeholder="Logradouro"
-                      value={termoForm.enderecoRua}
-                      onChangeText={t => setTermoForm(f => ({ ...f, enderecoRua: t }))}
-                    />
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <FormField
-                      label="Nº"
-                      containerStyle={styles.modalField}
-                      placeholder="Nº"
-                      keyboardType="numeric"
-                      value={termoForm.enderecoNumero}
-                      onChangeText={t => setTermoForm(f => ({ ...f, enderecoNumero: t }))}
-                    />
-                  </View>
-                </View>
-
-                <View style={styles.modalRow}>
-                  <View style={{ flex: 1 }}>
-                    <FormField
-                      label="Complemento"
-                      containerStyle={styles.modalField}
-                      placeholder="Apto, Bloco..."
-                      value={termoForm.complemento}
-                      onChangeText={t => setTermoForm(f => ({ ...f, complemento: t }))}
-                    />
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <FormField
-                      label="Bairro"
-                      containerStyle={styles.modalField}
-                      placeholder="Bairro"
-                      value={termoForm.bairro}
-                      onChangeText={t => setTermoForm(f => ({ ...f, bairro: t }))}
-                    />
-                  </View>
-                </View>
-
-                <View style={styles.modalRow}>
-                  <View style={{ flex: 1 }}>
-                    <FormField
-                      label="Cidade"
-                      containerStyle={styles.modalField}
-                      placeholder="Município"
-                      value={termoForm.cidade}
-                      onChangeText={t => setTermoForm(f => ({ ...f, cidade: t }))}
-                    />
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <FormField
-                      label="Telefone"
-                      containerStyle={styles.modalField}
-                      placeholder="(00) 00000-0000"
-                      keyboardType="phone-pad"
-                      maxLength={15}
-                      value={termoForm.telefone}
-                      onChangeText={handlePhoneChange}
-                    />
-                  </View>
-                </View>
-              </ScrollView>
-
-              {/* Ações do Modal */}
-              <View style={[styles.modalActions, { borderTopColor: theme.border }]}>
-                <Button label="Cancelar" variant="ghost" onPress={() => setShowTermoModal(false)} style={styles.modalCancel} />
-                <Button
-                  label="Gerar Termo"
-                  variant="danger"
-                  iconLeft={<Feather name="file-text" size={18} color={theme.onError} />}
-                  onPress={() => solicitarAssinaturaAgente('term')}
-                  style={styles.modalConfirm}
-                />
-              </View>
-            </View>
-          </KeyboardAvoidingView>
-        </View>
-      </Modal>
+      <TermoInterdicaoModal
+        visible={showTermoModal}
+        form={termoForm}
+        onField={(campo, valor) => { setTermoForm(f => ({ ...f, [campo]: valor })); if (campo === 'nomeNotificado') setTermoNomeErro(false); }}
+        exigirCpf={exigirCpf}
+        cpfErro={cpfErro}
+        nomeErro={termoNomeErro}
+        onCpfChange={t => { setCpfErro(undefined); handleCpfChange(t); }}
+        onPhoneChange={handlePhoneChange}
+        onClose={() => setShowTermoModal(false)}
+        onConfirm={() => solicitarAssinaturaAgente('term')}
+        protocolo={protocolDisplay(vistoria?.protocolo).value}
+      />
 
       <Modal
         visible={showAgentSignatureModal}
@@ -1660,7 +1544,7 @@ const styles = StyleSheet.create({
   rowButton: { marginHorizontal: 16, marginBottom: 10 },
 
   condutaCard: { flexDirection: 'row', gap: 12, padding: 16, marginHorizontal: 16, borderRadius: SpacingAlias.radiusLg, borderWidth: 1, alignItems: 'flex-start' },
-  condutaTitle: { fontSize: 12, fontWeight: '800', textTransform: 'uppercase', letterSpacing: 0.6, marginBottom: 5 },
+  condutaTitle: { fontSize: 13, fontWeight: '800', textTransform: 'uppercase', letterSpacing: 0.6, marginBottom: 5 },
   condutaText: { fontSize: 13, lineHeight: 20 },
 
   evidenceStrip: { gap: 10, paddingHorizontal: 16, paddingBottom: 12 },
@@ -1688,7 +1572,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center', alignItems: 'center',
   },
   modalTitle: { fontSize: 18, fontWeight: '700' },
-  modalSubtitle: { fontSize: 12, fontWeight: '500', marginTop: 2 },
+  modalSubtitle: { fontSize: 13, fontWeight: '500', marginTop: 2 },
   modalScroll: { paddingHorizontal: 20, paddingVertical: 16, paddingBottom: 10 },
   signatureModalContent: { padding: 20 },
   signatureNotice: { fontSize: 13, lineHeight: 19, marginBottom: 14 },
@@ -1696,7 +1580,7 @@ const styles = StyleSheet.create({
   signatureImage: { width: '100%', height: '100%' },
   signatureSourceActions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 },
   signatureSourceButton: { flexDirection: 'row', alignItems: 'center', gap: 7, minHeight: 44, borderRadius: 10, borderWidth: 1, paddingHorizontal: 12 },
-  signatureSourceText: { fontSize: 12, fontWeight: '700' },
+  signatureSourceText: { fontSize: 13, fontWeight: '700' },
   modalField: { marginTop: 12 },
   modalRow: { flexDirection: 'row', gap: 10 },
   modalActions: {

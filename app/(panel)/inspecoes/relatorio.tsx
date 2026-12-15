@@ -41,6 +41,7 @@ import { AppHeader, Button, EmptyState, FormField, InsetGroup, RiskBadge, StateB
 import { SpacingAlias } from '../../../constants/Spacing';
 import { TabularNums, TextStyles } from '../../../constants/Typography';
 import { protocolDisplay } from '../../../utils/protocoloDisplay';
+import { TermoInterdicaoModal } from '../../../components/TermoInterdicaoModal';
 import { useReducedMotion } from '../../../components/ui/useReducedMotion';
 
 // ─── Form JSONs (require() deve ser estático no RN) ───────────────────────────
@@ -648,6 +649,7 @@ export default function RelatorioScreen() {
         <AppHeader
           title="Relatório técnico"
           subtitle={`${protocolDisplay(draft.protocolo).value} · ${label}`}
+          backLabel="Vistoria"
           onBack={() => safeBack(isTrainingReport ? '/(panel)/treinamento' : '/(panel)/inspecoes')}
         />
       </View>
@@ -806,7 +808,7 @@ export default function RelatorioScreen() {
           {terms.interdiction_term.enabled && !isAvaliacaoArvore && (draft.nivelRisco === 'r3' || draft.nivelRisco === 'r4') && (
             <Button
               variant="danger"
-              label={gerando ? 'Gerando...' : 'Gerar documento de intervenção'}
+              label={gerando ? 'Gerando...' : 'Gerar termo de interdição'}
               onPress={abrirModalTermo}
               loading={gerando}
               disabled={gerando}
@@ -856,134 +858,18 @@ export default function RelatorioScreen() {
 
       </ScrollView>
 
-      {/* ═══════════════ MODAL TERMO DE INTERDIÇÃO ═══════════════ */}
-      <Modal visible={showTermoModal} animationType={reduzirMovimento ? 'fade' : 'slide'} transparent>
-        <View style={[s.modalOverlay, { backgroundColor: theme.overlay }]}>
-          <KeyboardAvoidingView
-            behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-            style={s.modalKav}
-          >
-            <View style={[s.modalCard, { backgroundColor: theme.surfaceHighlight }]}>
-              <View style={[s.modalHeader, { borderBottomColor: theme.border }]}>
-                <View style={[s.modalHeaderIcon, { backgroundColor: theme.errorLight }]}>
-                  <Feather name="alert-triangle" size={20} color={theme.error} />
-                </View>
-                <View style={{ flex: 1 }}>
-                  <Text style={[s.modalTitle, { color: theme.text }]}>Termo de Interdição</Text>
-                  <Text style={[s.modalSubtitle, { color: theme.textSecondary }]}>
-                    Revise os dados do notificado
-                  </Text>
-                </View>
-                <TouchableOpacity onPress={() => setShowTermoModal(false)} style={s.modalClose} accessibilityRole="button" accessibilityLabel="Fechar">
-                  <Feather name="x" size={22} color={theme.textSecondary} />
-                </TouchableOpacity>
-              </View>
-
-              <ScrollView contentContainerStyle={s.modalScroll} keyboardShouldPersistTaps="handled">
-                <FormField
-                  label="Nome do Notificado"
-                  containerStyle={s.modalField}
-                  placeholder="Nome completo"
-                  required
-                  value={termoForm.nomeNotificado}
-                  onChangeText={t => setTermoForm(f => ({ ...f, nomeNotificado: t }))}
-                />
-
-                {exigirCpf ? (
-                  <FormField
-                    label="CPF"
-                    required
-                    error={cpfErro}
-                    containerStyle={s.modalField}
-                    placeholder="000.000.000-00"
-                    keyboardType="numeric"
-                    maxLength={14}
-                    value={termoForm.cpfNotificado}
-                    onChangeText={t => { setCpfErro(undefined); handleCpfChange(t); }}
-                  />
-                ) : null}
-
-                <View style={s.modalRow}>
-                  <View style={{ flex: 3 }}>
-                    <FormField
-                      label="Rua"
-                      containerStyle={s.modalField}
-                      placeholder="Logradouro"
-                      value={termoForm.enderecoRua}
-                      onChangeText={t => setTermoForm(f => ({ ...f, enderecoRua: t }))}
-                    />
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <FormField
-                      label="Nº"
-                      containerStyle={s.modalField}
-                      placeholder="Nº"
-                      keyboardType="numeric"
-                      value={termoForm.enderecoNumero}
-                      onChangeText={t => setTermoForm(f => ({ ...f, enderecoNumero: t }))}
-                    />
-                  </View>
-                </View>
-
-                <View style={s.modalRow}>
-                  <View style={{ flex: 1 }}>
-                    <FormField
-                      label="Complemento"
-                      containerStyle={s.modalField}
-                      placeholder="Apto, Bloco..."
-                      value={termoForm.complemento}
-                      onChangeText={t => setTermoForm(f => ({ ...f, complemento: t }))}
-                    />
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <FormField
-                      label="Bairro"
-                      containerStyle={s.modalField}
-                      placeholder="Bairro"
-                      value={termoForm.bairro}
-                      onChangeText={t => setTermoForm(f => ({ ...f, bairro: t }))}
-                    />
-                  </View>
-                </View>
-
-                <View style={s.modalRow}>
-                  <View style={{ flex: 1 }}>
-                    <FormField
-                      label="Cidade"
-                      containerStyle={s.modalField}
-                      placeholder="Município"
-                      value={termoForm.cidade}
-                      onChangeText={t => setTermoForm(f => ({ ...f, cidade: t }))}
-                    />
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <FormField
-                      label="Telefone"
-                      containerStyle={s.modalField}
-                      placeholder="(00) 00000-0000"
-                      keyboardType="phone-pad"
-                      maxLength={15}
-                      value={termoForm.telefone}
-                      onChangeText={handlePhoneChange}
-                    />
-                  </View>
-                </View>
-              </ScrollView>
-
-              <View style={[s.modalActions, { borderTopColor: theme.border }]}>
-                <Button label="Cancelar" variant="ghost" onPress={() => setShowTermoModal(false)} style={s.modalCancel} />
-                <Button
-                  label="Gerar Termo"
-                  variant="danger"
-                  iconLeft={<Feather name="file-text" size={18} color={theme.onError} />}
-                  onPress={gerarTermoInterdicao}
-                  style={s.modalConfirm}
-                />
-              </View>
-            </View>
-          </KeyboardAvoidingView>
-        </View>
-      </Modal>
+      <TermoInterdicaoModal
+        visible={showTermoModal}
+        form={termoForm}
+        onField={(campo, valor) => setTermoForm(f => ({ ...f, [campo]: valor }))}
+        exigirCpf={exigirCpf}
+        cpfErro={cpfErro}
+        onCpfChange={t => { setCpfErro(undefined); handleCpfChange(t); }}
+        onPhoneChange={handlePhoneChange}
+        onClose={() => setShowTermoModal(false)}
+        onConfirm={gerarTermoInterdicao}
+        protocolo={protocolDisplay(draft.protocolo).value}
+      />
 
     </KeyboardAvoidingView>
   );
@@ -1034,7 +920,7 @@ const s = StyleSheet.create({
   itemObsLabel: { ...TextStyles.footnote, fontWeight: '600' },
   itemObsText: { ...TextStyles.subhead },
   pesoBadge: { paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8 },
-  pesoBadgeText: { fontSize: 12, fontWeight: '700', ...TabularNums },
+  pesoBadgeText: { fontSize: 13, fontWeight: '700', ...TabularNums },
 
   emptyText: { ...TextStyles.subhead, textAlign: 'center', marginHorizontal: 16 },
   assinaturaLinha: { width: 160, borderTopWidth: 1, marginTop: 16 },
@@ -1060,7 +946,7 @@ const s = StyleSheet.create({
     justifyContent: 'center', alignItems: 'center',
   },
   modalTitle: { fontSize: 18, fontWeight: '700' },
-  modalSubtitle: { fontSize: 12, fontWeight: '500', marginTop: 2 },
+  modalSubtitle: { fontSize: 13, fontWeight: '500', marginTop: 2 },
   modalClose: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
   modalScroll: { paddingHorizontal: 20, paddingVertical: 16, paddingBottom: 10 },
   modalField: { marginTop: 12 },

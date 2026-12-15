@@ -279,6 +279,7 @@ export default function VistoriaDetalhesScreen() {
             : vistoria.status === 'em_andamento' ? 'Em andamento'
               : vistoria.status === 'Pendente Sync' ? 'Aguardando sincronização'
                 : 'Registrada'}
+        backLabel="Vistorias"
         onBack={() => safeBack('/(panel)/inspecoes')}
         {...(vistoria.status !== 'Pendente Sync' ? {
           actionIcon: 'file-text' as const,
@@ -299,8 +300,8 @@ export default function VistoriaDetalhesScreen() {
           accessibilityLabel={`${isAvaliacaoArvore ? 'Resultado CBMMG' : 'Nível de risco'}: ${nivel}${vistoria.pontuacaoTotal != null ? `, ${formatarPontuacaoRisco(vistoria.pontuacaoTotal)} pontos` : ''}`}
         >
           {isAvaliacaoArvore
-            ? <IconTile icon="feather" color="green" size={44} />
-            : <RiskBadge code={riskCode as RiskCode} size={44} />}
+            ? <IconTile icon="feather" color="green" size={56} />
+            : <RiskBadge code={riskCode as RiskCode} size={56} />}
           <View style={styles.nivelCopy}>
             <Text style={[TextStyles.footnote, { color: theme.textSecondary }]}>{isAvaliacaoArvore ? 'Resultado CBMMG' : 'Nível de risco'}</Text>
             <Text style={[TextStyles.title3, { color: theme.text }]} numberOfLines={2}>{nivel}</Text>
@@ -319,6 +320,13 @@ export default function VistoriaDetalhesScreen() {
           <InsetRow title="Responsável" value={vistoria.responsavelNome || '—'} leading={<IconTile icon="user" color="gray" />} />
           <InsetRow title="Agente" value={vistoria.agenteNome || '—'} leading={<IconTile icon="shield" color="blue" />} />
           <InsetRow title="Data da vistoria" value={formatarDataHora(vistoria.dataVistoria)} leading={<IconTile icon="calendar" color="orange" />} />
+          {hasCoords ? (
+            <InsetRow
+              title="Coordenadas"
+              value={`${Number(vistoria.latitude).toFixed(5)}, ${Number(vistoria.longitude).toFixed(5)}`}
+              leading={<IconTile icon="crosshair" color="teal" />}
+            />
+          ) : null}
         </InsetGroup>
 
         {vistoria.fotosUrls && vistoria.fotosUrls.length > 0 && (
