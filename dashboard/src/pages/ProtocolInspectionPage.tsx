@@ -4,6 +4,7 @@ import { ArrowLeft, ClipboardCheck, Download, ExternalLink, Eye, FileCheck2, Ima
 import { Link, useParams } from 'react-router-dom';
 import { AsyncBoundary } from '@/components/states/AsyncBoundary';
 import { Badge } from '@/components/ui/Badge';
+import { RiskBadge, StatusBadge } from '@/components/domain/Badges';
 import { Button } from '@/components/ui/Button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/Dialog';
@@ -61,11 +62,13 @@ export function ProtocolInspectionPage() {
         {query.data ? (
           <div className="mt-3 flex flex-wrap items-center gap-3">
             <h1 className="text-[28px] font-bold leading-[34px] tracking-[-0.01em]">{query.data.protocol}</h1>
-            <Badge variant={query.data.status === 'concluida' || query.data.status === 'concluída' ? 'success' : 'secondary'}>{label(query.data.status)}</Badge>
-            {query.data.riskLevel && <Badge variant="warning">{query.data.riskLevel.toUpperCase()}</Badge>}
+            <RiskBadge risk={asRisk(query.data.riskLevel)} />
+            <StatusBadge value={query.data.status} />
           </div>
         ) : <h1 className="mt-3 text-[28px] font-bold leading-[34px] tracking-[-0.01em]">Investigação da vistoria</h1>}
-        <p className="mt-2 text-sm text-muted-foreground">Linha do tempo, evidências operacionais e resultado da vistoria em uma única consulta auditada.</p>
+        <p className="mt-2 text-sm text-muted-foreground">{query.data
+          ? [query.data.organization ?? query.data.municipality ?? 'Agente individual', query.data.agentName ? `registrada por ${query.data.agentName}` : null, query.data.occurredAt ? `em ${formatDate(query.data.occurredAt)}` : null].filter(Boolean).join(' · ')
+          : 'Linha do tempo, evidências operacionais e resultado da vistoria em uma única consulta auditada.'}</p>
       </header>
 
       <AsyncBoundary loading={query.isLoading} error={query.error} onRetry={() => void query.refetch()} loadingLabel="Carregando a vistoria…">
@@ -310,6 +313,11 @@ function normalizeTimelineEvent(value: unknown): TimelineEvent | null {
   return { kind: row.kind, label: row.label, detail: nullableString(row.detail) ?? undefined, occurred_at: nullableString(row.occurred_at) };
 }
 
+function asRisk(value: string | null): 'R1' | 'R2' | 'R3' | 'R4' | null {
+  const upper = value?.toUpperCase();
+  return upper === 'R1' || upper === 'R2' || upper === 'R3' || upper === 'R4' ? upper : null;
+}
+
 function nullableString(value: unknown): string | null { return typeof value === 'string' ? value : null; }
 function nullableNumber(value: unknown): number | null { return typeof value === 'number' && Number.isFinite(value) ? value : null; }
 function nullableBoolean(value: unknown): boolean | null { return typeof value === 'boolean' ? value : null; }
@@ -336,6 +344,3 @@ function formatDate(value: string | null) {
   return Number.isNaN(date.getTime()) ? 'Data não informada' : date.toLocaleString('pt-BR');
 }
 
-function label(value: string) {
-  return value.replace(/_/g, ' ').replace(/^./, (letter) => letter.toLocaleUpperCase('pt-BR'));
-}
