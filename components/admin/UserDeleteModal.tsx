@@ -6,7 +6,6 @@ import {
   Platform,
   ScrollView,
   StyleSheet,
-  Switch,
   Text,
   TextInput,
   TouchableOpacity,
@@ -14,6 +13,7 @@ import {
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useTheme } from '../../context/ThemeContext';
+import { Switch } from '../ui/Switch';
 
 interface UserDeleteImpact {
   vistorias: number;
@@ -97,7 +97,7 @@ export function UserDeleteModal({
 
             <View style={styles.switchRow}>
               <Text style={[styles.switchText, { color: theme.text }]}>Excluir vistorias vinculadas</Text>
-              <Switch value={deleteVistorias} onValueChange={onDeleteVistoriasChange} />
+              <Switch accessibilityLabel="Excluir vistorias vinculadas" value={deleteVistorias} onValueChange={onDeleteVistoriasChange} />
             </View>
 
             <TextInput

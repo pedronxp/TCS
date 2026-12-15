@@ -55,3 +55,5 @@ export { LargeTitle } from './LargeTitle';
 export type { LargeTitleProps } from './LargeTitle';
 export { TabBar, TAB_BAR_MAX, TAB_BAR_HEIGHT, badgeText } from './TabBar';
 export type { TabBarItem, TabBarProps } from './TabBar';
+export { Switch } from './Switch';
+export type { AppSwitchProps } from './Switch';

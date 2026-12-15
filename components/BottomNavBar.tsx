@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { BackHandler, StyleSheet, View } from 'react-native';
 import { router, usePathname } from 'expo-router';
 import { useAuth } from '../context/AuthContext';
 import { useNotifications } from '../context/NotificationContext';
@@ -120,7 +120,20 @@ interface BottomNavBarInnerProps extends NavTabsInput {
 
 export const BottomNavBarInner = React.memo(function BottomNavBarInner({ pathname, qualityCount = 0, ...input }: BottomNavBarInnerProps) {
   const { badgeCount } = useNotifications();
-  if (!isNavBarVisible(pathname)) return null;
+  const visible = isNavBarVisible(pathname);
+  const homeRoute = visible ? getNavTabs(input)[0]?.route : undefined;
+  const onHome = visible && activeTabKey(getNavTabs(input), normalize(pathname)) === getNavTabs(input)[0]?.key;
+  // Android: o "voltar" numa aba que não é o Início leva ao Início (as abas não se empilham); no Início segue o
+  // padrão do sistema. Só vale com a barra visível, então nunca interrompe um preenchimento nem volta ao login.
+  useEffect(() => {
+    if (!visible || onHome || !homeRoute) return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      router.replace(homeRoute as any);
+      return true;
+    });
+    return () => sub.remove();
+  }, [visible, onHome, homeRoute]);
+  if (!visible) return null;
 
   const tabs = getNavTabs(input);
   const normalizedPath = normalize(pathname);

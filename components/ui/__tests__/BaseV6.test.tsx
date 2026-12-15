@@ -8,6 +8,8 @@ import { FormSheet } from '../FormSheet';
 import { ActionMenu } from '../ActionMenu';
 import { FormField } from '../FormField';
 import { ToastProvider, useToast } from '../Toast';
+import { Switch } from '../Switch';
+import { StateBanner } from '../StateBanner';
 import { Text } from 'react-native';
 
 jest.mock('expo-haptics', () => ({
@@ -204,6 +206,20 @@ describe('base compartilhada do app (cabeçalho, cartões, folhas, menu e aviso)
     } finally {
       jest.useRealTimers();
     }
+  });
+
+  it('Switch: papel de interruptor, estado e nome acessível; muda ao tocar', () => {
+    const onValueChange = jest.fn();
+    const view = render(<Switch accessibilityLabel="Registrar testemunha presente" value={false} onValueChange={onValueChange} />);
+    const control = view.getByRole('switch', { name: 'Registrar testemunha presente' });
+    expect(control.props.accessibilityState.checked).toBe(false);
+    fireEvent(control, 'valueChange', true);
+    expect(onValueChange).toHaveBeenCalledWith(true);
+  });
+
+  it('StateBanner neutro para avisos sem urgência', () => {
+    const view = render(<StateBanner variant="neutral" title="Disponível offline" description="Continua sem conexão." />);
+    expect(view.getByText('Disponível offline')).toBeTruthy();
   });
 
   it('useToast fora do provider não quebra a tela', () => {

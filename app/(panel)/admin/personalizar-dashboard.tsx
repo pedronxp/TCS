@@ -1,12 +1,12 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Alert, ScrollView, StyleSheet, Switch, Text, TouchableOpacity, View } from 'react-native';
+import { Alert, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../../context/ThemeContext';
 import { useBottomTabPadding } from '../../../utils/useBottomTabPadding';
 import { TextStyles } from '../../../constants/Typography';
-import { AppHeader, Button, InsetGroup, LoadingState, Segmented, StateBanner } from '../../../components/ui';
+import { AppHeader, Button, InsetGroup, LoadingState, Segmented, StateBanner, Switch } from '../../../components/ui';
 import {
   buscarLayoutDashboard,
   DashboardRole,
@@ -135,7 +135,6 @@ export default function PersonalizarDashboardScreen() {
                   <Switch
                     value={item.visivel}
                     onValueChange={() => alternar(index)}
-                    trackColor={{ true: theme.primary, false: theme.border }}
                     accessibilityLabel={`Ativar ou desativar ${def.nome}`}
                   />
                 </View>

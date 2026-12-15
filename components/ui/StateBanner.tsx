@@ -5,7 +5,7 @@ import { useTheme } from '../../context/ThemeContext';
 import { FontSize, FontWeight } from '../../constants/Typography';
 import { HitSlop, Spacing, SpacingAlias } from '../../constants/Spacing';
 
-export type StateBannerVariant = 'info' | 'success' | 'warning' | 'danger';
+export type StateBannerVariant = 'info' | 'success' | 'warning' | 'danger' | 'neutral';
 
 export interface StateBannerProps {
   title: string;
@@ -23,6 +23,8 @@ export function StateBanner({ title, description, variant = 'info', actionLabel,
     success: { icon: 'check-circle' as const, color: theme.success, ink: theme.successText, background: theme.successLight },
     warning: { icon: 'alert-triangle' as const, color: theme.warningText, ink: theme.warningText, background: theme.warningLight },
     danger: { icon: 'alert-circle' as const, color: theme.error, ink: theme.errorText, background: theme.errorLight },
+    // Aviso discreto (estado normal, sem urgência): cinza do tema.
+    neutral: { icon: 'info' as const, color: theme.textSecondary, ink: theme.textSecondary, background: theme.sunken },
   }[variant];
 
   return (

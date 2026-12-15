@@ -141,5 +141,5 @@ const styles = StyleSheet.create({
   settingsLabel: { width: 112 },
   settingsInput: { flex: 1, minWidth: 0, minHeight: ComponentSize.buttonSm, paddingVertical: 0, textAlign: 'right' },
   settingsSupport: { ...TextStyles.footnote, paddingHorizontal: Spacing[4], paddingBottom: Spacing[2] },
-  support: { fontSize: FontSize.xs, lineHeight: 16 },
+  support: { ...TextStyles.footnote },
 });

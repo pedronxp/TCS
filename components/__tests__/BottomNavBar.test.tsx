@@ -1,4 +1,5 @@
 import React from 'react';
+import { BackHandler } from 'react-native';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { router } from 'expo-router';
 import { BottomNavBarInner, activeTabKey, getNavTabs, isNavBarVisible, type NavTabsInput } from '../BottomNavBar';
@@ -86,5 +87,30 @@ describe('barra', () => {
     render(<BottomNavBarInner role="master_admin" pathname="/master/municipios" />);
     expect(screen.getByLabelText('Municípios').props.accessibilityState).toEqual({ selected: true });
     expect(screen.getByLabelText('Início').props.accessibilityState).toEqual({ selected: false });
+  });
+});
+
+describe('botão voltar do Android', () => {
+  const capture = () => {
+    let handler: (() => boolean) | undefined;
+    const spy = jest.spyOn(BackHandler, 'addEventListener').mockImplementation((_e, h: any) => { handler = h; return { remove: jest.fn() } as any; });
+    return { spy, press: () => handler?.() };
+  };
+
+  it('numa aba que não é o Início leva ao Início, sem empilhar', () => {
+    const { spy, press } = capture();
+    render(<BottomNavBarInner role="agent" pathname="/inspecoes" />);
+    expect(press()).toBe(true);
+    expect(router.replace).toHaveBeenCalledWith('/(panel)/dashboard');
+    spy.mockRestore();
+  });
+
+  it('no Início e fora da barra (formulário) não intercepta: segue o padrão do sistema', () => {
+    const { spy, press } = capture();
+    render(<BottomNavBarInner role="agent" pathname="/dashboard" />);
+    render(<BottomNavBarInner role="agent" pathname="/inspecoes/wizard" />);
+    expect(press()).toBeUndefined();
+    expect(router.replace).not.toHaveBeenCalled();
+    spy.mockRestore();
   });
 });
