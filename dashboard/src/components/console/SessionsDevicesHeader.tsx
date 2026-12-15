@@ -1,8 +1,8 @@
 import { RefreshCw } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
-import { ConsoleSegmented } from '@/components/console/ConsoleSegmented';
 import { PageHeader } from '@/components/domain/PageHeader';
 import { Button } from '@/components/ui/Button';
+import { Segmented } from '@/components/ui/Segmented';
 import { cn } from '@/lib/utils';
 
 /** Cabeçalho comum de /app/sessoes e /app/dispositivo: o segmento troca de rota, como na prancha. */
@@ -22,7 +22,7 @@ export function SessionsDevicesHeader({
       description="Acessos registrados na plataforma · app e painel web"
       actions={(
         <>
-          <ConsoleSegmented
+          <Segmented
             label="Seção"
             value={view}
             options={[{ value: 'sessions', label: 'Sessões' }, { value: 'devices', label: 'Dispositivos' }]}

@@ -3,13 +3,13 @@ import { useQuery } from '@tanstack/react-query';
 import { Activity, AlertTriangle, Clock, LogOut, Search, Smartphone } from 'lucide-react';
 import { useSearchParams } from 'react-router-dom';
 import { ConsoleKpi, ConsoleKpiGrid, ConsoleSectionHeader, ConsoleStatus } from '@/components/console/ConsoleKpi';
-import { ConsoleSegmented } from '@/components/console/ConsoleSegmented';
 import { SessionsDevicesHeader } from '@/components/console/SessionsDevicesHeader';
 import { HighAssuranceDialog } from '@/components/security/HighAssuranceDialog';
 import { AsyncBoundary } from '@/components/states/AsyncBoundary';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Inspector, InspectorField, InspectorSection } from '@/components/ui/Inspector';
+import { Segmented } from '@/components/ui/Segmented';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/Table';
 import { useAuth } from '@/contexts/AuthContext';
 import { useAdministrativeMutation } from '@/hooks/useAdministrativeMutation';
@@ -153,7 +153,7 @@ export function SessionsPage() {
               <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
               <Input value={search} onChange={(event) => setSearch(event.target.value)} className="h-9 pl-8" placeholder="Usuário, organização ou dispositivo" />
             </label>
-            <ConsoleSegmented label="Filtrar sessões" value={filter} options={sessionFilters} onChange={setFilter} />
+            <Segmented label="Filtrar sessões" value={filter} options={sessionFilters} onChange={setFilter} />
           </ConsoleSectionHeader>
 
           <div className="overflow-hidden rounded-lg border border-border bg-card">
@@ -189,15 +189,16 @@ export function SessionsPage() {
                           onClick={() => void openReview(session)}
                         >
                           <TableCell className="w-full max-w-0 py-2 pl-4">
-                            <button
+                            <Button
                               type="button"
-                              className="block max-w-full truncate text-left font-medium outline-none hover:underline focus-visible:underline disabled:opacity-60"
+                              variant="link"
+                              className="block h-auto min-h-0 max-w-full truncate p-0 text-left font-medium text-foreground max-lg:min-h-0"
                               disabled={reviewingId === session.id}
                               aria-pressed={isSelected}
                               onClick={(event) => { event.stopPropagation(); void openReview(session); }}
                             >
                               {reviewingId === session.id ? 'Carregando…' : `Conta ${shortId(session.user_id)}`}
-                            </button>
+                            </Button>
                             <p className="truncate text-[13px] text-muted-foreground">
                               <span className="lg:hidden">{session.organizations?.display_name || 'Sem organização'}</span>
                               <span className="hidden lg:inline">{platformLabel(session.platform)}</span>

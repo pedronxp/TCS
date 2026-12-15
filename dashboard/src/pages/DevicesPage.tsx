@@ -3,10 +3,10 @@ import { useQuery } from '@tanstack/react-query';
 import { Activity, AlertTriangle, Laptop, Search, Smartphone, Tablet } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ConsoleKpi, ConsoleKpiGrid, ConsoleSectionHeader, ConsoleStatus } from '@/components/console/ConsoleKpi';
-import { ConsoleSegmented } from '@/components/console/ConsoleSegmented';
 import { SessionsDevicesHeader } from '@/components/console/SessionsDevicesHeader';
 import { AsyncBoundary } from '@/components/states/AsyncBoundary';
 import { Input } from '@/components/ui/Input';
+import { Segmented } from '@/components/ui/Segmented';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/Table';
 import { supabase } from '@/lib/supabase';
 
@@ -74,7 +74,7 @@ export function DevicesPage() {
                 <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
                 <Input value={search} onChange={(event) => setSearch(event.target.value)} className="h-9 pl-8" placeholder="Nome ou organização" />
               </label>
-              <ConsoleSegmented label="Filtrar estado" value={state} options={stateFilters} onChange={setState} />
+              <Segmented label="Filtrar estado" value={state} options={stateFilters} onChange={setState} />
             </ConsoleSectionHeader>
 
             <div className="overflow-hidden rounded-lg border border-border bg-card">
