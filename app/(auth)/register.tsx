@@ -1,9 +1,9 @@
 import React, { useMemo, useRef, useState } from 'react';
 import {
-  StyleSheet, Text, View, TextInput, TouchableOpacity,
+  StyleSheet, Text, View, TextInput, Pressable,
   KeyboardAvoidingView, Platform, ScrollView,
-  Animated,
 } from 'react-native';
+import type { TextInputProps } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
 import * as Location from 'expo-location';
@@ -12,13 +12,15 @@ import { traduzirErroAuth } from '../../utils/authErrors';
 import { Feather } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useTheme } from '../../context/ThemeContext';
-import { Card, Button } from '../../components/ui';
+import { Button, FormField, IconTile, InsetGroup, InsetRow, StateBanner } from '../../components/ui';
+import type { IconTileProps } from '../../components/ui';
 import { ProductIdentity } from '../../components/brand';
 import { TurnstileChallenge } from '../../components/TurnstileChallenge';
 import { getTurnstileConfiguration } from '../../services/TurnstileService';
 import { SignupOrganizationPicker, type SignupOrganization } from '../../components/auth/SignupOrganizationPicker';
 import { ownerActionError } from '../../services/OwnerAdministrationService';
-import { TCSPalette } from '../../constants/Colors';
+import { TextStyles } from '../../constants/Typography';
+import { ComponentSize, HitSlop, Spacing, SpacingAlias } from '../../constants/Spacing';
 
 function signupError(cause: unknown): string {
   const message = cause instanceof Error ? cause.message : (cause as { message?: string })?.message || 'Não foi possível concluir. Tente novamente.';
@@ -53,27 +55,27 @@ const calcularForca = (s: string): 0 | 1 | 2 => {
 // ─── Texto LGPD ───────────────────────────────────────────────────────────────
 const LGPD_SECTIONS = [
   {
-    titulo: '1. Identificação do Controlador',
+    titulo: '1. Identificação do controlador',
     texto: 'O sistema TCS — Relatório de Risco é operado pela Defesa Civil Municipal, responsável pelo tratamento dos dados pessoais coletados neste aplicativo, nos termos da Lei nº 13.709/2018 (Lei Geral de Proteção de Dados — LGPD).',
   },
   {
-    titulo: '2. Dados Coletados',
+    titulo: '2. Dados coletados',
     texto: 'Para o funcionamento do sistema, coletamos:\n\n• Identificação: nome completo, e-mail e número de telefone/WhatsApp\n• Localização: coordenadas GPS das edificações vistoriadas (não rastreamos sua localização de forma contínua)\n• Imagens: fotografias de edificações capturadas durante vistorias técnicas\n• Dados funcionais: registros de vistorias, laudos técnicos, logs de acesso e atividades no sistema',
   },
   {
-    titulo: '3. Finalidade do Tratamento',
+    titulo: '3. Finalidade do tratamento',
     texto: 'Os dados são utilizados exclusivamente para:\n\n• Execução de vistorias técnicas e elaboração de laudos da Defesa Civil\n• Autenticação segura e controle de acesso ao sistema\n• Comunicação via WhatsApp para login e notificações operacionais\n• Auditoria de ações e rastreabilidade das atividades no sistema\n• Cumprimento de obrigações legais da Defesa Civil',
   },
   {
-    titulo: '4. Base Legal (LGPD)',
+    titulo: '4. Base legal (LGPD)',
     texto: 'O tratamento é fundamentado no art. 7º da LGPD, incisos:\n\n• II — Cumprimento de obrigação legal ou regulatória pelo controlador\n• III — Execução de políticas públicas previstas em leis ou regulamentos\n• V — Execução de contrato do qual o titular seja parte',
   },
   {
-    titulo: '5. Compartilhamento de Dados',
+    titulo: '5. Compartilhamento de dados',
     texto: 'Seus dados não são vendidos ou compartilhados com terceiros para fins comerciais. Podem ser compartilhados com:\n\n• Autoridades públicas quando exigido por determinação legal\n• Administradores municipais do sistema para fins de supervisão operacional',
   },
   {
-    titulo: '6. Retenção dos Dados',
+    titulo: '6. Retenção dos dados',
     texto: 'Os dados são mantidos pelo período necessário ao cumprimento das finalidades descritas e conforme exigências legais aplicáveis à Defesa Civil, podendo se estender por até 5 (cinco) anos após o encerramento do vínculo funcional do usuário.',
   },
   {
@@ -81,15 +83,15 @@ const LGPD_SECTIONS = [
     texto: 'Adotamos medidas técnicas e organizacionais de segurança, incluindo:\n\n• Autenticação com senha e controle de tentativas (rate limiting)\n• Criptografia em trânsito (TLS/HTTPS)\n• Controle de acesso por perfil (RBAC)\n• Logs de auditoria completos de todas as ações',
   },
   {
-    titulo: '8. Seus Direitos (Art. 18 LGPD)',
+    titulo: '8. Seus direitos (art. 18 LGPD)',
     texto: 'Nos termos da LGPD, você tem direito a:\n\n• Confirmação da existência de tratamento e acesso aos seus dados\n• Correção de dados incompletos, inexatos ou desatualizados\n• Anonimização, bloqueio ou eliminação de dados desnecessários\n• Portabilidade dos dados a outro fornecedor de serviço\n• Revogação do consentimento, a qualquer momento\n• Informação sobre as entidades com as quais os dados foram compartilhados',
   },
   {
-    titulo: '9. Permissões do Aplicativo',
+    titulo: '9. Permissões do aplicativo',
     texto: 'Para funcionamento completo, o aplicativo solicita acesso a:\n\n• Câmera: captura de fotografias de evidências nas vistorias técnicas\n• Localização: georreferenciamento das edificações inspecionadas\n• Notificações: recebimento de alertas operacionais e agendamentos',
   },
   {
-    titulo: '10. Contato e Exercício de Direitos',
+    titulo: '10. Contato e exercício de direitos',
     texto: 'Para exercer seus direitos, solicitar esclarecimentos ou reportar incidentes relacionados ao tratamento de seus dados pessoais, entre em contato com o Encarregado de Proteção de Dados (DPO) do seu município através do administrador do sistema.\n\nAo prosseguir com o cadastro, você declara ter lido, compreendido e concordado integralmente com esta Política de Privacidade e os Termos de Uso do sistema TCS.',
   },
 ];
@@ -318,20 +320,16 @@ export default function RegisterScreen() {
     return (
       <SafeAreaView style={[styles.container, { backgroundColor: theme.background }]}>
         <View style={styles.sucessoContainer}>
-          <Card>
-            <View style={{ alignItems: 'center', paddingVertical: 8 }}>
-              <Feather name="check-circle" size={56} color={theme.success} />
-              <Text style={{ fontSize: 20, fontWeight: '700', marginTop: 16, color: theme.text }}>
-                Conta criada com sucesso!
-              </Text>
-              <Text style={{ color: theme.textSecondary, textAlign: 'center', marginTop: 8, lineHeight: 22 }}>
-                {accountKind === 'individual' ? 'Conta criada. Confirme seu e-mail, se solicitado, e entre para continuar a contratação do plano.' : 'Conta criada com o token vinculado. Confirme seu e-mail, se solicitado, e entre. Convites administrativos podem depender de aprovação da organização.'}
-              </Text>
-              <Button variant="primary" onPress={() => router.replace('/(auth)/login')} style={{ marginTop: 24 }}>
-                Ir para o Login
-              </Button>
-            </View>
-          </Card>
+          <Feather name="check-circle" size={56} color={theme.successText} />
+          <Text accessibilityRole="header" style={[styles.sucessoTitulo, { color: theme.text }]}>
+            Conta criada
+          </Text>
+          <Text style={[styles.sucessoTexto, { color: theme.textSecondary }]}>
+            {accountKind === 'individual' ? 'Conta criada. Confirme seu e-mail, se solicitado, e entre para continuar a contratação do plano.' : 'Conta criada com o token vinculado. Confirme seu e-mail, se solicitado, e entre. Convites administrativos podem depender de aprovação da organização.'}
+          </Text>
+          <Button variant="primary" size="lg" fullWidth onPress={() => router.replace('/(auth)/login')} style={styles.sucessoBotao}>
+            Ir para o login
+          </Button>
         </View>
       </SafeAreaView>
     );
@@ -341,18 +339,18 @@ export default function RegisterScreen() {
   // RENDER: Permissões
   // ─────────────────────────────────────────────────────────────────────────
   if (etapa === 'permissoes') {
-    const perms = [
+    const perms: { icon: IconTileProps['icon']; tile: NonNullable<IconTileProps['color']>; titulo: string; desc: string; status: PermStatus; solicitar: () => Promise<void> }[] = [
       {
-        icon: 'camera' as const,
-        color: theme.primary,
+        icon: 'camera',
+        tile: 'blue',
         titulo: 'Câmera',
         desc: 'Fotografar evidências e edificações durante vistorias.',
         status: permCamera,
         solicitar: solicitarCamera,
       },
       {
-        icon: 'map-pin' as const,
-        color: theme.primaryDark,
+        icon: 'map-pin',
+        tile: 'teal',
         titulo: 'Localização',
         desc: 'Georreferenciar as edificações inspecionadas no mapa.',
         status: permLocalizacao,
@@ -364,77 +362,60 @@ export default function RegisterScreen() {
       <SafeAreaView style={[styles.container, { backgroundColor: theme.background }]}>
         <ScrollView contentContainerStyle={styles.scrollContent}>
           <View style={styles.header}>
-            <TouchableOpacity
-              style={[styles.backButton, { backgroundColor: theme.iconBackground, borderColor: theme.border }]}
-              onPress={() => setEtapa('termos')}
-            >
-              <Feather name="arrow-left" color={theme.textSecondary} size={24} />
-            </TouchableOpacity>
-            <StepIndicator etapa={3} theme={theme} />
+            <BackButton onPress={() => setEtapa('termos')} />
+            <StepIndicator etapa={3} />
           </View>
 
           <View style={styles.titleSection}>
-            <Text style={[styles.title, { color: theme.text }]}>Permissões</Text>
+            <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}>Permissões</Text>
             <Text style={[styles.subtitle, { color: theme.textSecondary }]}>
               O app precisa de acesso a alguns recursos do seu dispositivo para funcionar corretamente.
             </Text>
           </View>
 
-          <View style={{ gap: 12, marginBottom: 24 }}>
-            {perms.map(p => (
-              <View
-                key={p.titulo}
-                style={[styles.permCard, { backgroundColor: theme.surfaceHighlight, borderColor: theme.border }]}
-              >
-                <View style={[styles.permIcon, { backgroundColor: `${p.color}18` }]}>
-                  <Feather name={p.icon} size={22} color={p.color} />
-                </View>
-                <View style={{ flex: 1 }}>
-                  <Text style={[styles.permTitulo, { color: theme.text }]}>{p.titulo}</Text>
-                  <Text style={[styles.permDesc, { color: theme.textSecondary }]}>{p.desc}</Text>
-                </View>
-                {p.status === 'pendente' ? (
-                  <TouchableOpacity
-                    style={[styles.permBtn, { backgroundColor: theme.primary }]}
-                    onPress={p.solicitar}
-                  >
-                    <Text style={[styles.permBtnText, { color: theme.onPrimary }]}>Permitir</Text>
-                  </TouchableOpacity>
-                ) : (
-                  <View style={[styles.permStatus, { backgroundColor: p.status === 'concedida' ? theme.successLight : theme.errorLight }]}>
-                    <Feather
-                      name={p.status === 'concedida' ? 'check' : 'x'}
-                      size={14}
-                      color={p.status === 'concedida' ? theme.success : theme.error}
-                    />
-                  </View>
-                )}
-              </View>
-            ))}
+          <View style={styles.form}>
+            <InsetGroup separatorInset={58} style={styles.group}>
+              {perms.map(p => (
+                <InsetRow
+                  key={p.titulo}
+                  title={p.titulo}
+                  subtitle={p.desc}
+                  leading={<IconTile icon={p.icon} color={p.tile} />}
+                  trailing={p.status === 'pendente' ? (
+                    <Button variant="secondary" size="sm" onPress={p.solicitar} accessibilityLabel={`Permitir ${p.titulo.toLowerCase()}`}>
+                      Permitir
+                    </Button>
+                  ) : (
+                    <View accessible accessibilityLabel={p.status === 'concedida' ? 'Permissão concedida' : 'Permissão negada'}>
+                      <Feather
+                        name={p.status === 'concedida' ? 'check-circle' : 'x-circle'}
+                        size={22}
+                        color={p.status === 'concedida' ? theme.successText : theme.errorText}
+                      />
+                    </View>
+                  )}
+                />
+              ))}
+            </InsetGroup>
+
+            {(permCamera === 'pendente' || permLocalizacao === 'pendente') && (
+              <Button variant="secondary" size="lg" fullWidth onPress={solicitarTodas}>
+                Permitir tudo de uma vez
+              </Button>
+            )}
+
+            <StateBanner
+              variant="info"
+              title="Você pode mudar depois"
+              description="Permissões negadas podem ser alteradas nos ajustes do sistema a qualquer momento."
+            />
+
+            {error && <ErrorBox msg={error} />}
+
+            <Button variant="primary" size="lg" fullWidth loading={loading} onPress={handleRegistrar} disabled={loading}>
+              Criar minha conta
+            </Button>
           </View>
-
-          {(permCamera === 'pendente' || permLocalizacao === 'pendente') && (
-            <TouchableOpacity
-              style={[styles.solicitarTodasBtn, { borderColor: theme.primary }]}
-              onPress={solicitarTodas}
-            >
-              <Feather name="zap" size={15} color={theme.primary} />
-              <Text style={[styles.solicitarTodasText, { color: theme.primary }]}>Permitir Tudo de Uma Vez</Text>
-            </TouchableOpacity>
-          )}
-
-          <View style={[styles.infoBox, { backgroundColor: `${theme.primary}10`, borderColor: `${theme.primary}25`, marginBottom: 24 }]}>
-            <Feather name="info" size={14} color={theme.primary} />
-            <Text style={[styles.infoText, { color: theme.primary }]}>
-              Permissões negadas podem ser alteradas nas Configurações do sistema a qualquer momento.
-            </Text>
-          </View>
-
-          {error && <ErrorBox msg={error} />}
-
-          <Button variant="primary" loading={loading} onPress={handleRegistrar} disabled={loading}>
-            Criar Minha Conta
-          </Button>
         </ScrollView>
       </SafeAreaView>
     );
@@ -446,23 +427,17 @@ export default function RegisterScreen() {
   if (etapa === 'termos') {
     return (
       <SafeAreaView style={[styles.container, { backgroundColor: theme.background }]}>
-        <View style={[styles.termosHeader, { backgroundColor: theme.surfaceHighlight, borderBottomColor: theme.border }]}>
-          <TouchableOpacity
-            style={[styles.backButton, { backgroundColor: theme.iconBackground, borderColor: theme.border }]}
-            disabled={loading}
-            onPress={() => { setError(null); setEtapa('form'); }}
-          >
-            <Feather name="arrow-left" color={theme.textSecondary} size={24} />
-          </TouchableOpacity>
-          <View style={{ flex: 1, marginLeft: 14 }}>
-            <Text style={[styles.termosHeaderTitulo, { color: theme.text }]}>Política de Privacidade</Text>
-            <Text style={[styles.termosHeaderSub, { color: theme.textSecondary }]}>LGPD · Lei nº 13.709/2018</Text>
+        <View style={[styles.termosHeader, { borderBottomColor: theme.divider }]}>
+          <View style={styles.header}>
+            <BackButton disabled={loading} onPress={() => { setError(null); setEtapa('form'); }} />
+            <StepIndicator etapa={2} />
           </View>
-          <StepIndicator etapa={2} theme={theme} />
+          <Text accessibilityRole="header" style={[styles.termosHeaderTitulo, { color: theme.text }]}>Política de privacidade</Text>
+          <Text style={[styles.termosHeaderSub, { color: theme.textSecondary }]}>LGPD · Lei nº 13.709/2018</Text>
         </View>
 
         <ScrollView
-          style={{ flex: 1 }}
+          style={styles.flex}
           contentContainerStyle={styles.termosScroll}
           onScroll={({ nativeEvent }) => {
             const { layoutMeasurement, contentOffset, contentSize } = nativeEvent;
@@ -471,66 +446,59 @@ export default function RegisterScreen() {
           }}
           scrollEventThrottle={16}
         >
-          <View style={[styles.termosSection, { padding: 16, borderWidth: 1, borderRadius: 12, borderColor: theme.border }]}><Text style={{ color: theme.text, fontWeight: '700' }}>Seu acesso</Text><Text style={{ color: theme.textSecondary, marginTop: 8 }}>{accessSummary}</Text></View>
+          <InsetGroup header="Seu acesso" style={styles.termosAcesso}>
+            <Text style={[styles.termosAcessoTexto, { color: theme.text }]}>{accessSummary}</Text>
+          </InsetGroup>
           {LGPD_SECTIONS.map((s, i) => (
             <View key={i} style={styles.termosSection}>
-              <Text style={[styles.termosTitulo, { color: theme.text }]}>{s.titulo}</Text>
+              <Text accessibilityRole="header" style={[styles.termosTitulo, { color: theme.text }]}>{s.titulo}</Text>
               <Text style={[styles.termosTexto, { color: theme.textSecondary }]}>{s.texto}</Text>
             </View>
           ))}
-          <View style={[styles.termosFim, { borderTopColor: theme.border }]}>
-            <Feather name="check-circle" size={16} color={theme.success} />
+          <View style={[styles.termosFim, { borderTopColor: theme.divider }]}>
+            <Feather name="check-circle" size={16} color={theme.successText} />
             <Text style={[styles.termosFimText, { color: theme.textSecondary }]}>
               Fim do documento · Versão 1.0 · Abril/2026
             </Text>
           </View>
         </ScrollView>
 
-        <View style={[styles.termosFooter, { backgroundColor: theme.surfaceHighlight, borderTopColor: theme.border }]}>
+        <View style={[styles.termosFooter, { backgroundColor: theme.surface, borderTopColor: theme.divider }]}>
           {!termosScrollado && (
             <Text style={[styles.termosAviso, { color: theme.textSecondary }]}>
               Role até o final para aceitar
             </Text>
           )}
-          <TouchableOpacity
-            style={styles.checkRow}
+          <Pressable
+            style={[styles.checkRow, !termosScrollado && { opacity: theme.disabledOpacity }]}
             onPress={() => termosScrollado && setTermosAceitos(v => !v)}
-            activeOpacity={termosScrollado ? 0.7 : 1}
+            disabled={!termosScrollado}
+            accessibilityRole="checkbox"
+            accessibilityLabel="Li e concordo com a Política de Privacidade e os Termos de Uso"
+            accessibilityHint={termosScrollado ? undefined : 'Role até o final do documento para habilitar'}
+            accessibilityState={{ checked: termosAceitos, disabled: !termosScrollado }}
           >
-            <View style={[
-              styles.checkbox,
-              {
-                borderColor: termosScrollado ? theme.primary : theme.border,
-                backgroundColor: termosAceitos ? theme.primary : 'transparent',
-              },
-            ]}>
-              {termosAceitos && <Feather name="check" size={13} color={theme.onPrimary} />}
-            </View>
-            <Text style={[styles.checkLabel, { color: termosScrollado ? theme.text : theme.textSecondary }]}>
+            <Feather name={termosAceitos ? 'check-square' : 'square'} size={22} color={theme.primary} />
+            <Text style={[styles.checkLabel, { color: theme.text }]}>
               Li e concordo com a Política de Privacidade e os Termos de Uso
             </Text>
-          </TouchableOpacity>
+          </Pressable>
 
           {turnstile.enabled ? (
-            <View style={{ marginBottom: 12 }}>
-              <TurnstileChallenge key={captchaAttempt} configuration={turnstile} onToken={setCaptchaToken} />
-            </View>
+            <TurnstileChallenge key={captchaAttempt} configuration={turnstile} onToken={setCaptchaToken} />
           ) : null}
 
           {error ? <ErrorBox msg={error} /> : null}
-          <TouchableOpacity
-            style={[
-              styles.btnAceitar,
-              { backgroundColor: termosAceitos ? theme.primary : theme.border },
-            ]}
+          <Button
+            variant="primary"
+            size="lg"
+            fullWidth
+            loading={loading}
             onPress={handleAceitarTermos}
             disabled={!termosAceitos || loading}
           >
-            <Text style={[styles.btnAceitarText, { color: termosAceitos ? theme.onPrimary : theme.textSecondary }]}>
-              {loading ? 'Criando conta…' : 'Aceitar e criar conta'}
-            </Text>
-            <Feather name="arrow-right" size={17} color={termosAceitos ? theme.onPrimary : theme.textSecondary} />
-          </TouchableOpacity>
+            Aceitar e criar conta
+          </Button>
         </View>
       </SafeAreaView>
     );
@@ -539,235 +507,173 @@ export default function RegisterScreen() {
   // ─────────────────────────────────────────────────────────────────────────
   // RENDER: Formulário (etapa 1)
   // ─────────────────────────────────────────────────────────────────────────
+  const forcaCor = senhaForca === 0 ? theme.errorText : senhaForca === 1 ? theme.warningText : theme.successText;
+  const forcaLabel = senhaForca === 0 ? 'Fraca' : senhaForca === 1 ? 'Média' : 'Forte';
+  const senhasDiferentes = confirmarSenha.length > 0 && confirmarSenha !== senha;
+
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: theme.background }]}>
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={{ flex: 1 }}>
-        <ScrollView contentContainerStyle={styles.scrollContent}>
+      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={styles.flex}>
+        <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
           <View style={styles.header}>
-            <TouchableOpacity
-              style={[styles.backButton, { backgroundColor: theme.iconBackground, borderColor: theme.border }]}
-              onPress={() => router.back()}
-            >
-              <Feather name="arrow-left" color={theme.textSecondary} size={24} />
-            </TouchableOpacity>
-            <StepIndicator etapa={1} theme={theme} />
+            <BackButton onPress={() => router.back()} />
+            <StepIndicator etapa={1} />
           </View>
 
           <View style={styles.titleSection}>
             <ProductIdentity variant="compact" />
-            <Text style={[styles.title, { color: theme.text }]}>Criar conta</Text>
+            <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}>Criar conta</Text>
             <Text style={[styles.subtitle, { color: theme.textSecondary }]}>
               Escolha como vai usar o aplicativo: por conta própria ou pela sua organização.
             </Text>
           </View>
 
           <View style={styles.form}>
-            <View style={styles.accountChoiceGrid}>
-              <TouchableOpacity
-                style={[styles.accountChoice, { borderColor: accountKind === 'individual' ? theme.primary : theme.border, backgroundColor: theme.surfaceHighlight }]}
+            <InsetGroup header="Tipo de conta" separatorInset={58} style={styles.group}>
+              <ChoiceRow
+                title="Conta profissional"
+                description="Sem token: contratar plano após o cadastro."
+                icon="user"
+                tile="blue"
+                selected={accountKind === 'individual'}
                 onPress={() => {
                   setAccountKind('individual');
                   setToken('');
                   setError(null);
                 }}
-              >
-                <Feather name="user" size={21} color={theme.primary} />
-                <Text style={[styles.accountChoiceTitle, { color: theme.text }]}>Conta profissional</Text>
-                <Text style={[styles.accountChoiceText, { color: theme.textSecondary }]}>Sem token: contratar plano após o cadastro.</Text>
-              </TouchableOpacity>
-              <TouchableOpacity style={[styles.accountChoice, { borderColor: accountKind === 'individual_token' ? theme.primary : theme.border, backgroundColor: theme.surfaceHighlight }]} onPress={() => { setAccountKind('individual_token'); setError(null); }}><Feather name="key" size={21} color={theme.primary} /><Text style={[styles.accountChoiceTitle, { color: theme.text }]}>Individual com token</Text><Text style={[styles.accountChoiceText, { color: theme.textSecondary }]}>Criar conta com o acesso já liberado.</Text></TouchableOpacity>
-              <TouchableOpacity
-                style={[styles.accountChoice, { borderColor: accountKind === 'municipal' ? theme.primary : theme.border, backgroundColor: theme.surfaceHighlight }]}
+              />
+              <ChoiceRow
+                title="Individual com token"
+                description="Criar conta com o acesso já liberado."
+                icon="key"
+                tile="teal"
+                selected={accountKind === 'individual_token'}
+                onPress={() => { setAccountKind('individual_token'); setError(null); }}
+              />
+              <ChoiceRow
+                title="Pela minha organização"
+                description="Requer convite da organização."
+                icon="briefcase"
+                tile="indigo"
+                selected={accountKind === 'municipal'}
                 onPress={() => { setAccountKind('municipal'); setError(null); }}
-              >
-                <Feather name="briefcase" size={21} color={theme.primary} />
-                <Text style={[styles.accountChoiceTitle, { color: theme.text }]}>Pela minha organização</Text>
-                <Text style={[styles.accountChoiceText, { color: theme.textSecondary }]}>Requer convite da organização.</Text>
-              </TouchableOpacity>
-            </View>
+              />
+            </InsetGroup>
 
-            {accountKind === 'individual_token' ? <View style={styles.fieldGroup}><Text style={[styles.label, { color: theme.textSecondary }]}>Token individual recebido</Text><TextInput accessibilityLabel="Token individual" value={individualToken} onChangeText={value => { setIndividualToken(value.toUpperCase().replace(/\s/g, '')); setError(null); }} placeholder="IND-…" placeholderTextColor={theme.textSecondary} autoCapitalize="characters" autoCorrect={false} maxLength={36} style={[styles.inputContainer, { color: theme.text, padding: 16, borderColor: theme.border, backgroundColor: theme.surfaceHighlight }]} /><Text style={{ color: theme.textSecondary }}>O token é validado antes de continuar e usado somente quando a conta for criada.</Text></View> : null}
+            {accountKind === 'individual_token' ? (
+              <FormField
+                label="Token individual recebido"
+                accessibilityLabel="Token individual"
+                value={individualToken}
+                onChangeText={value => { setIndividualToken(value.toUpperCase().replace(/\s/g, '')); setError(null); }}
+                placeholder="IND-…"
+                autoCapitalize="characters"
+                autoCorrect={false}
+                autoComplete="off"
+                maxLength={36}
+                helperText="O token é validado antes de continuar e usado somente quando a conta for criada."
+              />
+            ) : null}
             {accountKind === 'municipal' ? <SignupOrganizationPicker value={organization} onChange={value => { setOrganization(value); setToken(''); setError(null); }} /> : null}
-            {/* Token */}
-            {accountKind === 'municipal' && <View style={styles.fieldGroup}>
-              <Text style={[styles.label, { color: theme.textSecondary }]}>Convite municipal</Text>
-              <View style={[
-                styles.inputContainer,
-                {
-                  backgroundColor: theme.surfaceHighlight,
-                  borderColor: theme.border,
-                },
-              ]}>
-                <Feather name="key" color={theme.textSecondary} size={20} style={styles.inputIcon} />
-                <TextInput
-                  style={[styles.input, { color: theme.text, letterSpacing: 2 }]}
-                  placeholder="XXXX-XXXX-XXXX"
-                  placeholderTextColor={theme.textSecondary}
-                  value={token}
-                  onChangeText={t => {
-                    const formatted = formatarToken(t);
-                    setToken(formatted);
-                  }}
-                  autoCapitalize="characters"
-                />
-              </View>
-              <Text style={{ color: theme.textSecondary }}>Ao continuar, verificaremos se o token pertence à organização selecionada e pode ser usado neste cadastro.</Text>
-            </View>}
-            <Button label="Entrar em uma turma de treinamento" variant="secondary" onPress={() => router.push('/(auth)/treinamento')} />
-            {/* Nome */}
-            <View style={styles.fieldGroup}>
-              <Text style={[styles.label, { color: theme.textSecondary }]}>Nome Completo</Text>
-              <View style={[styles.inputContainer, { backgroundColor: theme.surfaceHighlight, borderColor: theme.border }]}>
-                <Feather name="user" color={theme.textSecondary} size={20} style={styles.inputIcon} />
-                <TextInput
-                  style={[styles.input, { color: theme.text }]}
-                  placeholder="Maria Silva"
-                  placeholderTextColor={theme.textSecondary}
-                  value={nome}
-                  onChangeText={setNome}
-                />
-              </View>
-            </View>
+            {accountKind === 'municipal' && (
+              <FormField
+                label="Convite municipal"
+                placeholder="XXXX-XXXX-XXXX"
+                value={token}
+                onChangeText={t => {
+                  const formatted = formatarToken(t);
+                  setToken(formatted);
+                }}
+                autoCapitalize="characters"
+                autoCorrect={false}
+                autoComplete="off"
+                inputStyle={styles.tokenInput}
+                helperText="Ao continuar, verificaremos se o token pertence à organização selecionada e pode ser usado neste cadastro."
+              />
+            )}
+            <Button label="Entrar em uma turma de treinamento" variant="secondary" fullWidth onPress={() => router.push('/(auth)/treinamento')} />
 
-            {/* E-mail */}
-            <View style={styles.fieldGroup}>
-              <Text style={[styles.label, { color: theme.textSecondary }]}>E-mail</Text>
-              <View style={[
-                styles.inputContainer,
-                {
-                  backgroundColor: theme.surfaceHighlight,
-                  borderColor: emailJaCadastrado === true ? theme.error
-                    : emailJaCadastrado === false ? theme.success
-                    : theme.border,
-                },
-              ]}>
-                <Feather name="mail" color={theme.textSecondary} size={20} style={styles.inputIcon} />
-                <TextInput
-                  style={[styles.input, { color: theme.text }]}
-                  placeholder="nome@email.com"
-                  placeholderTextColor={theme.textSecondary}
-                  value={email}
-                  onChangeText={t => { setEmail(t); setEmailJaCadastrado(null); }}
-                  onBlur={verificarEmail}
-                  autoCapitalize="none"
-                  keyboardType="email-address"
-                />
-                {checkingEmail && (
-                  <Feather name="loader" size={16} color={theme.textSecondary} style={{ marginRight: 12 }} />
-                )}
-                {!checkingEmail && emailJaCadastrado === true && (
-                  <Feather name="x-circle" size={16} color={theme.error} style={{ marginRight: 12 }} />
-                )}
-                {!checkingEmail && emailJaCadastrado === false && (
-                  <Feather name="check-circle" size={16} color={theme.success} style={{ marginRight: 12 }} />
-                )}
-              </View>
-              {emailJaCadastrado === true && (
-                <Text style={{ fontSize: 12, color: theme.error, marginTop: 6, marginLeft: 2 }}>
-                  Este e-mail já está cadastrado. Utilize outro endereço.
-                </Text>
-              )}
-            </View>
+            <FormField
+              label="Nome completo"
+              placeholder="Maria Silva"
+              value={nome}
+              onChangeText={setNome}
+              autoCapitalize="words"
+              autoComplete="name"
+              textContentType="name"
+              returnKeyType="next"
+              required
+            />
 
-            {/* WhatsApp */}
-            <View style={styles.fieldGroup}>
-              <View style={styles.labelRow}>
-                <Text style={[styles.label, { color: theme.textSecondary }]}>WhatsApp</Text>
-                <View style={[styles.opcionalBadge, { backgroundColor: `${theme.primary}18` }]}>
-                  <Text style={[styles.opcionalText, { color: theme.primary }]}>Opcional</Text>
-                </View>
-              </View>
-              <View style={[styles.inputContainer, { backgroundColor: theme.surfaceHighlight, borderColor: theme.border }]}>
-                <View style={[styles.ddiChip, { borderColor: theme.border }]}>
-                  <Text style={[styles.ddiText, { color: theme.text }]}>🇧🇷 +55</Text>
-                </View>
-                <TextInput
-                  style={[styles.input, { color: theme.text }]}
-                  placeholder="(11) 99999-9999"
-                  placeholderTextColor={theme.textSecondary}
-                  value={telefone}
-                  onChangeText={t => setTelefone(formatarTelefone(t))}
-                  keyboardType="phone-pad"
-                />
-              </View>
-              <View style={[styles.infoBox, { backgroundColor: `${theme.primary}08`, borderColor: `${theme.primary}20` }]}>
-                <Feather name="message-circle" size={13} color={theme.primary} />
-                <Text style={[styles.infoText, { color: theme.primary }]}>
-                  Usado apenas para login via WhatsApp. Nunca compartilhado com terceiros.
-                </Text>
-              </View>
-            </View>
+            <FormField
+              label="E-mail"
+              placeholder="nome@email.com"
+              value={email}
+              onChangeText={t => { setEmail(t); setEmailJaCadastrado(null); }}
+              onBlur={verificarEmail}
+              autoCapitalize="none"
+              autoCorrect={false}
+              keyboardType="email-address"
+              textContentType="emailAddress"
+              autoComplete="email"
+              returnKeyType="next"
+              required
+              error={emailJaCadastrado === true ? 'Este e-mail já está cadastrado. Utilize outro endereço.' : undefined}
+              helperText={checkingEmail ? 'Verificando e-mail…' : undefined}
+            />
 
-            {/* Senha */}
-            <View style={styles.fieldGroup}>
-              <Text style={[styles.label, { color: theme.textSecondary }]}>Senha Segura</Text>
-              <View style={[styles.inputContainer, { backgroundColor: theme.surfaceHighlight, borderColor: theme.border }]}>
-                <Feather name="lock" color={theme.textSecondary} size={20} style={styles.inputIcon} />
-                <TextInput
-                  style={[styles.input, { color: theme.text }]}
-                  placeholder="••••••••"
-                  placeholderTextColor={theme.textSecondary}
-                  value={senha}
-                  onChangeText={v => { setSenha(v); setSenhaForca(calcularForca(v)); }}
-                  secureTextEntry={!showPassword}
-                />
-                <TouchableOpacity onPress={() => setShowPassword(!showPassword)} style={styles.eyeIcon}>
-                  <Feather name={showPassword ? 'eye-off' : 'eye'} color={theme.textSecondary} size={20} />
-                </TouchableOpacity>
-              </View>
+            <FormField
+              label="WhatsApp (opcional)"
+              placeholder="(11) 99999-9999"
+              value={telefone}
+              onChangeText={t => setTelefone(formatarTelefone(t))}
+              keyboardType="phone-pad"
+              textContentType="telephoneNumber"
+              autoComplete="tel"
+              helperText="Número do Brasil (+55), com DDD. Usado apenas para login via WhatsApp e nunca compartilhado com terceiros."
+            />
+
+            <PasswordField
+              label="Senha"
+              value={senha}
+              onChangeText={v => { setSenha(v); setSenhaForca(calcularForca(v)); }}
+              visible={showPassword}
+              onToggle={() => setShowPassword(!showPassword)}
+              helperText="Mínimo de 8 caracteres, com letras e números."
+            >
               {senha.length > 0 && (
-                <View style={{ flexDirection: 'row', gap: 4, marginTop: 6 }}>
+                <View style={styles.forcaRow} accessible accessibilityLabel={`Força da senha: ${forcaLabel}`}>
                   {[0, 1, 2].map(i => (
-                    <View key={i} style={{
-                      flex: 1, height: 4, borderRadius: 2,
-                      backgroundColor: i < senhaForca + 1
-                        ? (senhaForca === 0 ? theme.error : senhaForca === 1 ? theme.warning : theme.success)
-                        : theme.border,
-                    }} />
+                    <View
+                      key={i}
+                      style={[styles.forcaBarra, { backgroundColor: i < senhaForca + 1 ? forcaCor : theme.border }]}
+                    />
                   ))}
+                  <Text style={[styles.forcaLabel, { color: forcaCor }]}>{forcaLabel}</Text>
                 </View>
               )}
-            </View>
+            </PasswordField>
 
-            {/* Confirmar senha */}
-            <View style={styles.fieldGroup}>
-              <Text style={[styles.label, { color: theme.textSecondary }]}>Confirmar Senha</Text>
-              <View style={[styles.inputContainer, {
-                backgroundColor: theme.surfaceHighlight,
-                borderColor: confirmarSenha.length > 0
-                  ? confirmarSenha !== senha ? theme.error : theme.success
-                  : theme.border,
-              }]}>
-                <Feather name="lock" color={theme.textSecondary} size={20} style={styles.inputIcon} />
-                <TextInput
-                  style={[styles.input, { color: theme.text }]}
-                  placeholder="••••••••"
-                  placeholderTextColor={theme.textSecondary}
-                  value={confirmarSenha}
-                  onChangeText={setConfirmarSenha}
-                  secureTextEntry={!showConfirm}
-                />
-                <TouchableOpacity onPress={() => setShowConfirm(!showConfirm)} style={styles.eyeIcon}>
-                  <Feather name={showConfirm ? 'eye-off' : 'eye'} color={theme.textSecondary} size={20} />
-                </TouchableOpacity>
-              </View>
-              {confirmarSenha.length > 0 && confirmarSenha !== senha && (
-                <Text style={{ color: theme.error, fontSize: 12, marginTop: 4 }}>As senhas não coincidem</Text>
-              )}
-              {confirmarSenha.length > 0 && confirmarSenha === senha && (
-                <Text style={{ color: theme.success, fontSize: 12, marginTop: 4 }}>Senhas conferem ✓</Text>
-              )}
-            </View>
+            <PasswordField
+              label="Confirmar senha"
+              value={confirmarSenha}
+              onChangeText={setConfirmarSenha}
+              visible={showConfirm}
+              onToggle={() => setShowConfirm(!showConfirm)}
+              error={senhasDiferentes ? 'As senhas não coincidem.' : undefined}
+              helperText={confirmarSenha.length > 0 && !senhasDiferentes ? 'As senhas conferem.' : undefined}
+              helperColor={theme.successText}
+            />
 
             {error && <ErrorBox msg={error} />}
 
-            <Button variant="primary" loading={loading} onPress={handleValidarFormulario} disabled={loading}>
-              Prosseguir para os Termos
+            <Button variant="primary" size="lg" fullWidth loading={loading} onPress={handleValidarFormulario} disabled={loading}>
+              Prosseguir para os termos
             </Button>
 
-            <Button variant="secondary" onPress={() => router.back()}>
-              Voltar ao Login
-            </Button>
+            <Pressable onPress={() => router.back()} accessibilityRole="button" hitSlop={HitSlop} style={styles.linkBtn}>
+              <Text style={[styles.linkText, { color: theme.primaryText }]}>Voltar ao login</Text>
+            </Pressable>
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
@@ -777,123 +683,187 @@ export default function RegisterScreen() {
 
 // ─── Componentes auxiliares ────────────────────────────────────────────────────
 
-function StepIndicator({ etapa, theme }: { etapa: number; theme: any }) {
+function BackButton({ onPress, disabled }: { onPress: () => void; disabled?: boolean }) {
+  const { theme } = useTheme();
   return (
-    <View style={{ flexDirection: 'row', gap: 5, alignItems: 'center' }}>
+    <Pressable
+      onPress={onPress}
+      disabled={disabled}
+      accessibilityRole="button"
+      accessibilityLabel="Voltar"
+      accessibilityState={{ disabled: Boolean(disabled) }}
+      hitSlop={HitSlop}
+      style={({ pressed }) => [styles.backButton, (pressed || disabled) && { opacity: 0.6 }]}
+    >
+      <Feather name="chevron-left" size={28} color={theme.primaryText} />
+      <Text style={[styles.backText, { color: theme.primaryText }]}>Voltar</Text>
+    </Pressable>
+  );
+}
+
+function StepIndicator({ etapa }: { etapa: number }) {
+  const { theme } = useTheme();
+  return (
+    <View style={styles.stepRow} accessible accessibilityLabel={`Etapa ${etapa} de 3`}>
       {[1, 2, 3].map(n => (
         <View
           key={n}
-          style={{
-            width: n === etapa ? 20 : 7,
-            height: 7,
-            borderRadius: 4,
-            backgroundColor: n === etapa ? theme.primary : n < etapa ? `${theme.primary}50` : theme.border,
-          }}
+          style={[
+            styles.stepDot,
+            {
+              width: n === etapa ? 20 : 7,
+              backgroundColor: n <= etapa ? theme.primary : theme.border,
+              opacity: n < etapa ? 0.4 : 1,
+            },
+          ]}
         />
       ))}
     </View>
   );
 }
 
-function ErrorBox({ msg }: { msg: string }) {
+function ChoiceRow(props: {
+  title: string;
+  description: string;
+  icon: IconTileProps['icon'];
+  tile: NonNullable<IconTileProps['color']>;
+  selected: boolean;
+  onPress: () => void;
+}) {
   const { theme } = useTheme();
   return (
-    <View style={[errStyles.wrap, { backgroundColor: theme.errorLight, borderColor: theme.error }]}>
-      <Feather name="alert-circle" size={16} color={theme.error} />
-      <Text style={[errStyles.text, { color: theme.error }]}>{msg}</Text>
+    <Pressable
+      style={({ pressed }) => [styles.choice, pressed && { backgroundColor: theme.sunken }]}
+      onPress={props.onPress}
+      accessibilityRole="radio"
+      accessibilityLabel={`${props.title}. ${props.description}`}
+      accessibilityState={{ selected: props.selected, checked: props.selected }}
+    >
+      <IconTile icon={props.icon} color={props.tile} />
+      <View style={styles.choiceCopy}>
+        <Text style={[styles.choiceTitle, { color: theme.text }]}>{props.title}</Text>
+        <Text style={[styles.choiceDescription, { color: theme.textSecondary }]}>{props.description}</Text>
+      </View>
+      {props.selected ? <Feather name="check" size={22} color={theme.primary} /> : null}
+    </Pressable>
+  );
+}
+
+function PasswordField(props: {
+  label: string;
+  value: string;
+  onChangeText: (value: string) => void;
+  visible: boolean;
+  onToggle: () => void;
+  error?: string;
+  helperText?: string;
+  helperColor?: string;
+  children?: React.ReactNode;
+} & Pick<TextInputProps, 'returnKeyType' | 'onSubmitEditing'>) {
+  const { theme } = useTheme();
+  const support = props.error ?? props.helperText;
+  return (
+    <View style={styles.fieldGroup}>
+      <Text style={[styles.label, { color: theme.text }]}>
+        {props.label}<Text style={{ color: theme.errorText }}> *</Text>
+      </Text>
+      <View style={[styles.passwordInput, { backgroundColor: theme.surface, borderColor: props.error ? theme.error : theme.border }]}>
+        <TextInput
+          accessibilityLabel={props.label}
+          accessibilityHint={support}
+          style={[styles.passwordText, { color: theme.text }]}
+          placeholder="••••••••"
+          placeholderTextColor={theme.muted}
+          value={props.value}
+          onChangeText={props.onChangeText}
+          secureTextEntry={!props.visible}
+          textContentType="newPassword"
+          autoComplete="new-password"
+          autoCapitalize="none"
+          autoCorrect={false}
+          returnKeyType={props.returnKeyType}
+          onSubmitEditing={props.onSubmitEditing}
+        />
+        <Pressable
+          onPress={props.onToggle}
+          accessibilityRole="button"
+          accessibilityLabel={props.visible ? `Ocultar ${props.label.toLowerCase()}` : `Mostrar ${props.label.toLowerCase()}`}
+          hitSlop={HitSlop}
+          style={styles.eyeIcon}
+        >
+          <Feather name={props.visible ? 'eye-off' : 'eye'} color={theme.textSecondary} size={20} />
+        </Pressable>
+      </View>
+      {props.children}
+      {support ? (
+        <Text style={[styles.support, { color: props.error ? theme.errorText : props.helperColor ?? theme.textSecondary }]}>
+          {support}
+        </Text>
+      ) : null}
     </View>
   );
 }
 
-const errStyles = StyleSheet.create({
-  wrap: {
-    flexDirection: 'row', alignItems: 'center',
-    borderWidth: 1, borderRadius: 12,
-    padding: 12, gap: 8,
-  },
-  text: { fontSize: 14, flex: 1 },
-});
+function ErrorBox({ msg }: { msg: string }) {
+  return <StateBanner variant="danger" title="Não foi possível continuar" description={msg} />;
+}
 
 // ─── Styles ────────────────────────────────────────────────────────────────────
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  scrollContent: { paddingHorizontal: 32, paddingTop: 20, paddingBottom: 40 },
+  flex: { flex: 1 },
+  scrollContent: { width: '100%', maxWidth: 560, alignSelf: 'center', paddingHorizontal: Spacing[5], paddingBottom: Spacing[8] },
   header: {
-    height: 48, justifyContent: 'space-between', alignItems: 'center',
-    flexDirection: 'row', marginBottom: 20,
+    minHeight: 44, justifyContent: 'space-between', alignItems: 'center',
+    flexDirection: 'row', marginLeft: -Spacing[2],
   },
-  backButton: { width: 44, height: 44, justifyContent: 'center', borderRadius: 12, alignItems: 'center', borderWidth: 1 },
-  titleSection: { marginBottom: 32, gap: 16 },
-  accountChoiceGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-  accountChoice: { flex: 1, minWidth: 145, borderWidth: 1.5, borderRadius: 16, padding: 14, gap: 6 },
-  accountChoiceTitle: { fontSize: 14, fontWeight: '800' },
-  accountChoiceText: { fontSize: 12, lineHeight: 17 },
-  title: { fontSize: 32, fontWeight: '700', letterSpacing: -1.0, lineHeight: 40 },
-  subtitle: { fontSize: 15, fontWeight: '400', marginTop: 12, lineHeight: 22 },
-  form: { gap: 20 },
-  fieldGroup: { gap: 8 },
-  tokenCard: { marginTop: 8, borderRadius: 10, borderWidth: 1, padding: 12, gap: 8 },
-  tokenCardRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  tokenCardLabel: { fontSize: 12, fontWeight: '600', width: 80 },
-  tokenCardValue: { fontSize: 13, fontWeight: '600', flex: 1 },
-  labelRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  label: { fontSize: 12, fontWeight: '600', textTransform: 'uppercase', letterSpacing: 0.5 },
-  opcionalBadge: { paddingHorizontal: 7, paddingVertical: 2, borderRadius: 6 },
-  opcionalText: { fontSize: 10, fontWeight: '700' },
-  inputContainer: { flexDirection: 'row', alignItems: 'center', borderRadius: 16, borderWidth: 1, height: 60, paddingHorizontal: 16 },
-  inputIcon: { marginRight: 12 },
-  input: { flex: 1, fontSize: 16, fontWeight: '500' },
-  eyeIcon: { padding: 8 },
-  ddiChip: { borderWidth: 1, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 4, marginRight: 10 },
-  ddiText: { fontSize: 13, fontWeight: '700' },
-  infoBox: { flexDirection: 'row', alignItems: 'flex-start', gap: 8, borderWidth: 1, borderRadius: 12, padding: 10 },
-  infoText: { flex: 1, fontSize: 12, lineHeight: 17 },
-  sucessoContainer: { flex: 1, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 40 },
+  backButton: { minHeight: 44, flexDirection: 'row', alignItems: 'center', paddingRight: Spacing[2] },
+  backText: { ...TextStyles.body },
+  stepRow: { flexDirection: 'row', gap: 5, alignItems: 'center' },
+  stepDot: { height: 7, borderRadius: 4 },
+  titleSection: { marginTop: Spacing[3], marginBottom: Spacing[6], gap: Spacing[2] },
+  title: { ...TextStyles.largeTitle, marginTop: Spacing[3] },
+  subtitle: { ...TextStyles.subhead },
+  form: { gap: Spacing[5] },
+  group: { marginHorizontal: 0 },
+  choice: { minHeight: 60, paddingHorizontal: 16, paddingVertical: 10, flexDirection: 'row', alignItems: 'center', gap: 12 },
+  choiceCopy: { flex: 1, minWidth: 0 },
+  choiceTitle: { ...TextStyles.body },
+  choiceDescription: { ...TextStyles.subhead, marginTop: 1 },
+  tokenInput: { letterSpacing: 2 },
+  fieldGroup: { gap: Spacing[2] },
+  label: { ...TextStyles.subhead, fontWeight: '600' },
+  passwordInput: { minHeight: ComponentSize.input, borderRadius: SpacingAlias.radiusMd, borderWidth: 1, flexDirection: 'row', alignItems: 'center', paddingLeft: SpacingAlias.inputPadding },
+  passwordText: { flex: 1, ...TextStyles.body, paddingVertical: Spacing[2] },
+  eyeIcon: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
+  support: { ...TextStyles.footnote },
+  forcaRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  forcaBarra: { flex: 1, height: 4, borderRadius: 2 },
+  forcaLabel: { ...TextStyles.footnote, fontWeight: '600', minWidth: 44, textAlign: 'right' },
+  linkBtn: { minHeight: 44, alignSelf: 'center', justifyContent: 'center', paddingHorizontal: Spacing[2] },
+  linkText: { ...TextStyles.body },
+  sucessoContainer: { flex: 1, justifyContent: 'center', alignItems: 'center', paddingHorizontal: Spacing[6], width: '100%', maxWidth: 560, alignSelf: 'center', gap: Spacing[3] },
+  sucessoTitulo: { ...TextStyles.title1, textAlign: 'center', marginTop: Spacing[2] },
+  sucessoTexto: { ...TextStyles.body, textAlign: 'center' },
+  sucessoBotao: { marginTop: Spacing[4] },
 
   /* Termos */
-  termosHeader: {
-    flexDirection: 'row', alignItems: 'center', padding: 16,
-    paddingTop: Platform.OS === 'ios' ? 56 : 16, borderBottomWidth: 1,
-  },
-  termosHeaderTitulo: { fontSize: 16, fontWeight: '700' },
-  termosHeaderSub: { fontSize: 11, marginTop: 2 },
-  termosScroll: { padding: 24, paddingBottom: 40 },
-  termosSection: { marginBottom: 24 },
-  termosTitulo: { fontSize: 14, fontWeight: '800', marginBottom: 8 },
-  termosTexto: { fontSize: 14, lineHeight: 22 },
-  termosFim: { flexDirection: 'row', alignItems: 'center', gap: 8, borderTopWidth: 1, paddingTop: 16, marginTop: 8 },
-  termosFimText: { fontSize: 12 },
+  termosHeader: { paddingHorizontal: Spacing[5], paddingBottom: Spacing[3], borderBottomWidth: StyleSheet.hairlineWidth, gap: 2 },
+  termosHeaderTitulo: { ...TextStyles.title2, marginTop: Spacing[2] },
+  termosHeaderSub: { ...TextStyles.footnote },
+  termosScroll: { width: '100%', maxWidth: 640, alignSelf: 'center', paddingHorizontal: Spacing[5], paddingTop: Spacing[5], paddingBottom: Spacing[8] },
+  termosAcesso: { marginHorizontal: 0, marginBottom: Spacing[6] },
+  termosAcessoTexto: { ...TextStyles.body, padding: 16 },
+  termosSection: { marginBottom: Spacing[6] },
+  termosTitulo: { ...TextStyles.headline, marginBottom: Spacing[2] },
+  termosTexto: { ...TextStyles.callout },
+  termosFim: { flexDirection: 'row', alignItems: 'center', gap: Spacing[2], borderTopWidth: StyleSheet.hairlineWidth, paddingTop: Spacing[4], marginTop: Spacing[2] },
+  termosFimText: { ...TextStyles.footnote },
   termosFooter: {
-    padding: 20, borderTopWidth: 1, gap: 14,
-    paddingBottom: Platform.OS === 'ios' ? 36 : 20,
+    paddingHorizontal: Spacing[5], paddingTop: Spacing[4], paddingBottom: Spacing[5],
+    borderTopWidth: StyleSheet.hairlineWidth, gap: Spacing[3],
   },
-  termosAviso: { fontSize: 12, textAlign: 'center', fontStyle: 'italic' },
-  checkRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
-  checkbox: {
-    width: 22, height: 22, borderRadius: 6, borderWidth: 2,
-    justifyContent: 'center', alignItems: 'center', marginTop: 1,
-  },
-  checkLabel: { flex: 1, fontSize: 14, lineHeight: 20 },
-  btnAceitar: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
-    gap: 8, borderRadius: 14, paddingVertical: 16,
-  },
-  btnAceitarText: { fontSize: 15, fontWeight: '800' },
-
-  /* Permissões */
-  permCard: {
-    flexDirection: 'row', alignItems: 'center', gap: 14,
-    borderRadius: 16, borderWidth: 1, padding: 16,
-  },
-  permIcon: { width: 48, height: 48, borderRadius: 14, justifyContent: 'center', alignItems: 'center' },
-  permTitulo: { fontSize: 15, fontWeight: '700' },
-  permDesc: { fontSize: 12, marginTop: 2, lineHeight: 17 },
-  permBtn: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 10 },
-  permBtnText: { fontSize: 12, fontWeight: '700' },
-  permStatus: { width: 32, height: 32, borderRadius: 10, justifyContent: 'center', alignItems: 'center' },
-  solicitarTodasBtn: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
-    gap: 8, borderWidth: 1.5, borderRadius: 14, paddingVertical: 14, marginBottom: 16,
-  },
-  solicitarTodasText: { fontSize: 14, fontWeight: '700' },
+  termosAviso: { ...TextStyles.footnote, textAlign: 'center' },
+  checkRow: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: Spacing[3] },
+  checkLabel: { flex: 1, ...TextStyles.subhead },
 });

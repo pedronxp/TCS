@@ -1,23 +1,21 @@
 import React, { useMemo, useState } from 'react';
 import {
-  StyleSheet, Text, View, TextInput, TouchableOpacity,
+  StyleSheet, Text, View, Pressable,
   KeyboardAvoidingView, Platform, ScrollView,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Feather } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useTheme } from '../../context/ThemeContext';
-import { Button } from '../../components/ui';
+import { Button, FormField, StateBanner } from '../../components/ui';
 import { TurnstileChallenge } from '../../components/TurnstileChallenge';
 import { requestCustomerPasswordRecovery } from '../../services/CustomerAuthService';
 import { getTurnstileConfiguration } from '../../services/TurnstileService';
-import { TCSPalette } from '../../constants/Colors';
-
-type Canal = 'email' | 'whatsapp';
+import { TextStyles } from '../../constants/Typography';
+import { HitSlop, Spacing } from '../../constants/Spacing';
 
 export default function ForgotPasswordScreen() {
   const { theme } = useTheme();
-  const [canal, setCanal] = useState<Canal>('email');
   const [email, setEmail] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -55,14 +53,14 @@ export default function ForgotPasswordScreen() {
 
   if (sent) {
     return (
-      <SafeAreaView style={{ flex: 1, backgroundColor: theme.background }}>
+      <SafeAreaView style={[styles.flex, { backgroundColor: theme.background }]}>
         <View style={styles.sentContainer}>
           <Feather name="mail" size={48} color={theme.primary} />
-          <Text style={[styles.title, { color: theme.text, textAlign: 'center' }]}>Confira seu e-mail</Text>
-          <Text style={[styles.subtitle, { color: theme.textSecondary, textAlign: 'center' }]}>
+          <Text accessibilityRole="header" style={[styles.sentTitle, { color: theme.text }]}>Confira seu e-mail</Text>
+          <Text style={[styles.sentText, { color: theme.textSecondary }]}>
             Se existir uma conta elegível, enviaremos um link seguro para redefinir a senha. O link expira e só pode ser usado uma vez.
           </Text>
-          <Button variant="primary" onPress={() => router.replace('/(auth)/login')} style={{ width: '100%' }}>
+          <Button variant="primary" size="lg" fullWidth onPress={() => router.replace('/(auth)/login')}>
             Voltar ao login
           </Button>
         </View>
@@ -71,98 +69,70 @@ export default function ForgotPasswordScreen() {
   }
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: theme.background }}>
+    <SafeAreaView style={[styles.flex, { backgroundColor: theme.background }]}>
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-        style={{ flex: 1 }}
+        style={styles.flex}
       >
-        <ScrollView
-          contentContainerStyle={{ flexGrow: 1, paddingHorizontal: 32, paddingTop: 20, paddingBottom: 40 }}
-          keyboardShouldPersistTaps="handled"
-        >
-          {/* Header */}
-          <View style={styles.header}>
-            <TouchableOpacity
+        <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+          <View style={styles.navBar}>
+            <Pressable
               onPress={() => router.back()}
-              style={[styles.backButton, { backgroundColor: theme.iconBackground, borderColor: theme.border }]}
+              accessibilityRole="button"
+              accessibilityLabel="Voltar"
+              hitSlop={HitSlop}
+              style={({ pressed }) => [styles.backButton, pressed && { opacity: 0.6 }]}
             >
-              <Feather name="arrow-left" size={20} color={theme.text} />
-            </TouchableOpacity>
+              <Feather name="chevron-left" size={28} color={theme.primaryText} />
+              <Text style={[styles.backText, { color: theme.primaryText }]}>Voltar</Text>
+            </Pressable>
           </View>
 
-          {/* Título */}
           <View style={styles.titleSection}>
-            <Text style={[styles.title, { color: theme.text }]}>Recuperar Acesso</Text>
+            <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}>Recuperar acesso</Text>
             <Text style={[styles.subtitle, { color: theme.textSecondary }]}>
               Enviaremos um link seguro para você criar uma nova senha.
             </Text>
           </View>
 
-          {/* Seletor de canal */}
-          <View style={[styles.tabRow, { backgroundColor: theme.surfaceHighlight, borderColor: theme.border }]}>
-            {/* Email */}
-            <TouchableOpacity
-              style={[styles.tab, canal === 'email' && { backgroundColor: theme.primary, borderRadius: 10 }]}
-              onPress={() => { setCanal('email'); setError(null); }}
-            >
-              <Feather name="mail" size={15} color={canal === 'email' ? theme.onPrimary : theme.textSecondary} />
-              <Text style={[styles.tabText, { color: canal === 'email' ? theme.onPrimary : theme.textSecondary }]}>
-                E-mail
-              </Text>
-            </TouchableOpacity>
-
-            {/* WhatsApp — bloqueado */}
-            <TouchableOpacity
-              style={[styles.tab, { opacity: 0.45 }]}
-              disabled
-            >
-              <Feather name="message-circle" size={15} color={theme.textSecondary} />
-              <Text style={[styles.tabText, { color: theme.textSecondary }]}>WhatsApp</Text>
-              <View style={[styles.emBreve, { backgroundColor: theme.warningLight }]}>
-                <Text style={[styles.emBreveText, { color: theme.warning }]}>Manutenção</Text>
-              </View>
-            </TouchableOpacity>
-          </View>
-
-          {/* Formulário */}
           <View style={styles.form}>
-            <View style={styles.fieldGroup}>
-              <Text style={[styles.label, { color: theme.textSecondary }]}>E-mail Institucional</Text>
-              <View style={[styles.inputContainer, { backgroundColor: theme.surfaceHighlight, borderColor: theme.border }]}>
-                <Feather name="mail" color={theme.textSecondary} size={20} style={styles.inputIcon} />
-                <TextInput
-                  style={[styles.input, { color: theme.text }]}
-                  placeholder="nome@sistema.com"
-                  placeholderTextColor={theme.textSecondary}
-                  value={email}
-                  onChangeText={setEmail}
-                  autoCapitalize="none"
-                  keyboardType="email-address"
-                  autoFocus
-                />
-              </View>
-            </View>
+            <FormField
+              label="E-mail cadastrado"
+              placeholder="nome@organizacao.com.br"
+              value={email}
+              onChangeText={(value) => { setEmail(value); setError(null); }}
+              autoCapitalize="none"
+              autoCorrect={false}
+              keyboardType="email-address"
+              textContentType="emailAddress"
+              autoComplete="email"
+              returnKeyType="send"
+              onSubmitEditing={handleEnviar}
+              autoFocus
+              error={error === 'Informe o e-mail cadastrado.' ? error : undefined}
+              helperText="A recuperação por WhatsApp está em manutenção."
+            />
 
             {turnstile.enabled ? (
               <TurnstileChallenge configuration={turnstile} onToken={setCaptchaToken} />
             ) : null}
 
-            {error !== null && (
-              <View style={[styles.errorBox, { backgroundColor: theme.errorLight, borderColor: theme.error }]}>
-                <Feather name="alert-circle" size={16} color={theme.error} />
-                <Text style={[styles.errorText, { color: theme.error }]}>{error}</Text>
-              </View>
-            )}
+            {error !== null && error !== 'Informe o e-mail cadastrado.' ? (
+              <StateBanner variant="danger" title="Não foi possível enviar" description={error} />
+            ) : null}
 
-            <Button variant="primary" loading={loading} onPress={handleEnviar} disabled={loading}>
+            <Button variant="primary" size="lg" fullWidth loading={loading} onPress={handleEnviar} disabled={loading}>
               Enviar link de recuperação
             </Button>
 
-            <TouchableOpacity style={styles.linkBtn} onPress={() => router.back()}>
-              <Text style={[styles.linkText, { color: theme.textSecondary }]}>
-                Lembrou a senha? Voltar ao login
-              </Text>
-            </TouchableOpacity>
+            <Pressable
+              style={styles.linkBtn}
+              onPress={() => router.back()}
+              accessibilityRole="button"
+              hitSlop={HitSlop}
+            >
+              <Text style={[styles.linkText, { color: theme.primaryText }]}>Lembrou a senha? Voltar ao login</Text>
+            </Pressable>
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
@@ -171,42 +141,18 @@ export default function ForgotPasswordScreen() {
 }
 
 const styles = StyleSheet.create({
-  sentContainer: { flex: 1, justifyContent: 'center', alignItems: 'center', gap: 20, paddingHorizontal: 32 },
-  header: { height: 48, justifyContent: 'center', marginBottom: 20 },
-  backButton: {
-    width: 44, height: 44, borderRadius: 12, borderWidth: 1,
-    alignItems: 'center', justifyContent: 'center',
-  },
-  titleSection: { marginBottom: 28 },
-  title: { fontSize: 32, fontWeight: '700', letterSpacing: -1.0, lineHeight: 40 },
-  subtitle: { fontSize: 15, fontWeight: '400', marginTop: 12, lineHeight: 22 },
-  tabRow: {
-    flexDirection: 'row', borderRadius: 14, borderWidth: 1,
-    padding: 4, gap: 4, marginBottom: 28,
-  },
-  tab: {
-    flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
-    gap: 6, paddingVertical: 10,
-  },
-  tabText: { fontSize: 13, fontWeight: '700' },
-  emBreve: {
-    borderRadius: 6, paddingHorizontal: 5, paddingVertical: 2, marginLeft: 2,
-  },
-  emBreveText: { fontSize: 9, fontWeight: '700' },
-  form: { gap: 24 },
-  fieldGroup: { gap: 8 },
-  label: { fontSize: 12, fontWeight: '600', textTransform: 'uppercase', letterSpacing: 0.5 },
-  inputContainer: {
-    flexDirection: 'row', alignItems: 'center',
-    borderRadius: 16, borderWidth: 1, height: 60, paddingHorizontal: 16,
-  },
-  inputIcon: { marginRight: 12 },
-  input: { flex: 1, fontSize: 16, fontWeight: '500' },
-  errorBox: {
-    flexDirection: 'row', alignItems: 'center',
-    borderWidth: 1, borderRadius: 12, padding: 12, gap: 8,
-  },
-  errorText: { fontSize: 14, flex: 1 },
-  linkBtn: { alignItems: 'center' },
-  linkText: { fontSize: 14, fontWeight: '500' },
+  flex: { flex: 1 },
+  content: { flexGrow: 1, width: '100%', maxWidth: 560, alignSelf: 'center', paddingHorizontal: Spacing[5], paddingBottom: Spacing[8] },
+  navBar: { minHeight: 44, flexDirection: 'row', alignItems: 'center', marginLeft: -Spacing[2] },
+  backButton: { minHeight: 44, flexDirection: 'row', alignItems: 'center', paddingRight: Spacing[2] },
+  backText: { ...TextStyles.body },
+  sentContainer: { flex: 1, justifyContent: 'center', alignItems: 'center', gap: Spacing[5], paddingHorizontal: Spacing[6], width: '100%', maxWidth: 560, alignSelf: 'center' },
+  sentTitle: { ...TextStyles.title1, textAlign: 'center' },
+  sentText: { ...TextStyles.body, textAlign: 'center' },
+  titleSection: { marginTop: Spacing[3], marginBottom: Spacing[6], gap: Spacing[2] },
+  title: { ...TextStyles.largeTitle },
+  subtitle: { ...TextStyles.subhead },
+  form: { gap: Spacing[5] },
+  linkBtn: { minHeight: 44, alignSelf: 'center', justifyContent: 'center', paddingHorizontal: Spacing[2] },
+  linkText: { ...TextStyles.body },
 });

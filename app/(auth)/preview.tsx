@@ -1,14 +1,15 @@
 import React, { useEffect, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ProductIdentity } from '../../components/brand';
-import { Button, Card, StateBanner } from '../../components/ui';
+import { Button, IconTile, InsetGroup, InsetRow, StateBanner } from '../../components/ui';
 import { useTheme } from '../../context/ThemeContext';
 import { useTraining } from '../../context/TrainingContext';
 import { getPublicPreviewAccess, PublicPreviewAccess } from '../../services/PreviewAccessService';
-import { Spacing } from '../../constants/Spacing';
+import { TextStyles } from '../../constants/Typography';
+import { HitSlop, Spacing } from '../../constants/Spacing';
 
 export default function PublicPreviewScreen() {
   const { theme } = useTheme();
@@ -47,28 +48,35 @@ export default function PublicPreviewScreen() {
 
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: theme.background }]}>
-      <View style={styles.content}>
-        <ProductIdentity variant="compact" />
-        <View style={[styles.icon, { backgroundColor: theme.successLight }]}>
-          <Feather name="play-circle" size={30} color={theme.primary} />
+      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+        <View style={styles.navBar}>
+          <Pressable
+            onPress={() => router.replace('/(auth)')}
+            accessibilityRole="button"
+            accessibilityLabel="Voltar"
+            hitSlop={HitSlop}
+            style={({ pressed }) => [styles.backButton, pressed && { opacity: 0.6 }]}
+          >
+            <Feather name="chevron-left" size={28} color={theme.primaryText} />
+            <Text style={[styles.backText, { color: theme.primaryText }]}>Voltar</Text>
+          </Pressable>
         </View>
-        <Text style={[styles.eyebrow, { color: theme.primary }]}>PREVIEW DO APLICATIVO</Text>
-        <Text style={[styles.title, { color: theme.text }]}>Experimente uma vistoria</Text>
-        <Text style={[styles.subtitle, { color: theme.textSecondary }]}>
-          Conheça o fluxo técnico sem criar conta. Os dados ficam somente neste aparelho e não entram na operação oficial.
-        </Text>
 
-        <Card style={styles.limitCard}>
-          <View style={styles.limitRow}>
-            <Feather name="shield" size={19} color={theme.primary} />
-            <View style={styles.limitCopy}>
-              <Text style={[styles.limitTitle, { color: theme.text }]}>Até 2 vistorias de demonstração</Text>
-              <Text style={[styles.limitText, { color: theme.textSecondary }]}>
-                {loading ? 'Consultando disponibilidade...' : `${remaining} tentativa${remaining === 1 ? '' : 's'} disponível${remaining === 1 ? '' : 'is'} nesta rede e aparelho.`}
-              </Text>
-            </View>
-          </View>
-        </Card>
+        <View style={styles.titleBlock}>
+          <ProductIdentity variant="compact" />
+          <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}>Experimente uma vistoria</Text>
+          <Text style={[styles.subtitle, { color: theme.textSecondary }]}>
+            Conheça o fluxo técnico sem criar conta. Os dados ficam somente neste aparelho e não entram na operação oficial.
+          </Text>
+        </View>
+
+        <InsetGroup separatorInset={58} style={styles.group}>
+          <InsetRow
+            title="Até 2 vistorias de demonstração"
+            subtitle={loading ? 'Consultando disponibilidade...' : `${remaining} tentativa${remaining === 1 ? '' : 's'} disponível${remaining === 1 ? '' : 'is'} nesta rede e aparelho.`}
+            leading={<IconTile icon="shield" color="blue" />}
+          />
+        </InsetGroup>
 
         {blocked && (
           <StateBanner
@@ -86,35 +94,29 @@ export default function PublicPreviewScreen() {
             loading={starting}
             disabled={loading || blocked}
             onPress={start}
-            iconRight={<Feather name="arrow-right" size={18} color={theme.onPrimary} />}
           >
-            INICIAR PREVIEW
+            Iniciar preview
           </Button>
           {blocked && (
-            <Button variant="secondary" fullWidth onPress={() => router.push('/(auth)/register')}>
-              CRIAR CONTA
+            <Button variant="secondary" size="lg" fullWidth onPress={() => router.push('/(auth)/register')}>
+              Criar conta
             </Button>
           )}
-          <Button variant="ghost" fullWidth onPress={() => router.replace('/(auth)')}>
-            Voltar
-          </Button>
         </View>
-      </View>
+      </ScrollView>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  content: { flex: 1, justifyContent: 'center', paddingHorizontal: Spacing[6], gap: Spacing[4], maxWidth: 560, width: '100%', alignSelf: 'center' },
-  icon: { width: 62, height: 62, borderRadius: 20, alignItems: 'center', justifyContent: 'center', marginTop: Spacing[4] },
-  eyebrow: { fontSize: 12, fontWeight: '900', letterSpacing: 1.4 },
-  title: { fontSize: 32, lineHeight: 38, fontWeight: '900', letterSpacing: -0.8 },
-  subtitle: { fontSize: 15, lineHeight: 23 },
-  limitCard: { padding: Spacing[4] },
-  limitRow: { flexDirection: 'row', alignItems: 'flex-start', gap: Spacing[3] },
-  limitCopy: { flex: 1 },
-  limitTitle: { fontSize: 15, fontWeight: '800' },
-  limitText: { fontSize: 13, lineHeight: 19, marginTop: 4 },
-  actions: { gap: Spacing[2], marginTop: Spacing[2] },
+  content: { flexGrow: 1, paddingHorizontal: Spacing[5], paddingBottom: Spacing[8], gap: Spacing[5], maxWidth: 560, width: '100%', alignSelf: 'center' },
+  navBar: { minHeight: 44, flexDirection: 'row', alignItems: 'center', marginLeft: -Spacing[2] },
+  backButton: { minHeight: 44, flexDirection: 'row', alignItems: 'center', paddingRight: Spacing[2] },
+  backText: { ...TextStyles.body },
+  titleBlock: { gap: Spacing[2], marginTop: Spacing[2] },
+  title: { ...TextStyles.largeTitle, marginTop: Spacing[3] },
+  subtitle: { ...TextStyles.subhead },
+  group: { marginHorizontal: 0 },
+  actions: { gap: Spacing[3], marginTop: Spacing[2] },
 });

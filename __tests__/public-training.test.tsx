@@ -32,18 +32,18 @@ describe('public training entry', () => {
   it('enters a class with a participant name and formatted code without an account', async () => {
     const view = render(<PublicTrainingScreen />);
     fillEntry(view);
-    fireEvent.press(view.getByText('ENTRAR NO TREINAMENTO'));
+    fireEvent.press(view.getByText('Entrar no treinamento'));
     await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/(panel)/treinamento'));
     expect(mockEnter).toHaveBeenCalledWith({ nome: 'Maria Silva', token: 'ABCD-1234-EFGH' });
   });
 
   it('validates participant name and complete class code before requesting entry', () => {
     const view = render(<PublicTrainingScreen />);
-    fireEvent.press(view.getByText('ENTRAR NO TREINAMENTO'));
+    fireEvent.press(view.getByText('Entrar no treinamento'));
     expect(view.getByText('Informe seu nome para entrar na turma.')).toBeTruthy();
     fireEvent.changeText(view.getByLabelText('Seu nome'), 'Maria');
     fireEvent.changeText(view.getByLabelText('Código da turma'), 'ABC');
-    fireEvent.press(view.getByText('ENTRAR NO TREINAMENTO'));
+    fireEvent.press(view.getByText('Entrar no treinamento'));
     expect(view.getByText('Informe o código completo da turma.')).toBeTruthy();
     expect(mockEnter).not.toHaveBeenCalled();
   });
@@ -56,7 +56,7 @@ describe('public training entry', () => {
     mockEnter.mockResolvedValue(result);
     const view = render(<PublicTrainingScreen />);
     fillEntry(view);
-    fireEvent.press(view.getByText('ENTRAR NO TREINAMENTO'));
+    fireEvent.press(view.getByText('Entrar no treinamento'));
     expect(await view.findByText(message)).toBeTruthy();
     expect(mockReplace).not.toHaveBeenCalled();
   });
@@ -66,7 +66,7 @@ describe('public training entry', () => {
     mockEnter.mockReturnValue(new Promise(resolve => { complete = resolve; }));
     const view = render(<PublicTrainingScreen />);
     fillEntry(view);
-    const button = view.getByText('ENTRAR NO TREINAMENTO');
+    const button = view.getByText('Entrar no treinamento');
     fireEvent.press(button);
     fireEvent.press(button);
     expect(mockEnter).toHaveBeenCalledTimes(1);
@@ -77,7 +77,7 @@ describe('public training entry', () => {
     mockLoading = true;
     const view = render(<PublicTrainingScreen />);
     fillEntry(view);
-    fireEvent.press(view.getByText('ENTRAR NO TREINAMENTO'));
+    fireEvent.press(view.getByText('Entrar no treinamento'));
     expect(mockEnter).not.toHaveBeenCalled();
     fireEvent.press(view.getByText('Voltar'));
     expect(mockReplace).toHaveBeenCalledWith('/(auth)');

@@ -33,11 +33,11 @@ describe('public TCS entry', () => {
 
   it('maps the simplified entry actions to account, preview and product routes', () => {
     const view = render(<WelcomeScreen />);
-    fireEvent.press(view.getByText('ACESSAR SISTEMA'));
+    fireEvent.press(view.getByText('Acessar sistema'));
     fireEvent.press(view.getByText('Criar conta'));
     fireEvent.press(view.getByText('Conhecer planos'));
-    fireEvent.press(view.getByText('EXPERIMENTAR O TCS'));
-    fireEvent.press(view.getByText('CONHECER A PLATAFORMA'));
+    fireEvent.press(view.getByText('Experimentar o TCS'));
+    fireEvent.press(view.getByText('Conhecer a plataforma'));
     expect(mockPush).toHaveBeenNthCalledWith(1, '/(auth)/login');
     expect(mockPush).toHaveBeenNthCalledWith(2, '/(auth)/register');
     expect(mockPush).toHaveBeenNthCalledWith(3, '/(auth)/planos');
@@ -53,7 +53,7 @@ describe('public TCS entry', () => {
     mockConnected = false;
     mockOnline = false;
     const view = render(<WelcomeScreen />);
-    expect(view.getByText('MODO OFFLINE')).toBeTruthy();
+    expect(view.getByText('Modo offline')).toBeTruthy();
     expect(view.queryByText('SISTEMA ONLINE')).toBeNull();
   });
 
@@ -67,10 +67,10 @@ describe('public TCS entry', () => {
     mockConnected = false;
     mockOnline = false;
     const view = render(<WelcomeScreen />);
-    expect(view.getByText('MODO OFFLINE')).toBeTruthy();
+    expect(view.getByText('Modo offline')).toBeTruthy();
     mockConnected = true;
     mockOnline = true;
     view.rerender(<WelcomeScreen />);
-    expect(view.getByText('CONEXÃO DISPONÍVEL')).toBeTruthy();
+    expect(view.getByText('Conexão disponível')).toBeTruthy();
   });
 });

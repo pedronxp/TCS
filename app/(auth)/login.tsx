@@ -9,10 +9,10 @@ import { recordLoginAttempt, getLoginBlockedUntil, clearLoginAttempts } from '..
 import { registrarAuditoria } from '../../utils/auditLogger';
 import { GoogleMark, ProductIdentity } from '../../components/brand';
 import { TurnstileChallenge } from '../../components/TurnstileChallenge';
-import { Button, Card, FormField, StateBanner } from '../../components/ui';
+import { Button, FormField, StateBanner } from '../../components/ui';
 import { useTheme } from '../../context/ThemeContext';
-import { FontSize, FontWeight } from '../../constants/Typography';
-import { ComponentSize, Spacing, SpacingAlias } from '../../constants/Spacing';
+import { TextStyles } from '../../constants/Typography';
+import { ComponentSize, HitSlop, Spacing, SpacingAlias } from '../../constants/Spacing';
 import {
   getPublicAuthCapabilities,
   signInCustomerWithGoogle,
@@ -172,119 +172,136 @@ export default function LoginScreen() {
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
-          <View style={styles.header}>
+          <View style={styles.navBar}>
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Voltar"
+              hitSlop={HitSlop}
               onPress={() => router.back()}
-              style={[styles.backButton, { backgroundColor: theme.surface, borderColor: theme.border }]}
+              style={({ pressed }) => [styles.backButton, pressed && { opacity: 0.6 }]}
             >
-              <Feather name="arrow-left" size={20} color={theme.text} />
+              <Feather name="chevron-left" size={28} color={theme.primaryText} />
+              <Text style={[styles.backText, { color: theme.primaryText }]}>Voltar</Text>
             </Pressable>
-            <ProductIdentity variant="compact" />
           </View>
 
           <View style={styles.titleBlock}>
-            <Text style={[styles.eyebrow, { color: theme.primary }]}>ACESSO SEGURO</Text>
-            <Text style={[styles.title, { color: theme.text }]}>Entre na sua operação</Text>
+            <ProductIdentity variant="compact" />
+            <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}>Entrar</Text>
             <Text style={[styles.subtitle, { color: theme.textSecondary }]}>Use a credencial vinculada ao seu perfil ou organização.</Text>
           </View>
 
-          <Card style={styles.formCard}>
-            <View style={styles.form}>
-              <FormField
-                label="E-mail"
-                placeholder="nome@organizacao.com.br"
-                value={email}
-                onChangeText={setEmail}
-                autoCapitalize="none"
-                autoCorrect={false}
-                keyboardType="email-address"
-                textContentType="emailAddress"
-                required
-              />
+          <View style={styles.form}>
+            <FormField
+              label="E-mail"
+              placeholder="nome@organizacao.com.br"
+              value={email}
+              onChangeText={setEmail}
+              autoCapitalize="none"
+              autoCorrect={false}
+              keyboardType="email-address"
+              textContentType="emailAddress"
+              autoComplete="email"
+              returnKeyType="next"
+              required
+            />
 
-              <View style={styles.passwordField}>
-                <Text style={[styles.fieldLabel, { color: theme.text }]}>Senha <Text style={{ color: theme.error }}>*</Text></Text>
-                <View style={[styles.passwordInput, { backgroundColor: theme.surface, borderColor: theme.border }]}>
-                  <TextInput
-                    accessibilityLabel="Senha"
-                    style={[styles.passwordText, { color: theme.text }]}
-                    placeholder="Digite sua senha"
-                    placeholderTextColor={theme.muted}
-                    value={password}
-                    onChangeText={setPassword}
-                    secureTextEntry={!showPassword}
-                    textContentType="password"
-                    onSubmitEditing={handleLoginEmail}
-                  />
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel={showPassword ? 'Ocultar senha' : 'Mostrar senha'}
-                    onPress={() => setShowPassword(value => !value)}
-                    style={styles.passwordAction}
-                  >
-                    <Feather name={showPassword ? 'eye-off' : 'eye'} size={19} color={theme.textSecondary} />
-                  </Pressable>
-                </View>
-              </View>
-
-              {turnstile.enabled ? (
-                <TurnstileChallenge
-                  key={captchaRevision}
-                  configuration={turnstile}
-                  onToken={setCaptchaToken}
+            <View style={styles.passwordField}>
+              <Text style={[styles.fieldLabel, { color: theme.text }]}>Senha <Text style={{ color: theme.errorText }}>*</Text></Text>
+              <View style={[styles.passwordInput, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+                <TextInput
+                  accessibilityLabel="Senha"
+                  style={[styles.passwordText, { color: theme.text }]}
+                  placeholder="Digite sua senha"
+                  placeholderTextColor={theme.muted}
+                  value={password}
+                  onChangeText={setPassword}
+                  secureTextEntry={!showPassword}
+                  textContentType="password"
+                  autoComplete="current-password"
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  returnKeyType="go"
+                  onSubmitEditing={handleLoginEmail}
                 />
-              ) : null}
-
-              {error ? <StateBanner title="Não foi possível entrar" description={error} variant="danger" /> : null}
-
-              <Button
-                variant="primary"
-                size="lg"
-                fullWidth
-                loading={loading}
-                disabled={loading || googleLoading}
-                onPress={handleLoginEmail}
-                iconRight={<Feather name="arrow-right" size={18} color={theme.onPrimary} />}
-              >
-                Entrar no sistema
-              </Button>
-
-              {googleAvailable ? (
-                <>
-                  <View style={styles.dividerRow}>
-                    <View style={[styles.dividerLine, { backgroundColor: theme.border }]} />
-                    <Text style={[styles.dividerText, { color: theme.textSecondary }]}>ou</Text>
-                    <View style={[styles.dividerLine, { backgroundColor: theme.border }]} />
-                  </View>
-                  <Button
-                    variant="secondary"
-                    size="lg"
-                    fullWidth
-                    loading={googleLoading}
-                    disabled={googleLoading || loading}
-                    onPress={handleGoogle}
-                    iconLeft={<GoogleMark size={18} />}
-                  >
-                    Entrar ou criar com Google
-                  </Button>
-                </>
-              ) : null}
-
-              <View style={styles.linksGrid}>
-                <Button variant="ghost" style={styles.linkButton} onPress={() => router.push('/(auth)/forgot-password')}>
-                  Recuperar senha
-                </Button>
-                <Button variant="secondary" style={styles.linkButton} onPress={() => router.push('/(auth)/register')}>
-                  Criar conta
-                </Button>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={showPassword ? 'Ocultar senha' : 'Mostrar senha'}
+                  hitSlop={HitSlop}
+                  onPress={() => setShowPassword(value => !value)}
+                  style={styles.passwordAction}
+                >
+                  <Feather name={showPassword ? 'eye-off' : 'eye'} size={20} color={theme.textSecondary} />
+                </Pressable>
               </View>
             </View>
-          </Card>
+
+            {turnstile.enabled ? (
+              <TurnstileChallenge
+                key={captchaRevision}
+                configuration={turnstile}
+                onToken={setCaptchaToken}
+              />
+            ) : null}
+
+            {error ? <StateBanner title="Não foi possível entrar" description={error} variant="danger" /> : null}
+
+            <Button
+              variant="primary"
+              size="lg"
+              fullWidth
+              loading={loading}
+              disabled={loading || googleLoading}
+              onPress={handleLoginEmail}
+            >
+              Entrar
+            </Button>
+
+            <Pressable
+              accessibilityRole="button"
+              hitSlop={HitSlop}
+              onPress={() => router.push('/(auth)/forgot-password')}
+              style={styles.linkButton}
+            >
+              <Text style={[styles.linkText, { color: theme.primaryText }]}>Esqueci a senha</Text>
+            </Pressable>
+
+            {googleAvailable ? (
+              <>
+                <View style={styles.dividerRow}>
+                  <View style={[styles.dividerLine, { backgroundColor: theme.divider }]} />
+                  <Text style={[styles.dividerText, { color: theme.textSecondary }]}>ou</Text>
+                  <View style={[styles.dividerLine, { backgroundColor: theme.divider }]} />
+                </View>
+                <Button
+                  variant="secondary"
+                  size="lg"
+                  fullWidth
+                  loading={googleLoading}
+                  disabled={googleLoading || loading}
+                  onPress={handleGoogle}
+                  iconLeft={<GoogleMark size={18} />}
+                >
+                  Entrar ou criar com Google
+                </Button>
+              </>
+            ) : null}
+          </View>
+
+          <View style={styles.footer}>
+            <Text style={[styles.footerText, { color: theme.textSecondary }]}>Ainda não tem conta?</Text>
+            <Pressable
+              accessibilityRole="button"
+              hitSlop={HitSlop}
+              onPress={() => router.push('/(auth)/register')}
+              style={styles.linkButton}
+            >
+              <Text style={[styles.linkText, { color: theme.primaryText }]}>Criar conta</Text>
+            </Pressable>
+          </View>
 
           <View style={styles.securityNote}>
-            <Feather name="lock" size={14} color={theme.textSecondary} />
+            <Feather name="lock" size={13} color={theme.textSecondary} />
             <Text style={[styles.securityText, { color: theme.textSecondary }]}>Sessão protegida e acesso controlado por perfil</Text>
           </View>
         </ScrollView>
@@ -296,25 +313,26 @@ export default function LoginScreen() {
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   safeArea: { flex: 1 },
-  content: { flexGrow: 1, paddingHorizontal: Spacing[5], paddingTop: Spacing[3], paddingBottom: Spacing[8], gap: Spacing[6] },
-  header: { flexDirection: 'row', alignItems: 'center', gap: Spacing[4] },
-  backButton: { width: 44, height: 44, borderRadius: SpacingAlias.radiusMd, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  content: { flexGrow: 1, width: '100%', maxWidth: 560, alignSelf: 'center', paddingHorizontal: Spacing[5], paddingBottom: Spacing[8], gap: Spacing[6] },
+  navBar: { minHeight: 44, flexDirection: 'row', alignItems: 'center', marginLeft: -Spacing[2] },
+  backButton: { minHeight: 44, flexDirection: 'row', alignItems: 'center', paddingRight: Spacing[2] },
+  backText: { ...TextStyles.body },
   titleBlock: { gap: Spacing[2] },
-  eyebrow: { fontSize: FontSize.xs, fontWeight: FontWeight.extrabold, letterSpacing: 1.2 },
-  title: { fontSize: 30, lineHeight: 36, fontWeight: FontWeight.extrabold, letterSpacing: -1 },
-  subtitle: { fontSize: FontSize.base, lineHeight: 21, maxWidth: 360 },
-  formCard: { padding: Spacing[4], gap: Spacing[5] },
+  title: { ...TextStyles.largeTitle, marginTop: Spacing[3] },
+  subtitle: { ...TextStyles.subhead, maxWidth: 360 },
   form: { gap: Spacing[5] },
   passwordField: { gap: Spacing[2] },
-  fieldLabel: { fontSize: FontSize.sm, fontWeight: FontWeight.semibold },
-  passwordInput: { minHeight: ComponentSize.input, borderRadius: SpacingAlias.radiusMd, borderWidth: 1, flexDirection: 'row', alignItems: 'center', paddingLeft: Spacing[3] },
-  passwordText: { flex: 1, fontSize: FontSize.base, paddingVertical: Spacing[2] },
+  fieldLabel: { ...TextStyles.subhead, fontWeight: '600' },
+  passwordInput: { minHeight: ComponentSize.input, borderRadius: SpacingAlias.radiusMd, borderWidth: 1, flexDirection: 'row', alignItems: 'center', paddingLeft: SpacingAlias.inputPadding },
+  passwordText: { flex: 1, ...TextStyles.body, paddingVertical: Spacing[2] },
   passwordAction: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
+  linkButton: { minHeight: 44, alignSelf: 'center', justifyContent: 'center', paddingHorizontal: Spacing[2] },
+  linkText: { ...TextStyles.body },
   dividerRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing[3] },
   dividerLine: { flex: 1, height: StyleSheet.hairlineWidth },
-  dividerText: { fontSize: FontSize.xs, fontWeight: FontWeight.semibold },
-  linksGrid: { flexDirection: 'row', gap: Spacing[3] },
-  linkButton: { flex: 1 },
+  dividerText: { ...TextStyles.footnote },
+  footer: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', flexWrap: 'wrap' },
+  footerText: { ...TextStyles.body },
   securityNote: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: Spacing[2] },
-  securityText: { fontSize: FontSize.xs, textAlign: 'center' },
+  securityText: { ...TextStyles.footnote, textAlign: 'center' },
 });

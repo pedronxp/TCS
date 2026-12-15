@@ -1,14 +1,15 @@
 import React, { useRef, useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ProductIdentity } from '../../components/brand';
-import { Button, Card, FormField, StateBanner } from '../../components/ui';
+import { Button, FormField, StateBanner } from '../../components/ui';
 import { useTheme } from '../../context/ThemeContext';
 import { useTraining } from '../../context/TrainingContext';
 import { formatTrainingToken, trainingEntryMessage } from '../../services/TrainingService';
-import { Spacing, SpacingAlias } from '../../constants/Spacing';
+import { TextStyles } from '../../constants/Typography';
+import { HitSlop, Spacing } from '../../constants/Spacing';
 
 export default function PublicTrainingScreen() {
   const { theme } = useTheme();
@@ -52,13 +53,28 @@ export default function PublicTrainingScreen() {
     <SafeAreaView style={[styles.container, { backgroundColor: theme.background }]}>
       <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
-          <ProductIdentity variant="compact" />
-          <Card style={styles.card}>
-            <View style={[styles.icon, { backgroundColor: theme.successLight }]}>
-              <Feather name="book-open" size={27} color={theme.primary} />
-            </View>
-            <Text style={[styles.title, { color: theme.text }]}>Sala de treinamento</Text>
+          <View style={styles.navBar}>
+            <Pressable
+              onPress={() => router.replace('/(auth)')}
+              disabled={loading}
+              accessibilityRole="button"
+              accessibilityLabel="Voltar"
+              accessibilityState={{ disabled: loading }}
+              hitSlop={HitSlop}
+              style={({ pressed }) => [styles.backButton, (pressed || loading) && { opacity: 0.6 }]}
+            >
+              <Feather name="chevron-left" size={28} color={theme.primaryText} />
+              <Text style={[styles.backText, { color: theme.primaryText }]}>Voltar</Text>
+            </Pressable>
+          </View>
+
+          <View style={styles.titleBlock}>
+            <ProductIdentity variant="compact" />
+            <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}>Sala de treinamento</Text>
             <Text style={[styles.subtitle, { color: theme.textSecondary }]}>Entre com seu nome e o código fornecido pelo instrutor, sem criar conta. O acesso segue o prazo e as vagas da turma.</Text>
+          </View>
+
+          <View style={styles.form}>
             <FormField
               label="Seu nome"
               value={name}
@@ -66,6 +82,7 @@ export default function PublicTrainingScreen() {
               placeholder="Como você se chama?"
               autoCapitalize="words"
               autoComplete="name"
+              textContentType="name"
               maxLength={120}
               returnKeyType="next"
               onSubmitEditing={() => tokenInput.current?.focus()}
@@ -79,15 +96,15 @@ export default function PublicTrainingScreen() {
               placeholder="XXXX-XXXX-XXXX"
               autoCapitalize="characters"
               autoCorrect={false}
+              autoComplete="off"
               maxLength={14}
               returnKeyType="go"
               onSubmitEditing={submit}
               editable={!loading}
             />
             {error && <StateBanner variant="danger" title="Acesso não concluído" description={error} />}
-            <Button size="lg" fullWidth loading={loading} disabled={initializing} onPress={submit}>ENTRAR NO TREINAMENTO</Button>
-            <Button variant="ghost" fullWidth disabled={loading} onPress={() => router.replace('/(auth)')}>Voltar</Button>
-          </Card>
+            <Button size="lg" fullWidth loading={loading} disabled={initializing} onPress={submit}>Entrar no treinamento</Button>
+          </View>
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
@@ -96,9 +113,12 @@ export default function PublicTrainingScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  content: { flexGrow: 1, justifyContent: 'center', padding: Spacing[6], width: '100%', maxWidth: 580, alignSelf: 'center' },
-  card: { marginTop: Spacing[6], padding: Spacing[5], gap: Spacing[4] },
-  icon: { width: 58, height: 58, borderRadius: SpacingAlias.radiusLg, alignItems: 'center', justifyContent: 'center' },
-  title: { fontSize: 27, lineHeight: 34, fontWeight: '900' },
-  subtitle: { fontSize: 15, lineHeight: 23, marginBottom: Spacing[2] },
+  content: { flexGrow: 1, paddingHorizontal: Spacing[5], paddingBottom: Spacing[8], width: '100%', maxWidth: 560, alignSelf: 'center', gap: Spacing[6] },
+  navBar: { minHeight: 44, flexDirection: 'row', alignItems: 'center', marginLeft: -Spacing[2] },
+  backButton: { minHeight: 44, flexDirection: 'row', alignItems: 'center', paddingRight: Spacing[2] },
+  backText: { ...TextStyles.body },
+  titleBlock: { gap: Spacing[2] },
+  title: { ...TextStyles.largeTitle, marginTop: Spacing[3] },
+  subtitle: { ...TextStyles.subhead },
+  form: { gap: Spacing[5] },
 });

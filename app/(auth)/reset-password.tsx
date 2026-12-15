@@ -1,19 +1,20 @@
 import React, { useEffect, useState } from 'react';
 import {
-  StyleSheet, Text, View, TextInput, TouchableOpacity,
+  StyleSheet, Text, View, TextInput, Pressable,
   KeyboardAvoidingView, Platform, ScrollView,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Feather } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useTheme } from '../../context/ThemeContext';
-import { Button } from '../../components/ui';
-import { validarSenha, calcularForcaSenha, FORCA_LABELS, FORCA_CORES } from '../../utils/passwordValidation';
+import { Button, StateBanner } from '../../components/ui';
+import { validarSenha, calcularForcaSenha, FORCA_LABELS } from '../../utils/passwordValidation';
 import {
   completeCustomerPasswordRecovery,
   hasValidPasswordRecoverySession,
 } from '../../services/CustomerAuthService';
-import { TCSPalette } from '../../constants/Colors';
+import { TextStyles } from '../../constants/Typography';
+import { ComponentSize, HitSlop, Spacing, SpacingAlias } from '../../constants/Spacing';
 
 export default function ResetPasswordScreen() {
   const { theme } = useTheme();
@@ -28,7 +29,8 @@ export default function ResetPasswordScreen() {
 
   const forca = calcularForcaSenha(novaSenha);
   const forcaLabel = FORCA_LABELS;
-  const forcaCor = FORCA_CORES;
+  // Força da senha por token do tema (antes vinha de FORCA_CORES, com hex fixo).
+  const forcaCor = [theme.errorText, theme.warningText, theme.successText] as const;
 
   useEffect(() => {
     hasValidPasswordRecoverySession().then((valid) => {
@@ -61,23 +63,30 @@ export default function ResetPasswordScreen() {
     }
   };
 
+  // Só apresentação: cada mensagem aparece junto do campo a que se refere.
+  const erroGeral = error !== null && (recoverySessionValid === false || error.startsWith('Erro ao redefinir')) ? error : null;
+  const erroConfirmacao = error === 'As senhas não coincidem.' ? error : null;
+  const erroNovaSenha = error !== null && !erroGeral && !erroConfirmacao ? error : null;
+
   if (sucesso) {
     return (
-      <SafeAreaView style={{ flex: 1, backgroundColor: theme.background }}>
+      <SafeAreaView style={[styles.flex, { backgroundColor: theme.background }]}>
         <View style={styles.centeredContainer}>
           <View style={[styles.iconWrap, { backgroundColor: theme.successLight }]}>
-            <Feather name="check-circle" size={36} color={theme.success} />
+            <Feather name="check-circle" size={36} color={theme.successText} />
           </View>
-          <Text style={[styles.titulo, { color: theme.text }]}>Senha redefinida!</Text>
-          <Text style={[styles.subtitulo, { color: theme.textSecondary }]}>
-            Sua senha foi atualizada com sucesso. Faça login com a nova senha.
+          <Text accessibilityRole="header" style={[styles.successTitle, { color: theme.text }]}>Senha redefinida</Text>
+          <Text style={[styles.successText, { color: theme.textSecondary }]}>
+            Sua senha foi atualizada com sucesso. Entre com a nova senha.
           </Text>
           <Button
             variant="primary"
+            size="lg"
+            fullWidth
             onPress={() => router.replace('/(auth)/login')}
-            style={{ marginTop: 24, width: '100%' }}
+            style={styles.successButton}
           >
-            Ir para o Login
+            Ir para o login
           </Button>
         </View>
       </SafeAreaView>
@@ -85,56 +94,73 @@ export default function ResetPasswordScreen() {
   }
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: theme.background }}>
+    <SafeAreaView style={[styles.flex, { backgroundColor: theme.background }]}>
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-        style={{ flex: 1 }}
+        style={styles.flex}
       >
-        <ScrollView
-          contentContainerStyle={{ flexGrow: 1, paddingHorizontal: 32, paddingTop: 20, paddingBottom: 40 }}
-          keyboardShouldPersistTaps="handled"
-        >
-          {/* Header */}
-          <View style={styles.header}>
-            <TouchableOpacity
+        <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+          <View style={styles.navBar}>
+            <Pressable
               onPress={() => router.back()}
-              style={[styles.backButton, { backgroundColor: theme.iconBackground, borderColor: theme.border }]}
+              accessibilityRole="button"
+              accessibilityLabel="Voltar"
+              hitSlop={HitSlop}
+              style={({ pressed }) => [styles.backButton, pressed && { opacity: 0.6 }]}
             >
-              <Feather name="arrow-left" size={20} color={theme.text} />
-            </TouchableOpacity>
+              <Feather name="chevron-left" size={28} color={theme.primaryText} />
+              <Text style={[styles.backText, { color: theme.primaryText }]}>Voltar</Text>
+            </Pressable>
           </View>
 
-          {/* Título */}
           <View style={styles.titleSection}>
-            <Text style={[styles.titulo, { color: theme.text }]}>Nova Senha</Text>
-            <Text style={[styles.subtitulo, { color: theme.textSecondary }]}>
+            <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}>Nova senha</Text>
+            <Text style={[styles.subtitle, { color: theme.textSecondary }]}>
               Crie uma senha forte com letras e números.
             </Text>
           </View>
 
+          {erroGeral ? (
+            <View style={styles.banner}>
+              <StateBanner variant="danger" title="Não foi possível redefinir" description={erroGeral} />
+            </View>
+          ) : null}
+
           <View style={styles.form}>
-            {/* Nova senha */}
             <View style={styles.fieldGroup}>
-              <Text style={[styles.label, { color: theme.textSecondary }]}>Nova Senha</Text>
-              <View style={[styles.inputContainer, { backgroundColor: theme.surfaceHighlight, borderColor: theme.border }]}>
-                <Feather name="lock" color={theme.textSecondary} size={20} style={styles.inputIcon} />
+              <Text style={[styles.label, { color: theme.text }]}>Nova senha</Text>
+              <View style={[styles.inputContainer, { backgroundColor: theme.surface, borderColor: erroNovaSenha ? theme.error : theme.border }]}>
                 <TextInput
+                  accessibilityLabel="Nova senha"
+                  accessibilityHint={erroNovaSenha ?? 'Mínimo de 8 caracteres, com letras e números'}
                   style={[styles.input, { color: theme.text }]}
                   placeholder="Mínimo 8 caracteres"
-                  placeholderTextColor={theme.textSecondary}
+                  placeholderTextColor={theme.muted}
                   value={novaSenha}
                   onChangeText={v => { setNovaSenha(v); setError(null); }}
                   secureTextEntry={!mostrarSenha}
+                  textContentType="newPassword"
+                  autoComplete="new-password"
+                  autoCapitalize="none"
+                  autoCorrect={false}
                   autoFocus
                 />
-                <TouchableOpacity onPress={() => setMostrarSenha(!mostrarSenha)} style={styles.eyeBtn}>
+                <Pressable
+                  onPress={() => setMostrarSenha(!mostrarSenha)}
+                  accessibilityRole="button"
+                  accessibilityLabel={mostrarSenha ? 'Ocultar senhas' : 'Mostrar senhas'}
+                  hitSlop={HitSlop}
+                  style={styles.eyeBtn}
+                >
                   <Feather name={mostrarSenha ? 'eye-off' : 'eye'} size={20} color={theme.textSecondary} />
-                </TouchableOpacity>
+                </Pressable>
               </View>
 
-              {/* Barra de força */}
               {novaSenha.length > 0 && (
-                <View style={styles.forcaRow}>
+                <View
+                  style={styles.forcaRow}
+                  accessibilityLabel={`Força da senha: ${forcaLabel[forca]}`}
+                >
                   {[0, 1, 2].map(i => (
                     <View
                       key={i}
@@ -149,54 +175,58 @@ export default function ResetPasswordScreen() {
                   </Text>
                 </View>
               )}
+              {erroNovaSenha ? <Text style={[styles.fieldError, { color: theme.errorText }]}>{erroNovaSenha}</Text> : null}
             </View>
 
-            {/* Confirmar senha */}
             <View style={styles.fieldGroup}>
-              <Text style={[styles.label, { color: theme.textSecondary }]}>Confirmar Nova Senha</Text>
-              <View style={[styles.inputContainer, { backgroundColor: theme.surfaceHighlight, borderColor: theme.border }]}>
-                <Feather name="lock" color={theme.textSecondary} size={20} style={styles.inputIcon} />
+              <Text style={[styles.label, { color: theme.text }]}>Confirmar nova senha</Text>
+              <View style={[styles.inputContainer, { backgroundColor: theme.surface, borderColor: erroConfirmacao ? theme.error : theme.border }]}>
                 <TextInput
+                  accessibilityLabel="Confirmar nova senha"
+                  accessibilityHint={erroConfirmacao ?? undefined}
                   style={[styles.input, { color: theme.text }]}
                   placeholder="Repita a nova senha"
-                  placeholderTextColor={theme.textSecondary}
+                  placeholderTextColor={theme.muted}
                   value={confirmarSenha}
                   onChangeText={v => { setConfirmarSenha(v); setError(null); }}
                   secureTextEntry={!mostrarSenha}
+                  textContentType="newPassword"
+                  autoComplete="new-password"
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  returnKeyType="done"
+                  onSubmitEditing={handleRedefinir}
                 />
               </View>
+              {erroConfirmacao ? <Text style={[styles.fieldError, { color: theme.errorText }]}>{erroConfirmacao}</Text> : null}
             </View>
 
-            {error !== null && (
-              <View style={[styles.errorBox, { backgroundColor: theme.errorLight, borderColor: theme.error }]}>
-                <Feather name="alert-circle" size={16} color={theme.error} />
-                <Text style={[styles.errorText, { color: theme.error }]}>{error}</Text>
-              </View>
-            )}
-
-            <TouchableOpacity
+            <Pressable
               style={styles.revokeRow}
               onPress={() => setRevokeOtherSessions(value => !value)}
               accessibilityRole="checkbox"
+              accessibilityLabel="Encerrar minhas outras sessões após redefinir a senha"
               accessibilityState={{ checked: revokeOtherSessions }}
             >
               <Feather
                 name={revokeOtherSessions ? 'check-square' : 'square'}
-                size={20}
+                size={22}
                 color={theme.primary}
               />
-              <Text style={[styles.revokeText, { color: theme.textSecondary }]}>
+              <Text style={[styles.revokeText, { color: theme.text }]}>
                 Encerrar minhas outras sessões após redefinir a senha
               </Text>
-            </TouchableOpacity>
+            </Pressable>
 
             <Button
               variant="primary"
+              size="lg"
+              fullWidth
               loading={loading}
               onPress={handleRedefinir}
               disabled={loading || recoverySessionValid !== true}
             >
-              {loading ? 'Alterando senha...' : 'Redefinir Senha'}
+              {loading ? 'Alterando senha...' : 'Redefinir senha'}
             </Button>
           </View>
         </ScrollView>
@@ -206,39 +236,38 @@ export default function ResetPasswordScreen() {
 }
 
 const styles = StyleSheet.create({
-  revokeRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  revokeText: { flex: 1, fontSize: 13, lineHeight: 18 },
+  flex: { flex: 1 },
+  content: { flexGrow: 1, width: '100%', maxWidth: 560, alignSelf: 'center', paddingHorizontal: Spacing[5], paddingBottom: Spacing[8] },
+  navBar: { minHeight: 44, flexDirection: 'row', alignItems: 'center', marginLeft: -Spacing[2] },
+  backButton: { minHeight: 44, flexDirection: 'row', alignItems: 'center', paddingRight: Spacing[2] },
+  backText: { ...TextStyles.body },
+  revokeRow: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: Spacing[3] },
+  revokeText: { flex: 1, ...TextStyles.subhead },
   centeredContainer: {
-    flex: 1, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 40,
+    flex: 1, justifyContent: 'center', alignItems: 'center', paddingHorizontal: Spacing[6], width: '100%', maxWidth: 560, alignSelf: 'center',
   },
   iconWrap: {
     width: 80, height: 80, borderRadius: 40,
-    alignItems: 'center', justifyContent: 'center', marginBottom: 20,
+    alignItems: 'center', justifyContent: 'center', marginBottom: Spacing[5],
   },
-  header: { height: 48, justifyContent: 'center', marginBottom: 20 },
-  backButton: {
-    width: 44, height: 44, borderRadius: 12, borderWidth: 1,
-    alignItems: 'center', justifyContent: 'center',
-  },
-  titleSection: { marginBottom: 36 },
-  titulo: { fontSize: 32, fontWeight: '700', letterSpacing: -1.0, lineHeight: 40 },
-  subtitulo: { fontSize: 15, lineHeight: 22, marginTop: 10 },
-  form: { gap: 24 },
-  fieldGroup: { gap: 8 },
-  label: { fontSize: 12, fontWeight: '600', textTransform: 'uppercase', letterSpacing: 0.5 },
+  successTitle: { ...TextStyles.title1, textAlign: 'center' },
+  successText: { ...TextStyles.body, textAlign: 'center', marginTop: Spacing[2] },
+  successButton: { marginTop: Spacing[6] },
+  titleSection: { marginTop: Spacing[3], marginBottom: Spacing[6], gap: Spacing[2] },
+  title: { ...TextStyles.largeTitle },
+  subtitle: { ...TextStyles.subhead },
+  banner: { marginBottom: Spacing[5] },
+  form: { gap: Spacing[5] },
+  fieldGroup: { gap: Spacing[2] },
+  label: { ...TextStyles.subhead, fontWeight: '600' },
   inputContainer: {
     flexDirection: 'row', alignItems: 'center',
-    borderRadius: 16, borderWidth: 1, height: 60, paddingHorizontal: 16,
+    borderRadius: SpacingAlias.radiusMd, borderWidth: 1, minHeight: ComponentSize.input, paddingLeft: SpacingAlias.inputPadding,
   },
-  inputIcon: { marginRight: 12 },
-  input: { flex: 1, fontSize: 16, fontWeight: '500' },
-  eyeBtn: { padding: 4 },
-  forcaRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 4 },
+  input: { flex: 1, ...TextStyles.body, paddingVertical: Spacing[2] },
+  eyeBtn: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
+  forcaRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: Spacing[1] },
   forcaBarra: { flex: 1, height: 4, borderRadius: 2 },
-  forcaLabel: { fontSize: 12, fontWeight: '600', minWidth: 36 },
-  errorBox: {
-    flexDirection: 'row', alignItems: 'center',
-    borderWidth: 1, borderRadius: 12, padding: 12, gap: 8,
-  },
-  errorText: { fontSize: 14, flex: 1 },
+  forcaLabel: { ...TextStyles.footnote, fontWeight: '600', minWidth: 44 },
+  fieldError: { ...TextStyles.footnote },
 });

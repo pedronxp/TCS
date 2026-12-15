@@ -2,17 +2,17 @@ import React, { useEffect, useState } from 'react';
 import {
   KeyboardAvoidingView,
   Platform,
+  Pressable,
   ScrollView,
   StyleSheet,
   Text,
-  TextInput,
-  TouchableOpacity,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Feather } from '@expo/vector-icons';
 import { router } from 'expo-router';
-import { Button, Card, StateBanner } from '../../components/ui';
+import { Button, FormField, IconTile, InsetGroup, StateBanner } from '../../components/ui';
+import type { IconTileProps } from '../../components/ui';
 import { ProductIdentity } from '../../components/brand';
 import { useAuth } from '../../context/AuthContext';
 import { useConnectivity } from '../../context/ConnectivityContext';
@@ -24,7 +24,8 @@ import {
   recordCustomerOnboardingEvent,
   type CustomerOnboardingContext,
 } from '../../services/CustomerOnboardingService';
-import { Spacing, SpacingAlias } from '../../constants/Spacing';
+import { TextStyles } from '../../constants/Typography';
+import { Spacing } from '../../constants/Spacing';
 
 const TERMS_VERSION = 'customer-terms-2026-08';
 type AccountKind = 'individual' | 'municipal';
@@ -105,50 +106,47 @@ export default function CustomerOnboardingScreen() {
     <SafeAreaView style={[styles.container, { backgroundColor: theme.background }]}>
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={styles.container}>
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-          <ProductIdentity variant="compact" />
           <View style={styles.heading}>
-            <Text style={[styles.eyebrow, { color: theme.primary }]}>ÚLTIMA ETAPA</Text>
-            <Text style={[styles.title, { color: theme.text }]}>Concluir cadastro</Text>
+            <ProductIdentity variant="compact" />
+            <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}>Concluir cadastro</Text>
             <Text style={[styles.subtitle, { color: theme.textSecondary }]}>Sua conta Google já foi verificada. Agora informe apenas o tipo de acesso.</Text>
           </View>
 
-          <View style={styles.choiceGrid}>
-            <ChoiceCard
+          <InsetGroup header="Tipo de acesso" separatorInset={58} style={styles.group}>
+            <ChoiceRow
               title="Conta profissional"
               description="Uso individual, sem token municipal."
               icon="user"
+              tile="blue"
               selected={kind === 'individual'}
               onPress={() => { setKind('individual'); setError(null); }}
             />
-            <ChoiceCard
+            <ChoiceRow
               title="Acesso municipal"
               description="Para quem recebeu convite de uma prefeitura."
               icon="briefcase"
+              tile="indigo"
               selected={kind === 'municipal'}
               onPress={() => { setKind('municipal'); setError(null); }}
             />
-          </View>
+          </InsetGroup>
 
           {kind === 'municipal' && (
-            <Card style={styles.inviteCard}>
-              <Text style={[styles.label, { color: theme.textSecondary }]}>Convite municipal</Text>
-              <View style={[styles.inputRow, { backgroundColor: theme.surfaceHighlight, borderColor: theme.border }]}>
-                <Feather name="key" size={19} color={theme.textSecondary} />
-                <TextInput
-                  value={inviteToken}
-                  onChangeText={(value) => {
-                    const raw = value.replace(/[^a-zA-Z0-9]/g, '').toUpperCase().slice(0, 12);
-                    setInviteToken((raw.match(/.{1,4}/g) || []).join('-'));
-                    setError(null);
-                  }}
-                  placeholder="XXXX-XXXX-XXXX"
-                  placeholderTextColor={theme.textSecondary}
-                  autoCapitalize="characters"
-                  maxLength={14}
-                  style={[styles.input, { color: theme.text }]}
-                />
-              </View>
-            </Card>
+            <FormField
+              label="Convite municipal"
+              value={inviteToken}
+              onChangeText={(value) => {
+                const raw = value.replace(/[^a-zA-Z0-9]/g, '').toUpperCase().slice(0, 12);
+                setInviteToken((raw.match(/.{1,4}/g) || []).join('-'));
+                setError(null);
+              }}
+              placeholder="XXXX-XXXX-XXXX"
+              autoCapitalize="characters"
+              autoCorrect={false}
+              autoComplete="off"
+              maxLength={14}
+              helperText="Código de 12 caracteres enviado pela prefeitura."
+            />
           )}
 
           {!individualEnabled && kind === 'individual' && (
@@ -156,73 +154,68 @@ export default function CustomerOnboardingScreen() {
           )}
           {error && <StateBanner variant="danger" title="Cadastro não concluído" description={error} />}
 
-          <TouchableOpacity
+          <Pressable
             style={styles.termsRow}
             onPress={() => {
               setTermsAccepted((accepted) => !accepted);
               if (!termsAccepted) void recordCustomerOnboardingEvent('terms_accepted');
             }}
             accessibilityRole="checkbox"
+            accessibilityLabel="Li e aceito os termos de uso e privacidade."
             accessibilityState={{ checked: termsAccepted }}
           >
             <Feather name={termsAccepted ? 'check-square' : 'square'} size={22} color={theme.primary} />
-            <Text style={[styles.termsText, { color: theme.textSecondary }]}>Li e aceito os termos de uso e privacidade.</Text>
-          </TouchableOpacity>
+            <Text style={[styles.termsText, { color: theme.text }]}>Li e aceito os termos de uso e privacidade.</Text>
+          </Pressable>
 
           <Button variant="primary" size="lg" fullWidth loading={submitting} disabled={!canSubmit || submitting} onPress={submit}>
-            {kind === 'individual' ? 'CRIAR CONTA PROFISSIONAL' : 'ATIVAR ACESSO MUNICIPAL'}
+            {kind === 'individual' ? 'Criar conta profissional' : 'Ativar acesso municipal'}
           </Button>
-          <Button variant="ghost" fullWidth onPress={signOut}>Usar outra conta</Button>
+          <Button variant="ghost" size="lg" fullWidth onPress={signOut}>Usar outra conta</Button>
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }
 
-function ChoiceCard(props: {
+function ChoiceRow(props: {
   title: string;
   description: string;
-  icon: React.ComponentProps<typeof Feather>['name'];
+  icon: IconTileProps['icon'];
+  tile: NonNullable<IconTileProps['color']>;
   selected: boolean;
   onPress: () => void;
 }) {
   const { theme } = useTheme();
   return (
-    <TouchableOpacity
-      style={[styles.choice, { backgroundColor: theme.surfaceHighlight, borderColor: props.selected ? theme.primary : theme.border }]}
+    <Pressable
+      style={({ pressed }) => [styles.choice, pressed && { backgroundColor: theme.sunken }]}
       onPress={props.onPress}
       accessibilityRole="radio"
-      accessibilityState={{ selected: props.selected }}
+      accessibilityLabel={`${props.title}. ${props.description}`}
+      accessibilityState={{ selected: props.selected, checked: props.selected }}
     >
-      <View style={[styles.choiceIcon, { backgroundColor: props.selected ? theme.successLight : theme.surface }]}>
-        <Feather name={props.icon} size={21} color={theme.primary} />
-      </View>
+      <IconTile icon={props.icon} color={props.tile} />
       <View style={styles.choiceCopy}>
         <Text style={[styles.choiceTitle, { color: theme.text }]}>{props.title}</Text>
         <Text style={[styles.choiceDescription, { color: theme.textSecondary }]}>{props.description}</Text>
       </View>
-      <Feather name={props.selected ? 'check-circle' : 'circle'} size={20} color={props.selected ? theme.primary : theme.border} />
-    </TouchableOpacity>
+      {props.selected ? <Feather name="check" size={22} color={theme.primary} /> : null}
+    </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  content: { paddingHorizontal: Spacing[6], paddingVertical: Spacing[6], gap: Spacing[5], width: '100%', maxWidth: 620, alignSelf: 'center' },
+  content: { paddingHorizontal: Spacing[5], paddingVertical: Spacing[6], gap: Spacing[5], width: '100%', maxWidth: 560, alignSelf: 'center' },
   heading: { gap: Spacing[2] },
-  eyebrow: { fontSize: 11, fontWeight: '900', letterSpacing: 1.3 },
-  title: { fontSize: 31, lineHeight: 38, fontWeight: '900', letterSpacing: -0.7 },
-  subtitle: { fontSize: 15, lineHeight: 22 },
-  choiceGrid: { gap: Spacing[3] },
-  choice: { minHeight: 84, borderWidth: 1.5, borderRadius: SpacingAlias.radiusLg, padding: Spacing[3], flexDirection: 'row', alignItems: 'center', gap: Spacing[3] },
-  choiceIcon: { width: 44, height: 44, borderRadius: SpacingAlias.radiusMd, alignItems: 'center', justifyContent: 'center' },
-  choiceCopy: { flex: 1 },
-  choiceTitle: { fontSize: 16, fontWeight: '800' },
-  choiceDescription: { fontSize: 12, lineHeight: 17, marginTop: 3 },
-  inviteCard: { padding: Spacing[4], gap: Spacing[3] },
-  label: { fontSize: 12, fontWeight: '800', textTransform: 'uppercase', letterSpacing: 0.7 },
-  inputRow: { minHeight: 58, borderWidth: 1, borderRadius: SpacingAlias.radiusMd, paddingHorizontal: Spacing[4], flexDirection: 'row', alignItems: 'center', gap: Spacing[3] },
-  input: { flex: 1, fontSize: 17, letterSpacing: 2, fontWeight: '700' },
-  termsRow: { flexDirection: 'row', alignItems: 'flex-start', gap: Spacing[3] },
-  termsText: { flex: 1, fontSize: 13, lineHeight: 20 },
+  title: { ...TextStyles.largeTitle, marginTop: Spacing[3] },
+  subtitle: { ...TextStyles.subhead },
+  group: { marginHorizontal: 0 },
+  choice: { minHeight: 60, paddingHorizontal: 16, paddingVertical: 10, flexDirection: 'row', alignItems: 'center', gap: 12 },
+  choiceCopy: { flex: 1, minWidth: 0 },
+  choiceTitle: { ...TextStyles.body },
+  choiceDescription: { ...TextStyles.subhead, marginTop: 1 },
+  termsRow: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: Spacing[3] },
+  termsText: { flex: 1, ...TextStyles.subhead },
 });
