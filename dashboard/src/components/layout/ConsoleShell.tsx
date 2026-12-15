@@ -86,7 +86,7 @@ export function ConsoleShell() {
       </div>
 
       <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
-        <SheetContent side="left" className="w-[min(232px,85vw)] border-0 p-0 [&>button]:text-sidebar-foreground">
+        <SheetContent side="left" className="w-[min(248px,85vw)] border-0 p-0 [&>button]:text-sidebar-foreground">
           <SheetTitle className="sr-only">Navegação do console</SheetTitle>
           <AppSidebar
             mobile

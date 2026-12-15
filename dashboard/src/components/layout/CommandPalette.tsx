@@ -48,7 +48,7 @@ export function CommandPalette({ open, onOpenChange, theme, onThemeChange }: Com
       <CommandList>
         <CommandEmpty>Nenhuma página corresponde à busca.</CommandEmpty>
         {groups.map((group) => (
-          <CommandGroup key={group.label} heading={group.label}>
+          <CommandGroup key={group.label || 'geral'} heading={group.label || 'Geral'}>
             {group.items.map((item) => (
               <CommandItem
                 key={item.to}

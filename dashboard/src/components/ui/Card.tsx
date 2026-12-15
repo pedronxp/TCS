@@ -9,7 +9,7 @@ export const Card = forwardRef<HTMLDivElement, HTMLAttributes<HTMLDivElement>>(
       ref={ref}
       data-slot="card"
       className={cn(
-        'min-w-0 rounded-2xl border border-border/70 bg-card/85 backdrop-blur-md text-card-foreground shadow-sm transition-all duration-200 hover:border-border hover:shadow-md',
+        'min-w-0 rounded-lg border border-border bg-card text-card-foreground transition-colors duration-150',
         className
       )}
       {...props}

@@ -37,9 +37,9 @@ describe('navegação do portal', () => {
     }));
 
     expect(items.map(({ label, path, group }) => ({ label, path, group }))).toEqual([
-      { label: 'Visão geral', path: '/portal/individual', group: 'work' },
+      { label: 'Visão geral', path: '/portal/individual', group: 'overview' },
       { label: 'Vistorias', path: '/portal/individual/vistorias', group: 'work' },
-      { label: 'Assinatura', path: '/portal/individual/assinatura', group: 'management' },
+      { label: 'Assinatura', path: '/portal/individual/assinatura', group: 'account' },
       { label: 'Suporte', path: '/portal/individual/suporte', group: 'account' },
     ]);
   });

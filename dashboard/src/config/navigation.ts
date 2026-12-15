@@ -33,6 +33,8 @@ export interface NavigationItem {
   label: string;
   icon: typeof Gauge;
   permission: InternalPermission;
+  /** Fora do menu lateral, mas ainda na paleta ⌘K e acessível pela rota. */
+  hidden?: boolean;
 }
 
 export interface NavigationGroup {
@@ -40,17 +42,20 @@ export interface NavigationGroup {
   items: NavigationItem[];
 }
 
-// Estrutura revisada (set/2026): grupos semânticos; WhatsApp/Bot/LLM isolados
-// em "WhatsApp & IA"; páginas obsoletas (Arquivamento, Estatísticas da
-// operação) removidas do produto.
+// Estrutura V4 (dez/2026, docs/design-system/00-fonte-de-verdade.md §6b): 5 grupos —
+// um sem título (Visão geral, Clientes, Vínculos, Suporte, Protocolos) mais
+// Negócio, Comunicação, Produto e Administração. Todas as rotas continuam
+// acessíveis, cada uma com a sua permissão. `hidden` tira o item do menu mas
+// o mantém na paleta ⌘K (cobrança desativada: Faturas).
 export const OWNER_NAVIGATION: NavigationGroup[] = [
   {
-    label: 'Principal',
+    label: '',
     items: [
-      { to: '/app', label: 'Visão executiva', icon: Gauge, permission: 'dashboard.executive.read' },
+      { to: '/app', label: 'Visão geral', icon: Gauge, permission: 'dashboard.executive.read' },
       { to: '/app/clientes', label: 'Clientes', icon: Building2, permission: 'customer.read' },
       { to: '/app/vinculos', label: 'Vínculos', icon: Link2, permission: 'customer.read' },
       { to: '/app/suporte', label: 'Suporte', icon: Headphones, permission: 'support.read' },
+      { to: '/app/protocolos', label: 'Protocolos', icon: Hash, permission: 'protocol.read' },
     ],
   },
   {
@@ -59,28 +64,22 @@ export const OWNER_NAVIGATION: NavigationGroup[] = [
       { to: '/app/negocio/indicadores', label: 'Indicadores', icon: TrendingUp, permission: 'commercial.read' },
       { to: '/app/planos', label: 'Planos', icon: CreditCard, permission: 'commercial.read' },
       { to: '/app/assinaturas', label: 'Assinaturas', icon: ClipboardList, permission: 'commercial.read' },
-      { to: '/app/faturas', label: 'Faturas', icon: Receipt, permission: 'commercial.read' },
       { to: '/app/analytics', label: 'Analytics', icon: TrendingUp, permission: 'commercial.read' },
-      { to: '/app/protocolos', label: 'Protocolos', icon: Hash, permission: 'protocol.read' },
+      { to: '/app/faturas', label: 'Faturas', icon: Receipt, permission: 'commercial.read', hidden: true },
     ],
   },
   {
     label: 'Comunicação',
     items: [
-      { to: '/app/avisos', label: 'Avisos e notificações', icon: BellRing, permission: 'technical.write' },
-      { to: '/app/mensagens', label: 'Caixa de mensagens', icon: Mail, permission: 'console.read' },
-      { to: '/app/comunicacoes', label: 'Comunicados e comunidades', icon: Megaphone, permission: 'communication.manage' },
+      { to: '/app/mensagens', label: 'Mensagens', icon: Mail, permission: 'console.read' },
+      { to: '/app/avisos', label: 'Avisos push', icon: BellRing, permission: 'technical.write' },
+      { to: '/app/comunicacoes', label: 'Comunicados', icon: Megaphone, permission: 'communication.manage' },
+      { to: '/app/whatsapp', label: 'WhatsApp', icon: MessageCircleMore, permission: 'whatsapp.read' },
+      { to: '/app/ia', label: 'IA e automação', icon: Sparkles, permission: 'ia.read' },
     ],
   },
   {
-    label: 'WhatsApp & IA',
-    items: [
-      { to: '/app/whatsapp', label: 'WhatsApp Bot', icon: MessageCircleMore, permission: 'whatsapp.read' },
-      { to: '/app/ia', label: 'IA & Automação', icon: Sparkles, permission: 'ia.read' },
-    ],
-  },
-  {
-    label: 'Formulários',
+    label: 'Produto',
     items: [
       { to: '/app/desenvolvimento/formularios', label: 'Formulários', icon: FileCode2, permission: 'technical.read' },
       { to: '/app/modelos-de-termos', label: 'Modelos de termos', icon: Signature, permission: 'technical.write' },
@@ -100,7 +99,7 @@ export const OWNER_NAVIGATION: NavigationGroup[] = [
 
 export const DEVELOPER_NAVIGATION: NavigationGroup[] = [
   {
-    label: 'Principal',
+    label: '',
     items: [
       { to: '/app', label: 'Saúde técnica', icon: Gauge, permission: 'dashboard.technical.read' },
       { to: '/app/clientes', label: 'Clientes', icon: Building2, permission: 'customer.read' },
@@ -110,40 +109,35 @@ export const DEVELOPER_NAVIGATION: NavigationGroup[] = [
     ],
   },
   {
-    label: 'Desenvolvimento',
+    label: 'Comunicação',
     items: [
-      { to: '/app/desenvolvimento/versoes', label: 'Versões', icon: GitBranch, permission: 'technical.read' },
-      { to: '/app/desenvolvimento/builds', label: 'Builds', icon: Boxes, permission: 'build.request' },
+      { to: '/app/mensagens', label: 'Mensagens', icon: Mail, permission: 'console.read' },
+      { to: '/app/avisos', label: 'Avisos push', icon: BellRing, permission: 'technical.write' },
+      { to: '/app/comunicacoes', label: 'Comunicados', icon: Megaphone, permission: 'communication.manage' },
+      { to: '/app/whatsapp', label: 'WhatsApp', icon: MessageCircleMore, permission: 'whatsapp.read' },
+      { to: '/app/ia', label: 'IA e automação', icon: Sparkles, permission: 'ia.read' },
+    ],
+  },
+  {
+    label: 'Produto',
+    items: [
       { to: '/app/desenvolvimento/formularios', label: 'Formulários', icon: FileCode2, permission: 'technical.read' },
       { to: '/app/modelos-de-termos', label: 'Modelos de termos', icon: Signature, permission: 'technical.write' },
       { to: '/app/desenvolvimento/regras-risco', label: 'Regras de risco', icon: Shield, permission: 'technical.read' },
+      { to: '/app/desenvolvimento/versoes', label: 'Versões', icon: GitBranch, permission: 'technical.read' },
+      { to: '/app/desenvolvimento/builds', label: 'Builds', icon: Boxes, permission: 'build.request' },
       { to: '/app/desenvolvimento/sincronizacao', label: 'Sincronização', icon: Activity, permission: 'technical.read' },
       { to: '/app/desenvolvimento/armazenamento', label: 'Armazenamento', icon: Boxes, permission: 'technical.read' },
       { to: '/app/desenvolvimento/logs', label: 'Logs e erros', icon: Code2, permission: 'technical.read' },
     ],
   },
   {
-    label: 'Comunicação',
-    items: [
-      { to: '/app/avisos', label: 'Avisos e notificações', icon: BellRing, permission: 'technical.write' },
-      { to: '/app/mensagens', label: 'Caixa de mensagens', icon: Mail, permission: 'console.read' },
-      { to: '/app/comunicacoes', label: 'Comunicados e comunidades', icon: Megaphone, permission: 'communication.manage' },
-    ],
-  },
-  {
-    label: 'WhatsApp & IA',
-    items: [
-      { to: '/app/whatsapp', label: 'WhatsApp Bot', icon: MessageCircleMore, permission: 'whatsapp.read' },
-      { to: '/app/ia', label: 'IA & Automação', icon: Sparkles, permission: 'ia.read' },
-    ],
-  },
-  {
     label: 'Administração',
     items: [
-      { to: '/app/auditoria', label: 'Auditoria', icon: History, permission: 'audit.read' },
       { to: '/app/tokens', label: 'Tokens de convite', icon: KeyRound, permission: 'token.manage' },
       { to: '/app/sessoes', label: 'Sessões e segurança', icon: Smartphone, permission: 'session.read' },
       { to: '/app/dispositivo', label: 'Dispositivos', icon: Smartphone, permission: 'session.read' },
+      { to: '/app/auditoria', label: 'Auditoria', icon: History, permission: 'audit.read' },
     ],
   },
 ];

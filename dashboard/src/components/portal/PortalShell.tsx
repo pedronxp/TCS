@@ -10,6 +10,7 @@ import { usePortalAuth } from '@/contexts/PortalAuthContext';
 import {
   getPortalNavigation,
   portalNavigationGroupLabels,
+  portalNavigationGroupOrder,
   type PortalNavigationGroup,
   type PortalNavigationItem,
 } from '@/config/portalNavigation';
@@ -64,7 +65,7 @@ export function PortalShell() {
       <a href="#portal-content" className="sr-only z-[100] rounded-md bg-card px-4 py-2 shadow-sm focus:not-sr-only focus:fixed focus:left-4 focus:top-4">
         Pular para o conteúdo
       </a>
-      <aside className="glass fixed inset-y-0 left-0 z-50 hidden w-[272px] flex-col border-r border-border text-foreground lg:flex">
+      <aside className="fixed inset-y-0 left-0 z-50 hidden w-[248px] flex-col border-r border-border bg-card text-foreground lg:flex">
         <PortalBrand audienceLabel={audienceLabel} />
         {roleMunicipalityTag && <RoleMunicipalityTag tag={roleMunicipalityTag} />}
         <PortalNavigation items={navigation} home={home} />
@@ -76,7 +77,7 @@ export function PortalShell() {
           <DialogPrimitive.Content
             id="portal-mobile-menu"
             aria-describedby={undefined}
-            className="glass surface-glass fixed inset-y-0 left-0 z-50 flex h-full w-[min(88vw,304px)] flex-col border-r border-border text-foreground outline-none lg:hidden"
+            className="fixed inset-y-0 left-0 z-50 flex h-full w-[min(88vw,304px)] bg-card flex-col border-r border-border text-foreground outline-none lg:hidden"
             onOpenAutoFocus={(event) => {
               event.preventDefault();
               closeButtonRef.current?.focus();
@@ -97,8 +98,8 @@ export function PortalShell() {
           </DialogPrimitive.Content>
         </DialogPrimitive.Portal>
 
-      <div className="lg:pl-[272px]">
-        <header className="sticky top-0 z-30 flex min-h-[72px] items-center justify-between gap-4 border-b bg-card/95 px-4 py-3 backdrop-blur sm:px-6 lg:px-8">
+      <div className="lg:pl-[248px]">
+        <header className="sticky top-0 z-30 flex min-h-[52px] items-center justify-between gap-4 border-b bg-card/90 px-4 py-2 backdrop-blur sm:px-6 lg:px-8">
           <div className="flex min-w-0 items-center gap-3">
             <DialogPrimitive.Trigger asChild>
               <Button variant="ghost" size="icon" className="shrink-0 lg:hidden" aria-label="Abrir menu">
@@ -106,8 +107,8 @@ export function PortalShell() {
               </Button>
             </DialogPrimitive.Trigger>
             <div className="min-w-0 overflow-hidden">
-              <p className="truncate text-[10px] font-bold uppercase tracking-[0.14em] text-muted-foreground">{audienceLabel}</p>
-              <p className="mt-1 truncate text-sm font-semibold">{access.organizationName ?? access.displayName}</p>
+              <p className="truncate text-xs text-muted-foreground">{audienceLabel}</p>
+              <p className="truncate text-sm font-semibold">{access.organizationName ?? access.displayName}</p>
             </div>
           </div>
           <div className="flex shrink-0 items-center gap-2">
@@ -147,7 +148,7 @@ export function PortalShell() {
             end={item.path === home}
             className={({ isActive }) => cn(
               'flex min-h-14 flex-col items-center justify-center gap-1 rounded-md px-1 text-[10px] font-medium text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring',
-              isActive && 'bg-secondary text-foreground',
+              isActive && 'text-primary',
             )}
           >
             <item.icon className="h-5 w-5" aria-hidden="true" />
@@ -162,11 +163,11 @@ export function PortalShell() {
 
 function PortalBrand({ audienceLabel }: { audienceLabel: string }) {
   return (
-    <div className="flex h-[78px] items-center gap-3 px-6 text-foreground" aria-label={`TCS ${audienceLabel}`}>
-      <TcsMark decorative />
+    <div className="flex h-[52px] items-center gap-3 px-4 text-foreground" aria-label={`TCS ${audienceLabel}`}>
+      <TcsMark decorative size={28} />
       <span className="min-w-0">
-        <span className="block text-sm font-bold">TCS</span>
-        <span className="mt-1 block truncate text-[9px] font-bold uppercase tracking-[0.12em] text-muted-foreground">{audienceLabel}</span>
+        <span className="block text-[15px] font-semibold leading-tight">TCS</span>
+        <span className="block truncate text-xs text-muted-foreground">{audienceLabel}</span>
       </span>
     </div>
   );
@@ -175,10 +176,10 @@ function PortalBrand({ audienceLabel }: { audienceLabel: string }) {
 function PortalNavigation({ items, home, onNavigate }: { items: PortalNavigationItem[]; home: string; onNavigate?: () => void }) {
   const [query, setQuery] = useState('');
   const normalizedQuery = normalizeNavigationQuery(query);
-  const groups = useMemo(() => (['work', 'management', 'account'] as PortalNavigationGroup[])
-    .map((group) => ({
+  const groups = useMemo(() => portalNavigationGroupOrder
+    .map((group: PortalNavigationGroup) => ({
       group,
-      items: items.filter((item) => item.group === group && normalizeNavigationQuery(item.label).includes(normalizedQuery)),
+      items: items.filter((item) => !item.hidden && item.group === group && normalizeNavigationQuery(item.label).includes(normalizedQuery)),
     }))
     .filter(({ items: groupItems }) => groupItems.length > 0), [items, normalizedQuery]);
 
@@ -192,7 +193,7 @@ function PortalNavigation({ items, home, onNavigate }: { items: PortalNavigation
             onChange={(event) => setQuery(event.target.value)}
             placeholder="Pesquisar no menu"
             aria-label="Pesquisar no menu"
-            className="h-10 bg-background pl-9 pr-9 text-sm"
+            className="h-9 bg-muted pl-9 pr-9 text-sm"
           />
           {query && (
             <button
@@ -213,9 +214,11 @@ function PortalNavigation({ items, home, onNavigate }: { items: PortalNavigation
           </p>
         )}
         {groups.map(({ group, items: groupItems }, index) => (
-          <div key={group} className={cn(index > 0 && 'mt-6')}>
-            <p className="px-3 text-[10px] font-bold uppercase tracking-[0.14em] text-muted-foreground">{portalNavigationGroupLabels[group]}</p>
-            <div className="mt-2 space-y-1">
+          <div key={group} className={cn(index > 0 && 'mt-4')}>
+            {portalNavigationGroupLabels[group] && (
+              <p className="px-2.5 pb-1 text-xs font-semibold text-muted-foreground">{portalNavigationGroupLabels[group]}</p>
+            )}
+            <div className="space-y-0.5">
               {groupItems.map((item) => (
                 <NavLink
                   key={item.path}
@@ -223,12 +226,16 @@ function PortalNavigation({ items, home, onNavigate }: { items: PortalNavigation
                   end={item.path === home}
                   onClick={onNavigate}
                   className={({ isActive }) => cn(
-                    'flex min-h-11 items-center gap-3 rounded-md px-3 text-sm font-medium text-muted-foreground outline-none hover:bg-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring',
-                    isActive && 'bg-success-soft text-foreground',
+                    'flex min-h-8 items-center gap-2.5 rounded-lg px-2.5 text-sm text-foreground outline-none hover:bg-secondary/60 focus-visible:ring-2 focus-visible:ring-ring max-lg:min-h-11',
+                    isActive && 'bg-secondary font-semibold',
                   )}
                 >
-                  <item.icon className="h-[18px] w-[18px] shrink-0" aria-hidden="true" />
-                  {item.label}
+                  {({ isActive }) => (
+                    <>
+                      <item.icon className={cn('h-[18px] w-[18px] shrink-0', isActive ? 'text-primary' : 'text-muted-foreground')} aria-hidden="true" />
+                      {item.label}
+                    </>
+                  )}
                 </NavLink>
               ))}
             </div>
@@ -286,7 +293,7 @@ function getRoleMunicipalityTag(access: PortalAccessContext) {
 
 function RoleMunicipalityTag({ tag }: { tag: string }) {
   return (
-    <p className="px-6 pb-2 text-xs font-semibold text-muted-foreground" aria-label="Papel e município">
+    <p className="px-4 pb-2 text-xs font-semibold text-muted-foreground" aria-label="Papel e município">
       {tag}
     </p>
   );

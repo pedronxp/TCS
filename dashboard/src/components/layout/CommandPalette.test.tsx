@@ -54,7 +54,7 @@ describe('CommandPalette', () => {
     renderPalette();
 
     expect(screen.getByRole('dialog')).toBeInTheDocument();
-    expect(await screen.findByText('Visão executiva')).toBeInTheDocument();
+    expect(await screen.findByText('Visão geral')).toBeInTheDocument();
     expect(screen.getByText('Clientes')).toBeInTheDocument();
     expect(screen.queryByText('Assinaturas')).not.toBeInTheDocument();
     expect(screen.queryByText('Auditoria')).not.toBeInTheDocument();

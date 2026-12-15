@@ -61,7 +61,7 @@ afterEach(() => {
 
 describe('Chrome do console', () => {
   it.each([
-    ['/app', 'Visão executiva'],
+    ['/app', 'Visão geral'],
     ['/app/clientes', 'Carteira e implantação'],
     ['/app/clientes/organizacoes/aurora/resumo', 'Visão da organização'],
     ['/app/clientes/organizacoes/aurora/equipe?membro=user-1', 'Visão da organização'],
@@ -93,7 +93,7 @@ describe('Chrome do console', () => {
     expect(screen.getByText(title)).toBeInTheDocument();
   });
 
-  it('mantém sidebar de 232 px e ações aprovadas no header', () => {
+  it('mantém sidebar de 248 px e ações aprovadas no header', () => {
     render(
       <MemoryRouter initialEntries={['/app/clientes']}>
         <AppSidebar collapsed={false} onCollapsedChange={vi.fn()} />
@@ -103,8 +103,8 @@ describe('Chrome do console', () => {
       </MemoryRouter>,
     );
 
-    expect(screen.getByLabelText('Navegação do console')).toHaveClass('w-[232px]');
-    expect(screen.getAllByRole('link', { name: /Visão executiva/ }).some((link) => link.getAttribute('href') === '/app')).toBe(true);
+    expect(screen.getByLabelText('Navegação do console')).toHaveClass('w-[248px]');
+    expect(screen.getAllByRole('link', { name: /Visão geral/ }).some((link) => link.getAttribute('href') === '/app')).toBe(true);
     expect(screen.getByPlaceholderText('Buscar cliente…')).toBeVisible();
     expect(screen.queryByRole('button', { name: /Novo cliente/ })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Abrir notificações' })).toBeVisible();
@@ -117,9 +117,9 @@ describe('Chrome do console', () => {
       </MemoryRouter>,
     );
 
-    expect(screen.getByLabelText('Navegação do console')).toHaveClass('w-[88px]');
-    expect(screen.getByRole('button', { name: 'Expandir navegação' })).toHaveClass('h-[34px]', 'w-[34px]');
-    expect(screen.getByRole('link', { name: 'Visão executiva' })).toHaveClass('h-12', 'w-12');
+    expect(screen.getByLabelText('Navegação do console')).toHaveClass('w-[72px]');
+    expect(screen.getByRole('button', { name: 'Expandir navegação' })).toHaveClass('h-7', 'w-7');
+    expect(screen.getByRole('link', { name: 'Visão geral' })).toHaveClass('h-10', 'w-10');
   });
 
   it('filtra os módulos diretamente no menu lateral', async () => {
@@ -167,7 +167,7 @@ describe('Chrome do console', () => {
     expect(screen.getAllByText('Saúde técnica').length).toBeGreaterThan(0);
     expect(screen.getAllByRole('link', { name: /Saúde técnica/ }).some((link) => link.getAttribute('href') === '/app')).toBe(true);
     expect(screen.getByRole('button', { name: 'Abrir notificações' })).toBeVisible();
-    expect(screen.queryByRole('link', { name: 'Visão executiva' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Visão geral' })).not.toBeInTheDocument();
   });
 
   it('não repete no menu lateral a identidade/saída já disponíveis no topo', () => {

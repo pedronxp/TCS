@@ -5,7 +5,7 @@ describe('resolveNavigation', () => {
   it('shows only permitted owner destinations', () => {
     const groups = resolveNavigation('owner', ['dashboard.executive.read', 'customer.read', 'commercial.read']);
     const labels = groups.flatMap((group) => group.items.map((item) => item.label));
-    expect(labels).toContain('Visão executiva');
+    expect(labels).toContain('Visão geral');
     expect(labels).toContain('Planos');
     expect(labels).not.toContain('Equipe interna');
     expect(labels).not.toContain('Logs e erros');

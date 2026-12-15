@@ -70,7 +70,7 @@ function resolvePageContext(pathname: string, role: 'owner' | 'developer' | unde
   if (pathname === '/app' || pathname === '/app/') {
     return role === 'developer'
       ? { eyebrow: 'Desenvolvimento', title: 'Saúde técnica' }
-      : { eyebrow: 'Operação', title: 'Visão executiva' };
+      : { eyebrow: 'Operação', title: 'Visão geral' };
   }
 
   if (/^\/app\/clientes\/organizacoes\/[^/]+(?:\/|$)/.test(pathname)) {
@@ -113,15 +113,15 @@ export function AppHeader({ onOpenMobile, density, onDensityChange, theme, onThe
     .join('')
     .toUpperCase() || 'TC';
   return (
-    <header className="sticky top-0 z-30 h-[72px] border-b border-border/60 bg-card/80 backdrop-blur-md">
+    <header className="sticky top-0 z-30 h-[52px] border-b border-border bg-card/90 backdrop-blur-md">
       <div className="flex h-full items-center gap-3 px-4 sm:px-6 lg:px-8">
         <Button variant="ghost" size="icon" className="lg:hidden" onClick={onOpenMobile} aria-label="Abrir navegação">
           <Menu aria-hidden="true" />
         </Button>
 
         <div className="hidden w-[260px] shrink-0 xl:block">
-          <p className="text-[9px] font-bold uppercase tracking-wide text-muted-foreground">{pageContext.eyebrow}</p>
-          <p className="mt-1 truncate text-[13px] font-semibold">{pageContext.title}</p>
+          <p className="text-[11px] leading-3 text-muted-foreground">{pageContext.eyebrow}</p>
+          <p className="truncate text-sm font-semibold">{pageContext.title}</p>
         </div>
 
         <div className="min-w-0 flex-1 xl:max-w-[300px]">
@@ -141,7 +141,7 @@ export function AppHeader({ onOpenMobile, density, onDensityChange, theme, onThe
               variant="outline"
               size="sm"
               onClick={onOpenPalette}
-              className="hidden h-10 gap-2 px-3 sm:inline-flex"
+              className="hidden h-9 gap-2 px-3 sm:inline-flex"
               aria-label="Buscar páginas e ações"
             >
               <Search className="h-4 w-4" aria-hidden="true" />
@@ -154,7 +154,7 @@ export function AppHeader({ onOpenMobile, density, onDensityChange, theme, onThe
           <Button
             variant="outline"
             size="icon"
-            className="h-10 w-10"
+            className="h-9 w-9"
             onClick={() => onThemeChange(theme === 'light' ? 'dark' : 'light')}
             aria-label={theme === 'light' ? 'Ativar tema escuro' : 'Ativar tema claro'}
             title={theme === 'light' ? 'Ativar tema escuro' : 'Ativar tema claro'}
@@ -166,7 +166,7 @@ export function AppHeader({ onOpenMobile, density, onDensityChange, theme, onThe
             <Button
               type="submit"
               form="customer-edit-form"
-              className="hidden h-11 px-5 sm:inline-flex"
+              className="hidden h-9 px-4 sm:inline-flex"
             >
               <Pencil />
               {customerEditLabel}
@@ -175,7 +175,7 @@ export function AppHeader({ onOpenMobile, density, onDensityChange, theme, onThe
             <Button
               type="submit"
               form="audit-export-form"
-              className="hidden h-11 px-5 sm:inline-flex"
+              className="hidden h-9 px-4 sm:inline-flex"
             >
               <Download />
               Exportar trilha
@@ -184,7 +184,7 @@ export function AppHeader({ onOpenMobile, density, onDensityChange, theme, onThe
             <Button
               type="submit"
               form="subscription-create-form"
-              className="hidden h-11 px-5 sm:inline-flex"
+              className="hidden h-9 px-4 sm:inline-flex"
             >
               <Plus />
               Nova assinatura
@@ -193,7 +193,7 @@ export function AppHeader({ onOpenMobile, density, onDensityChange, theme, onThe
             <Button
               type="submit"
               form="staff-create-form"
-              className="hidden h-11 px-5 sm:inline-flex"
+              className="hidden h-9 px-4 sm:inline-flex"
             >
               <Plus />
               Adicionar membro
@@ -202,7 +202,7 @@ export function AppHeader({ onOpenMobile, density, onDensityChange, theme, onThe
             <Button
               type="submit"
               form="versions-create-form"
-              className="hidden h-11 px-5 sm:inline-flex"
+              className="hidden h-9 px-4 sm:inline-flex"
             >
               <Plus />
               Nova versão
@@ -211,7 +211,7 @@ export function AppHeader({ onOpenMobile, density, onDensityChange, theme, onThe
             <Button
               type="submit"
               form="build-request-form"
-              className="hidden h-11 px-5 sm:inline-flex"
+              className="hidden h-9 px-4 sm:inline-flex"
             >
               <Plus />
               Solicitar build
@@ -220,7 +220,7 @@ export function AppHeader({ onOpenMobile, density, onDensityChange, theme, onThe
             <Button
               type="submit"
               form="forms-create-form"
-              className="hidden h-11 px-5 sm:inline-flex"
+              className="hidden h-9 px-4 sm:inline-flex"
             >
               <Plus />
               Novo formulário
@@ -229,7 +229,7 @@ export function AppHeader({ onOpenMobile, density, onDensityChange, theme, onThe
             <Button
               type="submit"
               form="risk-create-form"
-              className="hidden h-11 px-5 sm:inline-flex"
+              className="hidden h-9 px-4 sm:inline-flex"
             >
               <Plus />
               Nova configuração

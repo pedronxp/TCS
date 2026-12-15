@@ -8,7 +8,7 @@ import { cn } from '@/lib/utils';
 // status à esquerda; variantes neutras (default/secondary/outline) ficam limpas
 // para não poluir contadores e rótulos informativos.
 const badgeVariants = cva(
-  'inline-flex min-h-6 min-w-0 items-center rounded-lg border px-2.5 py-0.5 text-[11px] font-medium leading-none backdrop-blur-xs transition-all focus:outline-none focus:ring-2 focus:ring-ring/30',
+  'inline-flex min-h-6 min-w-0 items-center rounded-md border px-2 py-0.5 text-xs font-medium leading-none transition-colors focus:outline-none focus:ring-2 focus:ring-ring/30',
   {
     variants: {
       variant: {

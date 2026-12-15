@@ -68,10 +68,10 @@ describe('fundação do portal', () => {
     expect(screen.getAllByText('Portal municipal').length).toBeGreaterThan(0);
     expect(screen.getByText('Agente municipal', { exact: true })).toBeVisible();
     expect(screen.getByText('Operação')).toBeVisible();
-    expect(screen.getByText('Conta e suporte')).toBeVisible();
+    expect(screen.getByText('Conta')).toBeVisible();
     expect(screen.getByText('Assinatura ativa')).toHaveClass('text-foreground');
     expect(screen.getByRole('link', { name: 'Visão geral' })).toHaveClass('text-foreground');
-    expect(screen.getByRole('link', { name: 'Início' })).toHaveClass('text-foreground');
+    expect(screen.getByRole('link', { name: 'Início' })).toHaveClass('text-primary');
     expect(screen.queryByRole('link', { name: 'Equipe' })).not.toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Conteúdo municipal' })).toBeVisible();
   });

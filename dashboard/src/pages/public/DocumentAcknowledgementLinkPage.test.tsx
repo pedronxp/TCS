@@ -337,20 +337,22 @@ describe('ciência eletrônica por link', () => {
   });
 
   it('mantém contraste AA determinístico do token primário nos temas claro e escuro', () => {
-    expect(themeCss).toContain('--primary: 0 0% 9%;');
-    const lightPrimary = hslToRgb([0, 0, 9]);
-    const lightBackground = hslToRgb([0, 0, 98]);
+    // Design V4: azul de ação #0B5CD5 (claro) e #5AAEFF (escuro).
+    expect(themeCss).toContain('--primary: 216 90% 44%;');
+    expect(themeCss).toContain('--primary: 209 100% 68%;');
+    const lightPrimary = hslToRgb([216, 90, 44]);
+    const lightBackground = hslToRgb([240, 24, 96]);
     const lightCard = hslToRgb([0, 0, 100]);
-    const darkPrimary = hslToRgb([0, 0, 98]);
-    const darkBackground = hslToRgb([0, 0, 9]);
-    const darkCard = hslToRgb([0, 0, 12]);
-    const darkPrimaryForeground = hslToRgb([0, 0, 9]);
+    const darkPrimary = hslToRgb([209, 100, 68]);
+    const darkBackground = hslToRgb([0, 0, 0]);
+    const darkCard = hslToRgb([240, 3, 11]);
+    const darkPrimaryForeground = hslToRgb([214, 77, 10]);
 
     expect(contrastRatio(lightPrimary, lightBackground)).toBeGreaterThanOrEqual(4.5);
-    expect(contrastRatio(lightPrimary, blend(lightPrimary, lightCard, 0.1))).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio(lightPrimary, lightCard)).toBeGreaterThanOrEqual(4.5);
     expect(contrastRatio(lightPrimary, [1, 1, 1])).toBeGreaterThanOrEqual(4.5);
     expect(contrastRatio(darkPrimary, darkBackground)).toBeGreaterThanOrEqual(4.5);
-    expect(contrastRatio(darkPrimary, blend(darkPrimary, darkCard, 0.1))).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio(darkPrimary, darkCard)).toBeGreaterThanOrEqual(4.5);
     expect(contrastRatio(darkPrimary, darkPrimaryForeground)).toBeGreaterThanOrEqual(4.5);
   });
 });
@@ -372,10 +374,6 @@ function hslToRgb([hue, saturationValue, lightnessValue]: Hsl): Rgb {
           : section < 5 ? [secondary, 0, chroma]
             : [chroma, 0, secondary];
   return channels.map((channel) => channel + offset) as [number, number, number];
-}
-
-function blend(foreground: Rgb, background: Rgb, alpha: number): Rgb {
-  return foreground.map((channel, index) => channel * alpha + background[index] * (1 - alpha)) as [number, number, number];
 }
 
 function relativeLuminance(rgb: Rgb) {

@@ -16,8 +16,8 @@ type AppSidebarProps = {
   mobile?: boolean;
 };
 
-// Sidebar glass minimalista: fundo translúcido + blur, item ativo com
-// fundo success-soft e texto primary (verde). Funciona em light e dark.
+// Barra lateral V4 (macOS/iCloud): 248 px, itens de 32 px, item ativo em cinza
+// neutro com ícone azul. Grupo sem título no topo. Funciona em claro e escuro.
 export function AppSidebar({ collapsed, onCollapsedChange, onNavigate, mobile = false }: AppSidebarProps) {
   const { profile } = useAuth();
   const [query, setQuery] = useState('');
@@ -30,27 +30,27 @@ export function AppSidebar({ collapsed, onCollapsedChange, onNavigate, mobile = 
   const visibleGroups = useMemo(() => groups
     .map((group) => ({
       ...group,
-      items: group.items.filter((item) => normalizeNavigationQuery(item.label).includes(normalizedQuery)),
+      items: group.items.filter((item) => !item.hidden && normalizeNavigationQuery(item.label).includes(normalizedQuery)),
     }))
     .filter((group) => group.items.length > 0), [groups, normalizedQuery]);
-  const consoleLabel = profile?.role === 'developer' ? 'Saúde técnica' : 'Visão executiva';
+  const consoleLabel = profile?.role === 'developer' ? 'Equipe técnica' : 'Interno';
 
   return (
     <TooltipProvider delayDuration={0}>
       <aside
         className={cn(
           'bg-card border-r border-border group/sidebar relative flex h-full flex-col text-foreground',
-          compact ? 'w-[88px]' : 'w-[232px]',
+          compact ? 'w-[72px]' : 'w-[248px]',
         )}
         aria-label="Navegação do console"
       >
-        <div className={cn('flex h-20 items-center px-6', compact && 'justify-center px-0')}>
+        <div className={cn('flex h-[52px] items-center border-b border-border px-4', compact && 'justify-center px-0')}>
           <NavLink to="/app" className="flex min-w-0 items-center gap-3" onClick={onNavigate}>
-            <TcsMark decorative size={compact ? 40 : 36} className="shrink-0" />
+            <TcsMark decorative size={compact ? 32 : 28} className="shrink-0" />
             {!compact && (
               <span className="min-w-0 leading-none">
-                <strong className="block truncate text-base font-bold text-foreground">TCS Console</strong>
-                <span className="mt-1.5 block truncate text-[9px] font-semibold uppercase tracking-[0.1em] text-muted-foreground">
+                <strong className="block truncate text-[15px] font-semibold text-foreground">Console TCS</strong>
+                <span className="mt-0.5 block truncate text-xs text-muted-foreground">
                   {consoleLabel}
                 </span>
               </span>
@@ -63,7 +63,7 @@ export function AppSidebar({ collapsed, onCollapsedChange, onNavigate, mobile = 
             variant="outline"
             size="icon"
             className={cn(
-              'absolute -right-[17px] top-[23px] z-10 h-[34px] w-[34px] rounded-full border-border bg-card text-foreground shadow-sm transition-[background-color,border-color,color,box-shadow,opacity,transform] duration-150 [transition-timing-function:var(--motion-ease-out)] hover:bg-secondary focus-visible:opacity-100 group-hover/sidebar:opacity-100',
+              'absolute -right-[14px] top-[10px] z-10 h-7 w-7 rounded-full border-border bg-card text-foreground shadow-sm transition-[background-color,border-color,color,box-shadow,opacity,transform] duration-150 [transition-timing-function:var(--motion-ease-out)] hover:bg-secondary focus-visible:opacity-100 group-hover/sidebar:opacity-100',
               compact ? 'opacity-100' : 'opacity-0',
             )}
             onClick={() => onCollapsedChange(!compact)}
@@ -98,7 +98,7 @@ export function AppSidebar({ collapsed, onCollapsedChange, onNavigate, mobile = 
                 onChange={(event) => setQuery(event.target.value)}
                 placeholder="Pesquisar no menu"
                 aria-label="Pesquisar no menu"
-                className="h-10 bg-background pl-9 pr-9 text-sm"
+                className="h-9 bg-muted pl-9 pr-9 text-sm"
               />
               {query && (
                 <button
@@ -114,7 +114,7 @@ export function AppSidebar({ collapsed, onCollapsedChange, onNavigate, mobile = 
           )}
         </div>
 
-        <nav className="sidebar-scroll flex-1 overflow-y-auto px-3 pb-5 pt-2">
+        <nav className="sidebar-scroll flex-1 overflow-y-auto px-3 pb-5 pt-2" aria-label="Módulos do console">
           {visibleGroups.length === 0 && !compact && (
             <p className="rounded-md border border-dashed border-border px-3 py-4 text-xs leading-5 text-muted-foreground">
               {normalizedQuery ? 'Nenhum módulo corresponde à pesquisa.' : 'Nenhum módulo foi liberado para este perfil.'}
@@ -172,7 +172,7 @@ function SidebarMenuGroup({ group, compact, searching, onNavigate }: {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [location.pathname]);
 
-  const expanded = compact || searching || !collapsed || !mounted;
+  const expanded = compact || searching || !group.label || !collapsed || !mounted;
 
   const toggle = () => {
     setCollapsed((prev) => {
@@ -186,12 +186,12 @@ function SidebarMenuGroup({ group, compact, searching, onNavigate }: {
 
   return (
     <div className="mb-3">
-      {!compact && (
+      {!compact && group.label && (
         <button
           type="button"
           onClick={toggle}
           aria-expanded={expanded}
-          className="mb-2 flex w-full items-center justify-between rounded-md px-3 py-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="mb-1 flex w-full items-center justify-between rounded-md px-2.5 py-1 text-xs font-semibold text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <span>{group.label}</span>
           <ChevronDown
@@ -201,7 +201,7 @@ function SidebarMenuGroup({ group, compact, searching, onNavigate }: {
         </button>
       )}
       {expanded && (
-        <div className="space-y-1.5">
+        <div className="space-y-0.5">
           {group.items.map((item) => {
             const link = (
               <NavLink
@@ -212,27 +212,20 @@ function SidebarMenuGroup({ group, compact, searching, onNavigate }: {
                 aria-label={compact ? item.label : undefined}
                 className={({ isActive }) =>
                   cn(
-                    'relative flex h-[44px] items-center gap-3 rounded-lg px-3 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                    'relative flex h-8 items-center gap-2.5 rounded-lg px-2.5 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring max-lg:h-11',
                     isActive
-                      ? 'bg-accent font-semibold text-foreground'
-                      : 'text-muted-foreground hover:bg-secondary hover:text-foreground',
-                    compact && 'mx-auto h-12 w-12 justify-center rounded-xl px-0',
+                      ? 'bg-secondary font-semibold text-foreground'
+                      : 'text-foreground hover:bg-secondary/60',
+                    compact && 'mx-auto h-10 w-10 justify-center px-0',
                   )
                 }
               >
                 {({ isActive }) => (
                   <>
-                    {isActive && <span className="nav-active-indicator" aria-hidden="true" />}
-                    <span
-                      className={cn(
-                        'grid h-7 w-7 shrink-0 place-items-center rounded-lg transition-colors',
-                        isActive
-                          ? 'bg-success text-primary-foreground'
-                          : 'bg-muted text-muted-foreground',
-                      )}
-                    >
-                      <item.icon className="h-4 w-4" aria-hidden="true" />
-                    </span>
+                    <item.icon
+                      className={cn('h-[18px] w-[18px] shrink-0', isActive ? 'text-primary' : 'text-muted-foreground')}
+                      aria-hidden="true"
+                    />
                     {!compact && <span className="truncate">{item.label}</span>}
                   </>
                 )}
