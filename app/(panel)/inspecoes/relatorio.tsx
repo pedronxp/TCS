@@ -37,7 +37,7 @@ import {
   getPerguntaIdFromObservacaoCondicionalRiscoKey,
 } from '../../../utils/formulariosAssets';
 import { safeBack } from '../../../utils/navigationUtils';
-import { AppHeader, Button, EmptyState, FormField, InsetGroup, RiskBadge, StateBanner, type RiskCode } from '../../../components/ui';
+import { AppHeader, Button, EmptyState, FormField, IconTile, InsetGroup, InsetRow, RiskBadge, StateBanner, type RiskCode } from '../../../components/ui';
 import { SpacingAlias } from '../../../constants/Spacing';
 import { TabularNums, TextStyles } from '../../../constants/Typography';
 import { protocolDisplay } from '../../../utils/protocoloDisplay';
@@ -801,62 +801,54 @@ export default function RelatorioScreen() {
           </View>
         )}
 
-        {/* ── Exportação ────────────────────────────────────────────────── */}
-        <View style={[s.inset, s.exportActions]}>
-          <Text style={[s.exportLabel, { color: theme.textSecondary }]}>EXPORTAR RELATÓRIO</Text>
-
-          {terms.interdiction_term.enabled && !isAvaliacaoArvore && (draft.nivelRisco === 'r3' || draft.nivelRisco === 'r4') && (
-            <Button
-              variant="danger"
-              label={gerando ? 'Gerando...' : 'Gerar termo de interdição'}
+        {/* ── Exportação: o botão principal fica fixo no rodapé; as demais ações, em lista ── */}
+        <InsetGroup header="Exportar relatório" style={s.exportGroup}>
+          {terms.interdiction_term.enabled && !isAvaliacaoArvore && (draft.nivelRisco === 'r3' || draft.nivelRisco === 'r4') ? (
+            <InsetRow
+              title={gerando ? 'Gerando...' : 'Gerar termo de interdição'}
+              leading={<IconTile icon="alert-octagon" color="red" />}
+              tone="danger"
               onPress={abrirModalTermo}
-              loading={gerando}
               disabled={gerando}
-              fullWidth
-              iconLeft={<Feather name="alert-octagon" size={20} color={theme.onError} />}
-            />
-          )}
-
-          {terms.inspection_report.enabled ? (
-            <Button
-              label={gerando ? 'Gerando PDF...' : 'Baixar PDF Vistoria'}
-              accessibilityLabel="Baixar PDF da vistoria"
-              onPress={exportarPDF}
-              disabled={gerando}
-              size="lg"
-              fullWidth
-              iconLeft={gerando
-                ? <ActivityIndicator size="small" color={theme.onPrimary} />
-                : <Feather name="download" size={20} color={theme.onPrimary} />}
             />
           ) : null}
-
           {terms.inspection_report.enabled || findPreservedDocument(draft.vistoriaId) ? (
-            <Button
-              label="Imprimir"
-              accessibilityLabel="Imprimir relatório"
-              variant="secondary"
+            <InsetRow
+              title="Imprimir"
+              leading={<IconTile icon="printer" color="gray" />}
               onPress={imprimir}
               disabled={gerando}
-              fullWidth
-              iconLeft={<Feather name="printer" size={20} color={theme.primaryInk} />}
+              accessibilityHint="Imprimir relatório"
             />
           ) : null}
-
           {terms.inspection_report.enabled ? (
-            <Button
-              label="Compartilhar"
-              accessibilityLabel="Compartilhar relatório"
-              variant="ghost"
+            <InsetRow
+              title="Compartilhar"
+              leading={<IconTile icon="share-2" color="blue" />}
               onPress={exportarPDF}
               disabled={gerando}
-              fullWidth
-              iconLeft={<Feather name="share-2" size={20} color={theme.text} />}
+              accessibilityHint="Compartilhar relatório"
             />
           ) : null}
-        </View>
+        </InsetGroup>
 
       </ScrollView>
+
+      {terms.inspection_report.enabled ? (
+        <View style={[s.footerFixo, { backgroundColor: theme.background, borderTopColor: theme.border }]}>
+          <Button
+            label={gerando ? 'Gerando PDF...' : 'Baixar PDF Vistoria'}
+            accessibilityLabel="Baixar PDF da vistoria"
+            onPress={exportarPDF}
+            disabled={gerando}
+            size="lg"
+            fullWidth
+            iconLeft={gerando
+              ? <ActivityIndicator size="small" color={theme.onPrimary} />
+              : <Feather name="download" size={20} color={theme.onPrimary} />}
+          />
+        </View>
+      ) : null}
 
       <TermoInterdicaoModal
         visible={showTermoModal}
@@ -926,7 +918,8 @@ const s = StyleSheet.create({
   assinaturaLinha: { width: 160, borderTopWidth: 1, marginTop: 16 },
 
   // Exportação
-  exportActions: { gap: 10 },
+  exportGroup: { marginHorizontal: 16 },
+  footerFixo: { padding: 16, borderTopWidth: StyleSheet.hairlineWidth },
   exportLabel: { ...TextStyles.footnote, marginLeft: 16 },
 
   // Modal

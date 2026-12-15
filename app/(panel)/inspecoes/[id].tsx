@@ -31,6 +31,7 @@ import {
   InsetGroup,
   InsetRow,
   LoadingState,
+  Badge,
   RiskBadge,
   StateBanner,
   type RiskCode,
@@ -314,6 +315,14 @@ export default function VistoriaDetalhesScreen() {
           )}
         </View>
 
+        <View style={styles.chips}>
+          <Badge
+            label={vistoria.status === 'Pendente Sync' ? 'Aguardando sincronização' : vistoria.status === 'em_andamento' ? 'Em andamento' : vistoria.status === 'concluida' ? 'Concluída' : 'Registrada'}
+            variant={vistoria.status === 'Pendente Sync' ? 'warning' : 'success'}
+            showDot
+          />
+        </View>
+
         <InsetGroup header="Dados da vistoria" separatorInset={58}>
           <InsetRow title="Endereço" subtitle={endereco} leading={<IconTile icon="map-pin" color="red" />} />
           <InsetRow title="Município" value={vistoria.municipio || '—'} leading={<IconTile icon="map" color="green" />} />
@@ -334,6 +343,7 @@ export default function VistoriaDetalhesScreen() {
             <Text accessibilityRole="header" style={[styles.groupHeader, { color: theme.textSecondary }]}>
               Fotos ({vistoria.fotosUrls.length})
             </Text>
+            <Text style={[TextStyles.footnote, { color: theme.textSecondary, marginLeft: Spacing[4] }]}>Com carimbo de GPS e hora</Text>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.fotoRow}>
               {vistoria.fotosUrls.map((url, idx) => (
                 <Pressable
@@ -348,6 +358,9 @@ export default function VistoriaDetalhesScreen() {
                 </Pressable>
               ))}
             </ScrollView>
+            <InsetGroup>
+              <InsetRow title="Ver tudo" tone="action" onPress={() => router.push(`/(panel)/inspecoes/foto?id=${id}`)} />
+            </InsetGroup>
           </View>
         )}
 
@@ -457,5 +470,6 @@ const styles = StyleSheet.create({
   group: { marginHorizontal: 16 },
   groupHeader: { ...TextStyles.footnote, textTransform: 'uppercase', marginLeft: 16, marginBottom: 6 },
   fotoRow: { gap: 10 },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   fotoThumb: { width: 110, height: 110, borderRadius: SpacingAlias.radiusLg },
 });

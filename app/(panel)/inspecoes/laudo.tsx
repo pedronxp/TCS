@@ -438,6 +438,7 @@ export default function LaudoScreen() {
           <View style={{ flex: 1 }}>
             <Text style={[styles.nivelLabel, { color: theme.textSecondary }]}>{isAvaliacaoArvore ? 'RESULTADO CBMMG' : 'NÍVEL DE RISCO'}</Text>
             <Text style={[styles.nivelText, { color: theme.text }]}>{nivel}</Text>
+            <Text selectable style={[styles.nivelLabel, { color: theme.textSecondary, fontFamily: Platform.select({ ios: 'Menlo', default: 'monospace' }) }]}>{protocolDisplay(vistoria.protocolo).value}</Text>
           </View>
           <Text style={[styles.pontuacao, TabularNums, { color: theme.text }]}>{formatarPontuacaoRisco(vistoria.pontuacaoTotal ?? 0)}<Text style={styles.pontuacaoUnidade}>pts</Text></Text>
         </View>

@@ -1185,8 +1185,8 @@ export default function ResultadoScreen() {
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>
       <AppHeader
-        title="Resultado da vistoria"
-        subtitle={protocolDisplay(vistoria?.protocolo).value}
+        title={protocolDisplay(vistoria?.protocolo).isOfficial ? protocolDisplay(vistoria?.protocolo).value : 'Resultado da vistoria'}
+        subtitle={protocolDisplay(vistoria?.protocolo).isOfficial ? 'Resultado da vistoria' : protocolDisplay(vistoria?.protocolo).value}
         backLabel="Vistorias"
         onBack={() => safeBack(formalTrainingMode ? '/(panel)/treinamento' : '/(panel)/inspecoes')}
         style={{ paddingTop: insets.top + Spacing[2], minHeight: insets.top + 72 }}
@@ -1214,15 +1214,26 @@ export default function ResultadoScreen() {
             </View>
           )}
           <Text style={[styles.summaryTitle, { color: theme.text }]}>Coleta concluída</Text>
-          <Text style={[styles.summaryAddress, { color: theme.text }]}>
-            {vistoria?.endereco || 'Endereço não informado'}
-          </Text>
           <Text style={[styles.summaryMeta, { color: theme.textSecondary }]}>
             {(vistoria?.agenteNome || activeProfile?.name || 'Agente responsável')}
             {' · '}
             {formatarDataCurta(vistoria?.dataVistoria ?? null)} às {formatarHora(vistoria?.dataVistoria ?? null)}
           </Text>
         </View>
+
+        <InsetGroup header="Endereço" separatorInset={58}>
+          <InsetRow
+            leading={<IconTile icon="map-pin" color="red" />}
+            title={vistoria?.endereco || 'Endereço não informado'}
+          />
+          {typeof vistoria?.latitude === 'number' && typeof vistoria?.longitude === 'number' ? (
+            <InsetRow
+              leading={<IconTile icon="crosshair" color="teal" />}
+              title="Coordenadas"
+              value={`${vistoria.latitude.toFixed(5)}, ${vistoria.longitude.toFixed(5)}`}
+            />
+          ) : null}
+        </InsetGroup>
 
         {/* ANDAMENTO — timeline do processo (QE é retroativa, nunca bloqueia) */}
         <InsetGroup header="Situação da vistoria" footer="Sincronização, revisão e ciência têm estados independentes" separatorInset={58}>

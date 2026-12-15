@@ -620,6 +620,19 @@ function MapasContent() {
     return true;
   });
 
+  // Contagem por nível nos chips: respeita formulário e período, não o próprio filtro de risco.
+  const contagemChips = markers.reduce<Record<FilterKey, number>>((acc, m) => {
+    if (!matchesInspectionForm(m.formularioId, formularioFilter)) return acc;
+    if (filtroPeriodo !== 'todos' && m.dataVistoria) {
+      const dias = filtroPeriodo === '7d' ? 7 : 30;
+      if (new Date(m.dataVistoria) < new Date(Date.now() - dias * 86400000)) return acc;
+    }
+    const n = normalizeNivel(m.nivelRisco);
+    acc.todos += 1;
+    if (n === 'r4') acc.muito_alto += 1; else if (n === 'r3') acc.alto += 1; else if (n === 'r2') acc.medio += 1; else if (n === 'r1') acc.baixo += 1;
+    return acc;
+  }, { todos: 0, muito_alto: 0, alto: 0, medio: 0, baixo: 0 });
+
   useEffect(() => {
     if (filteredMarkers.length === 0 && agendamentos.length === 0) return;
     refreshMarkerRendering();
@@ -810,13 +823,13 @@ function MapasContent() {
                   style={[styles.chip, { backgroundColor: selected ? theme.primary : 'transparent' }]}
                   onPress={() => setFilter(f.key)}
                   accessibilityRole="button"
-                  accessibilityLabel={f.label}
+                  accessibilityLabel={`${f.label}: ${contagemChips[f.key]}`}
                   accessibilityState={{ selected }}
                 >
                   <View style={styles.chipInner}>
                     {FILTER_CODES[f.key].map(code => <RiskBadge key={code} code={code} size={20} />)}
                     <Text style={[styles.chipText, { color: selected ? theme.onPrimary : theme.text }]}>
-                      {f.label}
+                      {f.label} <Text style={[TabularNums, { opacity: 0.8 }]}>{contagemChips[f.key]}</Text>
                     </Text>
                   </View>
                 </TouchableOpacity>
@@ -973,16 +986,18 @@ function MapasContent() {
           </Text>
           <View style={styles.popupActions}>
             <Button
-              label="Ver detalhes →"
-              haptic={false}
-              onPress={() => { setSelectedMarker(null); router.push(`/(panel)/inspecoes/${selectedMarker.id}`); }}
+              label="Traçar Rota"
+              variant="tinted"
+              size="lg"
+              iconLeft={<Feather name="navigation" size={16} color={theme.primaryText} />}
+              onPress={() => tracarRota(selectedMarker.lat, selectedMarker.lng)}
               style={styles.popupBtn}
             />
             <Button
-              label="Traçar Rota"
-              variant="secondary"
-              iconLeft={<Feather name="navigation" size={14} color={theme.primaryInk} />}
-              onPress={() => tracarRota(selectedMarker.lat, selectedMarker.lng)}
+              label="Ver detalhes"
+              size="lg"
+              haptic={false}
+              onPress={() => { setSelectedMarker(null); router.push(`/(panel)/inspecoes/${selectedMarker.id}`); }}
               style={styles.popupBtn}
             />
           </View>
@@ -1060,16 +1075,16 @@ const styles = StyleSheet.create({
 
   fabGroup: { position: 'absolute', right: 16, bottom: 80 },
   fab: {
-    width: 48, height: 48, borderRadius: 14,
+    width: 44, height: 44, borderRadius: 12,
     justifyContent: 'center', alignItems: 'center',
-    shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.15, shadowRadius: 6, elevation: 4,
-    marginBottom: 10,
+    borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(128,128,128,0.35)',
+    marginBottom: 8,
   },
 
   markerPopup: {
     position: 'absolute', bottom: 32, left: 16, right: 16,
     borderRadius: 16, padding: 16,
-    shadowColor: '#000', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.2, shadowRadius: 12, elevation: 8,
+    borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(128,128,128,0.35)',
   },
   popupHead:      { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 6 },
   popupTag:       { flexShrink: 1, ...TextStyles.subhead, fontWeight: '600' },
