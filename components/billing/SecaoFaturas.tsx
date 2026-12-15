@@ -135,7 +135,7 @@ export default function SecaoFaturas() {
                   onPress={() => void anexar(f)}
                   fullWidth
                   style={{ marginTop: 12 }}
-                  iconLeft={<Feather name="paperclip" size={16} color={f.comprovante_path ? theme.primary : '#FFFFFF'} />}
+                  iconLeft={<Feather name="paperclip" size={16} color={f.comprovante_path ? theme.primary : theme.onPrimary} />}
                 />
               ) : null}
             </View>

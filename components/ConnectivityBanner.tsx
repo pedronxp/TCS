@@ -64,24 +64,28 @@ export function ConnectivityBanner() {
 
   const isOffline = bannerState === 'offline';
 
+  const tint = isOffline ? theme.warningText : theme.successText;
+
   return (
     <Animated.View
       style={[
         styles.strip,
         {
           bottom: bottomOffset,
-          backgroundColor: isOffline ? theme.warning : theme.success,
+          // Fundo suave com tinta AA: texto branco sobre o âmbar cheio não passava de 2:1.
+          backgroundColor: isOffline ? theme.warningLight : theme.successLight,
+          borderColor: isOffline ? theme.warning : theme.success,
           transform: [{ translateY }],
         },
       ]}
       pointerEvents="none"
     >
-      <Feather name={isOffline ? 'wifi-off' : 'wifi'} size={12} color={theme.onPrimary} />
-      <Text style={[styles.text, { color: theme.onPrimary }]}>
+      <Feather name={isOffline ? 'wifi-off' : 'wifi'} size={12} color={tint} />
+      <Text style={[styles.text, { color: tint }]}>
         {isOffline ? 'Modo offline · dados locais' : 'Conexão restaurada'}
       </Text>
       {isOffline && (
-        <View style={[styles.dot, { backgroundColor: theme.onPrimary }]} />
+        <View style={[styles.dot, { backgroundColor: tint }]} />
       )}
     </Animated.View>
   );
@@ -99,11 +103,8 @@ const styles = StyleSheet.create({
     borderRadius: 22,
     height: STRIP_HEIGHT,
     zIndex: 9999,
-    elevation: 8,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.22,
-    shadowRadius: 6,
+    // Sem sombra preta fora dos tokens: a pílula se destaca pelo contorno fino do tema (claro e escuro).
+    borderWidth: StyleSheet.hairlineWidth,
   },
   text: {
     fontSize: 12,

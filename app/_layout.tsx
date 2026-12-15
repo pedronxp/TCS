@@ -17,6 +17,7 @@ import { LogBox } from 'react-native';
 import { resolveRootRedirect } from '../utils/rootRouting';
 import { SubscriptionProvider } from '../context/SubscriptionContext';
 import { DocumentTermsProvider } from '../context/DocumentTermsContext';
+import { ToastProvider } from '../components/ui';
 import { SessionLifecycle } from '../services/SessionService';
 import { OpeningBoot } from '../components/brand';
 import {
@@ -198,8 +199,10 @@ export default function RootLayout() {
                 <ReportProvider>
                   <NotificationProvider>
                     <ForceUpdateGate>
-                      <RootNavigator />
-                      <PhotoStampHost />
+                      <ToastProvider>
+                        <RootNavigator />
+                        <PhotoStampHost />
+                      </ToastProvider>
                     </ForceUpdateGate>
                   </NotificationProvider>
                 </ReportProvider>

@@ -152,10 +152,10 @@ export default function RelatoriosScreen() {
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.statsScroll} contentContainerStyle={styles.statsBar}>
         {[
           { label: 'Total', value: stats.total, tone: 'primary' as const },
-          { label: riscoLabel('r4'), value: stats.r4, tone: 'danger' as const },
-          { label: riscoLabel('r3'), value: stats.r3, tone: 'danger' as const },
-          { label: riscoLabel('r2'), value: stats.r2, tone: 'warning' as const },
-          { label: riscoLabel('r1'), value: stats.r1, tone: 'success' as const },
+          { label: riscoLabel('r4'), value: stats.r4, tone: 'r4' as const },
+          { label: riscoLabel('r3'), value: stats.r3, tone: 'r3' as const },
+          { label: riscoLabel('r2'), value: stats.r2, tone: 'r2' as const },
+          { label: riscoLabel('r1'), value: stats.r1, tone: 'r1' as const },
         ].map(s => (
           <MetricCard key={s.label} value={s.value} label={s.label} tone={s.tone} style={styles.metricCard} />
         ))}

@@ -1,11 +1,11 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ProductIdentity, RiskBar } from '../components/brand';
-import { Button, Card } from '../components/ui';
+import { ActionMenu, AppHeader, Badge, Button, Card, FlowProgress, FormField, FormSheet, MetricCard, OptionSheet, useToast } from '../components/ui';
 import { useTheme } from '../context/ThemeContext';
 import { FontSize, FontWeight } from '../constants/Typography';
 import { Spacing, SpacingAlias } from '../constants/Spacing';
@@ -26,6 +26,12 @@ const MODULES = [
 
 export default function ShowcaseScreen() {
   const { theme } = useTheme();
+  const toast = useToast();
+  const [menu, setMenu] = useState(false);
+  const [form, setForm] = useState(false);
+  const [filter, setFilter] = useState(false);
+  const [risk, setRisk] = useState('todos');
+  const [titulo, setTitulo] = useState('');
 
   return (
     <SafeAreaView style={[styles.safeArea, { backgroundColor: theme.background }]}>
@@ -78,6 +84,35 @@ export default function ShowcaseScreen() {
           </View>
         </View>
 
+        <View style={styles.section}>
+          <Text style={[styles.sectionEyebrow, { color: theme.primary }]}>BASE DO APLICATIVO</Text>
+          <Card noPadding style={styles.demoCard}>
+            <AppHeader title="Resultado" backLabel="Vistorias" onBack={() => undefined} onClose={() => undefined} />
+          </Card>
+          <Card noPadding style={styles.demoCard}>
+            <AppHeader title="Vistorias" subtitle="12 registros na operação" actionIcon="plus" actionLabel="Nova vistoria" onAction={() => undefined} />
+          </Card>
+          <FlowProgress currentStep={3} totalSteps={9} label="Risco" />
+          <View style={styles.metricRow}>
+            <MetricCard style={styles.metric} icon="users" label="Usuários" value={24} unit="de 30" detail="2 convites" tone="primary" onPress={() => toast.show('Abre a lista de usuários')} />
+            <MetricCard style={styles.metric} icon="alert-triangle" label="Risco alto" value={4} detail="1 sem ciência" tone="danger" />
+          </View>
+          <View style={styles.badgeRow}>
+            <Badge label="Sem risco" variant="R1" />
+            <Badge label="Risco baixo" variant="R2" />
+            <Badge label="Risco médio" variant="R3" />
+            <Badge label="Risco alto" variant="R4" />
+            <Badge label="Sincronizada" variant="success" />
+          </View>
+          <Card style={styles.demoCard}>
+            <FormField variant="settings" label="Título" required value={titulo} onChangeText={setTitulo} />
+          </Card>
+          <Button size="lg" fullWidth onPress={() => toast.show('Tarefa criada', { tone: 'success' })}>Mostrar aviso</Button>
+          <Button size="lg" fullWidth variant="tinted" onPress={() => setForm(true)}>Abrir formulário em folha</Button>
+          <Button size="lg" fullWidth variant="secondary" onPress={() => setFilter(true)}>Filtrar por risco (OK/Cancelar)</Button>
+          <Button size="lg" fullWidth variant="ghost" onPress={() => setMenu(true)}>Menu ⋯</Button>
+        </View>
+
         <View style={[styles.cta, { borderTopColor: theme.border }]}>
           <Text style={[styles.ctaTitle, { color: theme.text }]}>Pronto para acessar?</Text>
           <Text style={[styles.ctaText, { color: theme.textSecondary }]}>Entre com a credencial vinculada à sua operação.</Text>
@@ -92,6 +127,33 @@ export default function ShowcaseScreen() {
           </Button>
         </View>
       </ScrollView>
+      <ActionMenu
+        visible={menu}
+        title="Tarefa"
+        onDismiss={() => setMenu(false)}
+        actions={[
+          { key: 'edit', label: 'Editar', icon: 'edit-2', onPress: () => toast.show('Editar') },
+          { key: 'delete', label: 'Excluir', icon: 'trash-2', destructive: true, onPress: () => toast.show('Pediria confirmação antes de excluir', { tone: 'error' }) },
+        ]}
+      />
+      <FormSheet visible={form} title="Nova tarefa" onCancel={() => setForm(false)} onSubmit={() => { setForm(false); toast.show('Tarefa criada', { tone: 'success' }); }} submitDisabled={titulo.trim().length === 0} footer="O título é obrigatório.">
+        <Card style={styles.demoCard}>
+          <FormField variant="settings" label="Título" required value={titulo} onChangeText={setTitulo} />
+        </Card>
+      </FormSheet>
+      <OptionSheet
+        visible={filter}
+        title="Risco"
+        footer="Mostra só as vistorias do nível escolhido."
+        onDismiss={() => setFilter(false)}
+        onSelect={setRisk}
+        onConfirm={(key) => { setRisk(key); setFilter(false); }}
+        options={[
+          { key: 'todos', title: 'Todos os níveis', selected: risk === 'todos' },
+          { key: 'r3', title: 'Risco médio', meta: 'R3 · 9', selected: risk === 'r3' },
+          { key: 'r4', title: 'Risco alto', meta: 'R4 · 4', selected: risk === 'r4' },
+        ]}
+      />
     </SafeAreaView>
   );
 }
@@ -116,6 +178,10 @@ const styles = StyleSheet.create({
   moduleCard: { width: '48%', flexGrow: 1, minWidth: 140, minHeight: 128, padding: Spacing[4] },
   moduleTitle: { fontSize: FontSize.base, fontWeight: FontWeight.bold, marginTop: Spacing[3] },
   moduleCaption: { fontSize: FontSize.xs, lineHeight: 16, marginTop: 3 },
+  demoCard: { overflow: 'hidden' },
+  metricRow: { flexDirection: 'row', gap: Spacing[3] },
+  metric: { flex: 1 },
+  badgeRow: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing[2] },
   cta: { borderTopWidth: 1, paddingTop: Spacing[6], gap: Spacing[3] },
   ctaTitle: { fontSize: FontSize.xl, fontWeight: FontWeight.bold, textAlign: 'center' },
   ctaText: { fontSize: FontSize.sm, textAlign: 'center', marginBottom: Spacing[2] },

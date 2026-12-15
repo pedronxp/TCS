@@ -66,7 +66,7 @@
         "expo-notifications",
         {
           "icon": "./assets/notification-icon.png",
-          "color": "#2F7D6D",
+          "color": "#0B5CD5",
           "sounds": [],
           "mode": "production"
         }

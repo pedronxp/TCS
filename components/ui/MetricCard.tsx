@@ -11,7 +11,8 @@ export interface MetricCardProps {
   value: string | number;
   label: string;
   detail?: string;
-  tone?: 'primary' | 'success' | 'warning' | 'danger';
+  /** `r1`–`r4` usam o nome e a tinta oficial de cada nível de risco (R3 é laranja, não vermelho). */
+  tone?: 'primary' | 'success' | 'warning' | 'danger' | 'r1' | 'r2' | 'r3' | 'r4';
   /** Ícone ao lado do rótulo (prancha: rótulo colorido com ícone). */
   icon?: FeatherName;
   /** Unidade pequena ao lado do número ("de 30", "min"). */
@@ -29,7 +30,14 @@ export interface MetricCardProps {
 export function MetricCard({ value, label, detail, tone = 'primary', icon, unit, onPress, style, testID }: MetricCardProps) {
   const { theme } = useTheme();
   const color =
-    tone === 'success' ? theme.successText : tone === 'warning' ? theme.warningText : tone === 'danger' ? theme.errorText : theme.primaryText;
+    tone === 'success' ? theme.successText
+    : tone === 'warning' ? theme.warningText
+    : tone === 'danger' ? theme.errorText
+    : tone === 'r1' ? theme.riscoR1Text
+    : tone === 'r2' ? theme.riscoR2Text
+    : tone === 'r3' ? theme.riscoR3Text
+    : tone === 'r4' ? theme.riscoR4Text
+    : theme.primaryText;
 
   const body = (
     <>

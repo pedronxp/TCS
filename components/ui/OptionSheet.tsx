@@ -1,10 +1,10 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../context/ThemeContext';
-import { FontSize, FontWeight } from '../../constants/Typography';
-import { Spacing, SpacingAlias } from '../../constants/Spacing';
+import { FontScale, TextStyles } from '../../constants/Typography';
+import { ComponentSize, Spacing, SpacingAlias } from '../../constants/Spacing';
 import { useReducedMotion } from './useReducedMotion';
 
 export interface OptionSheetOption {
@@ -14,6 +14,8 @@ export interface OptionSheetOption {
   icon?: React.ComponentProps<typeof Feather>['name'];
   selected?: boolean;
   disabled?: boolean;
+  /** Texto curto à direita, antes do ✓ (contagem de itens, código R1–R4). */
+  meta?: string;
 }
 
 export interface OptionSheetProps {
@@ -23,17 +25,40 @@ export interface OptionSheetProps {
   options: OptionSheetOption[];
   onSelect: (key: string) => void;
   onDismiss: () => void;
+  /** Texto cinza de uma linha abaixo da lista (o que o filtro faz). */
+  footer?: string;
+  cancelLabel?: string;
+  /**
+   * Com `onConfirm`, a escolha só vale ao tocar em OK (filtros): tocar numa opção apenas marca o ✓.
+   * Sem ele (padrão), tocar numa opção já chama `onSelect`, como antes.
+   */
+  onConfirm?: (key: string) => void;
+  confirmLabel?: string;
 }
 
 /**
- * Folha inferior de seleção (bottom sheet) com lista de opções.
- * Mesma linguagem visual do ConfirmSheet; usada quando um campo
- * tem muitas opções (tema, ações de documento, nota de QE...).
+ * Folha de seleção da prancha: barra "Cancelar · Título · OK" e lista agrupada com ✓ à direita.
+ * Usada quando um campo tem muitas opções (tema, ações de documento, filtros, nota de QE...).
  */
-export function OptionSheet({ visible, title, description, options, onSelect, onDismiss }: OptionSheetProps) {
+export function OptionSheet({
+  visible,
+  title,
+  description,
+  options,
+  onSelect,
+  onDismiss,
+  footer,
+  cancelLabel = 'Cancelar',
+  onConfirm,
+  confirmLabel = 'OK',
+}: OptionSheetProps) {
   const { theme } = useTheme();
   const reduzirMovimento = useReducedMotion();
   const insets = useSafeAreaInsets();
+  const initial = options.find(option => option.selected)?.key ?? null;
+  const [pending, setPending] = useState<string | null>(initial);
+  useEffect(() => { if (visible) setPending(initial); }, [visible, initial]);
+  const confirming = Boolean(onConfirm);
 
   return (
     <Modal visible={visible} transparent animationType={reduzirMovimento ? 'fade' : 'slide'} onRequestClose={onDismiss}>
@@ -44,6 +69,7 @@ export function OptionSheet({ visible, title, description, options, onSelect, on
           accessibilityLabel="Fechar seleção"
         />
         <View
+          accessibilityViewIsModal
           style={[
             styles.sheet,
             {
@@ -53,9 +79,28 @@ export function OptionSheet({ visible, title, description, options, onSelect, on
           ]}
         >
           <View style={[styles.handle, { backgroundColor: theme.border }]} />
-          <Text style={[styles.title, { color: theme.text }]}>{title}</Text>
+          <View style={styles.bar}>
+            <Pressable onPress={onDismiss} style={styles.barButton} accessibilityRole="button" accessibilityLabel={cancelLabel}>
+              <Text style={[TextStyles.body, { color: theme.primaryText }]} maxFontSizeMultiplier={FontScale.control}>{cancelLabel}</Text>
+            </Pressable>
+            <Text style={[TextStyles.headline, styles.title, { color: theme.text }]} accessibilityRole="header" numberOfLines={1}>{title}</Text>
+            {confirming ? (
+              <Pressable
+                onPress={() => { if (pending) onConfirm?.(pending); }}
+                disabled={!pending}
+                style={[styles.barButton, styles.barButtonEnd]}
+                accessibilityRole="button"
+                accessibilityLabel={confirmLabel}
+                accessibilityState={{ disabled: !pending }}
+              >
+                <Text style={[TextStyles.headline, { color: pending ? theme.primaryText : theme.textTertiary }]} maxFontSizeMultiplier={FontScale.control}>{confirmLabel}</Text>
+              </Pressable>
+            ) : (
+              <View style={styles.barButton} />
+            )}
+          </View>
           {description ? (
-            <Text style={[styles.description, { color: theme.textSecondary }]}>{description}</Text>
+            <Text style={[TextStyles.footnote, styles.description, { color: theme.textSecondary }]}>{description}</Text>
           ) : null}
 
           <ScrollView
@@ -63,56 +108,43 @@ export function OptionSheet({ visible, title, description, options, onSelect, on
             bounces={false}
             showsVerticalScrollIndicator={false}
           >
-            <View style={styles.options}>
-              {options.map(option => {
-                const selected = option.selected === true;
+            <View style={[styles.group, { backgroundColor: theme.surface }]}>
+              {options.map((option, index) => {
+                const selected = confirming ? pending === option.key : option.selected === true;
                 return (
                   <Pressable
                     key={option.key}
                     accessibilityRole="button"
                     accessibilityState={{ selected, disabled: option.disabled }}
                     disabled={option.disabled}
-                    onPress={() => onSelect(option.key)}
+                    onPress={() => { if (confirming) setPending(option.key); else onSelect(option.key); }}
                     style={({ pressed }) => [
                       styles.option,
-                      {
-                        backgroundColor: selected ? theme.secondary : theme.surface,
-                        borderColor: selected ? theme.primary : theme.border,
-                        opacity: option.disabled ? 0.5 : pressed ? 0.85 : 1,
-                      },
+                      index > 0 ? { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.divider } : null,
+                      { opacity: option.disabled ? 0.5 : 1 },
+                      pressed && { backgroundColor: theme.secondary },
                     ]}
                   >
                     {option.icon ? (
-                      <View
-                        style={[
-                          styles.optionIcon,
-                          { backgroundColor: selected ? `${theme.primary}1A` : theme.iconBackground },
-                        ]}
-                      >
-                        <Feather
-                          name={option.icon}
-                          size={17}
-                          color={selected ? theme.primary : theme.textSecondary}
-                        />
+                      <View style={[styles.optionIcon, { backgroundColor: selected ? theme.primaryLight : theme.iconBackground }]}>
+                        <Feather name={option.icon} size={17} color={selected ? theme.primary : theme.textSecondary} />
                       </View>
                     ) : null}
                     <View style={styles.optionCopy}>
-                      <Text style={[styles.optionTitle, { color: theme.text }]}>{option.title}</Text>
+                      <Text style={[TextStyles.body, { color: theme.text }]} maxFontSizeMultiplier={FontScale.fixedCta}>{option.title}</Text>
                       {option.subtitle ? (
-                        <Text style={[styles.optionSubtitle, { color: theme.textSecondary }]}>
-                          {option.subtitle}
-                        </Text>
+                        <Text style={[TextStyles.footnote, { color: theme.textSecondary }]}>{option.subtitle}</Text>
                       ) : null}
                     </View>
-                    <Feather
-                      name={selected ? 'check-circle' : 'circle'}
-                      size={20}
-                      color={selected ? theme.primary : theme.border}
-                    />
+                    {option.meta ? <Text style={[TextStyles.subhead, { color: theme.textSecondary }]}>{option.meta}</Text> : null}
+                    <View style={styles.check}>
+                      {selected ? <Feather name="check" size={20} color={theme.primary} /> : null}
+                    </View>
                   </Pressable>
                 );
               })}
             </View>
+            {footer ? <Text style={[TextStyles.footnote, styles.footer, { color: theme.textSecondary }]}>{footer}</Text> : null}
           </ScrollView>
         </View>
       </View>
@@ -126,39 +158,34 @@ const styles = StyleSheet.create({
   sheet: {
     borderTopLeftRadius: SpacingAlias.radiusXl,
     borderTopRightRadius: SpacingAlias.radiusXl,
-    paddingHorizontal: Spacing[5],
-    paddingTop: Spacing[3],
+    paddingHorizontal: Spacing[4],
+    paddingTop: Spacing[2],
     maxHeight: '82%',
   },
-  handle: {
-    alignSelf: 'center',
-    width: 52,
-    height: 5,
-    borderRadius: 3,
-    marginBottom: Spacing[4],
-  },
-  title: { fontSize: FontSize.xl, fontWeight: FontWeight.bold },
-  description: { marginTop: Spacing[1], fontSize: FontSize.sm, lineHeight: 19 },
-  optionsScroll: { marginTop: Spacing[4], flexGrow: 0 },
-  options: { gap: Spacing[2] },
+  handle: { alignSelf: 'center', width: 36, height: 5, borderRadius: 3, marginBottom: Spacing[1] },
+  bar: { minHeight: ComponentSize.buttonSm, flexDirection: 'row', alignItems: 'center' },
+  barButton: { minWidth: 72, minHeight: ComponentSize.buttonSm, justifyContent: 'center' },
+  barButtonEnd: { alignItems: 'flex-end' },
+  title: { flex: 1, textAlign: 'center' },
+  description: { marginTop: Spacing[1], textAlign: 'center' },
+  optionsScroll: { marginTop: Spacing[3], flexGrow: 0 },
+  group: { borderRadius: SpacingAlias.radiusLg, overflow: 'hidden' },
   option: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing[3],
-    borderWidth: 1,
-    borderRadius: SpacingAlias.radiusLg,
-    paddingVertical: Spacing[3],
-    paddingHorizontal: Spacing[3],
-    minHeight: 56,
+    paddingVertical: Spacing[2],
+    paddingHorizontal: Spacing[4],
+    minHeight: 52,
   },
   optionIcon: {
-    width: 36,
-    height: 36,
+    width: 32,
+    height: 32,
     borderRadius: SpacingAlias.radiusMd,
     alignItems: 'center',
     justifyContent: 'center',
   },
   optionCopy: { flex: 1, minWidth: 0 },
-  optionTitle: { fontSize: FontSize.base, fontWeight: FontWeight.semibold },
-  optionSubtitle: { fontSize: FontSize.xs, lineHeight: 16, marginTop: 1 },
+  check: { width: 22, alignItems: 'center' },
+  footer: { marginTop: Spacing[2], paddingHorizontal: Spacing[2] },
 });
