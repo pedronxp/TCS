@@ -18,6 +18,7 @@ import baseConfig from './vite.config.ts';
 import * as portal from './tests/visual/portal-authenticated-fixture.ts';
 import * as internal from './tests/visual/authenticated-fixture.ts';
 import { consoleCommsRpc } from './tests/visual/console-comms-preview-fixture.ts';
+import * as consoleExtra from './tests/visual/console-preview-extra-fixture.ts';
 
 const PORT = 4180;
 const FAKE_PREFIX = '/__fake-supabase';
@@ -90,6 +91,10 @@ async function fakeSupabase(req: IncomingMessage, res: ServerResponse) {
     if (id?.startsWith('eq.')) rows = rows.filter((row) => row.id === id.slice(3) || row.vistoria_id === id.slice(3));
     body = req.headers.accept?.includes('vnd.pgrst.object') ? rows[0] ?? null : rows;
     res.setHeader('content-range', `0-${Math.max(rows.length - 1, 0)}/${rows.length}`);
+  } else if ((fixture === 'owner' || fixture === 'developer') && path.endsWith('/rest/v1/internal_staff')) {
+    // Pessoas e acessos: diretório fictício da equipe TCS.
+    body = consoleExtra.internalStaffRows;
+    res.setHeader('content-range', `0-${Math.max(consoleExtra.internalStaffRows.length - 1, 0)}/${consoleExtra.internalStaffRows.length}`);
   } else if (rpc) {
     const payload = await readJson(req);
     if (rpc === 'get_public_billing_status' || rpc === 'billing_is_active') body = false;
@@ -103,6 +108,8 @@ async function fakeSupabase(req: IncomingMessage, res: ServerResponse) {
       const base = portal.rpcResponse(rpc, payload, fixture, {}) as { permissions: string[] };
       body = { ...base, permissions: [...base.permissions, 'communication.read', 'communication.manage'] };
     }
+    // Pessoas, Tokens, Sessões, Dispositivos e Auditoria: dados extras da prévia, em arquivo separado.
+    else if ((fixture === 'owner' || fixture === 'developer') && consoleExtra.consoleExtraRpc(rpc, payload) !== undefined) body = consoleExtra.consoleExtraRpc(rpc, payload);
     // Mensagens, Avisos push e Comunicados: dados extras da prévia, em arquivo separado.
     else if (consoleCommsRpc(rpc, payload, fixture) !== undefined) body = consoleCommsRpc(rpc, payload, fixture);
     else body = isPortal
