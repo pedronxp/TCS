@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react';
+import { Sym, type IconComponent } from '@/components/icons/TcsSymbols';
+import { KpiCard, type KpiTone } from '@/components/ui/KpiCard';
 import { useQuery } from '@tanstack/react-query';
 import {
-  AlertTriangle,
   CalendarDays,
   CalendarPlus,
   ChevronRight,
@@ -11,7 +12,6 @@ import {
   Gauge,
   LockKeyhole,
   ShieldCheck,
-  type LucideIcon,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { Badge } from '@/components/ui/Badge';
@@ -215,7 +215,8 @@ interface MetricItem {
   label: string;
   value: string;
   detail?: string;
-  icon: LucideIcon;
+  icon: IconComponent;
+  tone?: KpiTone;
   to?: string;
 }
 
@@ -248,7 +249,8 @@ function municipalMetrics(extras: HomeExtras, root: string): Array<MetricItem | 
         : difference === 0
           ? 'Igual a ontem'
           : `${Math.abs(difference)} a ${difference > 0 ? 'mais' : 'menos'} que ontem`,
-      icon: ClipboardCheck,
+      icon: Sym.doc_check,
+      tone: 'blue',
       to: `${root}/vistorias`,
     });
     result.push({
@@ -256,7 +258,8 @@ function municipalMetrics(extras: HomeExtras, root: string): Array<MetricItem | 
       label: 'R3 e R4 em 7 dias',
       value: countLabel(highRisk.length, truncated),
       detail: `${countLabel(r4, truncated)} em ${RISK_LABELS.R4}`,
-      icon: AlertTriangle,
+      icon: Sym.warn,
+      tone: 'red',
       to: `${root}/vistorias`,
     });
   }
@@ -271,7 +274,8 @@ function municipalMetrics(extras: HomeExtras, root: string): Array<MetricItem | 
       label: 'Na fila de QE',
       value: countLabel(qe.data.items.length, qe.data.truncated),
       detail: qe.data.items.length === 0 ? 'Nenhuma revisão pendente' : age ? `Mais antiga ${age}` : undefined,
-      icon: ShieldCheck,
+      icon: Sym.qe,
+      tone: 'teal',
     });
   }
   if (acknowledgements.state === 'loading') result.push('loading');
@@ -282,7 +286,8 @@ function municipalMetrics(extras: HomeExtras, root: string): Array<MetricItem | 
       label: 'Ciências pendentes',
       value: pending.length.toLocaleString('pt-BR'),
       detail: `${linkSent} com link enviado`,
-      icon: FileCheck2,
+      icon: Sym.signature,
+      tone: 'orange',
       to: `${root}/ciencias`,
     });
   }
@@ -384,7 +389,7 @@ function DashboardContent({
         {metrics.length > 0 ? (
           <div className={cn('grid grid-cols-2 gap-3 sm:gap-4', metrics.length > 4 ? 'xl:grid-cols-3 2xl:grid-cols-6' : 'xl:grid-cols-4')}>
             {metrics.map((metric, index) => (metric === 'loading'
-              ? <Skeleton key={`loading-${index}`} className="h-[118px] rounded-xl motion-reduce:animate-none" aria-hidden="true" />
+              ? <Skeleton key={`loading-${index}`} className="h-[118px] rounded-lg motion-reduce:animate-none" aria-hidden="true" />
               : <HomeMetric key={metric.key} metric={metric} />))}
           </div>
         ) : (
@@ -415,23 +420,7 @@ function DashboardContent({
 }
 
 function HomeMetric({ metric }: { metric: MetricItem }) {
-  const Icon = metric.icon;
-  const body = (
-    <>
-      <span className="flex items-center gap-1.5 text-[13px] font-semibold leading-[18px] text-primary">
-        <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
-        {metric.label}
-      </span>
-      <span className="mt-2 block text-[28px] font-bold leading-[34px] tabular-nums sm:text-[34px] sm:leading-10">{metric.value}</span>
-      {metric.detail && <span className="mt-0.5 block text-[13px] leading-[18px] text-muted-foreground">{metric.detail}</span>}
-    </>
-  );
-  const className = 'block rounded-xl border border-border bg-card p-4 sm:p-[18px]';
-  return metric.to ? (
-    <Link to={metric.to} className={cn(className, 'transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring')}>{body}</Link>
-  ) : (
-    <div className={className}>{body}</div>
-  );
+  return <KpiCard label={metric.label} value={metric.value} foot={metric.detail} icon={metric.icon} tone={metric.tone ?? 'blue'} to={metric.to} />;
 }
 
 function InspectionsBlock({ data, extras, root, isMunicipal }: { data: PortalDashboardData; extras: HomeExtras; root: string; isMunicipal: boolean }) {
@@ -489,7 +478,7 @@ function InspectionsBlock({ data, extras, root, isMunicipal }: { data: PortalDas
                   to={`${root}/vistorias/${encodeURIComponent(inspection.id)}?returnTo=${encodeURIComponent(root)}`}
                   className="flex min-h-12 items-center gap-3 px-4 py-2.5 transition-colors hover:bg-muted/60 focus-visible:bg-muted focus-visible:outline-none sm:px-5"
                 >
-                  <RiskTag risk={inspection.risk} showLabel={false} />
+                  <RiskTag risk={inspection.risk} showLabel={false} tile />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm font-semibold">{inspection.protocol}</span>
                   </span>
@@ -528,7 +517,7 @@ function InspectionRow({ inspection, root, meta, trailing, time }: { inspection:
         to={`${root}/vistorias/${encodeURIComponent(inspection.id)}?returnTo=${encodeURIComponent(root)}`}
         className="flex min-h-14 items-center gap-3 px-4 py-2.5 transition-colors hover:bg-muted/60 focus-visible:bg-muted focus-visible:outline-none sm:px-5"
       >
-        <RiskTag risk={inspection.risk} showLabel={false} />
+        <RiskTag risk={inspection.risk} showLabel={false} tile />
         <span className="min-w-0 flex-1">
           <span className="block truncate text-sm font-semibold">{title}</span>
           {details && <span className="mt-0.5 block truncate text-[13px] text-muted-foreground">{details}</span>}

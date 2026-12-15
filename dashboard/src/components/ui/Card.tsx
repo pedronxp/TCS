@@ -1,15 +1,14 @@
 import { forwardRef, type HTMLAttributes } from 'react';
 import { cn } from '@/lib/utils';
 
-// Card minimalista: flat, sem sombra, borda sutil.
-// Para overlays usar .surface-glass (ver index.css)
+// Cartão V4 (web_kit.wcard): sem borda, raio 12, sombra de meio pixel, padding 20.
 export const Card = forwardRef<HTMLDivElement, HTMLAttributes<HTMLDivElement>>(
   ({ className, ...props }, ref) => (
     <div
       ref={ref}
       data-slot="card"
       className={cn(
-        'min-w-0 rounded-lg border border-border bg-card text-card-foreground transition-colors duration-150',
+        'min-w-0 rounded-lg border-0 bg-card text-card-foreground shadow-card transition-shadow duration-150',
         className
       )}
       {...props}
@@ -23,7 +22,7 @@ export const CardHeader = forwardRef<HTMLDivElement, HTMLAttributes<HTMLDivEleme
     <div
       ref={ref}
       data-slot="card-header"
-      className={cn('flex min-w-0 flex-col flex-wrap space-y-1.5 p-6', className)}
+      className={cn('flex min-w-0 flex-col flex-wrap space-y-0.5 p-5', className)}
       {...props}
     />
   )
@@ -35,7 +34,7 @@ export const CardTitle = forwardRef<HTMLHeadingElement, HTMLAttributes<HTMLHeadi
     <h2
       ref={ref}
       data-slot="card-title"
-      className={cn('min-w-0 text-lg font-semibold tracking-tight leading-none', className)}
+      className={cn('min-w-0 text-[17px] font-semibold leading-[22px]', className)}
       {...props}
     />
   )
@@ -48,7 +47,7 @@ export const CardDescription = forwardRef<
 >(({ className, ...props }, ref) => (
   <p
     ref={ref}
-    className={cn('text-sm text-muted-foreground', className)}
+    className={cn('text-[13px] leading-[18px] text-muted-foreground', className)}
     {...props}
   />
 ));
@@ -56,7 +55,7 @@ CardDescription.displayName = 'CardDescription';
 
 export const CardContent = forwardRef<HTMLDivElement, HTMLAttributes<HTMLDivElement>>(
   ({ className, ...props }, ref) => (
-    <div ref={ref} data-slot="card-content" className={cn('min-w-0 p-6 pt-0', className)} {...props} />
+    <div ref={ref} data-slot="card-content" className={cn('min-w-0 p-5 pt-0', className)} {...props} />
   )
 );
 CardContent.displayName = 'CardContent';
@@ -66,7 +65,7 @@ export const CardFooter = forwardRef<HTMLDivElement, HTMLAttributes<HTMLDivEleme
     <div
       ref={ref}
       className={cn(
-        'flex min-w-0 flex-wrap items-center p-6 pt-0 border-t border-border',
+        'flex min-w-0 flex-wrap items-center border-t border-hairline p-5 pt-0',
         className
       )}
       {...props}

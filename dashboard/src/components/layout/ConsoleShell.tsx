@@ -85,7 +85,7 @@ export function ConsoleShell() {
         Pular para o conteúdo
       </a>
       <div className="sticky top-0 hidden h-screen shrink-0 lg:block">
-        <AppSidebar collapsed={collapsed} onCollapsedChange={setCollapsed} />
+        <AppSidebar collapsed={collapsed} onCollapsedChange={setCollapsed} theme={theme} onThemeChange={setTheme} density={density} onDensityChange={setDensity} />
       </div>
 
       <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
@@ -96,6 +96,10 @@ export function ConsoleShell() {
             collapsed={false}
             onCollapsedChange={() => undefined}
             onNavigate={() => setMobileOpen(false)}
+            theme={theme}
+            onThemeChange={setTheme}
+            density={density}
+            onDensityChange={setDensity}
           />
         </SheetContent>
       </Sheet>
@@ -112,11 +116,10 @@ export function ConsoleShell() {
         <CommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} theme={theme} onThemeChange={setTheme} />
         <main id="console-content" tabIndex={-1} aria-label="Conteúdo do console" key={pathname} className={cn(
           'view-fade w-full',
-          density === 'compact'
-            ? 'p-3 sm:p-5 lg:p-8'
-            : compactBoardPadding
-              ? 'p-4 sm:p-8'
-              : 'p-4 sm:p-8 lg:p-12',
+          // Prancha V4 (web_kit.content/page_head): 32 px nas laterais, título 28 px abaixo da barra.
+          density === 'compact' || compactBoardPadding
+            ? 'px-3 pb-8 pt-4 sm:px-6 sm:pt-5'
+            : 'px-4 pb-10 pt-5 sm:px-8 sm:pt-7',
         )}>
           <Outlet />
         </main>

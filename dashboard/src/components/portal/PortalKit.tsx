@@ -1,5 +1,6 @@
 /* eslint-disable react-refresh/only-export-components */
 import type { ReactNode } from 'react';
+import { KpiCard } from '@/components/ui/KpiCard';
 import { cn } from '@/lib/utils';
 
 /**
@@ -72,22 +73,16 @@ export function PortalAvatar({ name, size = 32, className }: { name: string; siz
 /** Cartão branco raio 12 que abriga tabelas e listas (linha de 48 px). */
 export function PortalListCard({ children, footer, className }: { children: ReactNode; footer?: ReactNode; className?: string }) {
   return (
-    <div className={cn('overflow-hidden rounded-xl border border-border bg-card', className)}>
+    <div className={cn('overflow-hidden rounded-lg bg-card shadow-card', className)}>
       {children}
-      {footer && <div className="border-t border-border px-4 py-2.5 text-[13px] text-muted-foreground">{footer}</div>}
+      {footer && <div className="border-t border-hairline px-4 py-2.5 text-[13px] text-muted-foreground">{footer}</div>}
     </div>
   );
 }
 
-/** Número de resumo: rótulo, valor grande e detalhe. */
+/** Número de resumo: mesmo indicador do console (ui/KpiCard). */
 export function PortalStat({ label, value, detail }: { label: string; value: ReactNode; detail?: ReactNode }) {
-  return (
-    <div className="rounded-xl border border-border bg-card px-4 py-3.5">
-      <p className="text-[13px] font-medium text-muted-foreground">{label}</p>
-      <p className="mt-1 text-[22px] font-bold leading-7 tabular-nums sm:text-[28px] sm:leading-[34px]">{value}</p>
-      {detail && <p className="mt-0.5 text-[13px] text-muted-foreground">{detail}</p>}
-    </div>
-  );
+  return <KpiCard label={label} value={value} foot={detail} tone="gray" />;
 }
 
 /** Estado vazio centrado dentro de uma lista. */

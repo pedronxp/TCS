@@ -1,11 +1,18 @@
 import { Fragment, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
-import { ChevronRight, LogOut, Menu, Search, X } from 'lucide-react';
+import { LogOut, Menu, UserRound, X } from 'lucide-react';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
-import { TcsMark } from '@/components/brand/TcsMark';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
-import { Input } from '@/components/ui/Input';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/DropdownMenu';
+import { Sym } from '@/components/icons/TcsSymbols';
+import { SidebarBrand, SidebarFrame, SidebarGroupLabel, SidebarItem, SidebarPerson, SidebarSearch } from '@/components/layout/SidebarKit';
 import { usePortalAuth } from '@/contexts/PortalAuthContext';
 import {
   getPortalNavigation,
@@ -17,8 +24,7 @@ import {
 import { portalHome, portalRestrictionMessage, portalSubscriptionPresentation } from '@/lib/portal';
 import type { PortalAccessContext } from '@/types/portal';
 import { cn } from '@/lib/utils';
-import { InboxBell } from '@/components/inbox/InboxBell';
-import { PortalAvatar } from '@/components/portal/PortalKit';
+import { InboxBell, InboxUnreadCount } from '@/components/inbox/InboxBell';
 
 const mobilePriorities = ['Início', 'Vistorias', 'Agenda', 'Documentos', 'Mapa'];
 const roleLabels = {
@@ -96,18 +102,18 @@ export function PortalShell() {
       <a href="#portal-content" className="sr-only z-[100] rounded-md bg-card px-4 py-2 shadow-sm focus:not-sr-only focus:fixed focus:left-4 focus:top-4">
         Pular para o conteúdo
       </a>
-      <aside className="fixed inset-y-0 left-0 z-50 hidden w-[248px] flex-col border-r border-border bg-card text-foreground lg:flex">
+      <SidebarFrame label="Navegação do portal" className="fixed inset-y-0 left-0 z-50 hidden lg:flex">
         <PortalBrand title={workspaceTitle} audienceLabel={audienceLabel} />
-        <PortalNavigation items={navigation} home={home} billingActive={Boolean(access.billingActive)} searchRef={searchRef} />
+        <PortalNavigation items={navigation} home={home} workspace={access.accountKind} billingActive={Boolean(access.billingActive)} searchRef={searchRef} shortcut />
         {identity()}
-      </aside>
+      </SidebarFrame>
 
         <DialogPrimitive.Portal>
           <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-black/45 lg:hidden" />
           <DialogPrimitive.Content
             id="portal-mobile-menu"
             aria-describedby={undefined}
-            className="fixed inset-y-0 left-0 z-50 flex h-full w-[min(88vw,304px)] bg-card flex-col border-r border-border text-foreground outline-none lg:hidden"
+            className="fixed inset-y-0 left-0 z-50 flex h-full w-[min(88vw,304px)] flex-col bg-card text-foreground shadow-[0_24px_64px_rgba(0,0,0,0.24)] outline-none lg:hidden"
             onOpenAutoFocus={(event) => {
               event.preventDefault();
               closeButtonRef.current?.focus();
@@ -122,13 +128,13 @@ export function PortalShell() {
                 </Button>
               </DialogPrimitive.Close>
             </div>
-            <PortalNavigation items={navigation} home={home} billingActive={Boolean(access.billingActive)} onNavigate={() => setMobileOpen(false)} />
+            <PortalNavigation items={navigation} home={home} workspace={access.accountKind} billingActive={Boolean(access.billingActive)} onNavigate={() => setMobileOpen(false)} />
             {identity(() => setMobileOpen(false))}
           </DialogPrimitive.Content>
         </DialogPrimitive.Portal>
 
       <div className="lg:pl-[248px]">
-        <header className="sticky top-0 z-30 flex h-[52px] items-center justify-between gap-3 border-b bg-card/90 px-4 backdrop-blur sm:px-6">
+        <header className="sticky top-0 z-30 flex h-[52px] items-center justify-between gap-3 border-b-[0.5px] border-bar-line bg-bar px-4 backdrop-blur-xl backdrop-saturate-[1.8] sm:px-6">
           <div className="flex min-w-0 items-center gap-2">
             <DialogPrimitive.Trigger asChild>
               <Button variant="ghost" size="icon" className="-ml-2 shrink-0 lg:hidden" aria-label="Abrir menu">
@@ -137,7 +143,7 @@ export function PortalShell() {
             </DialogPrimitive.Trigger>
             <PortalBreadcrumbs crumbs={crumbs} />
           </div>
-          <div className="flex shrink-0 items-center gap-2">
+          <div className="flex shrink-0 items-center gap-2.5">
             {access.billingActive && <Badge variant={subscription.tone} className="hidden text-foreground sm:inline-flex">{subscription.label}</Badge>}
             <InboxBell workspace={access.accountKind} />
           </div>
@@ -156,13 +162,13 @@ export function PortalShell() {
           </div>
         )}
 
-        <main id="portal-content" tabIndex={-1} className="mx-auto max-w-[1440px] px-4 pb-24 pt-6 sm:px-6 lg:px-8 lg:pb-10 lg:pt-7">
+        <main id="portal-content" tabIndex={-1} className="mx-auto max-w-[1440px] px-4 pb-24 pt-5 sm:px-8 sm:pt-7 lg:pb-10">
           <Outlet />
         </main>
       </div>
 
       <nav
-        className="fixed inset-x-0 bottom-0 z-40 grid border-t bg-card px-1 pb-[max(0.4rem,env(safe-area-inset-bottom))] pt-1.5 lg:hidden"
+        className="fixed inset-x-0 bottom-0 z-40 grid border-t-[0.5px] border-bar-line bg-bar backdrop-blur-xl px-1 pb-[max(0.4rem,env(safe-area-inset-bottom))] pt-1.5 lg:hidden"
         style={{ gridTemplateColumns: `repeat(${mobileNavigation.length}, minmax(0, 1fr))` }}
         aria-label="Navegação principal móvel"
       >
@@ -176,8 +182,12 @@ export function PortalShell() {
               isActive && 'text-primary',
             )}
           >
-            <item.icon className="h-5 w-5" aria-hidden="true" />
-            <span className="max-w-full truncate">{item.shortLabel ?? item.label}</span>
+            {({ isActive }) => (
+              <>
+                <item.icon active={isActive} className="!size-[22px]" aria-hidden="true" />
+                <span className="max-w-full truncate">{item.shortLabel ?? item.label}</span>
+              </>
+            )}
           </NavLink>
         ))}
       </nav>
@@ -217,10 +227,10 @@ function PortalBreadcrumbs({ crumbs }: { crumbs: PortalCrumb[] }) {
           const last = index === crumbs.length - 1;
           return (
             <Fragment key={`${crumb.label}-${index}`}>
-              {index > 0 && <li aria-hidden="true" className="shrink-0 text-muted-foreground max-sm:hidden"><ChevronRight className="h-3.5 w-3.5" /></li>}
+              {index > 0 && <li aria-hidden="true" className="shrink-0 text-muted-foreground/80 max-sm:hidden"><Sym.chev_r className="!size-[13px]" strokeWidth={2} /></li>}
               <li className={cn('min-w-0 truncate', last ? 'font-semibold text-foreground' : 'text-muted-foreground', !last && 'max-sm:hidden')} aria-current={last ? 'page' : undefined}>
                 {crumb.to
-                  ? <Link to={crumb.to} className="rounded outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">{crumb.label}</Link>
+                  ? <Link to={crumb.to} className="rounded text-accent-foreground outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring">{crumb.label}</Link>
                   : crumb.label}
               </li>
             </Fragment>
@@ -232,21 +242,12 @@ function PortalBreadcrumbs({ crumbs }: { crumbs: PortalCrumb[] }) {
 }
 
 function PortalBrand({ title, audienceLabel }: { title: string; audienceLabel: string }) {
-  return (
-    <div className="flex min-w-0 items-center gap-2.5 px-3.5 pb-2.5 pt-3.5 text-foreground" aria-label={`TCS ${audienceLabel}`}>
-      <TcsMark decorative size={30} />
-      <span className="min-w-0">
-        <span className="block truncate text-sm font-semibold leading-[18px]">{title}</span>
-        <span className="block truncate text-xs text-muted-foreground">{audienceLabel}</span>
-      </span>
-    </div>
-  );
+  return <SidebarBrand title={title} subtitle={audienceLabel} label={`TCS ${audienceLabel}`} />;
 }
 
-function PortalNavigation({ items, home, billingActive, onNavigate, searchRef }: { items: PortalNavigationItem[]; home: string; billingActive: boolean; onNavigate?: () => void; searchRef?: RefObject<HTMLInputElement> }) {
+function PortalNavigation({ items, home, workspace, billingActive, onNavigate, searchRef, shortcut = false }: { items: PortalNavigationItem[]; home: string; workspace: PortalAccessContext['accountKind']; billingActive: boolean; onNavigate?: () => void; searchRef?: RefObject<HTMLInputElement>; shortcut?: boolean }) {
   const [query, setQuery] = useState('');
   const normalizedQuery = normalizeNavigationQuery(query);
-  const shortcut = typeof navigator !== 'undefined' && /mac|iphone|ipad/i.test(navigator.platform) ? '⌘K' : 'Ctrl K';
   const groups = useMemo(() => portalNavigationGroupOrder
     .map((group: PortalNavigationGroup) => ({
       group,
@@ -256,59 +257,27 @@ function PortalNavigation({ items, home, billingActive, onNavigate, searchRef }:
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="px-3 pb-1.5 pt-0.5">
-        <div className="relative">
-          <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-          <Input
-            ref={searchRef}
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            onKeyDown={(event) => { if (event.key === 'Escape' && query) { event.stopPropagation(); setQuery(''); } }}
-            placeholder="Buscar"
-            aria-label="Buscar no menu"
-            aria-keyshortcuts={searchRef ? 'Meta+K Control+K' : undefined}
-            className="h-[30px] rounded-lg border-transparent bg-muted pl-8 pr-14 text-sm max-lg:h-11"
-          />
-          {query ? (
-            <button
-              type="button"
-              onClick={() => setQuery('')}
-              className="absolute right-1 top-1/2 grid h-8 w-8 -translate-y-1/2 place-items-center rounded-md text-muted-foreground hover:bg-secondary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              aria-label="Limpar busca do menu"
-            >
-              <X className="h-4 w-4" aria-hidden="true" />
-            </button>
-          ) : searchRef && (
-            <kbd className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 rounded border border-border px-1 font-mono text-[11px] text-muted-foreground" aria-hidden="true">{shortcut}</kbd>
-          )}
-        </div>
-      </div>
-      <nav className="sidebar-scroll flex-1 overflow-y-auto px-2.5 pb-3 pt-1" aria-label="Módulos do portal">
+      <SidebarSearch ref={searchRef} value={query} onChange={setQuery} label="Buscar no menu" shortcut={shortcut} />
+      <nav className="sidebar-scroll flex-1 overflow-y-auto px-2.5 pb-3" aria-label="Módulos do portal">
         {groups.length === 0 && (
-          <p className="rounded-md border border-dashed border-border px-3 py-4 text-xs leading-5 text-muted-foreground">
+          <p className="mt-2 rounded-md border border-dashed border-border px-3 py-4 text-xs leading-5 text-muted-foreground">
             Nenhum módulo corresponde à busca.
           </p>
         )}
         {groups.map(({ group, items: groupItems }) => (
           <div key={group}>
-            {portalNavigationGroupLabels[group] && (
-              <p className="mx-2.5 mb-1 mt-3.5 text-xs font-semibold leading-4 text-muted-foreground">{portalNavigationGroupLabels[group]}</p>
-            )}
+            {portalNavigationGroupLabels[group] ? <SidebarGroupLabel>{portalNavigationGroupLabels[group]}</SidebarGroupLabel> : <div className="h-1" />}
             <div className="space-y-px">
               {groupItems.map((item) => (
-                <NavLink
+                <SidebarItem
                   key={item.path}
                   to={item.path}
+                  label={item.label}
+                  icon={item.icon}
                   end={item.path === home}
-                  onClick={onNavigate}
-                  className={({ isActive }) => cn(
-                    'flex h-8 items-center gap-2.5 rounded-lg px-2.5 text-sm text-foreground outline-none transition-colors hover:bg-secondary/60 focus-visible:ring-2 focus-visible:ring-ring max-lg:h-11',
-                    isActive && 'bg-secondary font-semibold',
-                  )}
-                >
-                  <item.icon className="h-[18px] w-[18px] shrink-0 text-primary" strokeWidth={1.75} aria-hidden="true" />
-                  <span className="min-w-0 flex-1 truncate">{item.label}</span>
-                </NavLink>
+                  onNavigate={onNavigate}
+                  trailing={item.path.endsWith('/mensagens') ? <InboxUnreadCount workspace={workspace} /> : undefined}
+                />
               ))}
             </div>
           </div>
@@ -339,40 +308,42 @@ function PortalIdentity({
   signingOut: boolean;
   error: string | null;
 }) {
-  const card = (
-    <>
-      <PortalAvatar name={name} size={30} />
-      <span className="min-w-0 flex-1 text-left">
-        <span className="block truncate text-[13px] font-semibold leading-[17px]">{name}</span>
-        <span className="block truncate text-xs text-muted-foreground">{detail}</span>
-      </span>
-    </>
-  );
+  const card = <SidebarPerson name={name} detail={detail} />;
   return (
-    <div className="border-t border-border px-3 py-2.5">
+    <div className="border-t-[0.5px] border-hairline px-3 py-2.5">
       <div className="flex items-center gap-1">
         {profilePath ? (
           <Link
             to={profilePath}
             onClick={onNavigate}
             aria-label={`Perfil: ${name}`}
-            className="flex min-h-11 min-w-0 flex-1 items-center gap-2.5 rounded-lg px-1 outline-none hover:bg-secondary/60 focus-visible:ring-2 focus-visible:ring-ring"
+            className="flex min-h-11 min-w-0 flex-1 items-center rounded-[8px] px-1 outline-none hover:bg-fill/10 focus-visible:ring-2 focus-visible:ring-ring"
           >
             {card}
           </Link>
-        ) : <div className="flex min-h-11 min-w-0 flex-1 items-center gap-2.5 px-1">{card}</div>}
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          onClick={() => void onSignOut()}
-          disabled={signingOut}
-          aria-label={signingOut ? 'Saindo…' : 'Sair'}
-          title="Sair"
-          className="h-11 w-11 shrink-0 text-muted-foreground"
-        >
-          <LogOut className="h-4 w-4" aria-hidden="true" />
-        </Button>
+        ) : <div className="flex min-h-11 min-w-0 flex-1 items-center px-1">{card}</div>}
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button type="button" variant="ghost" size="icon" className="shrink-0 text-muted-foreground" aria-label="Abrir menu da conta">
+              <Sym.gear className="!size-[17px]" aria-hidden="true" />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" side="top" className="w-52">
+            {profilePath && (
+              <DropdownMenuItem asChild>
+                <Link to={profilePath} onClick={onNavigate}>
+                  <UserRound aria-hidden="true" />
+                  Meu perfil
+                </Link>
+              </DropdownMenuItem>
+            )}
+            {profilePath && <DropdownMenuSeparator />}
+            <DropdownMenuItem disabled={signingOut} onSelect={() => void onSignOut()}>
+              <LogOut aria-hidden="true" />
+              {signingOut ? 'Saindo…' : 'Sair'}
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
       </div>
       {error && <p className="mt-2 rounded-md border border-destructive/30 bg-destructive-soft p-2 text-xs text-destructive" role="alert">{error}</p>}
     </div>

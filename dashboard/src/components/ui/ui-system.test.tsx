@@ -9,7 +9,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from './Tabs';
 describe('fundação shadcn da TCS', () => {
   it('aplica variantes semânticas ao botão', () => {
     render(<Button variant="destructive">Revogar acesso</Button>);
-    expect(screen.getByRole('button', { name: 'Revogar acesso' })).toHaveClass('bg-destructive');
+    expect(screen.getByRole('button', { name: 'Revogar acesso' })).toHaveClass('bg-destructive-soft', 'text-destructive-ink');
   });
 
   it('permite navegar entre abas pelo teclado', async () => {

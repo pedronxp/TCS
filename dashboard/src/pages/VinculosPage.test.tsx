@@ -126,7 +126,7 @@ describe('Vínculos', () => {
     const { container } = render(<MemoryRouter><VinculosPage /></MemoryRouter>);
     const counters = within(screen.getByRole('group', { name: 'Contadores' }));
     expect(counters.getAllByRole('button')).toHaveLength(6);
-    expect(counters.getByRole('button', { name: /1\s*Sem vínculo/ })).toBeInTheDocument();
+    expect(counters.getByRole('button', { name: /Sem vínculo\s*1/ })).toBeInTheDocument();
     expect(screen.queryByText('mem@x.test')).not.toBeInTheDocument();
 
     fireEvent.change(screen.getByLabelText('Filtrar por cidade'), { target: { value: 'Leopoldina' } });
@@ -140,8 +140,8 @@ describe('Vínculos', () => {
 
   it('avisa as possíveis duplicadas vindas do servidor', () => {
     render(<MemoryRouter><VinculosPage /></MemoryRouter>);
-    expect(screen.getByText(/2 contas parecem ser de pessoas repetidas/)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Ver' }));
+    expect(screen.getByText(/Possíveis duplicatas\./)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Ver só estas' }));
     expect(screen.queryByText('ana@x.test')).not.toBeInTheDocument();
     expect(screen.getAllByText('Possível duplicada')).toHaveLength(2);
     openAccount('Lúcia Souza');

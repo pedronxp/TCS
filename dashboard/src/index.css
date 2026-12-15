@@ -1,8 +1,3 @@
-@import '@fontsource/inter/latin-400.css';
-@import '@fontsource/inter/latin-500.css';
-@import '@fontsource/inter/latin-600.css';
-@import '@fontsource/inter/latin-700.css';
-@import '@fontsource/inter/latin-800.css';
 
 @tailwind base;
 @tailwind components;
@@ -11,6 +6,15 @@
 @layer base {
   :root, :root[data-theme="light"] {
     --chart-1: var(--primary);
+
+    /* Kit web V4 (web_kit.py): barras translúcidas, preenchimento cinza Apple e sombra de cartão. */
+    --bar: 0 0% 98% / 0.94;
+    --bar-line: 0 0% 0% / 0.18;
+    --hairline: 240 6% 90%; /* #E3E3E8 separador */
+    --shadow-card: 0 0 0 0.5px rgba(0, 0, 0, 0.04), 0 1px 2px rgba(0, 0, 0, 0.03);
+    /* Cores de quadradinho/rótulo (TILE do kit). No escuro, tons claros para AA sobre #1C1C1E. */
+    --tile-blue: #0B5CD5; --tile-indigo: #4B48C8; --tile-purple: #7A3FC2; --tile-teal: #0F766E; --tile-green: #1E7A4A;
+    --tile-orange: #C2410C; --tile-red: #C62A21; --tile-pink: #B8326A; --tile-gray: #5E5E66;
     --shadow-preview: 0 18px 48px rgb(0 0 0 / 0.18);
     color-scheme: light;
 
@@ -93,6 +97,13 @@
     :root:not([data-theme="light"]):not([data-theme="orca"]):not([data-theme="dracula"]):not([data-theme="nord"]):not([data-theme="gruvbox"]) {
       color-scheme: dark;
       --background: 0 0% 0%; /* #000000 */
+
+      --bar: 240 4% 9% / 0.92;
+      --bar-line: 0 0% 100% / 0.15;
+      --hairline: 240 2% 22%; /* #38383A */
+      --shadow-card: 0 0 0 0.5px rgba(255, 255, 255, 0.06);
+      --tile-blue: #5AAEFF; --tile-indigo: #9D9BF5; --tile-purple: #C99BF2; --tile-teal: #45C9B5; --tile-green: #4FD27A;
+      --tile-orange: #FF9F5A; --tile-red: #FF7B73; --tile-pink: #FF7EB0; --tile-gray: #AEAEB2;
       --foreground: 0 0% 100%; /* #FFFFFF */
       --card: 240 3% 11%; /* #1C1C1E */
       --card-foreground: 0 0% 100%; /* #FFFFFF */
@@ -139,6 +150,13 @@
 
   :root[data-theme="dark"] {
     color-scheme: dark;
+
+    --bar: 240 4% 9% / 0.92;
+    --bar-line: 0 0% 100% / 0.15;
+    --hairline: 240 2% 22%; /* #38383A */
+    --shadow-card: 0 0 0 0.5px rgba(255, 255, 255, 0.06);
+    --tile-blue: #5AAEFF; --tile-indigo: #9D9BF5; --tile-purple: #C99BF2; --tile-teal: #45C9B5; --tile-green: #4FD27A;
+    --tile-orange: #FF9F5A; --tile-red: #FF7B73; --tile-pink: #FF7EB0; --tile-gray: #AEAEB2;
     --background: 0 0% 0%; /* #000000 */
     --foreground: 0 0% 100%; /* #FFFFFF */
     --card: 240 3% 11%; /* #1C1C1E */
@@ -369,7 +387,7 @@
 
   body {
     @apply bg-background text-foreground;
-    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", Inter, "Segoe UI Variable", "Segoe UI", ui-sans-serif, system-ui, sans-serif;
+    font-family: -apple-system, "SF Pro Text", "SF Pro Display", system-ui, "Segoe UI", Roboto, sans-serif;
     font-feature-settings: "rlig" 1, "calt" 1;
     font-optical-sizing: auto;
   }
@@ -405,13 +423,6 @@
     @apply space-y-4;
   }
 
-  .page-stack > header h1 {
-    @apply mt-1.5;
-  }
-
-  .page-stack > header p {
-    @apply mt-1.5;
-  }
 
   .communications-compact [data-slot='card'] {
     @apply rounded-xl shadow-none;

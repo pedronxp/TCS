@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest';
 import { cleanup, render, screen } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import type { ReactElement, ReactNode } from 'react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { axe } from 'vitest-axe';
@@ -33,6 +35,11 @@ const authState = vi.hoisted(() => ({
     ] as InternalPermission[],
   },
 }));
+
+function renderChrome(ui: ReactElement) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(ui, { wrapper: ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider> });
+}
 
 vi.mock('@/contexts/AuthContext', () => ({
   useAuth: () => ({
@@ -85,7 +92,7 @@ describe('Chrome do console', () => {
     ['/app/desenvolvimento/logs', 'Logs e erros'],
     ['/app/referencia-ui', 'Interface do produto'],
   ])('mantém contexto visível na rota %s', (path, title) => {
-    render(
+    renderChrome(
       <MemoryRouter initialEntries={[path]}>
         <AppHeader onOpenMobile={vi.fn()} density="comfortable" onDensityChange={vi.fn()}
           theme="dark"
@@ -97,7 +104,7 @@ describe('Chrome do console', () => {
   });
 
   it('mantém sidebar de 248 px e ações aprovadas no header', () => {
-    render(
+    renderChrome(
       <MemoryRouter initialEntries={['/app/clientes']}>
         <AppSidebar collapsed={false} onCollapsedChange={vi.fn()} />
         <AppHeader onOpenMobile={vi.fn()} density="comfortable" onDensityChange={vi.fn()}
@@ -114,7 +121,7 @@ describe('Chrome do console', () => {
   });
 
   it('mantém navegação recolhida com área de toque confortável', () => {
-    render(
+    renderChrome(
       <MemoryRouter initialEntries={['/app']}>
         <AppSidebar collapsed onCollapsedChange={vi.fn()} />
       </MemoryRouter>,
@@ -128,19 +135,19 @@ describe('Chrome do console', () => {
   it('esconde Faturas do menu com a cobrança desligada e mostra ao religar', () => {
     authState.profile.permissions = [...authState.profile.permissions, 'commercial.read'];
     billing.active = false;
-    const { unmount } = render(<MemoryRouter initialEntries={['/app']}><AppSidebar collapsed={false} onCollapsedChange={vi.fn()} /></MemoryRouter>);
+    const { unmount } = renderChrome(<MemoryRouter initialEntries={['/app']}><AppSidebar collapsed={false} onCollapsedChange={vi.fn()} /></MemoryRouter>);
     expect(screen.queryByRole('link', { name: 'Faturas' })).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Assinaturas' })).toBeVisible();
     unmount();
     billing.active = true;
-    render(<MemoryRouter initialEntries={['/app']}><AppSidebar collapsed={false} onCollapsedChange={vi.fn()} /></MemoryRouter>);
+    renderChrome(<MemoryRouter initialEntries={['/app']}><AppSidebar collapsed={false} onCollapsedChange={vi.fn()} /></MemoryRouter>);
     expect(screen.getByRole('link', { name: 'Faturas' })).toHaveAttribute('href', '/app/faturas');
     billing.active = false;
   });
 
   it('filtra os módulos diretamente no menu lateral', async () => {
     const user = userEvent.setup();
-    render(
+    renderChrome(
       <MemoryRouter initialEntries={['/app']}>
         <AppSidebar collapsed={false} onCollapsedChange={vi.fn()} />
       </MemoryRouter>,
@@ -153,7 +160,7 @@ describe('Chrome do console', () => {
   });
 
   it('não apresenta violações automatizadas de acessibilidade', async () => {
-    const { container } = render(
+    const { container } = renderChrome(
       <MemoryRouter initialEntries={['/app/clientes']}>
         <AppSidebar collapsed={false} onCollapsedChange={vi.fn()} />
         <AppHeader onOpenMobile={vi.fn()} density="comfortable" onDensityChange={vi.fn()}
@@ -171,7 +178,7 @@ describe('Chrome do console', () => {
       role: 'developer',
       permissions: ['dashboard.technical.read', 'technical.read', 'build.request'],
     };
-    render(
+    renderChrome(
       <MemoryRouter initialEntries={['/app']}>
         <AppSidebar collapsed={false} onCollapsedChange={vi.fn()} />
         <AppHeader onOpenMobile={vi.fn()} density="comfortable" onDensityChange={vi.fn()}
@@ -187,7 +194,7 @@ describe('Chrome do console', () => {
   });
 
   it('mostra a pessoa no rodapé do menu, sem repetir a saída do topo', () => {
-    render(
+    renderChrome(
       <MemoryRouter initialEntries={['/app']}>
         <AppSidebar collapsed={false} onCollapsedChange={vi.fn()} />
       </MemoryRouter>,

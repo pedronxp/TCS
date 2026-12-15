@@ -1,24 +1,5 @@
 import { WHATSAPP_ENABLED } from '@/config/modules';
-import {
-  CalendarDays,
-  ChartNoAxesCombined,
-  CircleUserRound,
-  ClipboardCheck,
-  CreditCard,
-  FileCheck2,
-  FileText,
-  Gauge,
-  Headphones,
-  House,
-  Map,
-  Mail,
-  MessageCircleMore,
-  Megaphone,
-  Settings,
-  UserRoundPlus,
-  Users,
-  type LucideIcon,
-} from 'lucide-react';
+import { Sym, type IconComponent } from '@/components/icons/TcsSymbols';
 import type { PortalAccessContext, PortalPermission } from '@/types/portal';
 import { portalHome } from '@/lib/portal';
 
@@ -28,7 +9,7 @@ export interface PortalNavigationItem {
   label: string;
   shortLabel?: string;
   path: string;
-  icon: LucideIcon;
+  icon: IconComponent;
   permission: PortalPermission;
   group: PortalNavigationGroup;
   /** Só no menu com a cobrança ligada; a rota continua acessível. */
@@ -49,23 +30,23 @@ export const portalNavigationGroupLabels: Record<PortalNavigationGroup, string> 
 export const portalNavigationGroupOrder: PortalNavigationGroup[] = ['overview', 'work', 'documents', 'team', 'communication', 'account'];
 
 const modules = [
-  ['Vistorias', 'vistorias', ClipboardCheck, 'inspection.read', 'work'],
-  ['Mapa', 'mapa', Map, 'map.read', 'work'],
-  ['Agenda', 'agenda', CalendarDays, 'appointment.read', 'work'],
-  ['Documentos', 'documentos', FileText, 'document.read', 'documents'],
-  ['Ciências', 'ciencias', FileCheck2, 'document.read', 'documents'],
-  ['Relatórios', 'relatorios', ChartNoAxesCombined, 'report.read', 'documents'],
-  ['Equipe', 'equipe', Users, 'team.read', 'team'],
-  ['Convites', 'convites', UserRoundPlus, 'invite.agent', 'team'],
-  ['Mensagens', 'mensagens', Mail, 'profile.read', 'communication'],
-  ['Comunicados', 'comunicados', Megaphone, 'communication.read', 'communication'],
-  ['WhatsApp', 'whatsapp', MessageCircleMore, 'whatsapp.read', 'communication'],
-  ['Consumo', 'consumo', Gauge, 'usage.read', 'account'],
-  ['Suporte', 'suporte', Headphones, 'support.read', 'account'],
-  ['Configurações', 'configuracoes', Settings, 'settings.read', 'account'],
-  ['Assinatura', 'assinatura', CreditCard, 'billing.read', 'account'],
-  ['Perfil', 'perfil', CircleUserRound, 'profile.read', 'account'],
-] as const satisfies ReadonlyArray<readonly [string, string, LucideIcon, PortalPermission, PortalNavigationGroup]>;
+  ['Vistorias', 'vistorias', Sym.clipboard, 'inspection.read', 'work'],
+  ['Mapa', 'mapa', Sym.map, 'map.read', 'work'],
+  ['Agenda', 'agenda', Sym.calendar, 'appointment.read', 'work'],
+  ['Documentos', 'documentos', Sym.doc, 'document.read', 'documents'],
+  ['Ciências', 'ciencias', Sym.signature, 'document.read', 'documents'],
+  ['Relatórios', 'relatorios', Sym.chart, 'report.read', 'documents'],
+  ['Equipe', 'equipe', Sym.person2, 'team.read', 'team'],
+  ['Convites', 'convites', Sym.key, 'invite.agent', 'team'],
+  ['Mensagens', 'mensagens', Sym.chat, 'profile.read', 'communication'],
+  ['Comunicados', 'comunicados', Sym.bell, 'communication.read', 'communication'],
+  ['WhatsApp', 'whatsapp', Sym.phone, 'whatsapp.read', 'communication'],
+  ['Consumo', 'consumo', Sym.gauge, 'usage.read', 'account'],
+  ['Suporte', 'suporte', Sym.help, 'support.read', 'account'],
+  ['Configurações', 'configuracoes', Sym.gear, 'settings.read', 'account'],
+  ['Assinatura', 'assinatura', Sym.card, 'billing.read', 'account'],
+  ['Perfil', 'perfil', Sym.person, 'profile.read', 'account'],
+] as const satisfies ReadonlyArray<readonly [string, string, IconComponent, PortalPermission, PortalNavigationGroup]>;
 
 export function getPortalNavigation(access: PortalAccessContext): PortalNavigationItem[] {
   const root = portalHome(access.accountKind);
@@ -74,7 +55,7 @@ export function getPortalNavigation(access: PortalAccessContext): PortalNavigati
     {
       label: 'Início',
       path: root,
-      icon: House,
+      icon: Sym.home,
       permission: 'dashboard.read',
       group: 'overview',
     },

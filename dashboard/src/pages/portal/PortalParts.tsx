@@ -14,15 +14,17 @@ const RISK_CHIP: Record<RiskCode, string> = {
 };
 
 /** Código R1–R4 em quadrado colorido + rótulo oficial. Risco nunca é só cor. */
-export function RiskTag({ risk, showLabel = true, className }: { risk: RiskCode | null; showLabel?: boolean; className?: string }) {
+export function RiskTag({ risk, showLabel = true, tile = false, className }: { risk: RiskCode | null; showLabel?: boolean; tile?: boolean; className?: string }) {
+  // tile: selo da prancha nas listas (30 px, raio 7, 13 bold).
+  const chip = tile ? 'h-[30px] w-[30px] rounded-[7px] text-[13px]' : 'h-[18px] min-w-[24px] rounded px-1 text-[11px]';
   if (!risk) {
     return showLabel
       ? <span className={cn('text-xs text-muted-foreground', className)}>Sem classificação</span>
-      : <span className={cn('grid h-[18px] min-w-[24px] place-items-center rounded bg-muted px-1 text-[11px] font-bold leading-none text-muted-foreground', className)} title="Sem classificação"><span aria-hidden="true">—</span><span className="sr-only">Sem classificação</span></span>;
+      : <span className={cn('grid place-items-center bg-muted font-bold leading-none text-muted-foreground', chip, className)} title="Sem classificação"><span aria-hidden="true">—</span><span className="sr-only">Sem classificação</span></span>;
   }
   return (
     <span className={cn('inline-flex items-center gap-1.5 whitespace-nowrap text-xs font-medium', className)} title={showLabel ? undefined : RISK_LABELS[risk]}>
-      <span className={cn('grid h-[18px] min-w-[24px] place-items-center rounded px-1 text-[11px] font-bold leading-none', RISK_CHIP[risk])}>{risk}</span>
+      <span className={cn('grid shrink-0 place-items-center font-bold leading-none', chip, RISK_CHIP[risk])}>{risk}</span>
       {showLabel ? RISK_LABELS[risk] : <span className="sr-only">{RISK_LABELS[risk]}</span>}
     </span>
   );
@@ -105,7 +107,7 @@ export function Segmented<T extends string>({ label, value, options, onChange, c
 /** Cartão de seção V4: título 17/22, subtítulo e ação à direita. */
 export function SectionCard({ title, subtitle, action, children, className, bodyClassName, titleId }: { title: string; subtitle?: ReactNode; action?: ReactNode; children: ReactNode; className?: string; bodyClassName?: string; titleId?: string }) {
   return (
-    <section className={cn('overflow-hidden rounded-xl border border-border bg-card', className)} aria-labelledby={titleId}>
+    <section className={cn('overflow-hidden rounded-lg bg-card shadow-card', className)} aria-labelledby={titleId}>
       <header className="flex items-start justify-between gap-3 px-4 pb-2 pt-4 sm:px-5">
         <div className="min-w-0">
           <h2 id={titleId} className="text-[17px] font-semibold leading-[22px]">{title}</h2>

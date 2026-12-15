@@ -15,9 +15,13 @@ export function SuccessState({ title, description }: { title: string; descriptio
 }
 
 export function FilterBar({ children }: { children: ReactNode }) {
-  return <div className="mb-4 grid gap-3 rounded-xl border bg-card p-4 sm:grid-cols-2 xl:grid-cols-4" aria-label="Filtros">{children}</div>;
+  return <div className="mb-4 grid gap-3 rounded-lg bg-card p-4 shadow-card sm:grid-cols-2 xl:grid-cols-4" aria-label="Filtros">{children}</div>;
 }
 
-export function DataTable({ headers, children, minWidth = 760 }: { headers: string[]; children: ReactNode; minWidth?: number }) {
-  return <div className="rounded-xl border bg-card"><Table style={{ minWidth }}><TableHeader><TableRow>{headers.map((header) => <TableHead key={header} scope="col">{header}</TableHead>)}</TableRow></TableHeader><TableBody>{children}</TableBody></Table></div>;
+/** Cabeçalho: texto, ou { label, align: 'right' } para colunas numéricas. Texto vazio = coluna de ação. */
+export type DataTableHeader = string | { label: string; align?: 'right' };
+
+export function DataTable({ headers, children, minWidth = 760 }: { headers: DataTableHeader[]; children: ReactNode; minWidth?: number }) {
+  // Cabeçalho vazio vira "Ações" só para leitor de tela (coluna de ação da prancha).
+  return <div className="overflow-hidden rounded-lg bg-card shadow-card"><Table style={{ minWidth }}><TableHeader><TableRow>{headers.map((header, index) => { const label = typeof header === 'string' ? header : header.label; const right = typeof header !== 'string' && header.align === 'right'; return <TableHead key={label || `col-${index}`} scope="col" className={right ? 'text-right' : undefined}>{label || <span className="sr-only">Ações</span>}</TableHead>; })}</TableRow></TableHeader><TableBody>{children}</TableBody></Table></div>;
 }

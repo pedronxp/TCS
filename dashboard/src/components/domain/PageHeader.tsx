@@ -1,11 +1,8 @@
 import type { ReactNode } from 'react';
 import { cn } from '@/lib/utils';
 
-// Cabeçalho de página V4 (macOS/iCloud):
-// - eyebrow discreto em cinza
-// - título 28/34 bold
-// - descrição 14/20 em cinza
-// - ações à direita (uma principal em azul)
+// Cabeçalho de página V4 (web_kit.page_head): título 28/34 bold, subtítulo 15/20 cinza,
+// ações alinhadas embaixo à direita e 20 px até o conteúdo.
 export function PageHeader({
   eyebrow,
   title,
@@ -22,7 +19,7 @@ export function PageHeader({
   return (
     <header
       className={cn(
-        'flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between',
+        'mb-1 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between',
         className
       )}
     >
@@ -30,9 +27,9 @@ export function PageHeader({
         {eyebrow && (
           <p className="mb-1 text-xs font-semibold text-muted-foreground">{eyebrow}</p>
         )}
-        <h1 className="text-[28px] font-bold leading-[34px] tracking-[-0.01em]">{title}</h1>
+        <h1 className="text-[28px] font-bold leading-[34px] tracking-[0.36px]">{title}</h1>
         {description && (
-          <p className="mt-1 max-w-3xl text-sm leading-5 text-muted-foreground">
+          <p className="mt-1 max-w-3xl text-[15px] leading-5 text-muted-foreground">
             {description}
           </p>
         )}

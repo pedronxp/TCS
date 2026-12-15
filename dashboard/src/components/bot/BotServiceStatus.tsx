@@ -64,7 +64,7 @@ function EnabledBotServiceStatus({ workspace, hideWhenHealthy = false }: BotServ
   if (hideWhenHealthy && !checking && healthy) return null;
 
   return (
-    <section className="flex flex-col gap-3 rounded-xl border bg-card px-4 py-3 sm:flex-row sm:items-center sm:justify-between" aria-label="Status do bot WhatsApp">
+    <section className="flex flex-col gap-3 rounded-lg bg-card px-4 py-3 shadow-card sm:flex-row sm:items-center sm:justify-between" aria-label="Status do bot WhatsApp">
       <div className="flex min-w-0 items-center gap-3">
         <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-lg ${healthy ? 'bg-success-soft text-success' : 'bg-warning-soft text-warning'}`}>
           {healthy ? <Wifi className="h-4 w-4" /> : <WifiOff className="h-4 w-4" />}

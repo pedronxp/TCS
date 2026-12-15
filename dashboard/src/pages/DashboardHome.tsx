@@ -154,20 +154,20 @@ export function DashboardHome() {
   const todayLabel = new Intl.DateTimeFormat('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date());
 
   return (
-    <div className="mx-auto max-w-[1240px] space-y-7 pb-8">
-      <header className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+    <div className="space-y-4 pb-8">
+      <header className="mb-5 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div className="max-w-3xl">
-          <h1 className="text-[28px] font-bold leading-[34px] tracking-[-0.01em]">
+          <h1 className="text-[28px] font-bold leading-[34px] tracking-[0.36px]">
             {technical ? 'O que exige investigação agora' : 'Visão geral'}
           </h1>
-          <p className="mt-1 text-sm leading-5 text-muted-foreground">
+          <p className="mt-0.5 text-[15px] leading-5 text-muted-foreground">
             {technical
               ? `${capitalize(todayLabel)}. Acompanhe builds, falhas recentes e versões ativas sem misturar indicadores comerciais.`
               : `${capitalize(todayLabel)}${updatedLabel ? ` · dados até ${updatedLabel}` : ''}`}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <Button size="sm" variant="outline" onClick={() => void query.refetch()} disabled={query.isFetching}>
+          <Button variant="secondary" onClick={() => void query.refetch()} disabled={query.isFetching}>
             <RefreshCw className={cn(query.isFetching && 'animate-spin motion-reduce:animate-none')} aria-hidden="true" />
             {query.isFetching ? 'Atualizando…' : 'Atualizar dados'}
           </Button>
@@ -188,10 +188,16 @@ export function DashboardHome() {
 
       {technical && <ReleasePanel release={data?.release ?? null} />}
 
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,1.35fr)_minmax(320px,0.65fr)]">
-        <AttentionPanel items={attention} technical={technical} can={can} />
-        <ActionsPanel actions={actions} technical={technical} />
-      </div>
+      {technical ? (
+        <div className="grid gap-4 xl:grid-cols-[minmax(0,1.48fr)_minmax(320px,1fr)]">
+          <AttentionPanel items={attention} technical={technical} can={can} />
+          <ActionsPanel actions={actions} technical={technical} />
+        </div>
+      ) : (
+        // Executiva: os atalhos de "Próximo passo" repetiam o menu e saíram (prancha). As
+        // prioridades por cliente ficam só quando existem: é a lista nominal que o resumo não traz.
+        attention.length > 0 && <AttentionPanel items={attention} technical={technical} can={can} />
+      )}
     </div>
   );
 }

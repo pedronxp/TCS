@@ -145,7 +145,7 @@ describe('fundação do portal', () => {
     await user.click(trigger);
     const dialog = screen.getByRole('dialog', { name: 'Navegação do portal' });
     const close = screen.getByRole('button', { name: 'Fechar menu' });
-    const signOut = screen.getAllByRole('button', { name: 'Sair' }).find((button) => dialog.contains(button));
+    const accountMenu = screen.getAllByRole('button', { name: 'Abrir menu da conta' }).find((button) => dialog.contains(button));
 
     expect(dialog).toBeVisible();
     expect(trigger).toHaveAttribute('aria-expanded', 'true');
@@ -153,7 +153,7 @@ describe('fundação do portal', () => {
     expect(trigger.closest('[aria-hidden="true"]')).not.toBeNull();
 
     await user.tab({ shift: true });
-    expect(signOut).toHaveFocus();
+    expect(accountMenu).toHaveFocus();
     await user.tab();
     expect(close).toHaveFocus();
 
@@ -169,12 +169,13 @@ describe('fundação do portal', () => {
     authState.signOut.mockRejectedValueOnce(new Error('network'));
     renderShell();
 
-    await user.click(screen.getAllByRole('button', { name: 'Sair' })[0]);
+    await user.click(screen.getAllByRole('button', { name: 'Abrir menu da conta' })[0]);
+    await user.click(await screen.findByRole('menuitem', { name: 'Sair' }));
 
     const alerts = await screen.findAllByRole('alert');
     expect(alerts.some((alert) => alert.textContent?.includes('sessão continua aberta'))).toBe(true);
     expect(screen.getByRole('heading', { name: 'Conteúdo municipal' })).toBeVisible();
-    expect(screen.getAllByRole('button', { name: 'Sair' })[0]).toBeEnabled();
+    expect(screen.getAllByRole('button', { name: 'Abrir menu da conta' })[0]).toBeEnabled();
   });
 
   it.each(['light', 'dark'] as const)('explica honestamente o bloqueio com foreground contrastante no tema %s', async (theme) => {

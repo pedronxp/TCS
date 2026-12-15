@@ -1,35 +1,21 @@
-import { useState } from 'react';
-import { Download, KeyRound, LogOut, Menu, Moon, Palette, Pencil, Plus, Rows3, Search, Sun } from 'lucide-react';
+import { Fragment } from 'react';
+import { Download, Menu, Pencil, Plus } from 'lucide-react';
 import { Link, useLocation } from 'react-router-dom';
 import { Button } from '@/components/ui/Button';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
-  DropdownMenuSeparator,
-  DropdownMenuSub,
-  DropdownMenuSubContent,
-  DropdownMenuSubTrigger,
-  DropdownMenuTrigger,
-} from '@/components/ui/DropdownMenu';
+import { Sym } from '@/components/icons/TcsSymbols';
 import { useAuth } from '@/contexts/AuthContext';
-import { ChangePasswordDialog } from '@/components/account/ChangePasswordDialog';
-import { ThemePickerModal } from '@/components/ThemePickerModal';
 import type { Theme } from '@/hooks/useTheme';
-import { ptBrLabel } from '@/lib/ptBrLabels';
 import { useBillingActive } from '@/hooks/useBillingActive';
 import { navigationLabelFor } from '@/config/navigation';
 import { InboxBell } from '@/components/inbox/InboxBell';
 
 type AppHeaderProps = {
   onOpenMobile: () => void;
-  density: 'comfortable' | 'compact';
-  onDensityChange: (density: 'comfortable' | 'compact') => void;
-  theme: Theme;
-  onThemeChange: (theme: Theme) => void;
+  /** Tema e densidade passaram para a engrenagem do rodapé da barra lateral; mantidos por compatibilidade. */
+  density?: 'comfortable' | 'compact';
+  onDensityChange?: (density: 'comfortable' | 'compact') => void;
+  theme?: Theme;
+  onThemeChange?: (theme: Theme) => void;
   /** Abre a paleta global de comandos (Ctrl/⌘ K). Opcional para shells legados. */
   onOpenPalette?: () => void;
 };
@@ -69,7 +55,8 @@ const STATIC_PAGE_CONTEXTS: ReadonlyArray<{ prefix: string; context: PageContext
   { prefix: '/app/dispositivo', context: { eyebrow: 'Administração', title: 'Inventário de dispositivos' } },
 ];
 
-const SHOWS_NEW_CUSTOMER = ['/app', '/app/vinculos', '/app/suporte', '/app/protocolos', '/app/negocio', '/app/planos', '/app/analytics'];
+// "Novo cliente" só em Visão geral e Clientes (G2); as demais páginas põem a própria ação com <ToolbarActions>.
+const SHOWS_NEW_CUSTOMER = ['/app', '/app/clientes'];
 
 function resolvePageContext(pathname: string, role: 'owner' | 'developer' | undefined): PageContext {
   if (pathname === '/app' || pathname === '/app/') {
@@ -79,15 +66,15 @@ function resolvePageContext(pathname: string, role: 'owner' | 'developer' | unde
   }
 
   if (/^\/app\/clientes\/organizacoes\/[^/]+(?:\/|$)/.test(pathname)) {
-    return { eyebrow: 'Clientes / Organização', title: 'Visão da organização' };
+    return { eyebrow: 'Clientes', title: 'Visão da organização' };
   }
 
   if (/^\/app\/clientes\/contas\/[^/]+(?:\/|$)/.test(pathname)) {
-    return { eyebrow: 'Clientes / Conta individual', title: 'Visão da pessoa' };
+    return { eyebrow: 'Clientes', title: 'Visão da pessoa' };
   }
 
   if (/^\/app\/clientes\/[^/]+(?:\/|$)/.test(pathname)) {
-    return { eyebrow: 'Clientes / Redirecionamento', title: 'Abrindo registro' };
+    return { eyebrow: 'Clientes', title: 'Abrindo registro' };
   }
 
   if (pathname === '/app/clientes' || pathname === '/app/clientes/') {
@@ -101,12 +88,17 @@ function resolvePageContext(pathname: string, role: 'owner' | 'developer' | unde
   return menuLabel ? { ...found, title: menuLabel } : found;
 }
 
-export function AppHeader({ onOpenMobile, density, onDensityChange, theme, onThemeChange, onOpenPalette }: AppHeaderProps) {
+/** Migalha com link: só as seções que são páginas. */
+const CRUMB_LINKS: Record<string, string> = { Clientes: '/app/clientes' };
+
+// Barra superior V4 (web_kit.toolbar): 52 px translúcida, migalhas numa linha
+// ("Clientes › Vínculos"), busca cinza que abre a paleta ⌘K, ações de 32 px e o sino
+// em botão cinza com ponto vermelho. Tema, densidade, senha e sair ficam na engrenagem
+// do rodapé da barra lateral.
+export function AppHeader({ onOpenMobile, onOpenPalette }: AppHeaderProps) {
   const { pathname } = useLocation();
   const billingActive = useBillingActive();
-  const { profile, can, signOut } = useAuth();
-  const [changePasswordOpen, setChangePasswordOpen] = useState(false);
-  const [themePickerOpen, setThemePickerOpen] = useState(false);
+  const { profile, can } = useAuth();
   const customerDetailKind = pathname.match(/^\/app\/clientes\/(organizacoes|contas)\/[^/]+(?:\/|$)/)?.[1];
   const isCustomerDetail = Boolean(customerDetailKind);
   const customerEditLabel = customerDetailKind === 'contas' ? 'Editar pessoa' : 'Editar organização';
@@ -114,64 +106,57 @@ export function AppHeader({ onOpenMobile, density, onDensityChange, theme, onThe
     pathname,
     profile?.role === 'owner' || profile?.role === 'developer' ? profile.role : undefined,
   );
-  const initials = profile?.displayName
-    ?.split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0])
-    .join('')
-    .toUpperCase() || 'TC';
+  const crumbs = [...pageContext.eyebrow.split(' / ').filter(Boolean), pageContext.title];
+  const shortcut = typeof navigator !== 'undefined' && /mac|iphone|ipad/i.test(navigator.platform) ? '⌘K' : 'Ctrl K';
   return (
-    <header className="sticky top-0 z-30 h-[52px] border-b border-border bg-card/90 backdrop-blur-md">
-      <div className="flex h-full items-center gap-3 px-4 sm:px-6 lg:px-8">
-        <Button variant="ghost" size="icon" className="lg:hidden" onClick={onOpenMobile} aria-label="Abrir navegação">
+    <header className="sticky top-0 z-30 h-[52px] border-b-[0.5px] border-bar-line bg-bar backdrop-blur-xl backdrop-saturate-[1.8]">
+      <div className="flex h-full items-center gap-2.5 px-4 sm:px-6">
+        <Button variant="ghost" size="icon" className="-ml-1 lg:hidden" onClick={onOpenMobile} aria-label="Abrir navegação">
           <Menu aria-hidden="true" />
         </Button>
 
-        <div className="hidden w-[260px] shrink-0 xl:block">
-          {pageContext.eyebrow && <p className="text-[11px] leading-3 text-muted-foreground">{pageContext.eyebrow}</p>}
-          <p className="truncate text-sm font-semibold">{pageContext.title}</p>
-        </div>
-
-        <nav aria-label="Breadcrumb" className="sr-only">
-          <span>Console</span>
-          {pathname.replace(/^\/app\/?/, '').split('/').filter(Boolean).map((part) => (
-            <span key={part}> / {ptBrLabel(decodeURIComponent(part).replace(/-/g, ' '))}</span>
-          ))}
+        <nav aria-label="Caminho" className="flex min-w-0 flex-1 items-center gap-1.5">
+          {crumbs.map((crumb, index) => {
+            const last = index === crumbs.length - 1;
+            const href = !last ? CRUMB_LINKS[crumb] : undefined;
+            return (
+              <Fragment key={`${crumb}-${index}`}>
+                {index > 0 && <Sym.chev_r className="!size-[13px] shrink-0 text-muted-foreground/80 max-sm:hidden" strokeWidth={2} aria-hidden="true" />}
+                {last ? (
+                  <span className="truncate text-sm font-semibold text-foreground" aria-current="page">{crumb}</span>
+                ) : href ? (
+                  <Link to={href} className="truncate rounded text-sm text-accent-foreground outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring max-sm:hidden">{crumb}</Link>
+                ) : (
+                  <span className="truncate text-sm text-muted-foreground max-sm:hidden">{crumb}</span>
+                )}
+              </Fragment>
+            );
+          })}
         </nav>
 
-        <div className="ml-auto flex items-center gap-2.5">
+        <div className="flex shrink-0 items-center gap-2.5">
           {onOpenPalette ? (
-            <Button
-              variant="outline"
-              size="sm"
+            <button
+              type="button"
               onClick={onOpenPalette}
-              className="hidden h-9 gap-2 px-3 sm:inline-flex"
+              className="hidden h-[30px] w-[240px] items-center gap-1.5 rounded-[8px] bg-fill/[0.12] px-[9px] text-left text-sm text-muted-foreground outline-none transition-colors hover:bg-fill/[0.16] focus-visible:ring-2 focus-visible:ring-ring xl:flex"
               aria-label="Buscar páginas e ações"
             >
-              <Search className="h-4 w-4" aria-hidden="true" />
-              <span className="hidden lg:inline">Buscar</span>
-              <kbd className="hidden rounded border border-border bg-muted px-1.5 py-0.5 font-sans text-[10px] font-semibold text-muted-foreground lg:inline">
-                Ctrl K
-              </kbd>
+              <Sym.search className="!size-[15px] shrink-0" strokeWidth={2} aria-hidden="true" />
+              <span className="min-w-0 flex-1 truncate">Buscar clientes, protocolos e páginas</span>
+              <kbd className="shrink-0 rounded-[4px] border-[0.5px] border-hairline px-1 font-mono text-[11px]">{shortcut}</kbd>
+            </button>
+          ) : null}
+          {onOpenPalette ? (
+            <Button variant="secondary" size="icon" className="xl:hidden" onClick={onOpenPalette} aria-label="Buscar páginas e ações">
+              <Sym.search className="!size-[17px]" strokeWidth={2} aria-hidden="true" />
             </Button>
           ) : null}
-          <Button
-            variant="outline"
-            size="icon"
-            className="h-9 w-9"
-            onClick={() => onThemeChange(theme === 'light' ? 'dark' : 'light')}
-            aria-label={theme === 'light' ? 'Ativar tema escuro' : 'Ativar tema claro'}
-            title={theme === 'light' ? 'Ativar tema escuro' : 'Ativar tema claro'}
-          >
-            {theme === 'light' ? <Moon className="h-4 w-4" aria-hidden="true" /> : <Sun className="h-4 w-4" aria-hidden="true" />}
-          </Button>
-          {profile && <InboxBell workspace="internal" />}
           {isCustomerDetail && can('customer.write') ? (
             <Button
               type="submit"
               form="customer-edit-form"
-              className="hidden h-9 px-4 sm:inline-flex"
+              className="hidden sm:inline-flex"
             >
               <Pencil />
               {customerEditLabel}
@@ -180,7 +165,7 @@ export function AppHeader({ onOpenMobile, density, onDensityChange, theme, onThe
             <Button
               type="submit"
               form="audit-export-form"
-              className="hidden h-9 px-4 sm:inline-flex"
+              className="hidden sm:inline-flex"
             >
               <Download />
               Exportar trilha
@@ -189,7 +174,7 @@ export function AppHeader({ onOpenMobile, density, onDensityChange, theme, onThe
             <Button
               type="submit"
               form="subscription-create-form"
-              className="hidden h-9 px-4 sm:inline-flex"
+              className="hidden sm:inline-flex"
             >
               <Plus />
               Nova assinatura
@@ -198,7 +183,7 @@ export function AppHeader({ onOpenMobile, density, onDensityChange, theme, onThe
             <Button
               type="submit"
               form="staff-create-form"
-              className="hidden h-9 px-4 sm:inline-flex"
+              className="hidden sm:inline-flex"
             >
               <Plus />
               Adicionar membro
@@ -206,13 +191,13 @@ export function AppHeader({ onOpenMobile, density, onDensityChange, theme, onThe
           ) : pathname.startsWith('/app/desenvolvimento/versoes') && (can('configuration.prepare') || can('configuration.publish') || can('build.request')) ? (
             <>
               {(can('configuration.prepare') || can('configuration.publish')) && (
-                <Button type="submit" form="versions-create-form" variant={can('build.request') ? 'outline' : 'default'} className="hidden h-9 px-4 sm:inline-flex">
+                <Button type="submit" form="versions-create-form" variant={can('build.request') ? 'outline' : 'default'} className="hidden sm:inline-flex">
                   <Plus />
                   Nova versão
                 </Button>
               )}
               {can('build.request') && (
-                <Button type="submit" form="build-request-form" className="hidden h-9 px-4 sm:inline-flex">
+                <Button type="submit" form="build-request-form" className="hidden sm:inline-flex">
                   <Plus />
                   Solicitar build
                 </Button>
@@ -222,7 +207,7 @@ export function AppHeader({ onOpenMobile, density, onDensityChange, theme, onThe
             <Button
               type="submit"
               form="build-request-form"
-              className="hidden h-9 px-4 sm:inline-flex"
+              className="hidden sm:inline-flex"
             >
               <Plus />
               Solicitar build
@@ -231,98 +216,23 @@ export function AppHeader({ onOpenMobile, density, onDensityChange, theme, onThe
             <Button
               type="submit"
               form="forms-create-form"
-              className="hidden h-9 px-4 sm:inline-flex"
+              className="hidden sm:inline-flex"
             >
               <Plus />
               Novo formulário
             </Button>
           ) : pathname.startsWith('/app/desenvolvimento/regras-risco') ? null
-          : can('customer.write') && SHOWS_NEW_CUSTOMER.some((prefix) => (prefix === '/app' ? pathname === '/app' : pathname.startsWith(prefix))) ? (
-            <Button asChild className="hidden h-9 px-4 sm:inline-flex">
+          : can('customer.write') && SHOWS_NEW_CUSTOMER.includes(pathname.replace(/\/+$/, '') || '/') ? (
+            <Button asChild className="hidden sm:inline-flex">
               <Link to="/app/clientes?novo=municipal">
                 <Plus />
                 Novo cliente
               </Link>
             </Button>
           ) : null}
-
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <button
-                className="grid h-10 w-10 place-items-center rounded-full bg-primary text-[11px] font-bold text-primary-foreground"
-                aria-label="Abrir menu do perfil"
-              >
-                {initials}
-              </button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-60">
-              <DropdownMenuLabel>
-                <span className="block truncate">{profile?.displayName}</span>
-                <span className="mt-1 block text-xs font-normal text-muted-foreground">{ptBrLabel(profile?.role)}</span>
-              </DropdownMenuLabel>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem onSelect={() => setChangePasswordOpen(true)}>
-                <KeyRound />
-                Alterar minha senha
-              </DropdownMenuItem>
-              <DropdownMenuSeparator />
-              <DropdownMenuLabel className="text-xs text-muted-foreground">Preferências</DropdownMenuLabel>
-              <DropdownMenuSub>
-                <DropdownMenuSubTrigger>
-                  {theme === 'light' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-                  Tema
-                </DropdownMenuSubTrigger>
-                <DropdownMenuSubContent className="w-48">
-                  <DropdownMenuRadioGroup value={theme} onValueChange={(value) => onThemeChange(value as Theme)}>
-                    <DropdownMenuRadioItem value="light">
-                      <Sun className="mr-2 h-4 w-4" />
-                      Claro
-                    </DropdownMenuRadioItem>
-                    <DropdownMenuRadioItem value="dark">
-                      <Moon className="mr-2 h-4 w-4" />
-                      Escuro
-                    </DropdownMenuRadioItem>
-                  </DropdownMenuRadioGroup>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem onSelect={() => setThemePickerOpen(true)}>
-                    <Palette className="h-4 w-4 text-primary" />
-                    Personalizar tema…
-                  </DropdownMenuItem>
-                </DropdownMenuSubContent>
-              </DropdownMenuSub>
-              <DropdownMenuSub>
-                <DropdownMenuSubTrigger>
-                  <Rows3 className="h-4 w-4" />
-                  Densidade
-                </DropdownMenuSubTrigger>
-                <DropdownMenuSubContent className="w-44">
-                  <DropdownMenuRadioGroup
-                    value={density}
-                    onValueChange={(value) => onDensityChange(value as 'comfortable' | 'compact')}
-                  >
-                    <DropdownMenuRadioItem value="comfortable">Confortável</DropdownMenuRadioItem>
-                    <DropdownMenuRadioItem value="compact">Compacta</DropdownMenuRadioItem>
-                  </DropdownMenuRadioGroup>
-                </DropdownMenuSubContent>
-              </DropdownMenuSub>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem onSelect={() => void signOut()}>
-                <LogOut />
-                Sair
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
+          {profile && <InboxBell workspace="internal" />}
         </div>
       </div>
-      <ChangePasswordDialog open={changePasswordOpen} onOpenChange={setChangePasswordOpen} />
-      <ThemePickerModal
-        open={themePickerOpen}
-        onOpenChange={setThemePickerOpen}
-        currentTheme={theme}
-        onSelectTheme={(selectedTheme) => {
-          onThemeChange(selectedTheme);
-        }}
-      />
     </header>
   );
 }

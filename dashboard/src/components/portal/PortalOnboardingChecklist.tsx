@@ -58,7 +58,7 @@ export function PortalOnboardingChecklist() {
   const circumference = 2 * Math.PI * radius;
 
   return (
-    <section className="overflow-hidden rounded-xl border border-border bg-card" aria-labelledby="onboarding-title">
+    <section className="overflow-hidden rounded-lg bg-card shadow-card" aria-labelledby="onboarding-title">
       <button
         type="button"
         onClick={() => setOpen((value) => !value)}

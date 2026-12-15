@@ -27,26 +27,26 @@ export function Inspector({
   return (
     <aside
       aria-label={`Detalhe: ${title}`}
-      className={cn('flex w-full flex-col overflow-hidden rounded-lg border border-border bg-card xl:w-[380px] xl:shrink-0', className)}
+      className={cn('flex w-full flex-col overflow-hidden rounded-lg bg-card shadow-card xl:w-[380px] xl:shrink-0', className)}
     >
-      <header className="flex items-start justify-between gap-3 border-b border-border px-4 py-3">
+      <header className="flex min-h-[52px] items-center justify-between gap-2 border-b border-hairline py-2 pl-5 pr-3">
         <div className="min-w-0">
-          <h2 className="truncate text-[17px] font-semibold leading-[22px]">{title}</h2>
+          <h2 className="truncate text-[15px] font-semibold leading-5">{title}</h2>
           {subtitle && <p className="truncate text-xs text-muted-foreground">{subtitle}</p>}
         </div>
-        <Button type="button" variant="ghost" size="icon" className="-mr-2 h-8 w-8 shrink-0" onClick={onClose} aria-label="Fechar detalhe">
-          <X className="h-4 w-4" aria-hidden="true" />
+        <Button type="button" variant="secondary" size="icon" className="h-7 w-7 shrink-0 rounded-full text-muted-foreground max-lg:h-11 max-lg:w-11" onClick={onClose} aria-label="Fechar detalhe">
+          <X className="!size-[13px]" strokeWidth={2.4} aria-hidden="true" />
         </Button>
       </header>
-      <div className="min-h-0 flex-1 divide-y divide-border overflow-y-auto">{children}</div>
-      {footer && <footer className="flex flex-wrap gap-2 border-t border-border bg-muted px-4 py-3">{footer}</footer>}
+      <div className="min-h-0 flex-1 divide-y divide-hairline overflow-y-auto">{children}</div>
+      {footer && <footer className="flex flex-wrap gap-2 border-t border-hairline px-5 py-3">{footer}</footer>}
     </aside>
   );
 }
 
 export function InspectorSection({ title, children }: { title?: string; children: ReactNode }) {
   return (
-    <section className="px-4 py-3">
+    <section className="px-5 py-4">
       {title && <h3 className="mb-2 text-xs font-semibold text-muted-foreground">{title}</h3>}
       <div className="space-y-2">{children}</div>
     </section>

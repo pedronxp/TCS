@@ -28,6 +28,7 @@ export default {
           DEFAULT: 'hsl(var(--destructive))',
           foreground: 'hsl(var(--destructive-foreground))',
           soft: 'hsl(var(--destructive-soft))',
+          ink: 'hsl(var(--destructive-ink))',
         },
         /* Alias deprecated: danger-* mapeia para destructive-*.
            Mantido para compatibilidade com páginas ainda não migradas. */
@@ -96,6 +97,15 @@ export default {
         commercial: {
           section: 'hsl(var(--commercial-section))',
         },
+        // Cinza de preenchimento Apple (rgba(120,120,128,a)): botão secundário, busca, segmentado.
+        fill: 'rgb(120 120 128 / <alpha-value>)',
+        bar: 'hsl(var(--bar))',
+        'bar-line': 'hsl(var(--bar-line))',
+        hairline: 'hsl(var(--hairline))',
+        tile: {
+          blue: 'var(--tile-blue)', indigo: 'var(--tile-indigo)', purple: 'var(--tile-purple)', teal: 'var(--tile-teal)',
+          green: 'var(--tile-green)', orange: 'var(--tile-orange)', red: 'var(--tile-red)', pink: 'var(--tile-pink)', gray: 'var(--tile-gray)',
+        },
         sidebar: {
           DEFAULT: 'hsl(var(--sidebar-background))',
           foreground: 'hsl(var(--sidebar-foreground))',
@@ -128,8 +138,11 @@ export default {
         '2xl': '1.25rem',
       },
       fontFamily: {
-        sans: ['Inter', 'ui-sans-serif', 'system-ui', 'sans-serif'],
-        display: ['Inter', 'ui-sans-serif', 'system-ui', 'sans-serif'],
+        // Design V4: fonte do sistema (SF no Apple, Segoe UI no Windows). Números grandes em ROUNDED; códigos em MONO.
+        sans: ['-apple-system', '"SF Pro Text"', '"SF Pro Display"', 'system-ui', '"Segoe UI"', 'Roboto', 'sans-serif'],
+        display: ['-apple-system', '"SF Pro Display"', '"SF Pro Text"', 'system-ui', '"Segoe UI"', 'Roboto', 'sans-serif'],
+        rounded: ['ui-rounded', '"SF Pro Rounded"', '-apple-system', 'system-ui', 'sans-serif'],
+        mono: ['ui-monospace', '"SF Mono"', 'Menlo', 'monospace'],
       },
       boxShadow: {
         card: 'var(--shadow-card)',

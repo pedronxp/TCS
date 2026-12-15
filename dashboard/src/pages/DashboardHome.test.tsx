@@ -114,9 +114,9 @@ describe('painel interno por perfil', () => {
     expect(screen.getByRole('link', { name: /Tratar SLAs violados/ })).toHaveAttribute('href', '/app/suporte');
     expect(screen.getByText('Prefeitura de Aurora')).toBeVisible();
     expect(screen.getByRole('link', { name: 'Abrir' })).toHaveAttribute('href', '/app/clientes/organizacoes/aurora');
-    expect(screen.getByRole('link', { name: /Abrir clientes/ })).toHaveAttribute('href', '/app/clientes');
-    expect(screen.getByRole('link', { name: /Revisar assinaturas/ })).toHaveAttribute('href', '/app/assinaturas');
-    expect(screen.queryByRole('link', { name: /Consultar auditoria/ })).not.toBeInTheDocument();
+    // Prancha Web-Console-Inicio: sem o bloco de atalhos "Próximo passo" na visão executiva.
+    expect(screen.queryByRole('link', { name: /Abrir clientes/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Próximo passo' })).not.toBeInTheDocument();
     expect(queryState.options?.queryKey).toEqual(['internal-dashboard', 'owner-user', 'owner']);
   });
 
@@ -223,7 +223,8 @@ describe('painel interno por perfil', () => {
     render(<MemoryRouter><DashboardHome /></MemoryRouter>);
 
     expect(screen.getByText('Indicadores ainda não disponíveis')).toBeVisible();
-    expect(screen.getByText(/Nenhuma prioridade foi retornada/)).toBeVisible();
+    // Visão executiva: sem itens, o bloco de prioridades some (prancha); nada vira "tudo certo".
+    expect(screen.queryByRole('heading', { name: 'Prioridades operacionais' })).not.toBeInTheDocument();
     expect(screen.queryByText(/tudo certo|sem riscos/i)).not.toBeInTheDocument();
   });
 

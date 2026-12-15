@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { ChevronRight, Clock, FlaskConical, Link2, ShieldCheck, UserCheck, UserX, type LucideIcon } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { AccountPanel, type Destination } from '@/components/accountLinks/AccountPanel';
 import { AccessSheet, AssignSheet, BackfillSheet, LinkSheet, NativeSelect, PromoteSheet, StatusSheet } from '@/components/accountLinks/sheets';
@@ -10,6 +9,9 @@ import { Button } from '@/components/ui/Button';
 import { Checkbox } from '@/components/ui/Checkbox';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/Dialog';
 import { Input } from '@/components/ui/Input';
+import { PersonAvatar } from '@/components/ui/PersonAvatar';
+import { Sym, type IconComponent } from '@/components/icons/TcsSymbols';
+import { cn } from '@/lib/utils';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { TableCell, TableRow } from '@/components/ui/Table';
 import { useAuth } from '@/contexts/AuthContext';
@@ -31,16 +33,28 @@ function lastUse(account: LinkAccount) {
     .filter((value): value is string => Boolean(value))
     .sort()
     .pop();
-  return latest ? new Date(latest).toLocaleDateString('pt-BR') : 'Nunca';
+  if (!latest) return 'Nunca';
+  const date = new Date(latest);
+  const now = new Date();
+  const time = date.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+  if (date.toDateString() === now.toDateString()) return `Hoje, ${time}`;
+  if (date.getFullYear() === now.getFullYear()) return `${date.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })}, ${time}`;
+  return date.toLocaleDateString('pt-BR');
 }
 
-const SITUATION_ICON: Record<string, { icon: LucideIcon; tone: string }> = {
-  unlinked: { icon: Link2, tone: 'bg-warning-soft text-warning' },
-  individual_active: { icon: UserCheck, tone: 'bg-success-soft text-success' },
-  individual_expired: { icon: Clock, tone: 'bg-warning-soft text-warning' },
-  unapproved: { icon: UserX, tone: 'bg-muted text-muted-foreground' },
-  internal: { icon: ShieldCheck, tone: 'bg-primary/10 text-primary' },
-  test: { icon: FlaskConical, tone: 'bg-muted text-muted-foreground' },
+/** Rótulos curtos dos contadores (prancha); o filtro e a tabela usam o nome completo. */
+const COUNTER_LABEL: Partial<Record<AccountSituation, string>> = {
+  individual_active: 'Individual ativo',
+  individual_expired: 'Individual vencido',
+};
+
+const SITUATION_ICON: Record<string, { icon: IconComponent; tone: string }> = {
+  unlinked: { icon: Sym.person, tone: 'text-tile-orange' },
+  individual_active: { icon: Sym.person_badge, tone: 'text-tile-blue' },
+  individual_expired: { icon: Sym.clock, tone: 'text-muted-foreground' },
+  unapproved: { icon: Sym.lock, tone: 'text-tile-red' },
+  internal: { icon: Sym.shield, tone: 'text-tile-blue' },
+  test: { icon: Sym.flag, tone: 'text-muted-foreground' },
 };
 
 const inScope = (account: LinkAccount) => !FILTER_ONLY.includes(account.situation);
@@ -94,11 +108,11 @@ export function VinculosPage() {
     : '';
 
   return (
-    <section className="space-y-6">
+    <section className="space-y-4">
       <PageHeader
         title="Vínculos"
         description={`Contas e vistorias fora de uma organização. Escolha o destino de cada uma; toda mudança pede senha e fica na auditoria${updatedAt}.`}
-        actions={permissions.write || can('audit.read') ? <Button asChild variant="outline"><Link to="/app/auditoria">Ver auditoria de vínculos</Link></Button> : undefined}
+        actions={permissions.write || can('audit.read') ? <Button asChild variant="secondary"><Link to="/app/auditoria">Ver auditoria de vínculos</Link></Button> : undefined}
       />
 
       {overview.isLoading && (
@@ -117,56 +131,69 @@ export function VinculosPage() {
             {overview.error.message}
             {(overview.error as Error & { code?: string }).code ? ` (${(overview.error as Error & { code?: string }).code})` : ''}
           </p>
-          <Button type="button" variant="outline" className="mt-4" onClick={() => void overview.refetch()}>Tentar de novo</Button>
+          <Button type="button" variant="secondary" className="mt-4" onClick={() => void overview.refetch()}>Tentar de novo</Button>
         </div>
       )}
 
       {overview.data && (
         <>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6" role="group" aria-label="Contadores">
-            {COUNTED_SITUATIONS.map((value) => (
-              <Button
-                key={value}
-                type="button"
-                variant="outline"
-                className={`h-auto flex-col items-start gap-1 p-4 ${situation === value ? 'ring-2 ring-ring' : ''}`}
-                aria-pressed={situation === value}
-                onClick={() => { setOnlyDuplicates(false); setSituation(situation === value ? '' : value); }}
-              >
-                {SITUATION_ICON[value] && (
-                  <span className={`grid h-8 w-8 place-items-center rounded-lg ${SITUATION_ICON[value].tone}`} aria-hidden="true">
-                    {(() => { const Icon = SITUATION_ICON[value].icon; return <Icon className="h-4 w-4" />; })()}
+            {COUNTED_SITUATIONS.map((value) => {
+              const meta = SITUATION_ICON[value];
+              const Icon = meta?.icon;
+              return (
+                <button
+                  key={value}
+                  type="button"
+                  className={cn(
+                    'flex min-h-[86px] flex-col items-start rounded-lg bg-card p-4 text-left shadow-card outline-none transition-shadow hover:shadow-[0_0_0_0.5px_rgba(0,0,0,0.06),0_4px_12px_rgba(0,0,0,0.06)] focus-visible:ring-2 focus-visible:ring-ring',
+                    situation === value && 'ring-2 ring-primary',
+                  )}
+                  aria-pressed={situation === value}
+                  onClick={() => { setOnlyDuplicates(false); setSituation(situation === value ? '' : value); }}
+                >
+                  <span className={cn('flex items-center gap-1.5 text-[13px] font-semibold leading-[18px]', meta?.tone ?? 'text-muted-foreground')}>
+                    {Icon && <Icon className="!size-4 shrink-0" strokeWidth={2} aria-hidden="true" />}
+                    {COUNTER_LABEL[value] ?? SITUATION_LABEL[value]}
                   </span>
-                )}
-                <span className="text-2xl font-bold">{accounts.filter((account) => account.situation === value).length}</span>
-                <span className="whitespace-normal text-left text-xs">{SITUATION_LABEL[value]}</span>
-              </Button>
-            ))}
+                  <span className="mt-auto pt-1.5 font-rounded text-[28px] font-bold leading-[34px] tabular-nums">{accounts.filter((account) => account.situation === value).length}</span>
+                </button>
+              );
+            })}
           </div>
 
           {duplicated.length > 0 && (
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-warning-soft p-3 text-sm">
-              <p>
-                {duplicated.length} contas parecem ser de pessoas repetidas · {[...new Set(duplicated.map((account) => account.name))].slice(0, 3).join(', ')}
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-warning-soft px-4 py-3 text-sm text-foreground">
+              <p className="flex items-start gap-2.5">
+                <Sym.warn className="mt-px !size-[18px] shrink-0 text-tile-orange" strokeWidth={2} aria-hidden="true" />
+                <span>
+                  <strong className="font-semibold">Possíveis duplicatas.</strong>{' '}
+                  {[...new Set(duplicated.map((account) => account.name))].slice(0, 3).map((name) => `${name} (${duplicated.filter((account) => account.name === name).length} ${duplicated.filter((account) => account.name === name).length === 1 ? 'conta' : 'contas'})`).join(', ')}
+                  {' '}— confira antes de vincular.
+                </span>
               </p>
-              <Button type="button" size="sm" variant="outline" aria-pressed={onlyDuplicates} onClick={() => setOnlyDuplicates((value) => !value)}>
-                {onlyDuplicates ? 'Ver todas' : 'Ver'}
+              <Button type="button" size="sm" variant="secondary" aria-pressed={onlyDuplicates} onClick={() => setOnlyDuplicates((value) => !value)}>
+                {onlyDuplicates ? 'Ver todas' : 'Ver só estas'}
               </Button>
             </div>
           )}
 
-          <div className="grid gap-3 sm:grid-cols-3">
-            <Input aria-label="Buscar por nome ou e-mail" placeholder="Buscar por nome ou e-mail" value={search} onChange={(event) => setSearch(event.target.value)} />
-            <NativeSelect aria-label="Filtrar por cidade" value={city} onChange={(event) => setCity(event.target.value)}>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <div className="relative w-full sm:w-[240px]">
+              <Sym.search className="pointer-events-none absolute left-[9px] top-1/2 !size-[15px] -translate-y-1/2 text-muted-foreground" strokeWidth={2} aria-hidden="true" />
+              <Input aria-label="Buscar por nome ou e-mail" placeholder="Nome ou e-mail" value={search} onChange={(event) => setSearch(event.target.value)} className="border-0 bg-fill/[0.12] pl-[30px]" />
+            </div>
+            <NativeSelect aria-label="Filtrar por cidade" value={city} onChange={(event) => setCity(event.target.value)} className="w-auto min-w-[180px] max-sm:w-full">
               <option value="">Todas as cidades</option>
               {cities.map((item) => (
                 <option key={item} value={item}>{item} ({scope.filter((account) => account.cities.some((entry) => entry.city === item)).length})</option>
               ))}
             </NativeSelect>
-            <NativeSelect aria-label="Filtrar por situação" value={situation} onChange={(event) => { setOnlyDuplicates(false); setSituation(event.target.value as '' | AccountSituation); }}>
+            <NativeSelect aria-label="Filtrar por situação" value={situation} onChange={(event) => { setOnlyDuplicates(false); setSituation(event.target.value as '' | AccountSituation); }} className="w-auto min-w-[180px] max-sm:w-full">
               <option value="">Para distribuir</option>
               {SITUATIONS.map((value) => <option key={value} value={value}>{SITUATION_LABEL[value]}</option>)}
             </NativeSelect>
+            <p className="ml-auto text-[13px] text-muted-foreground" aria-live="polite">{visible.length} {visible.length === 1 ? 'conta' : 'contas'}</p>
           </div>
 
           {visible.length === 0 ? (
@@ -174,25 +201,34 @@ export function VinculosPage() {
               ? <EmptyState title="Nenhuma conta com esses filtros" description="Ajuste a busca, a cidade ou a situação." action={<Button type="button" variant="outline" onClick={clearFilters}>Limpar filtros</Button>} />
               : <EmptyState title={memberOrphans.length === 0 ? 'Tudo distribuído' : 'Nenhuma conta para distribuir'} description={memberOrphans.length === 0 ? 'Todas as contas têm destino e nenhuma vistoria de membro ativo está fora da organização.' : 'Todas as contas estão em uma organização ou já têm destino.'} />
           ) : (
-            <DataTable headers={['Conta', 'Situação', 'Cidade', 'Vistorias', 'Último uso', 'Abrir']} minWidth={880}>
+            <DataTable headers={['Conta', 'Cidade', 'Situação', { label: 'Vistorias sem org.', align: 'right' }, 'Última atividade', '']} minWidth={880}>
               {visible.map((account) => (
                 <TableRow key={account.user_id} className="cursor-pointer" onClick={() => setOpenId(account.user_id)}>
                   <TableCell>
-                    <p className="font-medium">{account.name}</p>
-                    <p className="text-xs text-muted-foreground">{account.email}</p>
-                    {account.duplicate_ids.length > 0 && <p className="mt-1 text-xs font-semibold">Possível duplicada</p>}
+                    <div className="flex items-center gap-2.5">
+                      <PersonAvatar name={account.name} />
+                      <div className="min-w-0">
+                        <p className="truncate font-medium">
+                          {account.name}
+                          {account.duplicate_ids.length > 0 && (
+                            <span className="text-xs font-semibold text-tile-orange"><span aria-hidden="true"> · </span><span>Possível duplicada</span></span>
+                          )}
+                        </p>
+                        <p className="truncate text-[13px] leading-[17px] text-muted-foreground">{account.email}</p>
+                      </div>
+                    </div>
                   </TableCell>
                   <TableCell>
-                    <span className={`inline-flex rounded-full px-2 py-1 text-xs font-medium ${SITUATION_TONE[account.situation]}`}>{SITUATION_LABEL[account.situation]}</span>
+                    {account.cities[0]?.city ?? 'Sem cidade'}{account.cities.length > 1 ? ` +${account.cities.length - 1}` : ''}
                   </TableCell>
-                  <TableCell className="text-sm">
-                    {account.cities[0]?.city ?? '—'}{account.cities.length > 1 ? ` +${account.cities.length - 1}` : ''}
+                  <TableCell>
+                    <span className={`inline-flex min-h-[22px] items-center rounded-[6px] px-2 text-[13px] font-semibold ${SITUATION_TONE[account.situation]}`}>{SITUATION_LABEL[account.situation]}</span>
                   </TableCell>
-                  <TableCell className="text-sm tabular-nums">{account.inspection_count}</TableCell>
-                  <TableCell className="text-sm">{lastUse(account)}</TableCell>
+                  <TableCell className="text-right font-semibold tabular-nums">{account.orphan_count > 0 ? account.orphan_count : '—'}</TableCell>
+                  <TableCell>{lastUse(account)}</TableCell>
                   <TableCell className="text-right">
-                    <Button type="button" size="icon" variant="ghost" aria-label={`Distribuir conta de ${account.name}`} onClick={(event) => { event.stopPropagation(); setOpenId(account.user_id); }}>
-                      <ChevronRight className="h-4 w-4" aria-hidden="true" />
+                    <Button type="button" size="sm" variant="tinted" aria-label={`Distribuir conta de ${account.name}`} onClick={(event) => { event.stopPropagation(); setOpenId(account.user_id); }}>
+                      Distribuir
                     </Button>
                   </TableCell>
                 </TableRow>
@@ -253,10 +289,10 @@ function MemberOrphansCard({ rows, canWrite, onDone }: {
   return (
     <>
       {rows.length === 0 ? (
-        fixed && <p role="status" className="rounded-xl border p-4 text-sm">Tudo certo: nenhuma vistoria solta de membros ativos.</p>
+        fixed && <p role="status" className="rounded-lg bg-card p-4 text-sm shadow-card">Tudo certo: nenhuma vistoria solta de membros ativos.</p>
       ) : (
-        <div className="space-y-3 rounded-xl border p-4">
-          <h2 className="text-lg font-semibold">Vistorias sem organização de membros ativos</h2>
+        <div className="space-y-3 rounded-lg bg-card p-5 shadow-card">
+          <h2 className="text-[17px] font-semibold leading-[22px]">Vistorias sem organização de membros ativos</h2>
           <div className="flex flex-wrap items-center justify-between gap-3">
             <label className="flex items-center gap-2 text-sm font-medium">
               <Checkbox disabled={!canWrite} checked={allSelected} onCheckedChange={(checked) => toggle(rows.map((row) => row.user_id), checked === true)} />

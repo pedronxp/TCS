@@ -26,15 +26,15 @@ export const SITUATION_LABEL: Record<AccountSituation, string> = {
 
 /** Pílulas sempre com texto; a cor só reforça. */
 export const SITUATION_TONE: Record<AccountSituation, string> = {
-  unlinked: 'bg-warm-soft',
-  individual_active: 'bg-success-soft',
-  individual_expired: 'bg-warning-soft',
-  unapproved: 'bg-muted',
-  internal: 'bg-info-soft',
-  test: 'bg-secondary',
-  member: 'bg-muted',
-  archived: 'bg-muted',
-  blocked: 'bg-destructive-soft',
+  unlinked: 'bg-warning-soft text-warning-soft-foreground',
+  individual_active: 'bg-accent text-accent-foreground',
+  individual_expired: 'bg-fill/[0.12] text-muted-foreground',
+  unapproved: 'bg-destructive-soft text-destructive-ink',
+  internal: 'bg-accent text-accent-foreground',
+  test: 'bg-fill/[0.12] text-muted-foreground',
+  member: 'bg-fill/[0.12] text-muted-foreground',
+  archived: 'bg-fill/[0.12] text-muted-foreground',
+  blocked: 'bg-destructive-soft text-destructive-ink',
 };
 
 export const SITUATIONS = Object.keys(SITUATION_LABEL) as AccountSituation[];

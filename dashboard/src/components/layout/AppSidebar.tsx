@@ -1,25 +1,37 @@
 import { useMemo, useState } from 'react';
-import { NavLink } from 'react-router-dom';
-import { ChevronsLeft, ChevronsRight, Search, X } from 'lucide-react';
-import { TcsMark } from '@/components/brand/TcsMark';
+import { useQuery } from '@tanstack/react-query';
+import { ChevronsLeft, ChevronsRight } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { resolveNavigation } from '@/config/navigation';
 import { Button } from '@/components/ui/Button';
-import { Input } from '@/components/ui/Input';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/Tooltip';
+import { Sym } from '@/components/icons/TcsSymbols';
 import { cn } from '@/lib/utils';
 import { useBillingActive } from '@/hooks/useBillingActive';
+import type { Theme } from '@/hooks/useTheme';
+import { InboxUnreadCount } from '@/components/inbox/InboxBell';
+import { COUNTED_SITUATIONS, useAccountLinksOverview } from '@/hooks/useAccountLinks';
+import { supabase } from '@/lib/supabase';
+import { ConsoleAccountMenu, type ConsoleDensity } from './ConsoleAccountMenu';
+import { SidebarBrand, SidebarCount, SidebarFooter, SidebarFrame, SidebarGroupLabel, SidebarInitials, SidebarItem, SidebarPerson, SidebarSearch } from './SidebarKit';
 
 type AppSidebarProps = {
   collapsed: boolean;
   onCollapsedChange: (value: boolean) => void;
   onNavigate?: () => void;
   mobile?: boolean;
+  theme?: Theme;
+  onThemeChange?: (theme: Theme) => void;
+  density?: ConsoleDensity;
+  onDensityChange?: (density: ConsoleDensity) => void;
 };
 
-// Barra lateral V4 (macOS/iCloud): 248 px, itens de 32 px, item ativo em cinza
-// neutro com ícone azul. Grupo sem título no topo. Funciona em claro e escuro.
-export function AppSidebar({ collapsed, onCollapsedChange, onNavigate, mobile = false }: AppSidebarProps) {
+const noop = () => undefined;
+
+// Barra lateral V4 do console (web_kit.sidebar): 248 px, itens de 32 px com ícones TCS Symbols,
+// grupos 12/16, busca cinza de 30 px e rodapé com a pessoa e a engrenagem (tema, densidade,
+// senha e sair). Recolhida, vira uma coluna de 72 px só com ícones.
+export function AppSidebar({ collapsed, onCollapsedChange, onNavigate, mobile = false, theme = 'light', onThemeChange = noop, density = 'comfortable', onDensityChange = noop }: AppSidebarProps) {
   const { profile } = useAuth();
   const billingActive = useBillingActive();
   const [query, setQuery] = useState('');
@@ -28,6 +40,7 @@ export function AppSidebar({ collapsed, onCollapsedChange, onNavigate, mobile = 
     profile?.permissions ?? [],
   );
   const compact = collapsed && !mobile;
+  const counts = useSidebarCounts(Boolean(profile), profile?.permissions ?? []);
   const normalizedQuery = normalizeNavigationQuery(query);
   const visibleGroups = useMemo(() => groups
     .map((group) => ({
@@ -35,38 +48,27 @@ export function AppSidebar({ collapsed, onCollapsedChange, onNavigate, mobile = 
       items: group.items.filter((item) => (billingActive || !item.billingOnly) && !item.paletteOnly && normalizeNavigationQuery(item.label).includes(normalizedQuery)),
     }))
     .filter((group) => group.items.length > 0), [groups, normalizedQuery, billingActive]);
-  const initials = profile?.displayName?.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]).join('').toUpperCase() || 'TC';
-  const consoleLabel = profile?.role === 'developer' ? 'Equipe técnica' : 'Interno';
+  const name = profile?.displayName ?? 'Equipe TCS';
+  const roleDetail = `${profile?.role === 'developer' ? 'Desenvolvedor' : 'Proprietário'} · equipe TCS`;
+  const accountMenu = <ConsoleAccountMenu theme={theme} onThemeChange={onThemeChange} density={density} onDensityChange={onDensityChange} />;
 
   return (
     <TooltipProvider delayDuration={0}>
-      <aside
-        className={cn(
-          'bg-card border-r border-border group/sidebar relative flex h-full flex-col text-foreground',
-          compact ? 'w-[72px]' : 'w-[248px]',
+      <SidebarFrame label="Navegação do console" className={cn('group/sidebar relative', compact && 'w-[72px]')}>
+        {compact ? (
+          <div className="flex h-[52px] items-center justify-center">
+            <SidebarInitials name="Console TCS" size={30} />
+          </div>
+        ) : (
+          <SidebarBrand title="Console TCS" subtitle={profile?.role === 'developer' ? 'Equipe técnica' : 'Interno'} />
         )}
-        aria-label="Navegação do console"
-      >
-        <div className={cn('flex h-[52px] items-center border-b border-border px-4', compact && 'justify-center px-0')}>
-          <NavLink to="/app" className="flex min-w-0 items-center gap-3" onClick={onNavigate}>
-            <TcsMark decorative size={compact ? 32 : 28} className="shrink-0" />
-            {!compact && (
-              <span className="min-w-0 leading-none">
-                <strong className="block truncate text-[15px] font-semibold text-foreground">Console TCS</strong>
-                <span className="mt-0.5 block truncate text-xs text-muted-foreground">
-                  {consoleLabel}
-                </span>
-              </span>
-            )}
-          </NavLink>
-        </div>
 
         {!mobile && (
           <Button
             variant="outline"
             size="icon"
             className={cn(
-              'absolute -right-[14px] top-[10px] z-10 h-7 w-7 rounded-full border-border bg-card text-foreground shadow-sm transition-[background-color,border-color,color,box-shadow,opacity,transform] duration-150 [transition-timing-function:var(--motion-ease-out)] hover:bg-secondary focus-visible:opacity-100 group-hover/sidebar:opacity-100',
+              'absolute -right-[14px] top-[10px] z-10 h-7 w-7 rounded-full bg-card text-foreground shadow-card transition-opacity duration-150 focus-visible:opacity-100 group-hover/sidebar:opacity-100 max-lg:h-7 max-lg:w-7',
               compact ? 'opacity-100' : 'opacity-0',
             )}
             onClick={() => onCollapsedChange(!compact)}
@@ -76,132 +78,103 @@ export function AppSidebar({ collapsed, onCollapsedChange, onNavigate, mobile = 
           </Button>
         )}
 
-        <div className={cn('px-3 pb-2', compact && 'flex justify-center px-0')}>
-          {compact ? (
+        {compact ? (
+          <div className="flex justify-center pb-2">
             <Tooltip>
               <TooltipTrigger asChild>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  className="h-11 w-11 rounded-xl text-muted-foreground hover:bg-secondary hover:text-foreground"
-                  onClick={() => onCollapsedChange(false)}
-                  aria-label="Pesquisar no menu"
-                >
-                  <Search aria-hidden="true" />
+                <Button type="button" variant="ghost" size="icon" className="h-10 w-10 text-muted-foreground" onClick={() => onCollapsedChange(false)} aria-label="Pesquisar no menu">
+                  <Sym.search className="!size-[17px]" aria-hidden="true" />
                 </Button>
               </TooltipTrigger>
               <TooltipContent side="right">Pesquisar no menu</TooltipContent>
             </Tooltip>
-          ) : (
-            <div className="relative">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-              <Input
-                value={query}
-                onChange={(event) => setQuery(event.target.value)}
-                placeholder="Pesquisar no menu"
-                aria-label="Pesquisar no menu"
-                className="h-9 bg-muted pl-9 pr-9 text-sm"
-              />
-              {query && (
-                <button
-                  type="button"
-                  onClick={() => setQuery('')}
-                  className="absolute right-1 top-1/2 grid h-8 w-8 -translate-y-1/2 place-items-center rounded-md text-muted-foreground hover:bg-secondary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                  aria-label="Limpar pesquisa do menu"
-                >
-                  <X className="h-4 w-4" aria-hidden="true" />
-                </button>
-              )}
-            </div>
-          )}
-        </div>
+          </div>
+        ) : (
+          <SidebarSearch value={query} onChange={setQuery} label="Pesquisar no menu" />
+        )}
 
-        <nav className="sidebar-scroll flex-1 overflow-y-auto px-3 pb-5 pt-2" aria-label="Módulos do console">
+        <nav className="sidebar-scroll min-h-0 flex-1 overflow-y-auto px-2.5 pb-3" aria-label="Módulos do console">
           {visibleGroups.length === 0 && !compact && (
-            <p className="rounded-md border border-dashed border-border px-3 py-4 text-xs leading-5 text-muted-foreground">
+            <p className="mt-2 rounded-md border border-dashed border-border px-3 py-4 text-xs leading-5 text-muted-foreground">
               {normalizedQuery ? 'Nenhum módulo corresponde à pesquisa.' : 'Nenhum módulo foi liberado para este perfil.'}
             </p>
           )}
           {visibleGroups.map((group) => (
-            <SidebarMenuGroup
-              key={group.label}
-              group={group}
-              compact={compact}
-              onNavigate={onNavigate}
-            />
+            <div key={group.label || 'inicio'}>
+              {group.label && !compact ? <SidebarGroupLabel>{group.label}</SidebarGroupLabel> : <div className="h-1" />}
+              <div className="space-y-px">
+                {group.items.map((item) => {
+                  const link = (
+                    <SidebarItem
+                      key={item.to}
+                      to={item.to}
+                      label={item.label}
+                      icon={item.icon}
+                      end={item.to === '/app'}
+                      onNavigate={onNavigate}
+                      compact={compact}
+                      trailing={item.to === '/app/mensagens' && profile
+                        ? <InboxUnreadCount workspace="internal" />
+                        : item.to === '/app/suporte' && counts.support
+                          ? <SidebarCount value={counts.support} label="chamados abertos" />
+                          : item.to === '/app/vinculos' && counts.links
+                            ? <SidebarCount value={counts.links} label="contas para distribuir" />
+                            : undefined}
+                    />
+                  );
+                  return compact ? (
+                    <Tooltip key={item.to}>
+                      <TooltipTrigger asChild>{link}</TooltipTrigger>
+                      <TooltipContent side="right">{item.label}</TooltipContent>
+                    </Tooltip>
+                  ) : link;
+                })}
+              </div>
+            </div>
           ))}
         </nav>
 
-        <div className={cn('flex items-center gap-2.5 border-t border-border p-3', compact && 'justify-center')}>
-          <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-primary text-xs font-semibold text-primary-foreground" aria-hidden="true">{initials}</span>
-          {!compact && (
-            <span className="min-w-0 leading-tight">
-              <span className="block truncate text-sm font-semibold">{profile?.displayName ?? 'Equipe TCS'}</span>
-              <span className="block truncate text-xs text-muted-foreground">{profile?.role === 'developer' ? 'Desenvolvedor' : 'Proprietário'} · equipe TCS</span>
-            </span>
-          )}
-        </div>
-      </aside>
+        {compact ? (
+          <div className="flex flex-col items-center gap-1 border-t-[0.5px] border-hairline py-2.5">
+            <SidebarInitials name={name} />
+            {accountMenu}
+          </div>
+        ) : (
+          <SidebarFooter person={<SidebarPerson name={name} detail={roleDetail} />} menu={accountMenu} />
+        )}
+      </SidebarFrame>
     </TooltipProvider>
   );
 }
 
-function normalizeNavigationQuery(value: string) {
-  return value.normalize('NFD').replace(/[̀-ͯ]/g, '').trim().toLocaleLowerCase('pt-BR');
+/**
+ * Contadores cinzas do menu, só com dados que o painel já lê: chamados abertos do
+ * resumo interno (get_internal_dashboard) e contas a distribuir em Vínculos.
+ */
+function useSidebarCounts(enabled: boolean, permissions: string[]) {
+  const canSupport = permissions.includes('support.read');
+  const canLinks = permissions.includes('customer.read');
+  const support = useQuery({
+    queryKey: ['sidebar-support-count'],
+    enabled: enabled && canSupport,
+    staleTime: 60_000,
+    retry: false,
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc('get_internal_dashboard');
+      if (error) throw error;
+      const metrics = (data as { metrics?: Array<{ key?: unknown; value?: unknown }> } | null)?.metrics;
+      const value = Array.isArray(metrics) ? metrics.find((metric) => metric?.key === 'support')?.value : undefined;
+      return typeof value === 'number' ? value : null;
+    },
+  });
+  const links = useAccountLinksOverview({ enabled: enabled && canLinks, staleTime: 60_000 });
+  const accounts = Array.isArray(links.data?.accounts) ? links.data.accounts : null;
+  return {
+    support: canSupport ? support.data ?? null : null,
+    links: canLinks && accounts ? accounts.filter((account) => COUNTED_SITUATIONS.includes(account.situation)).length : null,
+  };
 }
 
-function SidebarMenuGroup({ group, compact, onNavigate }: {
-  group: ReturnType<typeof resolveNavigation>[number];
-  compact: boolean;
-  onNavigate?: () => void;
-}) {
-  return (
-    <div className="mb-3">
-      {!compact && group.label && (
-        <p className="mb-1 px-2.5 py-1 text-xs font-semibold text-muted-foreground">{group.label}</p>
-      )}
-      {(
-        <div className="space-y-0.5">
-          {group.items.map((item) => {
-            const link = (
-              <NavLink
-                key={item.to}
-                to={item.to}
-                onClick={onNavigate}
-                end={item.to === '/app'}
-                aria-label={compact ? item.label : undefined}
-                className={({ isActive }) =>
-                  cn(
-                    'relative flex h-8 items-center gap-2.5 rounded-lg px-2.5 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring max-lg:h-11',
-                    isActive
-                      ? 'bg-secondary font-semibold text-foreground'
-                      : 'text-foreground hover:bg-secondary/60',
-                    compact && 'mx-auto h-10 w-10 justify-center px-0',
-                  )
-                }
-              >
-                {() => (
-                  <>
-                    <item.icon
-                      className="h-[18px] w-[18px] shrink-0 text-primary"
-                      aria-hidden="true"
-                    />
-                    {!compact && <span className="truncate">{item.label}</span>}
-                  </>
-                )}
-              </NavLink>
-            );
-
-            return compact ? (
-              <Tooltip key={item.to}>
-                <TooltipTrigger asChild>{link}</TooltipTrigger>
-                <TooltipContent side="right">{item.label}</TooltipContent>
-              </Tooltip>
-            ) : link;
-          })}
-        </div>
-      )}
-    </div>
-  );
+function normalizeNavigationQuery(value: string) {
+  return value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLocaleLowerCase('pt-BR');
 }

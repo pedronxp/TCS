@@ -31,7 +31,7 @@ export function Segmented<T extends string>({
     <div
       role="radiogroup"
       aria-label={label}
-      className={cn('flex gap-0.5 overflow-x-auto rounded-[9px] bg-muted p-0.5 [scrollbar-width:none] sm:grid sm:auto-cols-fr sm:grid-flow-col', className)}
+      className={cn('flex gap-0.5 overflow-x-auto rounded-[9px] bg-hairline p-0.5 [scrollbar-width:none] sm:grid sm:auto-cols-fr sm:grid-flow-col', className)}
     >
       {options.map((option, index) => {
         const selected = option.value === value;
@@ -46,8 +46,8 @@ export function Segmented<T extends string>({
             onKeyDown={(event) => onKeyDown(event, index)}
             onClick={() => onChange(option.value)}
             className={cn(
-              'min-h-7 flex-[1_0_auto] whitespace-nowrap rounded-[7px] px-2.5 text-[13px] font-medium text-foreground outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring max-sm:min-h-9 sm:truncate',
-              selected ? 'bg-card font-semibold shadow-sm' : 'hover:bg-card/50',
+              'min-h-7 flex-[1_0_auto] whitespace-nowrap rounded-[7px] px-3 text-sm font-medium text-foreground outline-none transition-[background-color,box-shadow] duration-200 focus-visible:ring-2 focus-visible:ring-ring max-sm:min-h-9 sm:truncate',
+              selected ? 'bg-card font-semibold shadow-[0_3px_8px_rgba(0,0,0,0.12),0_0_0_0.5px_rgba(0,0,0,0.04)]' : 'hover:bg-card/40',
             )}
           >
             {option.label}

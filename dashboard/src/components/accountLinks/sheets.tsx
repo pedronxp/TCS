@@ -1,4 +1,5 @@
 import { useState, type ReactNode, type SelectHTMLAttributes } from 'react';
+import { cn } from '@/lib/utils';
 import { useQuery } from '@tanstack/react-query';
 import { ActionSheet } from '@/components/accountLinks/ActionSheet';
 import { Alert, AlertDescription } from '@/components/ui/Alert';
@@ -19,7 +20,7 @@ export function NativeSelect({ className = '', ...props }: SelectHTMLAttributes<
   return (
     <select
       {...props}
-      className={`flex h-10 w-full rounded-lg border border-input bg-background px-3 text-sm focus:outline-none focus:ring-2 focus:ring-ring ${className}`}
+      className={cn('flex h-[30px] w-full rounded-[7px] border-0 bg-card px-2.5 text-sm shadow-[0_0_0_0.5px_rgba(0,0,0,0.12),0_1px_1px_rgba(0,0,0,0.05)] focus:outline-none focus:ring-[3px] focus:ring-ring/25 dark:bg-muted max-lg:h-11', className)}
     />
   );
 }

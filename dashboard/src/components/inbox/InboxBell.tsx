@@ -1,7 +1,8 @@
 import { clearOnSignOut } from '@/lib/clearOnSignOut';
 import { useEffect, useRef, useState } from 'react';
 import { QueryClient, QueryClientProvider, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Bell, CheckCheck, RefreshCw } from 'lucide-react';
+import { CheckCheck, RefreshCw } from 'lucide-react';
+import { Sym } from '@/components/icons/TcsSymbols';
 import { Link, useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/Button';
 import {
@@ -39,6 +40,31 @@ function realtimeConnectionAvailable() {
   } catch {
     return false;
   }
+}
+
+/** Contador de não lidas para o item Mensagens do menu (mesma consulta do sino). */
+export function InboxUnreadCount({ workspace }: { workspace: InboxWorkspace }) {
+  return (
+    <QueryClientProvider client={inboxQueryClient}>
+      <InboxUnreadCountContent workspace={workspace} />
+    </QueryClientProvider>
+  );
+}
+
+function InboxUnreadCountContent({ workspace }: { workspace: InboxWorkspace }) {
+  const query = useQuery({
+    queryKey: ['inbox', workspace] as const,
+    queryFn: () => getInbox(workspace, { limit: 8 }),
+    refetchInterval: 30_000,
+  });
+  const unread = query.data?.unreadCount ?? 0;
+  if (unread <= 0) return null;
+  return (
+    <span className="grid h-[18px] min-w-[18px] place-items-center rounded-full bg-destructive px-[5px] text-[11px] font-semibold text-destructive-foreground">
+      <span aria-hidden="true">{unread > 99 ? '99+' : unread}</span>
+      <span className="sr-only">{unread} não lidas</span>
+    </span>
+  );
 }
 
 export function InboxBell({ workspace }: { workspace: InboxWorkspace }) {
@@ -126,12 +152,15 @@ function InboxBellContent({ workspace }: { workspace: InboxWorkspace }) {
       if (next) void query.refetch();
     }}>
       <DropdownMenuTrigger asChild>
-        <Button variant="outline" size="icon" className="relative h-10 w-10 rounded-full" aria-label="Abrir notificações">
-          <Bell className="h-4 w-4" aria-hidden="true" />
+        <Button
+          variant="secondary"
+          size="icon"
+          className="relative"
+          aria-label={unread > 0 ? `Abrir notificações (${unread > 99 ? 'mais de 99' : unread} não lidas)` : 'Abrir notificações'}
+        >
+          <Sym.bell className="!size-[17px]" strokeWidth={2} aria-hidden="true" />
           {unread > 0 && (
-            <span className="absolute -right-1 -top-1 grid min-h-4 min-w-4 place-items-center rounded-full bg-destructive px-1 text-[9px] font-bold text-destructive-foreground">
-              {unread > 9 ? '9+' : unread}
-            </span>
+            <span aria-hidden="true" className="absolute right-[5px] top-1 h-2 w-2 rounded-full border-[1.5px] border-bar bg-destructive" />
           )}
         </Button>
       </DropdownMenuTrigger>

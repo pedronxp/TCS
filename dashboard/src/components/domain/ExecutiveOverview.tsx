@@ -1,8 +1,9 @@
 import { useQuery } from '@tanstack/react-query';
-import { ArrowRight, Building2, ClipboardCheck, Headphones, Info, Link2, type LucideIcon } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { MonthlyInspectionsChart, monthLabel, parseInspectionSeries } from '@/components/domain/MonthlyInspectionsChart';
 import { Card, CardContent } from '@/components/ui/Card';
+import { KpiCard, KpiGrid, type KpiTone } from '@/components/ui/KpiCard';
+import { Sym, type IconComponent } from '@/components/icons/TcsSymbols';
 import { useAccountLinksOverview, COUNTED_SITUATIONS } from '@/hooks/useAccountLinks';
 import { supabase } from '@/lib/supabase';
 import type { InternalPermission } from '@/types/internal';
@@ -52,109 +53,145 @@ export function ExecutiveOverview({ metrics, can, billingActive }: {
   const pastDue = find(metrics, 'past_due') ?? 0;
   const renewals = find(metrics, 'renewals') ?? 0;
 
-  const steps: Array<{ key: string; title: string; detail: string; to: string; allowed: boolean }> = [
-    { key: 'sla', title: 'Tratar SLAs violados', detail: `${plural(sla, 'chamado passou', 'chamados passaram')} do prazo`, to: '/app/suporte', allowed: can('support.read') && sla > 0 },
-    { key: 'orphans', title: 'Distribuir contas sem organização', detail: `${plural(toDistribute.length, 'conta', 'contas')} e ${plural(orphanInspections, 'vistoria', 'vistorias')} fora de organização`, to: '/app/vinculos', allowed: canLinks && toDistribute.length > 0 },
-    { key: 'duplicates', title: 'Conferir nomes repetidos', detail: `${duplicated.slice(0, 2).join(', ')} ${duplicated.length === 1 ? 'aparece' : 'aparecem'} em mais de uma conta`, to: '/app/vinculos', allowed: canLinks && duplicated.length > 0 },
-    { key: 'past_due', title: 'Abrir contas em risco', detail: plural(pastDue, 'assinatura em risco', 'assinaturas em risco'), to: '/app/assinaturas', allowed: billingActive && can('commercial.read') && pastDue > 0 },
-    { key: 'renewals', title: 'Planejar renovações', detail: `${plural(renewals, 'renovação', 'renovações')} nos próximos 30 dias`, to: '/app/assinaturas', allowed: billingActive && can('commercial.read') && renewals > 0 },
+  const steps: Array<{ key: string; title: string; detail: string; to: string; allowed: boolean; icon: IconComponent; tone: KpiTone }> = [
+    { key: 'sla', icon: Sym.warn, tone: 'red' as const, title: 'Tratar SLAs violados', detail: `${plural(sla, 'chamado passou', 'chamados passaram')} do prazo`, to: '/app/suporte', allowed: can('support.read') && sla > 0 },
+    { key: 'orphans', icon: Sym.person_badge, tone: 'orange' as const, title: 'Distribuir contas sem organização', detail: `${plural(toDistribute.length, 'conta', 'contas')} e ${plural(orphanInspections, 'vistoria', 'vistorias')} fora de organização`, to: '/app/vinculos', allowed: canLinks && toDistribute.length > 0 },
+    { key: 'duplicates', icon: Sym.person2, tone: 'indigo' as const, title: 'Conferir nomes repetidos', detail: `${duplicated.slice(0, 2).join(', ')} ${duplicated.length === 1 ? 'aparece' : 'aparecem'} em mais de uma conta`, to: '/app/vinculos', allowed: canLinks && duplicated.length > 0 },
+    { key: 'past_due', icon: Sym.building, tone: 'blue' as const, title: 'Abrir contas em risco', detail: plural(pastDue, 'assinatura em risco', 'assinaturas em risco'), to: '/app/assinaturas', allowed: billingActive && can('commercial.read') && pastDue > 0 },
+    { key: 'renewals', icon: Sym.calendar, tone: 'teal' as const, title: 'Planejar renovações', detail: `${plural(renewals, 'renovação', 'renovações')} nos próximos 30 dias`, to: '/app/assinaturas', allowed: billingActive && can('commercial.read') && renewals > 0 },
   ].filter((step) => step.allowed);
 
+  const monthDelta = current && previous && previous.vistorias > 0
+    ? Math.round(((current.vistorias - previous.vistorias) / previous.vistorias) * 100)
+    : null;
+
   return (
-    <div className="space-y-6">
-      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4" role="group" aria-label="Indicadores principais">
+    <div className="space-y-4">
+      <KpiGrid label="Indicadores principais">
         {hasLinks && canLinks && (
-          <Kpi to="/app/vinculos" icon={Link2} tone="warning" label="Fora de organização" value={orphanInspections} unit={orphanInspections === 1 ? 'vistoria' : 'vistorias'} hint={`${plural(toDistribute.length, 'conta', 'contas')} para distribuir em Vínculos`} />
+          <KpiCard to="/app/vinculos" icon={Sym.person_badge} tone="orange" label="Fora de organização" value={orphanInspections.toLocaleString('pt-BR')} unit={orphanInspections === 1 ? 'vistoria' : 'vistorias'} foot={`${plural(toDistribute.length, 'conta', 'contas')} para distribuir em Vínculos`} />
         )}
         {customers !== undefined && (
-          <Kpi to="/app/clientes" icon={Building2} tone="primary" label="Clientes cadastrados" value={customers} hint="Base cadastrada no painel" />
+          <KpiCard to="/app/clientes" icon={Sym.building} tone="blue" label="Clientes cadastrados" value={customers.toLocaleString('pt-BR')} foot="Base cadastrada no painel" />
         )}
         {current && (
-          <Kpi to="/app/negocio/indicadores" icon={ClipboardCheck} tone="success" label={isCurrentMonth(current.mes) ? 'Vistorias no mês' : `Vistorias em ${monthLabel(current.mes)}/${current.mes.slice(0, 4)}`} value={current.vistorias}
-            hint={previous ? `${monthLabel(previous.mes)} fechou com ${previous.vistorias.toLocaleString('pt-BR')}` : 'Último mês com dados'} />
+          <KpiCard
+            to="/app/negocio/indicadores"
+            icon={Sym.doc_check}
+            tone="green"
+            label={isCurrentMonth(current.mes) ? 'Vistorias no mês' : `Vistorias em ${monthLabel(current.mes)}/${current.mes.slice(0, 4)}`}
+            value={current.vistorias.toLocaleString('pt-BR')}
+            delta={monthDelta !== null && monthDelta !== 0 ? `${monthDelta > 0 ? '+' : '−'}${Math.abs(monthDelta)}%` : undefined}
+            deltaTone={monthDelta !== null && monthDelta < 0 ? 'red' : 'green'}
+            foot={previous ? `${monthLabel(previous.mes)} fechou com ${previous.vistorias.toLocaleString('pt-BR')}` : 'Último mês com dados'}
+          />
         )}
         {support !== undefined && (
-          <Kpi to="/app/suporte" icon={Headphones} tone="warning" label="Chamados abertos" value={support} hint={sla > 0 ? `${sla} com SLA violado` : 'Nenhum SLA violado retornado'} urgent={sla > 0} />
+          <KpiCard
+            to="/app/suporte"
+            icon={Sym.help}
+            tone="red"
+            label="Chamados abertos"
+            value={support.toLocaleString('pt-BR')}
+            delta={sla > 0 ? plural(sla, 'violado', 'violados') : undefined}
+            deltaTone="red"
+            foot={sla > 0 ? `${sla} com SLA violado` : 'Nenhum SLA violado retornado'}
+          />
         )}
-      </div>
+      </KpiGrid>
 
-      {!billingActive && (
-        <div role="note" className="flex items-start gap-3 rounded-lg border border-border bg-card p-4">
-          <Info className="mt-0.5 h-5 w-5 shrink-0 text-primary" aria-hidden="true" />
-          <div>
-            <p className="text-sm font-semibold">Cobrança desativada</p>
-            <p className="mt-1 text-sm text-muted-foreground">Faturas, comprovantes e checkout estão desligados. Nenhuma fatura é gerada e nenhum acesso é bloqueado por assinatura. Os dados já registrados foram preservados.</p>
-          </div>
-        </div>
-      )}
-
-      <div className="grid gap-4 xl:grid-cols-[minmax(0,1.35fr)_minmax(320px,0.65fr)]">
+      <div className="grid gap-4 xl:grid-cols-[minmax(0,1.48fr)_minmax(320px,1fr)]">
         {series.length > 0 && (
-          <Card className="shadow-none">
+          <Card>
             <CardContent className="p-5">
               <div className="flex items-start justify-between gap-3">
                 <div>
-                  <h2 className="text-[17px] font-semibold">Vistorias por mês</h2>
-                  <p className="mt-0.5 text-xs text-muted-foreground">Todas as organizações · últimos {series.length} meses</p>
+                  <h2 className="text-[17px] font-semibold leading-[22px]">Vistorias por mês</h2>
+                  <p className="mt-0.5 text-[13px] leading-[18px] text-muted-foreground">Todas as organizações · últimos {series.length} meses</p>
                 </div>
-                {canAnalytics && <Link to="/app/negocio/indicadores" className="text-sm font-medium text-primary hover:underline">Indicadores</Link>}
+                {canAnalytics && <Link to="/app/negocio/indicadores" className="rounded text-sm font-semibold text-accent-foreground outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring">Indicadores</Link>}
               </div>
               <div className="mt-4"><MonthlyInspectionsChart series={series} /></div>
             </CardContent>
           </Card>
         )}
 
-        <Card className="shadow-none">
-          <CardContent className="p-5">
-            <h2 className="text-[17px] font-semibold">Resumo para decisão</h2>
-            <p className="mt-0.5 text-xs text-muted-foreground">Próximos passos ordenados por impacto</p>
+        <Card>
+          <CardContent className="p-5 pb-2">
+            <h2 className="text-[17px] font-semibold leading-[22px]">Resumo para decisão</h2>
+            <p className="mt-0.5 text-[13px] leading-[18px] text-muted-foreground">Próximos passos ordenados por impacto</p>
             {steps.length === 0 ? (
-              <p className="mt-4 rounded-md border border-dashed border-border p-4 text-sm text-muted-foreground">Nenhuma decisão pendente retornada pelos serviços. Isso não confirma ausência de risco fora deste painel.</p>
+              <p className="my-4 rounded-md border border-dashed border-border p-4 text-sm text-muted-foreground">Nenhuma decisão pendente retornada pelos serviços. Isso não confirma ausência de risco fora deste painel.</p>
             ) : (
-              <ol className="mt-3 divide-y divide-border">
-                {steps.map((step, index) => (
-                  <li key={step.key}>
-                    <Link to={step.to} className="group flex items-start gap-3 py-3 outline-none focus-visible:ring-2 focus-visible:ring-ring">
-                      <span className="mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-full bg-primary/10 text-xs font-semibold text-primary" aria-hidden="true">{index + 1}</span>
+              <ol className="mt-3 border-t border-hairline">
+                {steps.map((step) => (
+                  <li key={step.key} className="border-b border-hairline last:border-b-0">
+                    <Link to={step.to} className="group -mx-2 flex min-h-[72px] items-center gap-3 rounded-[8px] px-2 py-3 outline-none transition-colors hover:bg-fill/[0.07] focus-visible:ring-2 focus-visible:ring-ring">
+                      <StepTile icon={step.icon} tone={step.tone} />
                       <span className="min-w-0 flex-1">
-                        <span className="block text-sm font-semibold">{step.title}</span>
-                        <span className="block text-xs text-muted-foreground">{step.detail}</span>
+                        <span className="block text-[15px] font-semibold leading-5">{step.title}</span>
+                        <span className="block text-[13px] leading-[18px] text-muted-foreground">{step.detail}</span>
                       </span>
-                      <ArrowRight className="mt-1 h-4 w-4 text-muted-foreground" aria-hidden="true" />
+                      <Sym.chev_r className="!size-[14px] shrink-0 text-muted-foreground/70" strokeWidth={2} aria-hidden="true" />
                     </Link>
                   </li>
                 ))}
               </ol>
             )}
-            {onboarding !== undefined && (
-              <Link to="/app/clientes" className="mt-3 flex items-center justify-between rounded-lg bg-muted px-3 py-2.5 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring">
-                <span><span className="font-semibold">Implantação</span> <span className="text-muted-foreground">· {plural(onboarding, 'em jornada de ativação', 'em jornada de ativação')}</span></span>
-                <ArrowRight className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
-              </Link>
-            )}
           </CardContent>
         </Card>
       </div>
+
+      {(!billingActive || onboarding !== undefined) && (
+        <div className="grid gap-4 xl:grid-cols-[minmax(0,1.48fr)_minmax(320px,1fr)]">
+          {!billingActive && (
+            <Card role="note" aria-label="Cobrança desativada" className={onboarding === undefined ? 'xl:col-span-2' : undefined}>
+              <CardContent className="flex items-start gap-3.5 p-5">
+                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-[9px] bg-tile-gray text-white dark:text-black" aria-hidden="true">
+                  <Sym.card className="!size-5" strokeWidth={2} />
+                </span>
+                <div className="max-w-[460px]">
+                  <h2 className="text-[17px] font-semibold leading-[22px]">Cobrança desativada</h2>
+                  <p className="mt-1 text-sm leading-5 text-muted-foreground">Faturas, comprovantes e checkout estão desligados. Nenhuma fatura é gerada e nenhum acesso é bloqueado por assinatura. Os dados já registrados foram preservados.</p>
+                </div>
+              </CardContent>
+            </Card>
+          )}
+          {onboarding !== undefined && (
+            <Card className={billingActive ? 'xl:col-start-2' : undefined}>
+              <CardContent className="p-5">
+                <h2 className="text-[17px] font-semibold leading-[22px]">Implantação</h2>
+                <p className="mt-0.5 text-[13px] leading-[18px] text-muted-foreground">{plural(onboarding, 'cliente em jornada de ativação', 'clientes em jornada de ativação')}</p>
+                <Link to="/app/clientes" className="mt-3 flex min-h-11 items-center justify-between gap-3 border-t border-hairline pt-3 text-sm font-semibold text-accent-foreground outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring">
+                  Acompanhar em Clientes
+                  <Sym.chev_r className="!size-[14px] shrink-0" strokeWidth={2} aria-hidden="true" />
+                </Link>
+              </CardContent>
+            </Card>
+          )}
+        </div>
+      )}
     </div>
   );
 }
 
-const KPI_TONE = {
-  primary: 'bg-primary/10 text-primary',
-  success: 'bg-success-soft text-success',
-  warning: 'bg-warning-soft text-warning',
-} as const;
+const TILE_BG: Record<KpiTone, string> = {
+  blue: 'bg-tile-blue',
+  indigo: 'bg-tile-indigo',
+  purple: 'bg-tile-purple',
+  teal: 'bg-tile-teal',
+  green: 'bg-tile-green',
+  orange: 'bg-tile-orange',
+  red: 'bg-tile-red',
+  pink: 'bg-tile-pink',
+  gray: 'bg-tile-gray',
+};
 
-function Kpi({ to, icon: Icon, tone, label, value, unit, hint, urgent }: { to: string; icon: LucideIcon; tone: keyof typeof KPI_TONE; label: string; value: number; unit?: string; hint: string; urgent?: boolean }) {
+/** Quadrado colorido da prancha (28 px, raio 7, ícone branco). */
+function StepTile({ icon: Icon, tone }: { icon: IconComponent; tone: KpiTone }) {
   return (
-    <Link to={to} className="rounded-lg border border-border bg-card p-5 outline-none transition-colors hover:border-foreground/20 focus-visible:ring-2 focus-visible:ring-ring">
-      <span className={`grid h-9 w-9 place-items-center rounded-lg ${KPI_TONE[tone]}`}><Icon className="h-[18px] w-[18px]" aria-hidden="true" /></span>
-      <p className="mt-4 text-xs font-semibold text-muted-foreground">{label}</p>
-      <p className="mt-1 flex items-baseline gap-1.5">
-        <span className="text-3xl font-bold tabular-nums tracking-[-0.02em]">{value.toLocaleString('pt-BR')}</span>
-        {unit && <span className="text-sm text-muted-foreground">{unit}</span>}
-      </p>
-      <p className={urgent ? 'mt-1 text-xs font-medium text-risk-r4' : 'mt-1 text-xs text-muted-foreground'}>{hint}</p>
-    </Link>
+    <span className={`grid h-7 w-7 shrink-0 place-items-center rounded-[7px] text-white dark:text-black ${TILE_BG[tone]}`} aria-hidden="true">
+      <Icon className="!size-4" strokeWidth={2} />
+    </span>
   );
 }
