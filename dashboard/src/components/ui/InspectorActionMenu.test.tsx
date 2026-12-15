@@ -31,7 +31,7 @@ describe('ActionMenu', () => {
     const remove = vi.fn();
     render(<ActionMenu label="Ações de Ubá" items={[{ label: 'Abrir cadastro', onSelect: open }, { type: 'separator' }, { label: 'Excluir', onSelect: remove, destructive: true }]} />);
     await userEvent.click(screen.getByRole('button', { name: 'Ações de Ubá' }));
-    expect(screen.getByRole('menuitem', { name: 'Excluir' })).toHaveClass('text-destructive');
+    expect(screen.getByRole('menuitem', { name: 'Excluir' })).toHaveClass('text-[hsl(var(--destructive-ink,var(--destructive)))]');
     await userEvent.click(screen.getByRole('menuitem', { name: 'Abrir cadastro' }));
     expect(open).toHaveBeenCalledOnce();
     expect(remove).not.toHaveBeenCalled();

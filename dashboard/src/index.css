@@ -51,6 +51,7 @@
     --warning-foreground: 38 100% 26%; /* #875500 */
 
     --destructive: 3 71% 45%; /* #C62A21 */
+    --destructive-ink: 3 71% 45%; /* texto vermelho: #C62A21 (AA no claro) */
     --destructive-soft: 4 77% 93%; /* #FBE2E0 */
     --destructive-foreground: 0 0% 100%; /* #FFFFFF */
 
@@ -116,6 +117,7 @@
       --warning-soft: 44 48% 12%; /* #2E2610 */
       --warning-foreground: 45 89% 66%; /* #F5CF5A */
       --destructive: 4 69% 52%; /* #D93A2F */
+      --destructive-ink: 4 90% 74%; /* texto vermelho no escuro: AA sobre o fundo suave */
       --destructive-soft: 4 41% 16%; /* #3A1A18 */
       --destructive-foreground: 0 0% 100%; /* #FFFFFF */
       --info: 210 100% 75%; /* #7DBDFF */
@@ -162,6 +164,7 @@
     --warning-soft: 44 48% 12%; /* #2E2610 */
     --warning-foreground: 45 89% 66%; /* #F5CF5A */
     --destructive: 4 69% 52%; /* #D93A2F */
+    --destructive-ink: 4 90% 74%;
     --destructive-soft: 4 41% 16%; /* #3A1A18 */
     --destructive-foreground: 0 0% 100%; /* #FFFFFF */
     --info: 210 100% 75%; /* #7DBDFF */

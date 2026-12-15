@@ -35,7 +35,7 @@ export function ActionMenu({ label, items, className }: { label: string; items: 
               key={item.label}
               disabled={item.disabled}
               onSelect={item.onSelect}
-              className={cn(item.destructive && 'text-destructive focus:text-destructive')}
+              className={cn(item.destructive && 'text-[hsl(var(--destructive-ink,var(--destructive)))] focus:text-[hsl(var(--destructive-ink,var(--destructive)))]')}
             >
               {Icon && <Icon className="h-4 w-4" aria-hidden="true" />}
               {item.label}

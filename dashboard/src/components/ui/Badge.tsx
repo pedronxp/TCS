@@ -15,7 +15,7 @@ const badgeVariants = cva(
         default: 'border-border/60 bg-secondary/80 text-foreground',
         secondary: 'border-border/60 bg-secondary/80 text-foreground',
         destructive:
-          'border-destructive/25 bg-destructive-soft text-destructive',
+          'border-destructive/25 bg-destructive-soft text-[hsl(var(--destructive-ink,var(--destructive)))]',
         success: 'border-success/25 bg-success-soft text-foreground',
         warning: 'border-warning/25 bg-warning-soft text-warning-foreground',
         info: 'border-info/25 bg-info-soft text-info',

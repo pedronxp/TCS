@@ -8,6 +8,7 @@ import { PageHeader } from '@/components/domain/PageHeader';
 import { MonthlyInspectionsChart, parseInspectionSeries } from '@/components/domain/MonthlyInspectionsChart';
 import { useAuth } from '@/contexts/AuthContext';
 import { useBillingActive } from '@/hooks/useBillingActive';
+import { cn } from '@/lib/utils';
 import { useAccountLinksOverview, COUNTED_SITUATIONS } from '@/hooks/useAccountLinks';
 import { jsonArray, jsonNumber, jsonObject, jsonString } from '@/lib/json';
 import { supabase } from '@/lib/supabase';
@@ -69,12 +70,13 @@ export function CommercialMetricsPage() {
   ));
   const support = metrics.find((metric) => metric.key === 'support')?.value ?? 0;
   const breachedSla = metrics.find((metric) => metric.key === 'sla')?.value ?? 0;
+  const kpiCount = businessMetrics.length + (unlinked ? 1 : 0) + 1;
 
   return (
     <div className="page-stack">
       <PageHeader
         title="Indicadores"
-        description="Acompanhe carteira, renovações e suporte usando os dados operacionais do console."
+        description={billingActive ? 'Acompanhe carteira, renovações e suporte usando os dados operacionais do console.' : 'Acompanhe carteira e suporte usando os dados operacionais do console.'}
       />
 
       <AsyncBoundary
@@ -83,7 +85,7 @@ export function CommercialMetricsPage() {
         onRetry={() => void query.refetch()}
         empty={false}
       >
-        <section className="grid grid-cols-2 gap-3 xl:grid-cols-4" aria-label="Panorama comercial">
+        <section className={cn('grid grid-cols-2 gap-3', kpiCount >= 4 ? 'xl:grid-cols-4' : 'xl:grid-cols-3')} aria-label="Panorama comercial">
           {businessMetrics.map((metric) => (
             <KpiCard key={metric.key} icon={metric.key === 'customers' ? UsersRound : CreditCard} label={metric.key === 'customers' ? 'Clientes cadastrados' : metric.label} value={metric.value} hint={metric.key === 'customers' ? 'Base cadastrada no painel' : undefined} />
           ))}
@@ -117,7 +119,7 @@ export function CommercialMetricsPage() {
             <CardHeader className="flex-row items-start justify-between gap-4 space-y-0">
               <div>
                 <CardTitle>Prioridades da carteira</CardTitle>
-                <p className="mt-1 text-sm text-muted-foreground">Renovações, pendências e SLAs que pedem decisão.</p>
+                <p className="mt-1 text-sm text-muted-foreground">{billingActive ? 'Renovações, pendências e SLAs que pedem decisão.' : 'Pendências e SLAs que pedem decisão.'}</p>
               </div>
               <Badge variant="secondary">{priorities.length}</Badge>
             </CardHeader>
