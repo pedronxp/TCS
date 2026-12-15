@@ -1,7 +1,9 @@
 import { useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowLeft, ClipboardCheck, Download, ExternalLink, Eye, FileCheck2, Image, MapPin, ShieldAlert, TimerReset } from 'lucide-react';
+import { Download, ExternalLink, Eye, Image, ShieldAlert } from 'lucide-react';
 import { Link, useParams } from 'react-router-dom';
+import { cn } from '@/lib/utils';
+import { useToolbarCrumb } from '@/components/layout/Toolbar';
 import { AsyncBoundary } from '@/components/states/AsyncBoundary';
 import { Badge } from '@/components/ui/Badge';
 import { RiskBadge, StatusBadge } from '@/components/domain/Badges';
@@ -55,20 +57,23 @@ export function ProtocolInspectionPage() {
     },
   });
 
+  useToolbarCrumb(query.data?.protocol ?? 'Vistoria');
+
   return (
     <div className="page-stack mx-auto max-w-[1180px]">
-      <header>
-        <Button asChild variant="ghost" className="-ml-3"><Link to="/app/protocolos"><ArrowLeft aria-hidden="true" />Voltar aos protocolos</Link></Button>
+      <header className="flex flex-wrap items-start gap-4">
         {query.data ? (
-          <div className="mt-3 flex flex-wrap items-center gap-3">
-            <h1 className="text-[28px] font-bold leading-[34px] tracking-[-0.01em]">{query.data.protocol}</h1>
-            <RiskBadge risk={asRisk(query.data.riskLevel)} />
-            <StatusBadge value={query.data.status} />
-          </div>
-        ) : <h1 className="mt-3 text-[28px] font-bold leading-[34px] tracking-[-0.01em]">Investigação da vistoria</h1>}
-        <p className="mt-2 text-sm text-muted-foreground">{query.data
-          ? [query.data.organization ?? query.data.municipality ?? 'Agente individual', query.data.agentName ? `registrada por ${query.data.agentName}` : null, query.data.occurredAt ? `em ${formatDate(query.data.occurredAt)}` : null].filter(Boolean).join(' · ')
-          : 'Linha do tempo, evidências operacionais e resultado da vistoria em uma única consulta auditada.'}</p>
+          <span className={cn('grid h-14 w-14 shrink-0 place-items-center rounded-xl text-lg font-bold text-white', riskTile(asRisk(query.data.riskLevel)))} aria-hidden="true">{asRisk(query.data.riskLevel) ?? '—'}</span>
+        ) : null}
+        <div className="min-w-0 flex-1">
+          {query.data ? (
+            <h1 className="font-mono text-[28px] font-bold leading-[34px] tracking-[-0.01em]">{query.data.protocol}</h1>
+          ) : <h1 className="text-[28px] font-bold leading-[34px] tracking-[-0.01em]">Investigação da vistoria</h1>}
+          <p className="mt-1 text-[15px] text-muted-foreground">{query.data
+            ? [query.data.organization ?? query.data.municipality ?? 'Agente individual', query.data.agentName ? `registrada por ${query.data.agentName}` : null, query.data.occurredAt ? `em ${formatDate(query.data.occurredAt)}` : null].filter(Boolean).join(' · ')
+            : 'Linha do tempo, evidências operacionais e resultado da vistoria em uma única consulta auditada.'}</p>
+        </div>
+        {query.data && <div className="flex items-center gap-2"><RiskBadge risk={asRisk(query.data.riskLevel)} /><StatusBadge value={query.data.status} /></div>}
       </header>
 
       <AsyncBoundary loading={query.isLoading} error={query.error} onRetry={() => void query.refetch()} loadingLabel="Carregando a vistoria…">
@@ -106,10 +111,11 @@ function InspectionWorkspace({ inspection, onUpdated }: { inspection: Inspection
   const authorizedPhotos = resource?.kind === 'photo' ? resource.resources : [];
   return (
     <>
-      <section className="grid gap-4 lg:grid-cols-[1.15fr_0.85fr]">
-        <Card>
-          <CardHeader><CardTitle className="flex items-center gap-2"><ClipboardCheck className="h-5 w-5 text-primary" />Resumo da vistoria</CardTitle></CardHeader>
-          <CardContent className="grid gap-3 sm:grid-cols-2">
+      <section className="grid items-start gap-5 lg:grid-cols-[1.15fr_0.85fr]">
+        <div className="space-y-5">
+        <Card className="shadow-card">
+          <CardHeader><CardTitle className="text-[17px]">Resumo da vistoria</CardTitle></CardHeader>
+          <CardContent className="grid gap-x-8 sm:grid-cols-2">
             <Info label="Data da vistoria" value={formatDate(inspection.occurredAt)} />
             <Info label="Pontuação" value={inspection.score?.toLocaleString('pt-BR') ?? 'Não calculada'} />
             <Info label="Responsável" value={inspection.responsibleName ?? inspection.agentName ?? 'Não informado'} />
@@ -118,25 +124,33 @@ function InspectionWorkspace({ inspection, onUpdated }: { inspection: Inspection
             <Info label="Sincronização" value={`Dados recebidos · ${inspectionMediaLabel(parseInspectionMediaStatus(inspection.mediaStatus, inspection.photoCount))}`} />
           </CardContent>
         </Card>
-        <Card>
-          <CardHeader><CardTitle className="flex items-center gap-2"><FileCheck2 className="h-5 w-5 text-primary" />Evidências geradas</CardTitle></CardHeader>
+        <Card className="shadow-card">
+          <CardHeader><CardTitle className="text-[17px]">Dados da execução</CardTitle></CardHeader>
+          <CardContent className="space-y-5">
+            {inspection.canViewSensitive ? <Info label="Endereço" value={inspection.address ?? 'Não informado'} /> : <div className="rounded-lg border border-warning/30 bg-warning-soft/30 p-4 text-sm text-muted-foreground"><p className="flex items-center gap-2 font-medium text-foreground"><ShieldAlert className="h-4 w-4 text-warning-foreground" />Dados pessoais protegidos</p><p className="mt-1">O endereço e as respostas só são exibidos com acesso sensível à organização ou à conta vinculada.</p></div>}
+          </CardContent>
+        </Card>
+        </div>
+        <div className="space-y-5">
+        <Card className="shadow-card">
+          <CardHeader><CardTitle className="text-[17px]">Evidências geradas</CardTitle></CardHeader>
           <CardContent className="space-y-3">
             <EvidenceRow label="Laudo" available={inspection.documents.laudo}>
               <div className="flex flex-wrap gap-2">
-                <Button size="sm" variant="outline" onClick={() => void authorizeResource('laudo')} disabled={!inspection.documents.laudo || requesting !== null}><Eye aria-hidden="true" />{requesting === 'laudo:view' ? 'Autorizando…' : 'Ver'}</Button>
-                <Button size="sm" variant="outline" onClick={() => void authorizeResource('laudo', 'download')} disabled={!inspection.documents.laudo || requesting !== null}><Download aria-hidden="true" />{requesting === 'laudo:download' ? 'Autorizando…' : 'Baixar'}</Button>
+                <Button size="sm" variant="secondary" onClick={() => void authorizeResource('laudo')} disabled={!inspection.documents.laudo || requesting !== null}><Eye aria-hidden="true" />{requesting === 'laudo:view' ? 'Autorizando…' : 'Ver'}</Button>
+                <Button size="sm" variant="secondary" onClick={() => void authorizeResource('laudo', 'download')} disabled={!inspection.documents.laudo || requesting !== null}><Download aria-hidden="true" />{requesting === 'laudo:download' ? 'Autorizando…' : 'Baixar'}</Button>
                 <Button asChild size="sm" variant="ghost"><Link to={`/app/protocolos/${inspection.id}/laudo`}>Área do laudo<ExternalLink aria-hidden="true" /></Link></Button>
               </div>
             </EvidenceRow>
             <EvidenceRow label="Relatório" available={inspection.documents.report} detail="Edite a observação complementar e gere uma emissão em PDF pela área web.">
-              <Button asChild size="sm" variant="outline"><Link to={`/app/protocolos/${inspection.id}/relatorio`}>Gerar ou editar<ExternalLink aria-hidden="true" /></Link></Button>
+              <Button asChild size="sm" variant="secondary"><Link to={`/app/protocolos/${inspection.id}/relatorio`}>Gerar ou editar<ExternalLink aria-hidden="true" /></Link></Button>
             </EvidenceRow>
             <EvidenceRow label="Termo" available={inspection.documents.term} detail="Preencha a identificação do notificado e gere o Termo pela área web quando a classificação permitir.">
-              <Button asChild size="sm" variant="outline"><Link to={`/app/protocolos/${inspection.id}/termo`}>Gerar Termo<ExternalLink aria-hidden="true" /></Link></Button>
+              <Button asChild size="sm" variant="secondary"><Link to={`/app/protocolos/${inspection.id}/termo`}>Gerar Termo<ExternalLink aria-hidden="true" /></Link></Button>
             </EvidenceRow>
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-3 text-sm">
               <span className="flex items-center gap-2"><Image className="h-4 w-4" />Fotos registradas <strong>{inspection.photoCount}</strong></span>
-              <div className="flex flex-wrap gap-2">{inspection.photoCount > 0 && <Button size="sm" variant="outline" onClick={() => void authorizeResource('photo')} disabled={requesting !== null}><Eye aria-hidden="true" />{requesting === 'photo:view' ? 'Abrindo…' : 'Visualizar fotos'}</Button>}<Button asChild size="sm" variant="ghost"><Link to={`/app/protocolos/${inspection.id}/fotos`}>Área das fotos<ExternalLink aria-hidden="true" /></Link></Button></div>
+              <div className="flex flex-wrap gap-2">{inspection.photoCount > 0 && <Button size="sm" variant="secondary" onClick={() => void authorizeResource('photo')} disabled={requesting !== null}><Eye aria-hidden="true" />{requesting === 'photo:view' ? 'Abrindo…' : 'Visualizar fotos'}</Button>}<Button asChild size="sm" variant="ghost"><Link to={`/app/protocolos/${inspection.id}/fotos`}>Área das fotos<ExternalLink aria-hidden="true" /></Link></Button></div>
             </div>
             <LaudoVersions inspectionId={inspection.id} />
             {inspection.canViewSensitive && <InspectionMediaPanel inspectionId={inspection.id} mediaStatus={inspection.mediaStatus} photoPaths={inspection.photoPaths} onUpdated={onUpdated} />}
@@ -144,21 +158,13 @@ function InspectionWorkspace({ inspection, onUpdated }: { inspection: Inspection
             {resourceError && <p className="text-sm text-destructive" role="alert">{resourceError}</p>}
           </CardContent>
         </Card>
-      </section>
-
-      <section className="grid gap-4 lg:grid-cols-[0.85fr_1.15fr]">
-        <Card>
-          <CardHeader><CardTitle className="flex items-center gap-2"><TimerReset className="h-5 w-5 text-primary" />Tudo que aconteceu</CardTitle></CardHeader>
+        <Card className="shadow-card">
+          <CardHeader><CardTitle className="text-[17px]">Tudo que aconteceu</CardTitle></CardHeader>
           <CardContent>
             {inspection.timeline.length ? <ol className="space-y-4 border-l border-border pl-5">{inspection.timeline.map((event, index) => <li key={`${event.kind}-${index}`} className="relative"><span className="absolute -left-[25px] top-1.5 h-2.5 w-2.5 rounded-full bg-primary" /><p className="text-sm font-medium">{event.label}</p>{event.detail && <p className="font-mono text-xs text-muted-foreground">{event.detail}</p>}<p className="mt-1 text-xs text-muted-foreground">{formatDate(event.occurred_at)}</p></li>)}</ol> : <p className="text-sm text-muted-foreground">Não há eventos com data para compor a linha do tempo.</p>}
           </CardContent>
         </Card>
-        <Card>
-          <CardHeader><CardTitle className="flex items-center gap-2"><MapPin className="h-5 w-5 text-primary" />Dados da execução</CardTitle></CardHeader>
-          <CardContent className="space-y-5">
-            {inspection.canViewSensitive ? <Info label="Endereço" value={inspection.address ?? 'Não informado'} /> : <div className="rounded-lg border border-warning/30 bg-warning-soft/30 p-4 text-sm text-muted-foreground"><p className="flex items-center gap-2 font-medium text-foreground"><ShieldAlert className="h-4 w-4 text-warning-foreground" />Dados pessoais protegidos</p><p className="mt-1">O endereço e as respostas só são exibidos com acesso sensível à organização ou à conta vinculada.</p></div>}
-          </CardContent>
-        </Card>
+        </div>
       </section>
       <Dialog open={authorizedPhotos.length > 0} onOpenChange={(open) => { if (!open) setResource(null); }}>
         <DialogContent className="max-w-5xl">
@@ -176,7 +182,7 @@ function InspectionWorkspace({ inspection, onUpdated }: { inspection: Inspection
 }
 
 function EvidenceRow({ label: name, available, detail, children }: { label: string; available: boolean; detail?: string; children?: ReactNode }) {
-  return <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-3 text-sm"><div><p>{name}</p>{detail && <p className="mt-1 max-w-sm text-xs text-muted-foreground">{detail}</p>}</div><div className="flex items-center gap-2"><Badge variant={available ? 'success' : 'secondary'}>{available ? 'Disponível' : 'Não gerado'}</Badge>{children}</div></div>;
+  return <div className="flex flex-wrap items-center justify-between gap-3 border-b border-hairline py-3 text-sm"><div><p className="font-medium">{name}</p>{detail && <p className="mt-1 max-w-sm text-xs text-muted-foreground">{detail}</p>}</div><div className="flex items-center gap-2"><Badge variant={available ? 'success' : 'secondary'}>{available ? 'Disponível' : 'Não gerado'}</Badge>{children}</div></div>;
 }
 
 type LaudoVersionRow = {
@@ -245,7 +251,7 @@ function LaudoVersions({ inspectionId }: { inspectionId: string }) {
   if (!docs.length) return null;
 
   return (
-    <div className="rounded-lg border p-3 text-sm">
+    <div className="py-3 text-sm">
       <p className="font-medium">Versões do laudo</p>
       <ul className="mt-3 space-y-2">
         {docs.map(doc => (
@@ -258,7 +264,7 @@ function LaudoVersions({ inspectionId }: { inspectionId: string }) {
             <span className="text-muted-foreground">{outcomeLabel(query.data?.outcomes[doc.id])}</span>
             {doc.status === 'available' && !query.data?.outcomes[doc.id] && !doc.training_mode && (
               science?.id === doc.id ? <Button asChild size="sm"><a href={science.url} target="_blank" rel="noopener noreferrer">Abrir coleta com morador</a></Button>
-              : <Button size="sm" variant="outline" disabled={requestingScience !== null} onClick={() => void prepareScience(doc.id)}>{requestingScience === doc.id ? 'Preparando…' : 'Coletar ciência'}</Button>
+              : <Button size="sm" variant="secondary" disabled={requestingScience !== null} onClick={() => void prepareScience(doc.id)}>{requestingScience === doc.id ? 'Preparando…' : 'Coletar ciência'}</Button>
             )}
           </li>
         ))}
@@ -272,7 +278,11 @@ function LaudoVersions({ inspectionId }: { inspectionId: string }) {
 }
 
 function Info({ label: name, value }: { label: string; value: string }) {
-  return <div className="rounded-lg bg-muted/60 p-3"><p className="text-xs text-muted-foreground">{name}</p><p className="mt-1 text-sm font-medium">{value}</p></div>;
+  return <div className="flex items-baseline justify-between gap-4 border-b border-hairline py-2.5 text-sm"><p className="text-muted-foreground">{name}</p><p className="text-right font-medium">{value}</p></div>;
+}
+
+function riskTile(risk: 'R1' | 'R2' | 'R3' | 'R4' | null) {
+  return { R1: 'bg-risk-r1', R2: 'bg-risk-r2', R3: 'bg-risk-r3', R4: 'bg-risk-r4' }[risk ?? 'R1'] ?? 'bg-muted-foreground';
 }
 
 function normalizeInspectionDetail(value: unknown): InspectionDetail | null {

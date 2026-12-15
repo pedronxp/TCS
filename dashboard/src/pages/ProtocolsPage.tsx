@@ -1,9 +1,14 @@
 import { useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowLeft, ArrowRight, FileText, Plus, Search, ShieldCheck, SlidersHorizontal, UserRound } from 'lucide-react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { ArrowLeft, ArrowRight, FileText, Plus, ShieldCheck } from 'lucide-react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Sym } from '@/components/icons/TcsSymbols';
+import { ToolbarActions, useHideGlobalSearch } from '@/components/layout/Toolbar';
+import { ActionMenu } from '@/components/ui/ActionMenu';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/Popover';
+import { Segmented } from '@/components/ui/Segmented';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/Table';
 import { AsyncBoundary } from '@/components/states/AsyncBoundary';
-import { Card, CardContent, CardHeader } from '@/components/ui/Card';
 import { PageHeader } from '@/components/domain/PageHeader';
 import { RiskBadge, StatusBadge } from '@/components/domain/Badges';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/Dialog';
@@ -89,7 +94,16 @@ function asRisk(value: string | null): 'R1' | 'R2' | 'R3' | 'R4' | null {
 
 const dateFormat = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
 
+function shortDate(value: string) {
+  const date = new Date(value);
+  return date.getFullYear() === new Date().getFullYear()
+    ? new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: '2-digit' }).format(date)
+    : new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short' }).format(date);
+}
+
 export function ProtocolsPage() {
+  useHideGlobalSearch();
+  const navigate = useNavigate();
   const { profile } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
   const [search, setSearch] = useState(searchParams.get('busca') ?? '');
@@ -165,52 +179,131 @@ export function ProtocolsPage() {
   const records = registry.data?.items || [];
   const rows = series.data || [];
   const totalPages = Math.max(1, Math.ceil((registry.data?.total ?? 0) / PAGE_SIZE));
+  const territoryCount = Number(Boolean(uf)) + Number(Boolean(municipality));
   const activeFilterCount = useMemo(() => [status !== 'all', Boolean(uf), Boolean(municipality), agent !== 'all', order !== 'recent'].filter(Boolean).length, [agent, municipality, order, status, uf]);
   return (
     <section className="page-stack mx-auto w-full max-w-[1160px]">
+      <ToolbarActions>
+        {canRotate && rows.some((item) => item.active) && (
+          <Button onClick={() => { setSelectedSeries(rows.find((item) => item.active) ?? null); setNextCode(''); }}><Plus aria-hidden="true" />Nova série</Button>
+        )}
+      </ToolbarActions>
+
       <PageHeader
         title="Protocolos"
         description="Encontre uma vistoria e abra seu histórico, resultados, documentos e eventos de emissão."
-        actions={canRotate && rows.some((item) => item.active) ? <Button onClick={() => { setSelectedSeries(rows.find((item) => item.active) ?? null); setNextCode(''); }}><Plus aria-hidden="true" />Nova série</Button> : undefined}
+        actions={(
+          <div className="relative">
+            <Sym.search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+            <Input value={search} onChange={(event) => setSearch(event.target.value)} className="w-[300px] border-0 bg-fill/[0.12] pl-8" placeholder="Protocolo, cidade, agente ou risco" aria-label="Pesquisar protocolos" />
+          </div>
+        )}
       />
 
       <section aria-labelledby="series-title" className="space-y-3">
         <h2 id="series-title" className="text-[17px] font-semibold">Séries municipais</h2>
         <AsyncBoundary loading={series.isLoading} error={series.error} onRetry={() => void series.refetch()}>
-          {rows.length === 0 ? <p className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">Nenhuma série municipal cadastrada ainda.</p> : <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{rows.map((item) => <article key={item.id} className="rounded-lg border border-border bg-card p-4">
-            <div className="flex items-start justify-between gap-2"><p className="min-w-0 truncate text-sm font-semibold">{item.organization}</p><span className={item.active ? 'shrink-0 rounded-full bg-primary/10 px-2 py-0.5 text-xs font-semibold text-primary' : 'shrink-0 rounded-full bg-muted px-2 py-0.5 text-xs font-semibold text-muted-foreground'}>{item.active ? 'Ativa' : 'Histórica'}</span></div>
-            <p className="mt-0.5 text-xs text-muted-foreground">{item.municipality || 'Município não informado'}</p>
-            <p className="mt-3 font-mono text-sm font-bold">TCS-{item.code}-AAAA-000001</p>
-            <p className="mt-1 text-xs text-muted-foreground">{item.currentSequence} {item.currentSequence === 1 ? 'emitido' : 'emitidos'} neste ano</p>
-            {canRotate && item.active && <Button variant="outline" size="sm" className="mt-3" onClick={() => { setSelectedSeries(item); setNextCode(''); }}><ShieldCheck aria-hidden="true" />Trocar código</Button>}
-          </article>)}</div>}
+          {rows.length === 0 ? (
+            <p className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">Nenhuma série municipal cadastrada ainda.</p>
+          ) : (
+            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+              {rows.map((item) => (
+                <article key={item.id} className="flex items-center gap-3 rounded-lg bg-card p-4 shadow-card">
+                  <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-accent text-accent-foreground" aria-hidden="true"><Sym.doc className="h-5 w-5" /></span>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate font-mono text-xs font-semibold">TCS-{item.code}</p>
+                    <p className="truncate text-sm font-medium">{item.organization}</p>
+                    <p className="truncate text-xs text-muted-foreground">{item.municipality || 'Município não informado'} · {item.active ? 'Ativa' : 'Histórica'} · neste ano</p>
+                  </div>
+                  <div className="shrink-0 text-right">
+                    <p className="text-[22px] font-bold leading-7 tabular-nums">{item.currentSequence}</p>
+                    <p className="text-xs text-muted-foreground">{item.currentSequence === 1 ? 'emitido' : 'emitidos'}</p>
+                  </div>
+                  {canRotate && item.active && (
+                    <ActionMenu label={`Ações da série ${item.code}`} items={[{ label: 'Trocar código', icon: ShieldCheck, onSelect: () => { setSelectedSeries(item); setNextCode(''); } }]} />
+                  )}
+                </article>
+              ))}
+            </div>
+          )}
         </AsyncBoundary>
       </section>
 
-      <Card className="shadow-none">
-        <CardHeader className="flex-row items-center justify-between gap-3 space-y-0">
-          <div><h2 className="text-[17px] font-semibold">Localizar vistoria</h2><p className="mt-1 text-xs text-muted-foreground">Busca, responsável, território, estado e ordem trabalham juntos.</p></div>
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-secondary px-2.5 py-1 text-xs text-muted-foreground"><SlidersHorizontal className="h-3.5 w-3.5" />{activeFilterCount} filtro{activeFilterCount === 1 ? '' : 's'}</span>
-        </CardHeader>
-        <CardContent>
-          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-6">
-            <label className="relative block max-w-xl flex-1"><Search className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-muted-foreground" /><Input value={search} onChange={(event) => setSearch(event.target.value)} className="pl-9" placeholder="Protocolo, cidade, prefeitura, agente ou risco" aria-label="Pesquisar protocolos" /></label>
-            <Select value={agent} onValueChange={(value) => updateFilter('usuario', value)}><SelectTrigger aria-label="Filtrar por usuário"><UserRound className="h-4 w-4" /><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">Todos os usuários</SelectItem>{(agents.data ?? []).map((item) => <SelectItem key={item.userId} value={item.userId}>{item.name} ({item.inspectionCount})</SelectItem>)}</SelectContent></Select>
-            <BrazilStateSelect value={uf} onValueChange={(nextUf) => { updateFilter('uf', nextUf, ''); updateFilter('municipio', '', ''); }} includeAll />
-            <BrazilMunicipalityPicker uf={uf} value={municipality} onValueChange={(value) => updateFilter('municipio', value, '')} placeholder="Selecionar município" />
-            <Select value={status} onValueChange={(value) => updateFilter('status', value)}><SelectTrigger aria-label="Filtrar status"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">Todos os status</SelectItem><SelectItem value="concluida">Concluída</SelectItem><SelectItem value="pendente">Pendente</SelectItem><SelectItem value="rascunho">Rascunho</SelectItem></SelectContent></Select>
-            <Select value={order} onValueChange={(value) => updateFilter('ordem', value, 'recent')}><SelectTrigger aria-label="Ordenar protocolos"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="recent">Últimos criados</SelectItem><SelectItem value="oldest">Mais antigos</SelectItem></SelectContent></Select>
-          </div>
-          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground"><p>{registry.data ? `${registry.data.total} registro(s) encontrado(s) · página ${page} de ${totalPages}.` : 'Carregando registros...'}</p>{(activeFilterCount > 0 || search) && <Button size="sm" variant="ghost" onClick={() => { setSearch(''); setSearchParams({}, { replace: true }); }}>Limpar filtros</Button>}</div>
-          <AsyncBoundary loading={registry.isLoading} error={registry.error} onRetry={() => void registry.refetch()}>
-            {records.length === 0 ? <div className="mt-4 rounded-lg border border-dashed p-8 text-center"><p className="text-sm font-semibold">Nenhuma vistoria corresponde aos filtros</p><p className="mt-1 text-sm text-muted-foreground">Busque pelo protocolo, cidade, prefeitura ou agente, ou limpe os filtros.</p>{(activeFilterCount > 0 || search) && <Button size="sm" variant="outline" className="mt-4" onClick={() => { setSearch(''); setSearchParams({}, { replace: true }); }}>Limpar filtros</Button>}</div> : <>
-              <div className="mt-4 hidden overflow-x-auto md:block"><table className="w-full min-w-[900px] text-left text-sm"><thead className="border-b text-xs text-muted-foreground"><tr><th className="p-3 font-medium">Protocolo</th><th className="p-3 font-medium">Município</th><th className="p-3 font-medium">Responsável</th><th className="p-3 font-medium">Risco</th><th className="p-3 font-medium">Estado</th><th className="p-3 font-medium">Data</th><th className="p-3 text-right font-medium"><span className="sr-only">Ação</span></th></tr></thead><tbody>{records.map((record) => <tr key={record.id} className="border-b last:border-0 hover:bg-muted/40"><td className="p-3 font-mono text-xs font-semibold"><span className="inline-flex items-center gap-1.5">{record.protocol}{record.hasLaudo && <span title="Laudo gerado"><FileText className="h-3.5 w-3.5 text-primary" aria-label="Laudo gerado" /></span>}</span></td><td className="p-3"><p>{record.city}</p><p className="mt-0.5 text-xs text-muted-foreground">{record.subjectKind === 'municipal' ? 'Municipal' : 'Agente individual'} · série {record.series}</p></td><td className="p-3">{record.agentName || '—'}</td><td className="p-3"><RiskBadge risk={asRisk(record.riskLevel)} /></td><td className="p-3"><StatusBadge value={record.status} /></td><td className="p-3 text-muted-foreground">{record.inspectedAt ? dateFormat.format(new Date(record.inspectedAt)) : 'Sem data'}</td><td className="p-3 text-right"><Button asChild size="sm" variant="outline"><Link to={`/app/protocolos/${record.id}`}>Ver vistoria<ArrowRight className="h-4 w-4" /></Link></Button></td></tr>)}</tbody></table></div>
-              <ul className="mt-4 divide-y rounded-xl border md:hidden">{records.map((record) => <li key={record.id} className="space-y-3 p-4"><div className="flex items-start justify-between gap-3"><div><p className="font-mono text-xs font-semibold">{record.protocol}</p><p className="mt-1 text-sm font-medium">{record.city}</p></div><StatusBadge value={record.status} /></div><dl className="grid grid-cols-2 gap-2 text-xs"><div><dt className="text-muted-foreground">Responsável</dt><dd className="mt-1 font-medium">{record.agentName || '—'}</dd></div><div><dt className="text-muted-foreground">Vistoria</dt><dd className="mt-1">{record.inspectedAt ? dateFormat.format(new Date(record.inspectedAt)) : 'Sem data'}</dd></div></dl><Button asChild size="sm" variant="outline" className="w-full"><Link to={`/app/protocolos/${record.id}`}>Ver vistoria<ArrowRight /></Link></Button></li>)}</ul>
-            </>}
-          </AsyncBoundary>
-          {totalPages > 1 && <nav className="mt-5 flex items-center justify-between gap-3" aria-label="Paginação de protocolos"><Button size="sm" variant="outline" disabled={page <= 1} onClick={() => updateFilter('pagina', String(page - 1), '', false)}><ArrowLeft />Anterior</Button><span className="text-xs text-muted-foreground">{page} de {totalPages}</span><Button size="sm" variant="outline" disabled={page >= totalPages} onClick={() => updateFilter('pagina', String(page + 1), '', false)}>Próxima<ArrowRight /></Button></nav>}
-        </CardContent>
-      </Card>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <Segmented
+          label="Estado da vistoria"
+          value={status}
+          onChange={(value) => updateFilter('status', value)}
+          options={[{ value: 'all', label: 'Todos' }, { value: 'concluida', label: 'Concluída' }, { value: 'pendente', label: 'Pendente' }, { value: 'rascunho', label: 'Rascunho' }]}
+        />
+        <div className="flex flex-wrap items-center gap-2">
+          <Select value={agent} onValueChange={(value) => updateFilter('usuario', value)}>
+            <SelectTrigger aria-label="Filtrar por usuário" className="h-7 w-auto min-w-[150px] text-sm"><SelectValue /></SelectTrigger>
+            <SelectContent><SelectItem value="all">Todos os usuários</SelectItem>{(agents.data ?? []).map((item) => <SelectItem key={item.userId} value={item.userId}>{item.name} ({item.inspectionCount})</SelectItem>)}</SelectContent>
+          </Select>
+          <Select value={order} onValueChange={(value) => updateFilter('ordem', value, 'recent')}>
+            <SelectTrigger aria-label="Ordenar protocolos" className="h-7 w-auto min-w-[140px] text-sm"><SelectValue /></SelectTrigger>
+            <SelectContent><SelectItem value="recent">Últimos criados</SelectItem><SelectItem value="oldest">Mais antigos</SelectItem></SelectContent>
+          </Select>
+          <Popover>
+            <PopoverTrigger asChild>
+              <Button type="button" variant="secondary" size="icon" aria-label={territoryCount > 0 ? `Território (${territoryCount} ativos)` : 'Território'}><Sym.filter /></Button>
+            </PopoverTrigger>
+            <PopoverContent align="end" className="w-[min(320px,calc(100vw-2rem))] space-y-3">
+              <p className="font-semibold">Território</p>
+              <BrazilStateSelect value={uf} onValueChange={(nextUf) => { updateFilter('uf', nextUf, ''); updateFilter('municipio', '', ''); }} includeAll />
+              <BrazilMunicipalityPicker uf={uf} value={municipality} onValueChange={(value) => updateFilter('municipio', value, '')} placeholder="Selecionar município" />
+            </PopoverContent>
+          </Popover>
+          {(activeFilterCount > 0 || search) && <Button size="sm" variant="ghost" onClick={() => { setSearch(''); setSearchParams({}, { replace: true }); }}>Limpar filtros</Button>}
+        </div>
+      </div>
+
+      <AsyncBoundary loading={registry.isLoading} error={registry.error} onRetry={() => void registry.refetch()}>
+        {records.length === 0 ? (
+          <div className="rounded-lg border border-dashed p-8 text-center"><p className="text-sm font-semibold">Nenhuma vistoria corresponde aos filtros</p><p className="mt-1 text-sm text-muted-foreground">Busque pelo protocolo, cidade, prefeitura ou agente, ou limpe os filtros.</p></div>
+        ) : (
+          <>
+            <div className="hidden overflow-hidden rounded-lg bg-card shadow-card md:block">
+              <Table style={{ minWidth: 760 }}>
+                <TableHeader>
+                  <TableRow>{['Protocolo', 'Município', 'Responsável', 'Risco', 'Estado', 'Data'].map((header) => <TableHead key={header} scope="col">{header}</TableHead>)}</TableRow>
+                </TableHeader>
+                <TableBody>
+                  {records.map((record) => (
+                    <TableRow key={record.id} className="h-[51px] cursor-pointer" onClick={() => navigate(`/app/protocolos/${record.id}`)}>
+                      <TableCell className="font-mono text-[13px] font-semibold whitespace-nowrap">
+                        <Link to={`/app/protocolos/${record.id}`} onClick={(event) => event.stopPropagation()} className="inline-flex items-center gap-1.5 hover:text-primary">
+                          {record.protocol}
+                          {record.hasLaudo && <FileText className="h-3.5 w-3.5 text-primary" aria-label="Laudo gerado" />}
+                        </Link>
+                      </TableCell>
+                      <TableCell>
+                        <p>{record.city}</p>
+                        <p className="text-xs leading-4 text-muted-foreground">{record.subjectKind === 'municipal' ? 'Municipal' : 'Agente individual'} · série {record.series}</p>
+                      </TableCell>
+                      <TableCell>{record.agentName || '—'}</TableCell>
+                      <TableCell><RiskBadge risk={asRisk(record.riskLevel)} /></TableCell>
+                      <TableCell><StatusBadge value={record.status} /></TableCell>
+                      <TableCell className="whitespace-nowrap text-muted-foreground">{record.inspectedAt ? shortDate(record.inspectedAt) : 'Sem data'}</TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+            <ul className="divide-y rounded-lg bg-card shadow-card md:hidden">{records.map((record) => <li key={record.id} className="space-y-3 p-4"><div className="flex items-start justify-between gap-3"><div><p className="font-mono text-xs font-semibold">{record.protocol}</p><p className="mt-1 text-sm font-medium">{record.city}</p></div><StatusBadge value={record.status} /></div><dl className="grid grid-cols-2 gap-2 text-xs"><div><dt className="text-muted-foreground">Responsável</dt><dd className="mt-1 font-medium">{record.agentName || '—'}</dd></div><div><dt className="text-muted-foreground">Vistoria</dt><dd className="mt-1">{record.inspectedAt ? dateFormat.format(new Date(record.inspectedAt)) : 'Sem data'}</dd></div></dl><Button asChild size="sm" variant="secondary" className="w-full"><Link to={`/app/protocolos/${record.id}`}>Ver vistoria<ArrowRight /></Link></Button></li>)}</ul>
+          </>
+        )}
+      </AsyncBoundary>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-[13px] text-muted-foreground">{registry.data ? `${registry.data.total} ${registry.data.total === 1 ? 'vistoria' : 'vistorias'} · página ${page} de ${totalPages}` : 'Carregando registros...'}</p>
+        {totalPages > 1 && (
+          <nav className="flex items-center gap-2" aria-label="Paginação de protocolos">
+            <Button size="sm" variant="secondary" disabled={page <= 1} onClick={() => updateFilter('pagina', String(page - 1), '', false)}><ArrowLeft />Anterior</Button>
+            <Button size="sm" variant="secondary" disabled={page >= totalPages} onClick={() => updateFilter('pagina', String(page + 1), '', false)}>Próxima<ArrowRight /></Button>
+          </nav>
+        )}
+      </div>
 
       <HighRiskDialog open={confirmingRotation} title="Trocar código do protocolo" description={`A série atual de ${selectedSeries?.organization || 'esta prefeitura'} será preservada como histórica. Nenhum protocolo emitido será alterado.`} confirmLabel="Trocar código" onClose={() => setConfirmingRotation(false)} onConfirm={async (reason) => {
         if (!selectedSeries || !PROTOCOL_CODE_PATTERN.test(nextCode)) throw new Error(protocolCodeError('invalid_protocol_series_code'));
