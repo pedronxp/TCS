@@ -41,9 +41,9 @@ export function ConsoleKpi({
 }) {
   return (
     <div className="min-w-0 rounded-lg border border-border bg-card p-4 sm:p-[18px]">
-      <p className="flex items-center gap-1.5 text-[13px] font-semibold leading-[18px] text-foreground">
-        <Icon className={cn('h-4 w-4 shrink-0', toneClass[tone])} aria-hidden="true" />
-        <span className="truncate">{label}</span>
+      <p className="flex items-start gap-1.5 text-[13px] font-semibold leading-[18px] text-foreground">
+        <Icon className={cn('mt-px h-4 w-4 shrink-0', toneClass[tone])} aria-hidden="true" />
+        <span className="min-w-0">{label}</span>
       </p>
       <p className="mt-2 text-[28px] font-bold leading-[34px] tabular-nums sm:text-[34px] sm:leading-10">
         {typeof value === 'number' ? value.toLocaleString('pt-BR') : value}
