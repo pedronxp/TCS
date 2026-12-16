@@ -72,6 +72,7 @@ jest.mock('../../utils/documentAcknowledgementDatabase', () => ({
   saveAcknowledgementEvent: jest.fn(),
   saveGeneratedDocument: jest.fn(),
   updateGeneratedDocumentRemote: jest.fn(),
+  updateGeneratedDocumentVersion: jest.fn(),
 }));
 
 jest.mock('../StorageService', () => ({
@@ -118,7 +119,7 @@ const document: LocalGeneratedDocument = {
   previewHtml: '<html><body>Documento</body></html>',
   remotePath: null,
   byteSize: 100,
-  createdBy: '10000000-0000-4000-8000-000000000001',
+  createdBy: 'owner',
   createdAtDevice: '2026-07-17T10:00:00.000Z',
   trainingMode: false,
   status: 'pending_upload',
@@ -504,7 +505,7 @@ describe('DocumentAcknowledgementService', () => {
     const { supabase } = require('../../utils/supabase');
     const chain = (result: unknown) => {
       const c: any = {};
-      ['select', 'eq', 'order', 'limit', 'or'].forEach(method => { c[method] = () => c; });
+      ['select', 'eq', 'order', 'limit', 'or', 'in'].forEach(method => { c[method] = () => c; });
       c.then = (resolve: any, reject: any) => Promise.resolve(result).then(resolve, reject);
       return c;
     };
@@ -576,7 +577,7 @@ describe('DocumentAcknowledgementService', () => {
       supabase.from.mockReturnValue(chain({ data: [], error: null }));
       rpcError('42501', 'technical_responsibility_required');
       const tecnica = await prepareGeneratedDocument(base).catch(e => e as Error);
-      expect((tecnica as Error).message).toMatch(/responsável técnico/);
+      expect((tecnica as Error).message).toMatch(/Só quem fez a vistoria/);
       expect((tecnica as Error).message).not.toMatch(/conexão/);
 
       rpcError('23505', 'duplicate key');
@@ -658,5 +659,58 @@ describe('DocumentAcknowledgementService', () => {
         expect(databaseMock.markGeneratedDocumentBlocked).not.toHaveBeenCalled();
       });
     });
+  });
+});
+
+describe('fila de documentos por conta e versão repetida', () => {
+  const service = require('../DocumentAcknowledgementService');
+  const database = require('../../utils/documentAcknowledgementDatabase');
+  const { supabase } = require('../../utils/supabase');
+  const documento = {
+    id: 'doc-1', vistoriaId: 'v', documentType: 'report', documentVersion: 1, templateVersion: 't',
+    contentSnapshot: '{}', contentHash: 'h', pdfHash: 'p', pdfLocalUri: 'file:///a.pdf', previewHtml: '',
+    remotePath: 'owner/v/doc-1/document.pdf', byteSize: 1, createdBy: 'owner', createdAtDevice: 'd',
+    trainingMode: false, status: 'pending_upload', supersedesId: null,
+  };
+  const consulta = (resposta: unknown) => {
+    const passo: any = {};
+    for (const nome of ['select', 'eq', 'or', 'order', 'in', 'limit']) passo[nome] = () => passo;
+    passo.then = (resolve: (valor: unknown) => void) => resolve(resposta);
+    return passo;
+  };
+  const repetida = { error: { code: '23505', message: 'duplicate key' } };
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    database.listAcknowledgementEventsForDocument.mockReturnValue([]);
+  });
+
+  it('documento de outra conta espera, sem ser enviado nem bloqueado', async () => {
+    await expect(service.publishGeneratedDocument({ ...documento, createdBy: 'outra' })).rejects.toThrow('outra conta');
+    expect(mockRpc).not.toHaveBeenCalled();
+    expect(database.markGeneratedDocumentBlocked).not.toHaveBeenCalled();
+  });
+
+  it('versão ocupada por outro documento: o mesmo passa para a seguinte do servidor', async () => {
+    mockRpc.mockResolvedValueOnce(repetida).mockResolvedValueOnce({ error: null });
+    supabase.from
+      .mockReturnValueOnce(consulta({ data: [], error: null }))
+      .mockReturnValueOnce(consulta({ data: [{ id: 'remoto', document_version: 3 }], error: null }))
+      .mockReturnValueOnce(consulta({ data: [], error: null }));
+    await service.publishGeneratedDocument(documento);
+    expect(database.updateGeneratedDocumentVersion).toHaveBeenCalledWith('doc-1', 4, 'remoto');
+    expect(mockRpc.mock.calls[1][1].p_payload).toMatchObject({ document_id: 'doc-1', document_version: 4, supersedes_id: 'remoto' });
+    expect(database.markGeneratedDocumentBlocked).not.toHaveBeenCalled();
+  });
+
+  it('com ciência no servidor não renumera: fica bloqueado, sem apagar', async () => {
+    mockRpc.mockResolvedValueOnce(repetida);
+    supabase.from
+      .mockReturnValueOnce(consulta({ data: [], error: null }))
+      .mockReturnValueOnce(consulta({ data: [{ id: 'remoto', document_version: 3 }], error: null }))
+      .mockReturnValueOnce(consulta({ data: [{ id: 'evento' }], error: null }));
+    await expect(service.publishGeneratedDocument(documento)).rejects.toThrow('Já existe essa versão');
+    expect(database.updateGeneratedDocumentVersion).not.toHaveBeenCalled();
+    expect(database.markGeneratedDocumentBlocked).toHaveBeenCalledWith('doc-1', 'version_conflict');
   });
 });

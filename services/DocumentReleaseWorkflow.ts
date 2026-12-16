@@ -8,6 +8,14 @@ export type DocumentReleaseDecision = 'collect_acknowledgement' | 'share' | 'blo
 
 export type DocumentPublishFailure = 'technical_responsibility_required' | 'version_conflict' | 'retryable';
 
+/** Documento de outra conta no aparelho: não é erro dele, só espera a pessoa certa entrar. */
+export class DocumentOwnerError extends Error {
+  constructor() {
+    super('Este documento foi preparado por outra conta neste aparelho. Ele será enviado quando essa pessoa entrar.');
+    this.name = 'DocumentOwnerError';
+  }
+}
+
 /** Erro definitivo: o documento já foi tirado da fila de envio. PDF e registro local continuam salvos. */
 export class DocumentBlockedError extends Error {
   readonly failure: Exclude<DocumentPublishFailure, 'retryable'>;
@@ -35,7 +43,7 @@ export function classifyDocumentPublishError(error: unknown): DocumentPublishFai
 
 export function documentBlockedMessage(failure: Exclude<DocumentPublishFailure, 'retryable'>): string {
   if (failure === 'technical_responsibility_required') {
-    return 'Falta o responsável técnico para emitir este documento. O PDF continua salvo no aparelho. Depois de definir o responsável técnico, gere o documento novamente.';
+    return 'Só quem fez a vistoria pode emitir este documento como final, e o envio partiu de outra conta. O PDF continua salvo no aparelho. Gere novamente: para quem não é o autor, o documento sai como preliminar.';
   }
   return 'Já existe essa versão do documento no servidor. O PDF continua salvo no aparelho. Gere o documento novamente para criar outra versão.';
 }
@@ -44,7 +52,7 @@ export class DocumentPublicationError extends Error {
   constructor(cause: unknown) {
     const failure = classifyDocumentPublishError(cause);
     super(
-      failure === 'retryable'
+      cause instanceof DocumentOwnerError ? cause.message : failure === 'retryable'
         ? 'O PDF foi salvo no aparelho. A publicação está pendente. Verifique a conexão e sincronize a vistoria antes de tentar liberar o documento.'
         : documentBlockedMessage(failure),
       { cause },

@@ -35,10 +35,12 @@ import {
   saveAcknowledgementEvent,
   saveGeneratedDocument,
   updateGeneratedDocumentRemote,
+  updateGeneratedDocumentVersion,
 } from '../utils/documentAcknowledgementDatabase';
 import {
   classifyDocumentPublishError,
   DocumentBlockedError,
+  DocumentOwnerError,
   DocumentPublicationError,
   isFinalOutcomeConflict,
   syncPreparedDocumentBatch,
@@ -345,11 +347,46 @@ async function ensureDocumentUploaded(document: LocalGeneratedDocument): Promise
   return path;
 }
 
+async function sessionUserId(): Promise<string | null> {
+  const { data, error } = await supabase.auth.getSession();
+  return error ? null : data.session?.user.id ?? null;
+}
+
+/**
+ * Versão repetida por outro documento: devolve este mesmo documento numerado
+ * depois do último do servidor. Com ciência (aqui ou lá) não renumera, porque a
+ * versão nova substituiria a que o morador já viu.
+ */
+async function renumberAfterServer(document: LocalGeneratedDocument): Promise<LocalGeneratedDocument | null | 'unknown'> {
+  if (listAcknowledgementEventsForDocument(document.id).some(event => event.syncStatus !== 'superseded')) return null;
+  try {
+    const { data, error } = await supabase.from('generated_documents')
+      .select('id,document_version')
+      .eq('vistoria_id', document.vistoriaId)
+      .eq('document_type', document.documentType)
+      .eq('training_mode', false)
+      .order('document_version', { ascending: false });
+    if (error) return 'unknown';
+    const rows = (data ?? []) as Array<{ id: string; document_version: number }>;
+    if (!rows.length) return null;
+    const events = await supabase.from('document_acknowledgement_events')
+      .select('id').in('document_id', rows.map(row => row.id)).limit(1);
+    if (events.error) return 'unknown';
+    if (events.data?.length) return null;
+    const version = Number(rows[0].document_version) + 1;
+    updateGeneratedDocumentVersion(document.id, version, rows[0].id);
+    return { ...document, documentVersion: version, supersedesId: rows[0].id };
+  } catch {
+    return 'unknown';
+  }
+}
+
 /** Publica somente a versão imutável do documento, sem criar um evento de ciência. */
-export async function publishGeneratedDocument(document: LocalGeneratedDocument): Promise<string> {
+export async function publishGeneratedDocument(document: LocalGeneratedDocument, renumbered = false): Promise<string> {
   if (document.trainingMode) throw new Error('training_document_cannot_be_shared');
   if (document.status === 'available' && document.remotePath) return document.remotePath;
   if (document.syncBlockCode) throw new DocumentBlockedError(document.syncBlockCode);
+  if (await sessionUserId() !== document.createdBy) throw new DocumentOwnerError();
   const storagePath = await ensureDocumentUploaded(document);
   const snapshot = JSON.parse(document.contentSnapshot) as DocumentContentSnapshot;
   const { error } = await supabase.rpc('register_generated_document', {
@@ -379,6 +416,9 @@ export async function publishGeneratedDocument(document: LocalGeneratedDocument)
         updateGeneratedDocumentRemote(document.id, remote.storagePath, 'available');
         return remote.storagePath;
       }
+      const next = renumbered ? null : await renumberAfterServer(document);
+      if (next === 'unknown') throw error;
+      if (next) return publishGeneratedDocument({ ...next, remotePath: storagePath }, true);
     }
     markGeneratedDocumentBlocked(document.id, failure);
     logger.warn('sync', 'Documento bloqueado: erro definitivo no envio', { documentId: document.id, causa: failure });
@@ -414,7 +454,9 @@ async function findSameRemoteDocument(
 }
 
 export async function syncPreparedGeneratedDocuments(): Promise<{ success: number; failed: number; blocked: number }> {
-  return syncPreparedDocumentBatch(listPendingGeneratedDocuments(), async (document) => {
+  const userId = await sessionUserId();
+  if (!userId) return { success: 0, failed: 0, blocked: 0 };
+  return syncPreparedDocumentBatch(listPendingGeneratedDocuments(userId), async (document) => {
     try {
       await publishGeneratedDocument(document);
     } catch (error) {
@@ -479,7 +521,8 @@ async function sendPendingAcknowledgements(): Promise<AcknowledgementSyncResult>
   let success = 0;
   let failed = 0;
   let blocked = 0;
-  for (const event of listPendingAcknowledgementEvents()) {
+  const userId = await sessionUserId();
+  for (const event of userId ? listPendingAcknowledgementEvents(userId) : []) {
     const document = getGeneratedDocument(event.documentId);
     if (!document || document.trainingMode) continue;
     markAcknowledgementSyncing(event.id);

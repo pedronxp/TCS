@@ -21,9 +21,9 @@ beforeEach(() => {
 
 describe('documento bloqueado no envio', () => {
   it('sai da fila de publicação e da fila de ciências, sem apagar nada', () => {
-    listPendingGeneratedDocuments();
+    listPendingGeneratedDocuments('u');
     expect(mockGetAllSync.mock.calls[0][0]).toContain('sync_block_code IS NULL');
-    listPendingAcknowledgementEvents();
+    listPendingAcknowledgementEvents('u');
     expect(mockGetAllSync.mock.calls[1][0]).toContain('sync_block_code IS NOT NULL');
 
     markGeneratedDocumentBlocked('doc-1', 'version_conflict');
@@ -31,6 +31,15 @@ describe('documento bloqueado no envio', () => {
     expect(sql).toMatch(/^\s*UPDATE generated_documents_local SET sync_block_code = \?/);
     expect(sql).not.toMatch(/DELETE|pdf_local_uri/i);
     expect(params).toEqual(['version_conflict', 'doc-1']);
+  });
+
+  it('cada conta só envia o que é dela', () => {
+    listPendingGeneratedDocuments('u');
+    expect(mockGetAllSync.mock.calls[0]).toEqual([expect.stringContaining('created_by = ?'), ['u']]);
+    listPendingAcknowledgementEvents('u');
+    expect(mockGetAllSync.mock.calls[1][0]).toContain("status <> 'available' AND created_by <> ?");
+    expect(mockGetAllSync.mock.calls[1][1]).toEqual(['u', 'u', 20]);
+    expect(mockRunSync).not.toHaveBeenCalled();
   });
 
   it('não é reaproveitado ao gerar o documento de novo', () => {

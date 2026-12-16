@@ -66,7 +66,7 @@ import {
   remoteAcknowledgementUrl,
 } from '../../../services/DocumentAcknowledgementService';
 import { syncPendentes } from '../../../services/SyncService';
-import { canReleaseAcknowledgementEvidence } from '../../../services/DocumentReleaseWorkflow';
+import { canReleaseAcknowledgementEvidence, documentBlockedMessage } from '../../../services/DocumentReleaseWorkflow';
 import { encodeDocumentEvidencePath, getSignedUrl } from '../../../services/StorageService';
 import {
   buildAcknowledgementReceiptHtml,
@@ -410,6 +410,16 @@ export default function ElectronicAcknowledgementScreen() {
             onPress={checkIntegrity}
           />
         </InsetGroup>
+        {document.syncBlockCode ? (
+          <View style={styles.block}>
+            <StateBanner variant="danger" title="Este documento não será enviado" description={documentBlockedMessage(document.syncBlockCode)} />
+            <Button
+              label={document.syncBlockCode === 'technical_responsibility_required' ? 'Gerar de novo como preliminar' : 'Gerar de novo'}
+              onPress={() => router.replace(`/(panel)/inspecoes/resultado?id=${document.vistoriaId}`)}
+              fullWidth
+            />
+          </View>
+        ) : null}
         {isPreliminaryInspectionDocument(document.contentSnapshot) ? (
           <StateBanner
             variant="warning"
@@ -444,7 +454,7 @@ export default function ElectronicAcknowledgementScreen() {
                 </View>
               ))}
             </InsetGroup>
-            {event.errorCode && (
+            {event.errorCode && !document.syncBlockCode && (
               <StateBanner
                 variant="danger"
                 title={SYNC_ERROR_MESSAGES[event.errorCode] || 'Não foi possível concluir a sincronização. Tente novamente.'}

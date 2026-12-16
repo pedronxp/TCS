@@ -200,11 +200,13 @@ export function listGeneratedDocuments(vistoriaId: string): LocalGeneratedDocume
   ).map(mapDocument);
 }
 
-export function listPendingGeneratedDocuments(): LocalGeneratedDocument[] {
+/** Fila por conta: cada pessoa envia só o que preparou. */
+export function listPendingGeneratedDocuments(userId: string): LocalGeneratedDocument[] {
   return ensureDocumentAcknowledgementSchema().getAllSync<DocumentRow>(
     `SELECT * FROM generated_documents_local
-      WHERE status = 'pending_upload' AND training_mode = 0 AND sync_block_code IS NULL
+      WHERE status = 'pending_upload' AND training_mode = 0 AND sync_block_code IS NULL AND created_by = ?
       ORDER BY created_at_device ASC`,
+    [userId],
   ).map(mapDocument);
 }
 
@@ -216,6 +218,14 @@ export function updateGeneratedDocumentRemote(
   ensureDocumentAcknowledgementSchema().runSync(
     `UPDATE generated_documents_local SET remote_path = ?, status = ? WHERE id = ?`,
     [remotePath, status, id]
+  );
+}
+
+/** O servidor já tinha outro documento nesta versão: o mesmo documento passa para a seguinte. */
+export function updateGeneratedDocumentVersion(id: string, version: number, supersedesId: string | null): void {
+  ensureDocumentAcknowledgementSchema().runSync(
+    `UPDATE generated_documents_local SET document_version = ?, supersedes_id = ? WHERE id = ?`,
+    [version, supersedesId, id]
   );
 }
 
@@ -309,13 +319,14 @@ export function listAcknowledgementHistory(vistoriaId: string): Array<{
   });
 }
 
-export function listPendingAcknowledgementEvents(limit = 20): LocalAcknowledgementEvent[] {
+export function listPendingAcknowledgementEvents(userId: string, limit = 20): LocalAcknowledgementEvent[] {
   return ensureDocumentAcknowledgementSchema().getAllSync<EventRow>(
     `SELECT * FROM document_ack_events_local
-      WHERE sync_status IN ('pending','failed') AND attempts < 8 AND training_mode = 0
+      WHERE sync_status IN ('pending','failed') AND attempts < 8 AND training_mode = 0 AND created_by = ?
         AND document_id NOT IN (SELECT id FROM generated_documents_local WHERE sync_block_code IS NOT NULL)
+        AND document_id NOT IN (SELECT id FROM generated_documents_local WHERE status <> 'available' AND created_by <> ?)
       ORDER BY occurred_at_device ASC LIMIT ?`,
-    [limit]
+    [userId, userId, limit]
   ).map(mapEvent);
 }
 
