@@ -46,13 +46,14 @@ describe('owner inspection web workflow', () => {
     mocks.rpc.mockImplementation(async (name: string) => name === 'get_internal_protocol_inspection'
       ? { data: { ...detail, form_id: 'uuid-do-servidor', risk_snapshot: { formularioSystemCode: 'vistoria_geral_v1' } }, error: null }
       : base(name));
-    mocks.issued = [{ id: 'doc-1', document_version: 1, status: 'available', storage_path: 'pedro/inspection-1/doc.pdf' }];
+    mocks.issued = [{ id: 'doc-1', document_version: 1, status: 'available', storage_path: 'pedro/inspection-1/doc.pdf', issuance_status: 'preliminary', payload_status: 'final' }];
     mocks.sign.mockResolvedValue({ data: { signedUrl: 'https://example.test/app.pdf' }, error: null });
     const popup = { opener: null, location: { href: '' }, close: vi.fn() };
     const open = vi.spyOn(window, 'open').mockReturnValue(popup as unknown as Window);
     setup('relatorio');
     expect(await screen.findByText('Gere este documento pelo aplicativo.')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Gerar e preservar/i })).not.toBeInTheDocument();
+    expect(await screen.findByText('Versão 1 · Final')).toBeInTheDocument();
     await userEvent.click(await screen.findByRole('button', { name: 'Abrir PDF' }));
     await waitFor(() => expect(popup.location.href).toBe('https://example.test/app.pdf'));
     expect(mocks.sign).toHaveBeenCalledWith('pedro/inspection-1/doc.pdf', 300);

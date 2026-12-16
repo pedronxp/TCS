@@ -12,6 +12,7 @@ import { Input } from '@/components/ui/Input';
 import { Label } from '@/components/ui/Label';
 import { Textarea } from '@/components/ui/Textarea';
 import { supabase } from '@/lib/supabase';
+import { ISSUANCE_COLUMNS, issuanceLabel, type IssuanceRow } from '@/lib/documentIssuance';
 import { useAuth } from '@/contexts/AuthContext';
 import { InspectionMediaPanel } from '@/components/InspectionMediaPanel';
 import { inspectionMediaLabel, parseInspectionMediaStatus } from '@/lib/inspectionWorkflow';
@@ -255,13 +256,13 @@ function AppIssuedReport({ inspection }: { inspection: Inspection }) {
     queryKey: ['protocol-document-issued', inspection.id],
     queryFn: async () => {
       const { data, error } = await supabase.from('generated_documents')
-        .select('id, document_version, status, storage_path')
+        .select(`id, document_version, status, storage_path, ${ISSUANCE_COLUMNS}`)
         .eq('vistoria_id', inspection.id)
         .in('document_type', ['report', 'technical_report'])
         .eq('training_mode', false)
         .order('document_version', { ascending: false });
       if (error) throw error;
-      return (data ?? []) as { id: string; document_version: number; status: string; storage_path: string }[];
+      return (data ?? []) as unknown as (IssuanceRow & { id: string; document_version: number; status: string; storage_path: string })[];
     },
   });
   const open = async (path: string) => {
@@ -279,7 +280,7 @@ function AppIssuedReport({ inspection }: { inspection: Inspection }) {
     {issued.isError && <BlockError message="Não foi possível carregar os documentos emitidos." onRetry={() => void issued.refetch()} busy={issued.isFetching} />}
     {issued.isSuccess && !versions.length && <p className="text-sm text-muted-foreground">O aplicativo ainda não enviou nenhuma versão deste relatório.</p>}
     <ul className="space-y-2">{versions.map((item) => <li key={item.id} className="flex flex-wrap items-center justify-between gap-2 text-sm">
-      <span>Versão {item.document_version}{item.status === 'superseded' ? ' · substituída' : ''}</span>
+      <span>{[`Versão ${item.document_version}`, issuanceLabel(item), item.status === 'superseded' ? 'Substituída' : null].filter(Boolean).join(' · ')}</span>
       <Button variant="outline" onClick={() => void open(item.storage_path)}><ExternalLink />Abrir PDF</Button>
     </li>)}</ul>
     {inspection.documents.laudo && <Button asChild className="mt-4" variant="outline"><Link to={`/app/protocolos/${inspection.id}/laudo`}>Abrir o laudo emitido</Link></Button>}

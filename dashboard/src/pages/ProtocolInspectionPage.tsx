@@ -14,6 +14,7 @@ import { Button } from '@/components/ui/Button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/Dialog';
 import { supabase } from '@/lib/supabase';
+import { ISSUANCE_COLUMNS, issuanceLabel, type IssuanceRow } from '@/lib/documentIssuance';
 import { InspectionMediaPanel } from '@/components/InspectionMediaPanel';
 import { TrashInspectionButton } from '@/components/inspectionTrash/TrashInspectionButton';
 import { inspectionMediaLabel, parseInspectionMediaStatus } from '@/lib/inspectionWorkflow';
@@ -267,7 +268,7 @@ function EvidenceRow({ tone, label: name, detail, action, menu, menuLabel }: { t
   );
 }
 
-type LaudoVersionRow = {
+type LaudoVersionRow = IssuanceRow & {
   id: string;
   document_type: string;
   document_version: number;
@@ -308,12 +309,12 @@ function LaudoVersions({ inspectionId }: { inspectionId: string }) {
     queryFn: async () => {
       const { data, error } = await supabase
         .from('generated_documents')
-        .select('id, document_type, document_version, status, training_mode, created_at')
+        .select(`id, document_type, document_version, status, training_mode, created_at, ${ISSUANCE_COLUMNS}`)
         .eq('vistoria_id', inspectionId)
         .in('document_type', ['report', 'technical_report'])
         .order('document_version', { ascending: false });
       if (error) throw error;
-      const docs = (data ?? []) as LaudoVersionRow[];
+      const docs = (data ?? []) as unknown as LaudoVersionRow[];
       if (!docs.length) return { docs, outcomes: {} as Record<string, string> };
 
       const { data: events, error: eventsError } = await supabase
@@ -342,6 +343,7 @@ function LaudoVersions({ inspectionId }: { inspectionId: string }) {
         {docs.map(doc => (
           <li key={doc.id} className="flex flex-wrap items-center justify-between gap-2 text-xs">
             <span className="font-mono font-semibold">v{doc.document_version}{doc.training_mode ? ' · treino' : ''}</span>
+            {issuanceLabel(doc) && <Badge variant="secondary">{issuanceLabel(doc)}</Badge>}
             <span className="text-muted-foreground">{formatDate(doc.created_at)}</span>
             <Badge variant={doc.status === 'superseded' ? 'secondary' : 'success'}>
               {doc.status === 'superseded' ? 'Substituída' : 'Atual'}
