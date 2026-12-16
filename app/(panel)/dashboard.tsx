@@ -259,6 +259,18 @@ export default function DashboardScreen() {
         ) : null}
 
         {/* Sem sinal e com vistorias guardadas: a fila do aparelho, como na prancha Offline. */}
+        {/* Sem sinal com fila: "Nova vistoria" vem antes da fila, como na prancha Offline. */}
+        {!isConnected && filaLocal.length > 0 ? (
+          <InsetGroup style={styles.group}>
+            <InsetRow
+              title="Nova vistoria"
+              subtitle="Funciona sem sinal"
+              leading={<IconTile icon="plus" color="blue" />}
+              onPress={() => router.push('/(panel)/inspecoes/dados-iniciais')}
+            />
+          </InsetGroup>
+        ) : null}
+
         {!isConnected && filaLocal.length > 0 ? (
           <View>
             <View style={styles.filaTopo}>
@@ -371,6 +383,7 @@ export default function DashboardScreen() {
               return <QePendenciasWidget key={item.widget} />;
 
             case 'acao_principal':
+              if (!isConnected && filaLocal.length > 0) return null; // já está acima da fila
               return (
                 <InsetGroup key={item.widget} header="Coleta" separatorInset={58} style={styles.group}>
                   <InsetRow

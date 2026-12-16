@@ -3,6 +3,7 @@ import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { router, useFocusEffect } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Svg, { Circle } from 'react-native-svg';
 import { useTheme } from '../../../context/ThemeContext';
 import { useTraining } from '../../../context/TrainingContext';
 import { useAuth } from '../../../context/AuthContext';
@@ -180,7 +181,24 @@ export default function TrainingDashboardScreen() {
             <Text accessibilityRole="header" style={[TextStyles.title3, styles.secao, { color: theme.text }]}>Turma</Text>
             <InsetGroup>
               <View style={styles.turma}>
-                <View style={[styles.anel, { borderColor: theme.divider }]}>
+                <View style={styles.anel}>
+                  {/* Anel com arco proporcional à ocupação da turma. */}
+                  <Svg width={64} height={64} viewBox="0 0 64 64" style={StyleSheet.absoluteFill}>
+                    <Circle cx={32} cy={32} r={28} stroke={theme.divider} strokeWidth={6} fill="none" />
+                    {progress > 0 ? (
+                      <Circle
+                        cx={32}
+                        cy={32}
+                        r={28}
+                        stroke={theme.success}
+                        strokeWidth={6}
+                        fill="none"
+                        strokeLinecap="round"
+                        strokeDasharray={`${(2 * Math.PI * 28 * progress) / 100} ${2 * Math.PI * 28}`}
+                        transform="rotate(-90 32 32)"
+                      />
+                    ) : null}
+                  </Svg>
                   <Text style={[TextStyles.subhead, styles.forte, { color: theme.text }]}>{`${Math.round(progress)}%`}</Text>
                 </View>
                 <View style={styles.turmaCopy}>
@@ -188,9 +206,6 @@ export default function TrainingDashboardScreen() {
                     <Text style={[TextStyles.title3, styles.forte]}>{alunosConectados}</Text>{` de ${totalAlunos} conectados`}
                   </Text>
                   <Text style={[TextStyles.subhead, { color: theme.textSecondary }]}>Capacidade definida pelo instrutor</Text>
-                  <View style={[styles.barra, { backgroundColor: theme.divider }]}>
-                    <View style={[styles.barraValor, { width: `${progress}%`, backgroundColor: theme.success }]} />
-                  </View>
                 </View>
               </View>
             </InsetGroup>
@@ -199,7 +214,7 @@ export default function TrainingDashboardScreen() {
 
         <View style={styles.statsGrid}>
           <MetricCard value={history.length} unit="locais" label="Vistorias" icon="clipboard" tone="primary" style={styles.metricCard} />
-          <MetricCard value={highRiskCount} unit="médio ou alto" label="R3 / R4" icon="alert-triangle" tone="danger" style={styles.metricCard} />
+          <MetricCard value={highRiskCount} unit="médio ou alto" label="R3 / R4" icon="alert-triangle" tone="purple" style={styles.metricCard} />
         </View>
 
         {history.length === 0 ? (
@@ -268,10 +283,8 @@ const styles = StyleSheet.create({
   secao: { paddingHorizontal: 20, marginBottom: Spacing[2] },
   forte: { fontWeight: '600' },
   turma: { flexDirection: 'row', alignItems: 'center', gap: 16, padding: 16 },
-  anel: { width: 64, height: 64, borderRadius: 32, borderWidth: 6, alignItems: 'center', justifyContent: 'center' },
+  anel: { width: 64, height: 64, alignItems: 'center', justifyContent: 'center' },
   turmaCopy: { flex: 1, gap: 4 },
-  barra: { height: 4, borderRadius: 2, overflow: 'hidden', marginTop: 4 },
-  barraValor: { height: 4, borderRadius: 2 },
   statsGrid: { flexDirection: 'row', gap: 10, marginHorizontal: 16 },
   metricCard: { flex: 1 },
   rodape: { paddingHorizontal: 16, paddingTop: 12, gap: 6, borderTopWidth: StyleSheet.hairlineWidth },

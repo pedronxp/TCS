@@ -476,6 +476,11 @@ export default function AgendamentosScreen() {
           actionLabel: 'Novo agendamento',
           onAction: abrirModal,
         } : {})}
+        {...(agendamentos.length > 0 ? {
+          secondaryIcon: modo === 'dia' ? 'list' as const : 'calendar' as const,
+          secondaryLabel: modo === 'dia' ? 'Ver em lista' : 'Ver por dia',
+          onSecondary: () => setModo(modo === 'dia' ? 'lista' : 'dia'),
+        } : {})}
         style={{ paddingTop: insets.top }}
       />
 
@@ -499,15 +504,6 @@ export default function AgendamentosScreen() {
               <Text style={[TextStyles.headline, styles.monthText, { color: theme.text }]} accessibilityRole="header">
                 {modo === 'dia' ? mesAno(dia) : 'Todas as datas'}
               </Text>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={modo === 'dia' ? 'Ver em lista' : 'Ver por dia'}
-                onPress={() => setModo(modo === 'dia' ? 'lista' : 'dia')}
-                hitSlop={HitSlop}
-                style={styles.navBtn}
-              >
-                <Feather name={modo === 'dia' ? 'list' : 'calendar'} size={20} color={theme.primaryText} />
-              </Pressable>
               {modo === 'dia' ? (
                 <>
                   <Pressable accessibilityRole="button" accessibilityLabel="Ir para hoje" onPress={() => setDia(new Date())} hitSlop={HitSlop} style={styles.navBtn}>

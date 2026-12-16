@@ -28,7 +28,7 @@ const RECURSOS: Recurso[] = [
   { icon: 'users', color: 'indigo', title: 'Cada perfil vê o que precisa', caption: 'Agente, supervisão, qualidade e prefeitura, cada um com sua barra.' },
 ];
 
-const TOPO_ALTURA = 226;
+const TOPO_ALTURA = 176; // altura da encosta: os quatro itens cabem em 844 pt
 
 const CODIGOS: RiskCode[] = ['R1', 'R2', 'R3', 'R4'];
 
@@ -104,11 +104,11 @@ const styles = StyleSheet.create({
   safeArea: { flex: 1 },
   scroll: { flexGrow: 1 },
   topo: { justifyContent: 'flex-end', overflow: 'hidden', backgroundColor: '#0B3A86' },
-  content: { paddingHorizontal: Spacing[6], paddingTop: Spacing[8], paddingBottom: Spacing[6], gap: Spacing[8], width: '100%', maxWidth: 560, alignSelf: 'center' },
+  content: { paddingHorizontal: Spacing[6], paddingTop: Spacing[6], paddingBottom: Spacing[4], gap: Spacing[6], width: '100%', maxWidth: 560, alignSelf: 'center' },
   copy: { gap: Spacing[2] },
   title: { ...TextStyles.largeTitle },
   description: { ...TextStyles.body },
-  lista: { gap: Spacing[6] },
+  lista: { gap: Spacing[5] },
   recurso: { flexDirection: 'row', alignItems: 'flex-start', gap: Spacing[4] },
   recursoCopy: { flex: 1, gap: 2 },
   riscos: { flexDirection: 'row', gap: Spacing[2], marginTop: Spacing[2] },
