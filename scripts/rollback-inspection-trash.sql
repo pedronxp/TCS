@@ -20,12 +20,32 @@ END $$;
 
 DROP POLICY IF EXISTS vistorias_portal_delete ON public.vistorias;
 
+-- Função corrigida depois da lixeira não volta à versão antiga: se a lixeira só
+-- tinha trocado a tabela pela visão, desfaz só a troca; nos demais casos, aborta.
 DO $$
-DECLARE r record;
+DECLARE
+  r record;
+  v_current text;
+  v_blocked text := '';
+  v_pattern constant text := '\m(from|join|update)(\s+)(public\.)?vistorias\M(?!\s*\.)';
 BEGIN
-  FOR r IN SELECT statement FROM private.inspection_trash_rollback ORDER BY object LOOP
-    EXECUTE r.statement;
+  FOR r IN SELECT object, statement, applied FROM private.inspection_trash_rollback ORDER BY object LOOP
+    IF r.object NOT LIKE 'function:%' THEN
+      EXECUTE r.statement;
+      CONTINUE;
+    END IF;
+    v_current := pg_get_functiondef(to_regprocedure(substr(r.object, 10)));
+    IF v_current IS NOT DISTINCT FROM r.applied THEN
+      EXECUTE r.statement;
+    ELSIF regexp_replace(r.statement, v_pattern, '\1\2vistorias_ativas.vistorias', 'gi') IS NOT DISTINCT FROM r.applied THEN
+      EXECUTE replace(v_current, 'vistorias_ativas.vistorias', 'public.vistorias');
+    ELSE
+      v_blocked := v_blocked || ' ' || substr(r.object, 10);
+    END IF;
   END LOOP;
+  IF v_blocked <> '' THEN
+    RAISE EXCEPTION 'funcao_alterada_depois_da_lixeira:%', v_blocked;
+  END IF;
 END $$;
 -- A permissão de executar a exclusão antiga não vem na definição da função.
 GRANT EXECUTE ON FUNCTION public.delete_operational_inspection(uuid, text) TO authenticated;
@@ -50,6 +70,7 @@ DROP FUNCTION IF EXISTS public.trash_inspection(uuid, text), public.restore_insp
   public.purge_inspection(uuid, text, text), public.list_trashed_inspections(), public.deleted_inspection_ids(uuid[]);
 DROP FUNCTION IF EXISTS private.require_inspection_trash(text), private.can_manage_inspection_trash(),
   private.inspection_has_issued_document(uuid), private.log_inspection_trash(text, public.vistorias, text),
-  private.inspection_actor_name(), private.guard_inspection_trash(), private.guard_trashed_inspection_child();
+  private.inspection_actor_name(), private.guard_inspection_trash(), private.guard_trashed_inspection_child(),
+  private.refresh_vistorias_ativas();
 DROP TABLE private.inspection_trash_rollback;
 COMMIT;

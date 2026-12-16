@@ -4,7 +4,7 @@
 // Com tmp/lixeira-banco/funcoes.sql (leitura só-SELECT do banco real, fora do git), usa as
 // definições reais das funções; sem ele, usa substitutas com as mesmas assinaturas.
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
+import { readdir, readFile } from 'node:fs/promises';
 import { PGlite } from '@electric-sql/pglite';
 
 const read = async (name) => (await readFile(new URL(`../supabase/migrations/${name}`, import.meta.url), 'utf8')).replace(/\r\n/g, '\n');
@@ -124,6 +124,8 @@ try {
       GRANT EXECUTE ON FUNCTION public.delete_operational_inspection(uuid, text), public.master_delete_user(uuid, boolean) TO authenticated;
     `);
   }
+  // Já aplicada em produção depois da leitura do banco: a base do teste parte dela.
+  if (dump) await db.exec(await read('20261216140000_owner_analytics_accepts_internal_owner.sql'));
   await db.exec('RESET check_function_bodies');
   const snapshot = async () => (await db.query(`
     SELECT p.oid::regprocedure::text AS name, pg_get_functiondef(p.oid) AS def, p.proacl::text AS acl, p.prosecdef, p.proconfig::text AS config
@@ -144,6 +146,29 @@ try {
 
   await apply();
   await apply(); // reaplicável
+
+  // A visão tem sempre as colunas da tabela. Migração que cria coluna chama a função.
+  const columns = async (schema) => (await db.query(`SELECT attname FROM pg_attribute
+     WHERE attrelid = '${schema}.vistorias'::regclass AND attnum > 0 AND NOT attisdropped ORDER BY attnum`)).rows.map((row) => row.attname);
+  const later = (await readdir(new URL('../supabase/migrations/', import.meta.url))).filter((name) => name > '20261217100000_inspection_trash.sql').sort();
+  for (const name of later) {
+    const sql = await read(name);
+    const added = [...sql.matchAll(/ALTER\s+TABLE\s+(?:IF\s+EXISTS\s+)?(?:ONLY\s+)?(?:public\.)?"?vistorias"?\s[^;]*?ADD\s+COLUMN[^;]*;/gi)];
+    if (!added.length) continue;
+    assert.ok(sql.includes('private.refresh_vistorias_ativas()'), `${name} cria coluna em vistorias sem chamar private.refresh_vistorias_ativas()`);
+    for (const [statement] of added) await db.exec(statement);
+    await db.exec('SELECT private.refresh_vistorias_ativas()');
+  }
+  assert.deepEqual(await columns('vistorias_ativas'), await columns('public'), 'visão e tabela com as mesmas colunas');
+  await db.exec('ALTER VIEW vistorias_ativas.vistorias SET (security_invoker = false)');
+  const viewMeta = () => scalar(`SELECT coalesce(relacl::text, '') || coalesce(reloptions::text, '') FROM pg_class WHERE oid = 'vistorias_ativas.vistorias'::regclass`);
+  const metaBefore = await viewMeta();
+  await db.exec('ALTER TABLE public.vistorias ADD COLUMN coluna_de_teste text');
+  assert.notDeepEqual(await columns('vistorias_ativas'), await columns('public'), 'sem a função, a visão fica para trás');
+  await db.exec('SELECT private.refresh_vistorias_ativas()');
+  assert.deepEqual(await columns('vistorias_ativas'), await columns('public'));
+  assert.equal(await viewMeta(), metaBefore, 'permissões e opções preservadas');
+  await db.exec('ALTER VIEW vistorias_ativas.vistorias RESET (security_invoker)');
   const kpis = async () => {
     const value = await scalar('SELECT public.get_dashboard_kpis_master()');
     return Number(typeof value === 'object' ? value.totalVistorias : value);
@@ -254,9 +279,30 @@ try {
   for (const item of await scalar('SELECT public.list_trashed_inspections()')) {
     await db.exec(`SELECT public.restore_inspection('${item.id}','preparar reversão')`);
   }
-  await db.exec('RESET ROLE');
+  await db.exec('RESET ROLE; SET check_function_bodies = off');
+  const redefine = async (signature) => {
+    const def = await scalar(`SELECT pg_get_functiondef('${signature}'::regprocedure)`);
+    const changed = def.replace(/\bBEGIN\b/i, 'BEGIN\n  -- correção posterior');
+    assert.notEqual(changed, def, signature);
+    await db.exec(changed);
+    return def;
+  };
+  // Gatilho alterado depois: não dá para adivinhar; aborta dizendo qual, sem mudar nada.
+  const bypass = 'private.guard_owner_archived_inspection()';
+  const original = await redefine(bypass);
+  await assert.rejects(db.exec(rollback), /funcao_alterada_depois_da_lixeira: private\.guard_owner_archived_inspection\(\)/);
+  await db.exec('ROLLBACK; SET check_function_bodies = off');
+  await db.exec(original);
+  // Função só reescrita e corrigida depois: a correção fica e volta a ler a tabela.
+  const fixed = dump ? 'public.get_owner_analytics()' : 'public.get_dashboard_kpis_admin(text)';
+  await redefine(fixed);
   await db.exec(rollback);
-  assert.deepEqual(await snapshot(), before, 'funções voltam idênticas, com as mesmas permissões');
+  const after = await snapshot();
+  const fixedName = after.find((fn) => fn.def.includes('-- correção posterior'));
+  assert.ok(fixedName, 'a correção posterior sobreviveu à reversão');
+  assert.doesNotMatch(fixedName.def, /vistorias_ativas/);
+  if (dump) assert.match(fixedName.def, /is_active_internal_owner/);
+  assert.deepEqual(after.filter((fn) => fn.name !== fixedName.name), before.filter((fn) => fn.name !== fixedName.name), 'as demais voltam idênticas, com as mesmas permissões');
   assert.equal(await scalar(`SELECT has_table_privilege('authenticated', 'public.vistorias', 'DELETE')`), true);
   assert.equal(await scalar(`SELECT count(*)::int FROM pg_policies WHERE policyname IN ('vistorias_portal_delete','vistorias_hide_trashed')`), 1);
   assert.equal(Number(await scalar(`SELECT private.protocol_code_max_seq('CAT', 2026)`)), 9);

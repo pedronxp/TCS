@@ -161,7 +161,9 @@ USING (deleted_at IS NULL);
 -- 6. Cópia do que será substituído, para o script de reversão.
 CREATE TABLE IF NOT EXISTS private.inspection_trash_rollback (
   object text PRIMARY KEY,
-  statement text NOT NULL
+  statement text NOT NULL,
+  -- Como a lixeira deixou a função: a reversão só regrava se ninguém mexeu depois.
+  applied text
 );
 REVOKE ALL ON TABLE private.inspection_trash_rollback FROM PUBLIC, anon, authenticated, service_role;
 
@@ -185,7 +187,25 @@ REVOKE DELETE ON public.vistorias FROM anon, authenticated;
 --    apelido continuam válidas). Listas explícitas; o que surgir fora delas aborta.
 CREATE SCHEMA IF NOT EXISTS vistorias_ativas;
 REVOKE ALL ON SCHEMA vistorias_ativas FROM PUBLIC, anon, authenticated;
-CREATE OR REPLACE VIEW vistorias_ativas.vistorias AS SELECT * FROM public.vistorias WHERE deleted_at IS NULL;
+-- "SELECT *" numa visão fica congelado nas colunas do dia em que foi criada. Toda
+-- migração que criar coluna em public.vistorias termina chamando esta função
+-- (scripts/test-inspection-trash.mjs falha se alguma não chamar). Ela recria a visão
+-- com as colunas novas no fim, mantendo permissões e opções (security_invoker).
+CREATE OR REPLACE FUNCTION private.refresh_vistorias_ativas()
+RETURNS void
+LANGUAGE plpgsql
+SET search_path = ''
+AS $$
+DECLARE v_options text;
+BEGIN
+  SELECT array_to_string(c.reloptions, ', ') INTO v_options
+    FROM pg_catalog.pg_class c WHERE c.oid = to_regclass('vistorias_ativas.vistorias');
+  EXECUTE 'CREATE OR REPLACE VIEW vistorias_ativas.vistorias'
+    || coalesce(' WITH (' || v_options || ')', '')
+    || ' AS SELECT * FROM public.vistorias WHERE deleted_at IS NULL';
+END $$;
+REVOKE ALL ON FUNCTION private.refresh_vistorias_ativas() FROM PUBLIC, anon, authenticated;
+SELECT private.refresh_vistorias_ativas();
 REVOKE ALL ON vistorias_ativas.vistorias FROM PUBLIC, anon, authenticated;
 
 DO $$
@@ -268,6 +288,7 @@ DECLARE
     -- SECURITY INVOKER: a política de leitura já esconde a excluída
     'public.get_municipios_stats()',
     'public.get_inspection_document_identity(uuid,text)',
+    'private.refresh_vistorias_ativas()',
     -- A própria lixeira (criadas ou substituídas nesta migração)
     'private.guard_inspection_trash()',
     'private.guard_trashed_inspection_child()',
@@ -608,3 +629,8 @@ REVOKE ALL ON FUNCTION public.trash_inspection(uuid, text), public.restore_inspe
 GRANT EXECUTE ON FUNCTION public.trash_inspection(uuid, text), public.restore_inspection(uuid, text),
   public.purge_inspection(uuid, text, text), public.list_trashed_inspections(), public.deleted_inspection_ids(uuid[])
   TO authenticated;
+
+-- 7.3 Retrato de como cada função ficou (só na primeira aplicação).
+UPDATE private.inspection_trash_rollback
+   SET applied = pg_get_functiondef(to_regprocedure(substr(object, 10)))
+ WHERE object LIKE 'function:%' AND applied IS NULL;
