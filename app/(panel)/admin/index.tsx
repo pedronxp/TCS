@@ -86,7 +86,7 @@ export default function AdminDashboardScreen() {
       const [kpisRes, vistoriasRes] = await Promise.all([
         supabase.rpc('get_dashboard_kpis_admin', { p_municipio: profile.municipio }),
         supabase.from('vistorias')
-          .select('id, nivelRisco, pontuacaoTotal, calculoRisco, formularioId, endereco, dataVistoria, agenteNome')
+          .select('id, nivelRisco, pontuacaoTotal, calculoRisco, formularioId, endereco, enderecoBairro, dataVistoria, agenteNome')
           .eq('municipio', profile.municipio)
           .order('dataVistoria', { ascending: false })
           .limit(10),
@@ -226,7 +226,7 @@ export default function AdminDashboardScreen() {
               accessibilityRole="button"
               accessibilityLabel={pendingAgendamentos > 0 ? `Mais opções. Agenda com ${pendingAgendamentos} pendentes` : 'Mais opções'}
             >
-              <Feather name="more-horizontal" size={22} color={theme.primaryText} />
+              <View style={[styles.circulo, { borderColor: theme.primaryText }]}><Feather name="more-horizontal" size={16} color={theme.primaryText} /></View>
               {pendingAgendamentos > 0 ? <View style={[styles.ponto, { backgroundColor: theme.error }]} /> : null}
             </Pressable>
           )}
@@ -321,7 +321,7 @@ export default function AdminDashboardScreen() {
                     <InsetGroup separatorInset={68} style={styles.colado}>
                       {ranking.map(({ nome, count }, index) => {
                         const progresso = Math.min(count / META_MENSAL, 1);
-                        const cor = count >= META_MENSAL ? theme.success : count >= META_MENSAL / 2 ? theme.primary : theme.warning;
+                        const cor = count >= META_MENSAL ? theme.success : count >= META_MENSAL / 2 ? theme.primary : tcTile.orange;
                         return (
                           <View key={nome} style={styles.rankCard} accessible accessibilityLabel={`${nome}: ${count} de ${META_MENSAL} vistorias no mês`}>
                             <View style={[styles.avatar, { backgroundColor: tcTile[AVATAR_CORES[index % AVATAR_CORES.length]] }]}>
@@ -370,7 +370,7 @@ export default function AdminDashboardScreen() {
                               key={v.id}
                               leading={semNivel ? <IconTile icon="clipboard" color="gray" size={36} /> : <RiskBadge code={code} />}
                               title={v.endereco || 'Sem endereço'}
-                              subtitle={[semNivel ? null : apresentacao.label, v.agenteNome].filter(Boolean).join(' · ') || undefined}
+                              subtitle={[semNivel ? null : apresentacao.label, v.enderecoBairro, v.agenteNome].filter(Boolean).join(' · ') || undefined}
                               value={quando(v.dataVistoria)}
                               onPress={() => router.push(`/(panel)/inspecoes/${v.id}`)}
                             />
@@ -434,6 +434,7 @@ const styles = StyleSheet.create({
   container: { flex: 1 },
   flex: { flex: 1 },
   iconBtn: { width: 44, height: 44, justifyContent: 'center', alignItems: 'center' },
+  circulo: { width: 26, height: 26, borderRadius: 13, borderWidth: 1.75, alignItems: 'center', justifyContent: 'center' },
   ponto: { position: 'absolute', top: 8, right: 8, width: 8, height: 8, borderRadius: 4 },
   scrollContent: { paddingBottom: 100 },
   corpo: { paddingHorizontal: 16, paddingTop: 8, gap: 24 },
