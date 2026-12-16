@@ -592,7 +592,7 @@ export default function RelatorioScreen() {
       <View>
         <AppHeader
           title="Relatório técnico"
-          subtitle={`${protocolDisplay(draft.protocolo).value} · ${label}`}
+          subtitle={protocolDisplay(draft.protocolo).value}
           backLabel="Vistoria"
           onBack={() => safeBack(isTrainingReport ? '/(panel)/treinamento' : '/(panel)/inspecoes')}
           actionIcon={terms.inspection_report.enabled ? 'share-2' : undefined}
