@@ -9,6 +9,7 @@ import {
 import { alternarSelecaoMultipla, lerSelecaoMultipla, textoDaSelecaoMultipla } from '../respostaMultipla';
 import { calcularRiscoFormulario } from '../riscoUtils';
 import { buildLaudoHtml, LaudoData } from '../laudoPdfBuilder';
+import { descreverEndereco, referenciaDoLocal } from '../localVistoria';
 
 jest.mock('expo-file-system', () => ({ File: class {}, Paths: { cache: { uri: 'file:///cache' } } }));
 
@@ -23,8 +24,13 @@ const base: LaudoData = {
 };
 
 describe('modelo vistoria_geral_v1', () => {
-  it('só exige a situação encontrada e a classificação, sem texto pré-preenchido', () => {
-    expect(perguntas.filter(item => item.obrigatoria).map(item => item.id)).toEqual(['vg_parecer_situacao', 'vg_risco']);
+  it('tem um parecer só, assinantes opcionais e risco; sem recomendação', () => {
+    expect(perguntas.map(item => item.id)).toEqual([
+      'vg_ocorrencias', 'vg_ocorrencias_outros', 'vg_parecer', 'vg_foto',
+      'vg_engenheiro_nome', 'vg_engenheiro_crea', 'vg_coordenador_nome', 'vg_risco',
+    ]);
+    expect(perguntas.filter(item => item.obrigatoria).map(item => item.id)).toEqual(['vg_parecer', 'vg_risco']);
+    expect(pergunta('vg_parecer').textoLongo).toBe(true);
     expect(pergunta('vg_ocorrencias').multiplaSelecao).toBe(true);
     expect(pergunta('vg_ocorrencias').opcoes).toHaveLength(16);
     expect(perguntas.filter(item => !item.auxiliarCalculo).map(item => item.id)).toEqual(['vg_risco']);
@@ -75,38 +81,117 @@ describe('seleção múltipla', () => {
   });
 });
 
+const BRASAO = 'data:image/webp;base64,UklGRg==';
+const traco = [{ points: [{ x: 0.1, y: 0.5 }, { x: 0.4, y: 0.3 }, { x: 0.8, y: 0.6 }] }];
+const respostas = (extra: Record<string, string> = {}) => JSON.stringify({ vg_parecer: 'Parecer fictício.', vg_risco: 'r2', ...extra });
+const corpo = (html: string) => html.slice(html.indexOf('<body>'));
+const bloco = (html: string, funcao: string) => corpo(html).match(new RegExp(`<div class="assinatura" data-funcao="${funcao}">([\\s\\S]*?)</div></div>`))?.[0] ?? '';
+
 describe('PDF da vistoria geral', () => {
-  it('traz marcas, parecer em texto, classificação do vistoriador e assinatura, sem pontuação', async () => {
+  it('segue o papel: cabeçalho, identificação, todas as ocorrências, parecer em parágrafos, sem risco', async () => {
     const html = await buildLaudoHtml({
-      ...base, bairro: 'Bairro Modelo', responsavelNome: 'Solicitante Exemplo', observacoesTecnicas: 'Retorno agendado.',
-      respostasJson: JSON.stringify({
-        vg_ocorrencias: 'ameaca_desab_muro,inundacao,outros', vg_ocorrencias_outros: 'Queda de poste',
-        vg_parecer_situacao: 'Situação fictícia <b>', vg_parecer_areas_internas: 'Piso úmido.',
-        vg_parecer_area_externa: 'Muro inclinado.', vg_parecer_riscos: 'Queda do muro.',
-        vg_parecer_acoes: 'Escorar o muro.', vg_parecer_conclusao: 'Acompanhar.',
-        vg_risco: 'r2', vg_recomendacao: 'interdicao_parcial',
+      ...base, bairro: 'Bairro Modelo', responsavelNome: 'Solicitante Exemplo', latitude: -10, longitude: -50,
+      protocolo: 'TCS-XXX-2026-000001',
+      respostasJson: respostas({
+        vg_ocorrencias: 'ameaca_escor_pedra,inundacao,outros', vg_ocorrencias_outros: 'Queda de poste',
+        vg_parecer: 'Primeiro parágrafo <b>.\n\nSegundo parágrafo.',
       }),
     });
+    const texto = corpo(html);
     for (const trecho of [
-      'Ameaça de desabamento: muro', 'Inundação', 'Outros: Queda de poste', 'Situação fictícia &lt;b&gt;',
-      'Áreas internas.', 'Área externa.', 'Riscos associados.', 'Ações corretivas.', 'Conclusão.',
-      'Classificação do vistoriador', 'R2 — Risco baixo', 'Interdição parcial preventiva',
-      'Solicitante Exemplo', 'Bairro Modelo', 'Retorno agendado.', 'Agente Exemplo', 'class="assinatura"',
-    ]) expect(html).toContain(trecho);
-    expect(html).not.toMatch(/Pontua|pontos|pts|Itens Vistoriados|Alagamento/);
+      'Defesa Civil de Cidade Exemplo', 'Atendente:</strong> Agente Exemplo', 'Solicitante:</strong> Solicitante Exemplo',
+      'Rua das Flores Fictícias, 100 - Bairro Modelo', '-10.00000 e -50.00000', 'Data:</strong>',
+      '( X ) Ameaça de escorregamento de:', '( X ) Pedra', '( X ) Inundação', '( X ) Outros: Queda de poste',
+      '<p class="paragrafo">Primeiro parágrafo &lt;b&gt;.</p>', '<p class="paragrafo">Segundo parágrafo.</p>',
+      'TCS-XXX-2026-000001',
+    ]) expect(texto).toContain(trecho);
+    expect(texto.match(/\( X \)/g)).toHaveLength(4);
+    expect(texto.match(/class="(opcao|marcada)"/g)).toHaveLength(20);
+    expect(texto).not.toMatch(/R[1-4]\b|[Rr]isco|Pontua|pontos|pts|Recomendação|Classificação/);
   });
 
-  it('com só o obrigatório, não mostra campos em branco', async () => {
-    const html = await buildLaudoHtml({
-      ...base, respostasJson: JSON.stringify({ vg_parecer_situacao: 'Vistoria sem anormalidade.', vg_risco: 'r1' }), nivelRisco: 'r1',
+  it('usa o brasão e os textos informados; sem eles, o padrão e nenhuma frase', async () => {
+    const padrao = await buildLaudoHtml({ ...base, respostasJson: respostas() });
+    expect(corpo(padrao)).not.toContain('class="frase"');
+    expect(corpo(padrao)).not.toContain('class="orgao"');
+    const proprio = await buildLaudoHtml({
+      ...base, respostasJson: respostas(),
+      identidade: { crestDataUri: BRASAO, title: 'Defesa Civil Exemplo', motto: 'Frase fictícia', agencyLine: 'Prefeitura Exemplo – COMPDEC' },
     });
-    expect(html).toContain('R1 — Sem risco');
-    expect(html).not.toMatch(/>Ocorrências<|Áreas internas|Área externa|Riscos associados|Ações corretivas|Conclusão|Recomendação|Solicitante|Bairro|Observações|Base Legal|[Nn]ão informad/);
+    for (const trecho of [BRASAO, 'Defesa Civil Exemplo', '“Frase fictícia”', 'Prefeitura Exemplo – COMPDEC']) expect(proprio).toContain(trecho);
+    const invalido = await buildLaudoHtml({ ...base, respostasJson: respostas(), identidade: { crestDataUri: 'https://exemplo.invalid/x.png' } });
+    expect(invalido).not.toContain('exemplo.invalid');
+  });
+
+  it('não corta um parecer longo', async () => {
+    const longo = Array.from({ length: 200 }, (_, i) => `Parágrafo ${i + 1} ${'x'.repeat(80)}`).join('\n');
+    const html = await buildLaudoHtml({ ...base, respostasJson: respostas({ vg_parecer: longo }) });
+    expect(html.match(/<p class="paragrafo">/g)).toHaveLength(200);
+    expect(html).toContain('Parágrafo 200 ');
+  });
+
+  const nomes = { vg_engenheiro_nome: 'Engenheira Fictícia', vg_engenheiro_crea: 'UF-000000', vg_coordenador_nome: 'Coordenador Fictício' };
+  const assinado = (assinanteFuncao: LaudoData['assinanteFuncao'], assinanteNome = 'Agente Exemplo') => buildLaudoHtml({
+    ...base, respostasJson: respostas(nomes), agentSignatureStrokes: traco, assinanteFuncao, assinanteNome,
+  });
+
+  it('o traço sai só no bloco da função escolhida, com o nome do perfil', async () => {
+    const html = await assinado('vistoriador');
+    expect(bloco(html, 'vistoriador')).toContain('<path');
+    expect(bloco(html, 'vistoriador')).toContain('Agente Exemplo');
+    expect(bloco(html, 'engenheiro')).not.toContain('<path');
+    expect(bloco(html, 'engenheiro')).toContain('CREA UF-000000');
+    expect(bloco(html, 'coordenador')).not.toContain('<path');
+  });
+
+  it('nunca assina sob o nome digitado de outra pessoa, nem leva o CREA dela', async () => {
+    const html = await assinado('engenheiro');
+    expect(bloco(html, 'engenheiro')).toContain('<path');
+    expect(bloco(html, 'engenheiro')).toContain('Agente Exemplo');
+    expect(corpo(html)).not.toMatch(/Engenheira Fictícia|UF-000000/);
+    expect(bloco(html, 'vistoriador')).toBe('');
+    expect(bloco(html, 'coordenador')).not.toContain('<path');
+  });
+
+  it('o mesmo nome (sem acento ou caixa) mantém o CREA', async () => {
+    const html = await assinado('engenheiro', 'engenheira ficticia');
+    expect(bloco(html, 'engenheiro')).toContain('CREA UF-000000');
+  });
+
+  it('sem função ou sem nome de quem assina, todas as linhas ficam em branco', async () => {
+    const html = await buildLaudoHtml({ ...base, respostasJson: respostas(nomes), agentSignatureStrokes: traco });
+    expect(corpo(html)).not.toContain('<path');
+    expect(corpo(html).match(/class="assinatura"/g)).toHaveLength(2);
+  });
+
+  it('sem ninguém nomeado, fica a linha do atendente; função sem nome não aparece', async () => {
+    const html = await buildLaudoHtml({ ...base, respostasJson: respostas() });
+    expect(corpo(html).match(/class="assinatura"/g)).toHaveLength(1);
+    expect(bloco(html, 'vistoriador')).toContain('Agente Exemplo');
+    expect(corpo(html)).not.toMatch(/Engenheiro|Coordenador/);
+  });
+
+  it('local sem endereço mostra a referência, sem rua inventada', async () => {
+    const html = await buildLaudoHtml({
+      ...base, endereco: 'Estrada rural após a ponte (exemplo)', latitude: -10, longitude: -50,
+      respostasJson: respostas({ vg_local_referencia: 'Estrada rural após a ponte (exemplo)' }),
+    });
+    expect(corpo(html)).toContain('Local:</strong> Estrada rural após a ponte (exemplo)</div>');
   });
 
   it('modelo antigo continua com o relatório técnico', async () => {
     const html = await buildLaudoHtml({ ...base, formularioId: 'vistoria_deslizamento_v3', respostasJson: '{}' });
     expect(html).toContain('Relatório Técnico de Vistoria');
-    expect(html).not.toContain('Classificação do vistoriador');
+    expect(html).not.toContain('OCORRÊNCIAS');
+  });
+});
+
+describe('local sem endereço', () => {
+  it('descreve pela referência só quando não há rua nem bairro', () => {
+    expect(descreverEndereco('Rua X', '10', 'Centro', 'Ponte')).toBe('Rua X, 10 - Centro');
+    expect(descreverEndereco('', '', '', 'Ponte')).toBe('Ponte');
+    expect(descreverEndereco('', '', '')).toBe('');
+    expect(referenciaDoLocal('{"vg_local_referencia":" Ponte "}')).toBe('Ponte');
+    expect(referenciaDoLocal('inválido')).toBe('');
   });
 });

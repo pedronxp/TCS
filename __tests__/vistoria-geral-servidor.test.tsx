@@ -126,14 +126,12 @@ it.each([
   expect(desenhos).toContain(FORM_SVGS.vg_queimada);
   expect(getFormularioCacheById).toHaveBeenCalledTimes(online ? 0 : 1);
 
-  proxima(); // fotos
-  proxima(); // situação encontrada
-  fireEvent.changeText(screen.getByPlaceholderText(/Descreva o imóvel/), 'Texto fictício da situação.');
-  for (let i = 0; i < 6; i++) proxima();
+  proxima(); // parecer
+  fireEvent.changeText(screen.getByPlaceholderText(/Escreva do seu jeito/), 'Texto fictício do parecer.');
+  for (let i = 0; i < 5; i++) proxima(); // fotos, engenheiro, CREA, coordenador, risco
   fireEvent.press(screen.getByText('R4 — Risco alto'));
   expect(screen.getByText('Classificação do vistoriador')).toBeTruthy();
   expect(screen.queryByText(/pontos/)).toBeNull();
-  proxima();
   await act(async () => { fireEvent.press(screen.getByText('Ver resultado')); });
   await waitFor(() => expect(router.replace).toHaveBeenCalled());
   wizard.unmount();
@@ -149,10 +147,10 @@ it.each([
     endereco: 'Rua Fictícia, 10', municipio: 'Cidade', dataVistoria: gravada.data_vistoria, agenteNome: 'Agente',
     formularioId: gravada.formulario_id, respostasJson: gravada.respostas_json, calculoRisco: gravada.calculo_json,
   });
-  for (const trecho of ['Relatório de Vistoria Geral', 'Inundação', 'Queimada', 'Texto fictício da situação.', 'R4 — Risco alto']) {
+  for (const trecho of ['Defesa Civil de Cidade', '( X ) Inundação', '( X ) Queimada', 'Texto fictício do parecer.']) {
     expect(pdf).toContain(trecho);
   }
-  expect(pdf).not.toMatch(/Pontua|pontos|pts/);
+  expect(pdf).not.toMatch(/Pontua|pontos|pts|R4 — /);
 
   // Laudo na tela, a partir da mesma vistoria.
   mockEstado.params = { id: gravada.id };
@@ -162,7 +160,7 @@ it.each([
   };
   render(<LaudoScreen />);
   expect(await screen.findByText('Inundação; Queimada')).toBeTruthy();
-  expect(screen.getByText('Texto fictício da situação.')).toBeTruthy();
+  expect(screen.getByText('Texto fictício do parecer.')).toBeTruthy();
   expect(screen.getByText('CLASSIFICAÇÃO DO VISTORIADOR')).toBeTruthy();
   expect(screen.queryByText(/pontos|pts/)).toBeNull();
 });
@@ -179,4 +177,12 @@ it('não duplica o modelo na seleção quando o servidor já o publicou', async 
   expect(router.push).toHaveBeenCalledWith(expect.objectContaining({
     params: expect.objectContaining({ formularioId: UUID, formularioSystemCode: 'vistoria_geral_v1', isBuiltin: 'false' }),
   }));
+});
+
+it('local sem endereço: só a Vistoria Geral pode ser escolhida', async () => {
+  mockEstado.params = { referenciaLocal: 'Estrada rural', lat: '-10', lng: '-50' };
+  render(<SelecaoFormularioScreen />);
+  await waitFor(() => expect(screen.getByText('Modelo publicado pela sua equipe.')).toBeTruthy());
+  expect(screen.getAllByRole('radio')).toHaveLength(1);
+  expect(screen.getByText(/só a Vistoria Geral está disponível/)).toBeTruthy();
 });

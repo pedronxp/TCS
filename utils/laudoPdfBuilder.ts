@@ -35,6 +35,9 @@ import {
 import { SignatureStroke } from '../types/documentAcknowledgement';
 import { signaturePath } from './signatureCurve';
 import { buildVistoriaGeralHtml } from './laudoVistoriaGeral';
+import type { FuncaoAssinante } from './assinantesVistoria';
+import type { DocumentIdentity } from './documentIdentity';
+import { referenciaDoLocal } from './localVistoria';
 
 /** Texto padrão da Base Legal do relatório (editável por emissão no Console). */
 export const BASE_LEGAL_PADRAO =
@@ -81,6 +84,13 @@ export interface LaudoData {
   agentSignatureStrokes?: SignatureStroke[] | null;
   /** Imagem de assinatura escolhida pelo agente, incorporada somente na emissão atual. */
   agentSignatureImageBase64?: string | null;
+  latitude?: number | null;
+  longitude?: number | null;
+  /** Só a Vistoria Geral: quem traçou a assinatura e em que função. Sem os dois, as linhas saem em branco. */
+  assinanteNome?: string;
+  assinanteFuncao?: FuncaoAssinante;
+  /** Só a Vistoria Geral: cabeçalho institucional já resolvido. */
+  identidade?: DocumentIdentity | null;
 }
 
 /** Modelos de relatório disponíveis para o agente escolher ao gerar o PDF. */
@@ -651,16 +661,21 @@ export async function buildLaudoHtml(dados: LaudoData): Promise<string> {
     const aviso = (conteudo: string) => `<div class="aviso">${conteudo}</div>`;
     const fotos = dados.mediaCompleteness;
     return buildVistoriaGeralHtml({
-      formularioId: formRef,
       respostas: respostasObjeto,
-      nivel,
       data,
       protocoloRotulo,
       municipio: dados.municipio,
       atendente: dados.agenteNome,
       solicitante: dados.responsavelNome,
-      endereco: dados.endereco,
-      bairro: dados.bairro,
+      // Sem rua, o local é a referência escrita pelo agente.
+      local: referenciaDoLocal(respostasObjeto)
+        || [dados.endereco, dados.bairro && !String(dados.endereco).includes(dados.bairro) ? dados.bairro : '']
+          .filter(valor => String(valor ?? '').replace(/[\s,—-]/g, '')).join(' - '),
+      latitude: dados.latitude,
+      longitude: dados.longitude,
+      identidade: dados.identidade,
+      assinanteNome: dados.assinanteNome,
+      assinanteFuncao: dados.assinanteFuncao,
       cargo: dados.cargo,
       baseLegal: dados.baseLegal?.trim() === BASE_LEGAL_PADRAO ? '' : dados.baseLegal,
       observacoes: dados.observacoesTecnicas,

@@ -43,6 +43,7 @@ import {
 } from '../../../components/ui';
 import { TabularNums, TextStyles } from '../../../constants/Typography';
 import { Spacing, SpacingAlias } from '../../../constants/Spacing';
+import { descreverEndereco, referenciaDoLocal } from '../../../utils/localVistoria';
 
 export default function VistoriaDetalhesScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -238,7 +239,7 @@ export default function VistoriaDetalhesScreen() {
           nivelRisco: local.nivel_risco,
           pontuacaoTotal: local.pontuacao_total,
           calculoRisco: local.calculo_json,
-          endereco: `${local.endereco_rua}, ${local.endereco_numero} — ${local.endereco_bairro}`,
+          endereco: descreverEndereco(local.endereco_rua, local.endereco_numero, local.endereco_bairro, referenciaDoLocal(local.respostas_json), ' — '),
           enderecoRua: local.endereco_rua,
           enderecoNumero: local.endereco_numero,
           enderecoBairro: local.endereco_bairro,

@@ -62,6 +62,9 @@ import { FontSize, TabularNums, TextStyles } from '../../../constants/Typography
 import { Spacing, SpacingAlias } from '../../../constants/Spacing';
 import { useReducedMotion } from '../../../components/ui/useReducedMotion';
 import { vistoriaClassificadaPeloVistoriador } from '../../../utils/formulariosAssets';
+import { descreverEndereco, referenciaDoLocal } from '../../../utils/localVistoria';
+import type { FuncaoAssinante } from '../../../utils/assinantesVistoria';
+import { EscolhaFuncaoAssinante } from '../../../components/EscolhaFuncaoAssinante';
 
 /** Normaliza dados de qualquer fonte (Supabase camelCase ou SQLite snake_case) */
 function normalizar(v: any): any {
@@ -70,7 +73,9 @@ function normalizar(v: any): any {
     id: v.id,
     nivelRisco: v.nivelRisco ?? v.nivel_risco ?? 'r1',
     pontuacaoTotal: v.pontuacaoTotal ?? v.pontuacao_total ?? 0,
-    endereco: v.endereco ?? `${v.endereco_rua ?? ''}, ${v.endereco_numero ?? ''} - ${v.endereco_bairro ?? ''}`,
+    endereco: v.endereco || descreverEndereco(v.enderecoRua ?? v.endereco_rua, v.enderecoNumero ?? v.endereco_numero, v.enderecoBairro ?? v.endereco_bairro, referenciaDoLocal(v.respostasJson ?? v.respostas_json)),
+    latitude: v.latitude ?? null,
+    longitude: v.longitude ?? null,
     enderecoRua: v.enderecoRua ?? v.endereco_rua ?? '',
     enderecoNumero: v.enderecoNumero ?? v.endereco_numero ?? '',
     enderecoBairro: v.enderecoBairro ?? v.endereco_bairro ?? '',
@@ -184,6 +189,8 @@ export default function ResultadoScreen() {
   const [agentSignature, setAgentSignature] = useState<SignatureStroke[]>([]);
   const [agentSignatureImage, setAgentSignatureImage] = useState<string | null>(null);
   const [showAgentSignatureModal, setShowAgentSignatureModal] = useState(false);
+  const [funcaoAssinante, setFuncaoAssinante] = useState<FuncaoAssinante>('vistoriador');
+  const [assinando, setAssinando] = useState(false);
   const [pendingGenerationAction, setPendingGenerationAction] = useState<'generate' | 'print' | 'share' | 'term' | null>(null);
 
   // Novo fluxo (set/2026): estado da QE, sheets de opções e modelo de relatório
@@ -332,6 +339,8 @@ export default function ResultadoScreen() {
       pontuacaoTotal: v.pontuacaoTotal ?? 0,
       calculoRisco: v.calculoRisco ?? null,
       respostas,
+      latitude: v.latitude ?? null,
+      longitude: v.longitude ?? null,
       foto_url: v.foto_url ?? v.fotosUrls?.[0] ?? null,
       fotosUrls: v.fotosUrls ?? (v.foto_url ? [v.foto_url] : null),
       modoTreinamento: isolatedMode,
@@ -408,7 +417,7 @@ export default function ResultadoScreen() {
       // 1. Tentar Supabase
       const { data, error } = await supabase
         .from('vistorias')
-        .select('id, nivelRisco, pontuacaoTotal, calculoRisco, endereco, enderecoRua, enderecoNumero, enderecoBairro, municipio, municipio_agente, dataVistoria, agenteNome, agenteUid, respostasJson, formularioId, responsavelNome, fotoUrl, fotosUrls, protocolo, laudo_url, laudo_gerado_em')
+        .select('id, nivelRisco, pontuacaoTotal, calculoRisco, endereco, enderecoRua, enderecoNumero, enderecoBairro, municipio, municipio_agente, latitude, longitude, dataVistoria, agenteNome, agenteUid, respostasJson, formularioId, responsavelNome, fotoUrl, fotosUrls, protocolo, laudo_url, laudo_gerado_em')
         .eq('id', id)
         .single();
 
@@ -468,6 +477,7 @@ export default function ResultadoScreen() {
       enderecoNumero: v.enderecoNumero || '',
       bairro: v.enderecoBairro || '',
       cidade: v.municipio || '',
+      complemento: referenciaDoLocal(v.respostasJson) || prev.complemento,
     }));
   };
 
@@ -507,6 +517,10 @@ export default function ResultadoScreen() {
       agentSignatureImageBase64: policy.canSignAsAuthor ? agentSignatureImage : null,
       responsavelNome: draftAtual?.responsavelNome || vistoria?.responsavelNome || undefined,
       bairro: vistoria?.enderecoBairro || undefined,
+      latitude: vistoria?.latitude ?? null,
+      longitude: vistoria?.longitude ?? null,
+      assinanteNome: policy.canSignAsAuthor ? activeProfile?.name : undefined,
+      assinanteFuncao: policy.canSignAsAuthor ? funcaoAssinante : undefined,
       cargo: draftAtual?.cargo || undefined,
       condutaRecomendada: draftAtual?.condutaRecomendada || undefined,
       observacoesTecnicas: draftAtual?.observacoesTecnicas || undefined,
@@ -1533,8 +1547,16 @@ export default function ResultadoScreen() {
                   <Feather name="x" size={22} color={theme.textSecondary} />
                 </TouchableOpacity>
               </View>
-              <View style={styles.signatureModalContent}>
+              <ScrollView style={styles.signatureScroll} contentContainerStyle={styles.signatureModalContent} scrollEnabled={!assinando} keyboardShouldPersistTaps="handled">
                 <Text style={[styles.signatureNotice, { color: theme.textSecondary }]}>Assine como agente responsável pela vistoria antes de gerar, imprimir ou compartilhar.</Text>
+                {vistoriaClassificadaPeloVistoriador(vistoria?.formularioId || formularioIdParam, vistoria?.calculoRisco) && (
+                  <EscolhaFuncaoAssinante
+                    funcao={funcaoAssinante}
+                    onChange={setFuncaoAssinante}
+                    assinanteNome={activeProfile?.name || ''}
+                    respostasJson={vistoria?.respostasJson}
+                  />
+                )}
                 {agentSignatureImage ? (
                   <View style={[styles.signatureImagePreview, { borderColor: theme.border, backgroundColor: theme.background }]}>
                     <Image source={{ uri: agentSignatureImage }} style={styles.signatureImage} resizeMode="contain" />
@@ -1550,6 +1572,7 @@ export default function ResultadoScreen() {
                     borderColor={theme.border}
                     backgroundColor={theme.background}
                     textColor={theme.textSecondary}
+                    onInteractionChange={setAssinando}
                   />
                 )}
                 <View style={styles.signatureSourceActions}>
@@ -1570,7 +1593,7 @@ export default function ResultadoScreen() {
                     </TouchableOpacity>
                   )}
                 </View>
-              </View>
+              </ScrollView>
               <View style={[styles.modalActions, { borderTopColor: theme.border }]}>
                 <Button label="Cancelar" variant="ghost" onPress={cancelarAssinaturaAgente} style={{ flex: 1 }} />
                 <Button label="Assinar e continuar" onPress={confirmarAssinaturaAgente} style={{ flex: 2 }} />
@@ -1584,6 +1607,7 @@ export default function ResultadoScreen() {
 }
 
 const styles = StyleSheet.create({
+  signatureScroll: { flexGrow: 0, flexShrink: 1 },
   container: { flex: 1 },
   scrollContent: { paddingVertical: 16, paddingBottom: 100, gap: 20 },
   summaryCard: { marginHorizontal: 16, gap: 6 },

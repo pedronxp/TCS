@@ -8,10 +8,12 @@ import { insertVistoria } from '../utils/database';
 
 const mockRpc = jest.fn();
 jest.setTimeout(60_000);
+const COM_ENDERECO = { formularioId: 'vistoria_geral_v1', isBuiltin: 'true', rua: 'Rua Fictícia', numero: '10' };
+let mockParams: Record<string, string> = COM_ENDERECO;
 
 jest.mock('expo-router', () => ({
   router: { replace: jest.fn(), back: jest.fn() },
-  useLocalSearchParams: () => ({ formularioId: 'vistoria_geral_v1', isBuiltin: 'true', rua: 'Rua Fictícia', numero: '10' }),
+  useLocalSearchParams: () => mockParams,
 }));
 jest.mock('@expo/vector-icons', () => ({ Feather: () => null }));
 jest.mock('expo-image-picker', () => ({}));
@@ -56,6 +58,7 @@ const proxima = () => fireEvent.press(screen.getByText('Próxima'));
 
 beforeEach(() => {
   jest.clearAllMocks();
+  mockParams = COM_ENDERECO;
   jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
 });
 
@@ -90,16 +93,24 @@ it('reabre o rascunho com as marcas e conclui sem internet com a classificação
 
   proxima(); // "Outros" abre o campo de texto
   fireEvent.changeText(screen.getByPlaceholderText('Descreva em poucas palavras.'), 'Queda de poste');
-  proxima(); // fotos (opcionais)
-  proxima(); // situação encontrada
-  proxima(); // obrigatória: não avança em branco
+  proxima(); // parecer
+  proxima(); // obrigatório: não avança em branco
   expect(Alert.alert).toHaveBeenLastCalledWith('Revise a resposta', expect.any(String));
-  fireEvent.changeText(screen.getByPlaceholderText(/Descreva o imóvel/), 'Imóvel fictício com água no piso.');
-  for (let i = 0; i < 6; i++) proxima(); // situação + cinco campos opcionais
+  const campo = screen.getByPlaceholderText(/Escreva do seu jeito/);
+  expect(campo.props.multiline).toBe(true);
+  expect(campo.props.maxLength).toBeUndefined();
+  const longo = `Primeiro parágrafo.\n${'y'.repeat(12000)}`;
+  fireEvent.changeText(campo, longo);
+  proxima(); // fotos (opcionais)
+  proxima(); // engenheiro
+  fireEvent.changeText(screen.getByPlaceholderText('Deixe em branco se não houver.'), 'Engenheira Fictícia');
+  proxima(); // CREA
+  proxima(); // coordenador
+  proxima(); // risco
+  expect(screen.getByText(/não sai no PDF/)).toBeTruthy();
   fireEvent.press(screen.getByText('R3 — Risco médio'));
   expect(screen.getByText('Classificação do vistoriador')).toBeTruthy();
   expect(screen.queryByText(/pontos/)).toBeNull();
-  proxima(); // recomendação
   await act(async () => { fireEvent.press(screen.getByText('Ver resultado')); });
   await waitFor(() => expect(router.replace).toHaveBeenCalled());
 
@@ -109,6 +120,8 @@ it('reabre o rascunho com as marcas e conclui sem internet com a classificação
     vg_ocorrencias: 'inundacao,outros',
     vg_ocorrencias_outros: 'Queda de poste',
     vg_risco: 'r3',
+    vg_parecer: longo,
+    vg_engenheiro_nome: 'Engenheira Fictícia',
   });
   expect(mockRpc).not.toHaveBeenCalled();
 });
@@ -116,8 +129,26 @@ it('reabre o rascunho com as marcas e conclui sem internet com a classificação
 it('desmarcar "Outros" tira o campo de texto do que é gravado', async () => {
   render(<WizardAvaliacaoScreen />);
   fireEvent.press(await screen.findByText('Outros'));
-  expect(screen.getByText(/Pergunta 1 de 11/)).toBeTruthy();
+  expect(screen.getByText(/Pergunta 1 de 8/)).toBeTruthy();
   fireEvent.press(screen.getByText('Outros'));
-  expect(screen.getByText(/Pergunta 1 de 10/)).toBeTruthy();
+  expect(screen.getByText(/Pergunta 1 de 7/)).toBeTruthy();
   expect(marcado('Outros')).toBe(false);
+});
+
+it('sem endereço, grava a referência nas respostas e nenhuma rua', async () => {
+  mockParams = {
+    formularioId: 'vistoria_geral_v1', isBuiltin: 'true', rua: '', numero: '', bairro: '',
+    referenciaLocal: 'Estrada rural após a ponte', lat: '-10', lng: '-50',
+  };
+  (AsyncStorage.getItem as jest.Mock).mockResolvedValueOnce(JSON.stringify({ respostas: { vg_parecer: 'Texto.', vg_risco: 'r1' }, step: 6 }));
+  render(<WizardAvaliacaoScreen />);
+  await waitFor(() => expect(Alert.alert).toHaveBeenCalled());
+  await screen.findByText('Quais ocorrências foram observadas?');
+  act(() => (Alert.alert as jest.Mock).mock.calls[0][2].find((botao: { text: string }) => botao.text === 'Continuar').onPress());
+  await act(async () => { fireEvent.press(screen.getByText('Ver resultado')); });
+  await waitFor(() => expect(insertVistoria).toHaveBeenCalled());
+  const gravada = (insertVistoria as jest.Mock).mock.calls[0][0];
+  expect([gravada.endereco_rua, gravada.endereco_numero, gravada.endereco_bairro]).toEqual(['', '', '']);
+  expect([gravada.latitude, gravada.longitude]).toEqual([-10, -50]);
+  expect(JSON.parse(gravada.respostas_json).vg_local_referencia).toBe('Estrada rural após a ponte');
 });

@@ -37,6 +37,7 @@ import { Spacing, SpacingAlias } from '../../../constants/Spacing';
 import { TabularNums, TextStyles } from '../../../constants/Typography';
 import { useReducedMotion } from '../../../components/ui/useReducedMotion';
 import { textoDaSelecaoMultipla } from '../../../utils/respostaMultipla';
+import { referenciaDoLocal } from '../../../utils/localVistoria';
 
 // ─── Form JSONs ──────────────────────────────────────────────────────────────
 const FORM_JSONS: Record<string, any> = {
@@ -142,7 +143,8 @@ export default function LaudoScreen() {
     setTermoForm({
       nomeNotificado: vistoria.responsavelNome || respJson['Responsável'] || respJson['Nome do Responsável'] || '',
       cpfNotificado: respJson['CPF do Responsável'] || respJson['CPF'] || '',
-      enderecoRua: vistoria.enderecoRua || vistoria.endereco || '',
+      // Local sem endereço: a referência não vira rua no termo.
+      enderecoRua: vistoria.enderecoRua || (referenciaDoLocal(vistoria.respostasJson) ? '' : vistoria.endereco || ''),
       enderecoNumero: String(vistoria.enderecoNumero || respJson['Número'] || ''),
       bairro: vistoria.enderecoBairro || respJson['Bairro'] || '',
       cidade: vistoria.municipio || '',
@@ -274,6 +276,8 @@ export default function LaudoScreen() {
           : JSON.stringify(vistoria.respostasJson || {}),
         calculoRisco: vistoria.calculoRisco ?? null,
         bairro: vistoria.enderecoBairro,
+        latitude: vistoria.latitude,
+        longitude: vistoria.longitude,
         responsavelNome: vistoria.responsavelNome,
         foto_url: vistoria.fotosUrls?.[0] || vistoria.fotoUrl || null,
         fotosUrls: Array.isArray(vistoria.fotosUrls) && vistoria.fotosUrls.length > 0

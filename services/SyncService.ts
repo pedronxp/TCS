@@ -31,6 +31,7 @@ import {
   syncPendingDocumentAcknowledgements,
   syncPreparedGeneratedDocuments,
 } from './DocumentAcknowledgementService';
+import { descreverEndereco, referenciaDoLocal } from '../utils/localVistoria';
 
 // ─── Configuração ──────────────────────────────────────────────────────────
 
@@ -498,7 +499,7 @@ function buildSupabasePayload(v: VistoriaLocal): Record<string, any> {
     fotosUrls: fotosUrls,
     laudo_url: v.laudo_url,
     laudo_gerado_em: v.laudo_gerado_em,
-    endereco: `${v.endereco_rua}, ${v.endereco_numero} - ${v.endereco_bairro}`,
+    endereco: descreverEndereco(v.endereco_rua, v.endereco_numero, v.endereco_bairro, referenciaDoLocal(v.respostas_json)),
     status: 'concluida',
   };
 }

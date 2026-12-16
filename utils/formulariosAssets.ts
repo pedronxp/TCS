@@ -85,7 +85,9 @@ export interface PerguntaModel {
   instrucao?: string;
   placeholder?: string;
   tipo: 'cards' | 'multipla_escolha' | 'texto' | 'foto';
-  tipoEntrada?: 'texto' | 'numero_decimal';
+  tipoEntrada?: 'texto' | 'numero_decimal' | 'linha';
+  /** Área de digitação alta, para texto com parágrafos. */
+  textoLongo?: boolean;
   unidade?: string;
   valorMinimo?: number;
   valorMaximo?: number;
@@ -192,6 +194,7 @@ export function flattenPerguntas(json: any): PerguntaModel[] {
         obrigatoria: p.obrigatoria ?? true,
         auxiliarCalculo: Boolean(p.auxiliarCalculo),
         ...(p.multiplaSelecao ? { multiplaSelecao: true } : {}),
+        ...(p.textoLongo ? { textoLongo: true } : {}),
         opcoes: (p.opcoes || []).map((o: any) => ({
           id: o.id,
           texto: o.texto,

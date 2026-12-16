@@ -26,6 +26,7 @@ import { useSubscription } from '../../../context/SubscriptionContext';
 import { TextStyles } from '../../../constants/Typography';
 import { tcTile, TcTileColor } from '../../../constants/tokens';
 import { Spacing, SpacingAlias } from '../../../constants/Spacing';
+import { descreverEndereco, FORMULARIO_SEM_ENDERECO } from '../../../utils/localVistoria';
 
 // ─── Built-in JSON form catalog (mirrors formularios_list_screen.dart) ─────────
 const FORMULARIOS_BUILTIN = [
@@ -188,8 +189,12 @@ export default function SelecaoFormularioScreen() {
     (!isTrainingActive || trainingSession?.allowedForms.includes(form.id))
     && !dynamicForms.some((remote) => remote.systemCode === form.id)
     && !disabledSystemCodes.includes(form.id)
+    && (!params.referenciaLocal || form.id === FORMULARIO_SEM_ENDERECO)
   ));
-  const hasAvailableForms = builtinForms.length + dynamicForms.length > 0;
+  const equipeForms = params.referenciaLocal
+    ? dynamicForms.filter(form => form.systemCode === FORMULARIO_SEM_ENDERECO)
+    : dynamicForms;
+  const hasAvailableForms = builtinForms.length + equipeForms.length > 0;
 
   const voltar = () => {
     if (router.canGoBack()) {
@@ -348,7 +353,7 @@ export default function SelecaoFormularioScreen() {
     <View style={[styles.container, { backgroundColor: theme.background }]}>
       <AppHeader
         title="Tipo de vistoria"
-        subtitle={[params.rua, params.numero].filter(Boolean).join(', ') || 'Nova vistoria'}
+        subtitle={descreverEndereco(params.rua, params.numero, null, params.referenciaLocal) || 'Nova vistoria'}
         backLabel="Local"
         onBack={voltar}
         onClose={() => router.replace('/(panel)/inspecoes')}
@@ -357,6 +362,12 @@ export default function SelecaoFormularioScreen() {
 
       <ScrollView contentContainerStyle={styles.scroll}>
         <FlowProgress currentStep={2} totalSteps={3} label="Modelo técnico" />
+
+        {!!params.referenciaLocal && (
+          <Text style={[styles.hint, { color: theme.textSecondary }]}>
+            Local sem endereço: só a Vistoria Geral está disponível. Para outro modelo, volte e informe o endereço.
+          </Text>
+        )}
 
         {!isTrainingActive && (
           <View style={[styles.offlineNote, { backgroundColor: theme.sunken }]}>
@@ -405,10 +416,10 @@ export default function SelecaoFormularioScreen() {
         )}
 
         {/* Supabase custom forms */}
-        {!loading && !formError && dynamicForms.length > 0 && (
+        {!loading && !formError && equipeForms.length > 0 && (
           <>
             <InsetGroup header="Modelos da sua equipe" separatorInset={60} style={styles.group}>
-              {dynamicForms.map(f => (
+              {equipeForms.map(f => (
                 <FormOption
                   key={f.id}
                   title={f.titulo}

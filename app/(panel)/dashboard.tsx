@@ -25,6 +25,7 @@ import { tcTile } from '../../constants/tokens';
 import { useBottomTabPadding } from '../../utils/useBottomTabPadding';
 import { FontWeight, TabularNums, TextStyles } from '../../constants/Typography';
 import { Spacing } from '../../constants/Spacing';
+import { descreverEndereco, referenciaDoLocal } from '../../utils/localVistoria';
 
 const WEEKDAYS = ['Domingo', 'Segunda-feira', 'Terça-feira', 'Quarta-feira', 'Quinta-feira', 'Sexta-feira', 'Sábado'];
 const MONTHS = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
@@ -287,7 +288,7 @@ export default function DashboardScreen() {
               {filaLocal.map((vistoria) => {
                 const codigo = /^r[1-4]$/i.test(vistoria.nivel_risco || '') ? vistoria.nivel_risco.toUpperCase() as RiskCode : null;
                 const fotos = contarFotos(vistoria);
-                const endereco = [vistoria.endereco_rua, vistoria.endereco_numero].filter(Boolean).join(', ') || 'Endereço não informado';
+                const endereco = descreverEndereco(vistoria.endereco_rua, vistoria.endereco_numero, null, referenciaDoLocal(vistoria.respostas_json)) || 'Endereço não informado';
                 return (
                   <InsetRow
                     key={vistoria.id}

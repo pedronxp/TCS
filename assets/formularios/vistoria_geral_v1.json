@@ -6,7 +6,7 @@
   "featureCode": "inspection_standard",
   "tipoCalculo": "soma_total",
   "classificacaoPeloVistoriador": true,
-  "descricao": "Relatório curto e em branco para casos que não cabem nos outros modelos: ocorrências, parecer em texto corrido e classificação do vistoriador.",
+  "descricao": "Relatório curto para casos que não cabem nos outros modelos: ocorrências, parecer em texto livre e assinantes. O risco é escolhido pelo vistoriador.",
   "classificacao": {
     "limites": [
       {
@@ -163,6 +163,22 @@
       ]
     },
     {
+      "id": "vg_parecer_fase",
+      "titulo": "Parecer",
+      "perguntas": [
+        {
+          "id": "vg_parecer",
+          "texto": "Parecer",
+          "tipo": "texto",
+          "obrigatoria": true,
+          "auxiliarCalculo": true,
+          "placeholder": "Escreva do seu jeito o que encontrou e o que recomenda. Pode usar parágrafos.",
+          "opcoes": [],
+          "textoLongo": true
+        }
+      ]
+    },
+    {
       "id": "vg_fotos_fase",
       "titulo": "Fotos",
       "perguntas": [
@@ -177,73 +193,51 @@
       ]
     },
     {
-      "id": "vg_parecer_fase",
-      "titulo": "Parecer",
+      "id": "vg_assinantes_fase",
+      "titulo": "Assinantes",
       "perguntas": [
         {
-          "id": "vg_parecer_situacao",
-          "texto": "Situação encontrada",
-          "tipo": "texto",
-          "obrigatoria": true,
-          "auxiliarCalculo": true,
-          "placeholder": "Descreva o imóvel ou o local como foi encontrado e o que motivou a vistoria.",
-          "opcoes": []
-        },
-        {
-          "id": "vg_parecer_areas_internas",
-          "texto": "Áreas internas",
+          "id": "vg_engenheiro_nome",
+          "texto": "Nome do engenheiro",
           "tipo": "texto",
           "obrigatoria": false,
           "auxiliarCalculo": true,
-          "placeholder": "Paredes, piso, teto e cômodos afetados.",
-          "opcoes": []
+          "placeholder": "Deixe em branco se não houver.",
+          "opcoes": [],
+          "tipoEntrada": "linha",
+          "descricao": "Sai no documento com a linha para assinar."
         },
         {
-          "id": "vg_parecer_area_externa",
-          "texto": "Área externa",
+          "id": "vg_engenheiro_crea",
+          "texto": "CREA do engenheiro",
           "tipo": "texto",
           "obrigatoria": false,
           "auxiliarCalculo": true,
-          "placeholder": "Terreno, muro, barranco, drenagem e vizinhança.",
-          "opcoes": []
+          "placeholder": "Ex.: CREA-UF 000000",
+          "opcoes": [],
+          "tipoEntrada": "linha"
         },
         {
-          "id": "vg_parecer_riscos",
-          "texto": "Riscos associados",
+          "id": "vg_coordenador_nome",
+          "texto": "Nome do coordenador",
           "tipo": "texto",
           "obrigatoria": false,
           "auxiliarCalculo": true,
-          "placeholder": "O que pode acontecer e quem ou o que está exposto.",
-          "opcoes": []
-        },
-        {
-          "id": "vg_parecer_acoes",
-          "texto": "Ações corretivas",
-          "tipo": "texto",
-          "obrigatoria": false,
-          "auxiliarCalculo": true,
-          "placeholder": "O que precisa ser feito e por quem.",
-          "opcoes": []
-        },
-        {
-          "id": "vg_parecer_conclusao",
-          "texto": "Conclusão",
-          "tipo": "texto",
-          "obrigatoria": false,
-          "auxiliarCalculo": true,
-          "placeholder": "Síntese do vistoriador sobre o caso.",
-          "opcoes": []
+          "placeholder": "Deixe em branco se não houver.",
+          "opcoes": [],
+          "tipoEntrada": "linha",
+          "descricao": "Sai no documento com a linha para assinar."
         }
       ]
     },
     {
       "id": "vg_decisao_fase",
-      "titulo": "Classificação e recomendação",
+      "titulo": "Classificação",
       "perguntas": [
         {
           "id": "vg_risco",
           "texto": "Como você classifica o risco?",
-          "descricao": "Classificação do vistoriador: é escolha sua, não é calculada pelo aplicativo.",
+          "descricao": "Escolha sua, não calculada. Aparece no mapa e nas listas; não sai no PDF.",
           "tipo": "cards",
           "obrigatoria": true,
           "opcoes": [
@@ -266,36 +260,6 @@
               "id": "r4",
               "texto": "R4 — Risco alto",
               "pesoRisco": 8.0
-            }
-          ]
-        },
-        {
-          "id": "vg_recomendacao",
-          "texto": "Recomendação",
-          "descricao": "Registro da vistoria. Não emite nem dispensa o Termo de Interdição.",
-          "tipo": "cards",
-          "obrigatoria": false,
-          "auxiliarCalculo": true,
-          "opcoes": [
-            {
-              "id": "sem_interdicao",
-              "texto": "Sem interdição",
-              "pesoRisco": 0
-            },
-            {
-              "id": "interdicao_parcial",
-              "texto": "Interdição parcial preventiva",
-              "pesoRisco": 0
-            },
-            {
-              "id": "interdicao_total",
-              "texto": "Interdição total preventiva",
-              "pesoRisco": 0
-            },
-            {
-              "id": "encaminhar_orgao",
-              "texto": "Encaminhar a outro órgão",
-              "pesoRisco": 0
             }
           ]
         }

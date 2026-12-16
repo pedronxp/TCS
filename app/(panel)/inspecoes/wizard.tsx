@@ -56,6 +56,7 @@ import { SvgXml } from 'react-native-svg';
 import { DESL_SVGS } from '../../../utils/deslizamentoSvgs';
 import { FORM_SVGS, svgDaOpcao, svgDaPergunta } from '../../../utils/formularioSvgs';
 import { alternarSelecaoMultipla, lerSelecaoMultipla } from '../../../utils/respostaMultipla';
+import { descreverEndereco, REFERENCIA_LOCAL_ID } from '../../../utils/localVistoria';
 import { AppHeader, Button, ConfirmSheet, EmptyState, LoadingState, RiskBadge, type RiskCode } from '../../../components/ui';
 import { useReducedMotion } from '../../../components/ui/useReducedMotion';
 import { FontSize, FontWeight, TextStyles } from '../../../constants/Typography';
@@ -224,6 +225,7 @@ function WizardAvaliacaoConteudo() {
   // as respostas de um imóvel eram oferecidas na vistoria do seguinte.
   const atendimento = params.agendamentoId || [params.cep, params.rua, params.numero, params.bairro, params.municipio]
     .map(valor => String(valor || '').trim().toLowerCase())
+    .concat(params.referenciaLocal ? [params.referenciaLocal.trim().toLowerCase()] : [])
     .join('|');
   const draftKey = `@draft_wizard_${testMode ? 'test_' : ''}${activeProfile?.uid || ''}_${params.formularioId}_v${params.formularioVersao || '1'}_${atendimento}`;
   const autoSaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -643,7 +645,9 @@ function WizardAvaliacaoConteudo() {
         data_vistoria: agora,
         formulario_id: params.formularioId,
         formulario_versao: parseInt(params.formularioVersao || '1') || 1,
-        respostas_json: JSON.stringify(respostasVisiveis),
+        respostas_json: JSON.stringify(params.referenciaLocal
+          ? { ...respostasVisiveis, [REFERENCIA_LOCAL_ID]: params.referenciaLocal }
+          : respostasVisiveis),
         calculo_json: JSON.stringify(calculo),
         nivel_risco: nivel,
         pontuacao_total: pontuacao,
@@ -663,7 +667,7 @@ function WizardAvaliacaoConteudo() {
       else insertVistoria(vistoriaLocal);
       logger.info('vistoria', isolatedMode ? `Vistoria de treinamento salva somente no aparelho - nível ${nivel}` : `Vistoria salva localmente - nível ${nivel}`, {
         id,
-        endereco: `${params.rua}, ${params.numero}`,
+        endereco: descreverEndereco(params.rua, params.numero, null, params.referenciaLocal),
         pontuacao,
         formulario: params.formularioId,
       });
@@ -679,7 +683,7 @@ function WizardAvaliacaoConteudo() {
           detalhes: { nivel_risco: nivel, formulario_id: params.formularioId },
         });
         notificarVistoriaSalva(
-          `${params.rua}, ${params.numero}`,
+          descreverEndereco(params.rua, params.numero, null, params.referenciaLocal),
           nivel
         ).catch(() => null);
       }
@@ -748,7 +752,7 @@ function WizardAvaliacaoConteudo() {
         calculoRisco: calculo,
         nivelRisco: nivel,
         pontuacaoTotal: pontuacao,
-        endereco: `${params.rua}, ${params.numero} - ${params.bairro}`,
+        endereco: descreverEndereco(params.rua, params.numero, params.bairro, params.referenciaLocal),
         fotoUrl: null,
         fotosUrls: [],
         media_manifest: mediaManifest,
@@ -1010,7 +1014,11 @@ function WizardAvaliacaoConteudo() {
                         <Text style={[styles.optionText, { color: theme.text }]}>{op.texto}</Text>
                         {op.descricao ? <Text style={[styles.optionDesc, { color: theme.textSecondary }]}>{op.descricao}</Text> : null}
                       </View>
-                      {sel ? <Feather name="check-circle" size={22} color={theme.primary} /> : null}
+                      {perguntaAtual.multiplaSelecao ? (
+                        <View style={[styles.marca, { borderColor: sel ? theme.primary : theme.border }]}>
+                          {sel ? <Text style={[styles.marcaX, { color: theme.primary }]}>X</Text> : null}
+                        </View>
+                      ) : sel ? <Feather name="check-circle" size={22} color={theme.primary} /> : null}
                     </TouchableOpacity>
                   );
                 })}
@@ -1057,16 +1065,18 @@ function WizardAvaliacaoConteudo() {
                     style={[
                       styles.textArea,
                       perguntaAtual.tipoEntrada === 'numero_decimal' && styles.numericInput,
+                      perguntaAtual.tipoEntrada === 'linha' && styles.textLine,
+                      perguntaAtual.textoLongo && styles.textLong,
                       { backgroundColor: theme.surfaceHighlight, borderColor: theme.border, color: theme.text },
                     ]}
-                    multiline={perguntaAtual.tipoEntrada !== 'numero_decimal'}
-                    numberOfLines={perguntaAtual.tipoEntrada === 'numero_decimal' ? 1 : 5}
+                    multiline={perguntaAtual.tipoEntrada !== 'numero_decimal' && perguntaAtual.tipoEntrada !== 'linha'}
+                    numberOfLines={perguntaAtual.tipoEntrada === 'numero_decimal' || perguntaAtual.tipoEntrada === 'linha' ? 1 : perguntaAtual.textoLongo ? 14 : 5}
                     keyboardType={perguntaAtual.tipoEntrada === 'numero_decimal' ? 'decimal-pad' : 'default'}
                     placeholder={perguntaAtual.placeholder || 'Digite sua resposta...'}
                     placeholderTextColor={theme.textSecondary}
                     value={resposta || ''}
                     onChangeText={t => setResposta(perguntaAtual.id, t)}
-                    textAlignVertical={perguntaAtual.tipoEntrada === 'numero_decimal' ? 'center' : 'top'}
+                    textAlignVertical={perguntaAtual.tipoEntrada === 'numero_decimal' || perguntaAtual.tipoEntrada === 'linha' ? 'center' : 'top'}
                   />
                   {perguntaAtual.unidade && (
                     <View style={[styles.unitBadge, { backgroundColor: theme.iconBackground, borderColor: theme.border }]}>
@@ -1267,6 +1277,10 @@ const styles = StyleSheet.create({
   conditionalNoteDesc: { ...TextStyles.footnote, marginBottom: 10 },
   conditionalNoteInput: { minHeight: 96, borderRadius: 10, borderWidth: 1, padding: 12, ...TextStyles.body },
   textArea: { borderRadius: 14, borderWidth: 1, padding: 16, ...TextStyles.body, minHeight: 140 },
+  textLine: { minHeight: 56 },
+  textLong: { minHeight: 320 },
+  marca: { width: 26, height: 26, borderWidth: 2, borderRadius: 6, alignItems: 'center', justifyContent: 'center' },
+  marcaX: { fontSize: 16, lineHeight: 20, fontWeight: '800' },
   numericInputRow: { flexDirection: 'row', alignItems: 'stretch', gap: 10 },
   numericInput: { flex: 1, minHeight: 56, height: 56 },
   unitBadge: { minWidth: 58, borderRadius: 14, borderWidth: 1, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 12 },

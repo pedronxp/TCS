@@ -44,6 +44,7 @@ import { FontSize, FontWeight, TabularNums, TextStyles } from '../../../constant
 import { ComponentSize, Spacing, SpacingAlias } from '../../../constants/Spacing';
 import { useReducedMotion } from '../../../components/ui/useReducedMotion';
 import { getNavTabs, useNavTabsInput } from '../../../components/BottomNavBar';
+import { referenciaDoLocal } from '../../../utils/localVistoria';
 
 type ListFilter = 'a_fazer' | 'enviadas' | 'todas' | 'arquivadas';
 type RiscoFiltro = 'todos' | 'r1' | 'r2' | 'r3' | 'r4' | 'r3r4';
@@ -102,7 +103,7 @@ const InspecaoCard = React.memo(({ item, theme, onDeleteLocal, onMenu, trainingM
   const syncVariant = maxTentativas || hasErro ? 'error' : isPendente ? 'warning' : 'success';
   const address = item.endereco_rua
     ? `${item.endereco_rua}, ${item.endereco_numero || 's/n'}`
-    : 'Endereço não informado';
+    : referenciaDoLocal(item.respostas_json) || 'Endereço não informado';
 
   const openInspection = () => trainingMode
     ? router.push({
@@ -403,6 +404,7 @@ export default function InspecoesListScreen() {
       return [
         item.endereco_rua,
         item.endereco_bairro,
+        referenciaDoLocal(item.respostas_json),
         item.protocolo,
         item.municipio,
         item.agente_nome,
@@ -677,7 +679,7 @@ export default function InspecoesListScreen() {
 
       <ActionMenu
         visible={Boolean(menuItem)}
-        title={menuItem?.endereco_rua ?? 'Vistoria'}
+        title={menuItem?.endereco_rua || referenciaDoLocal(menuItem?.respostas_json) || 'Vistoria'}
         actions={menuItem ? [
           { key: 'abrir', label: 'Abrir vistoria', icon: 'file-text', onPress: () => router.push(`/(panel)/inspecoes/${menuItem.id}`) },
           ...(menuItem.sincronizado === 0 && canDiscardUnsynchronizedInspection(menuItem)

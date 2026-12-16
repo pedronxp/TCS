@@ -44,6 +44,7 @@ import { protocolDisplay } from '../../../utils/protocoloDisplay';
 import { TermoInterdicaoModal } from '../../../components/TermoInterdicaoModal';
 import { useReducedMotion } from '../../../components/ui/useReducedMotion';
 import { textoDaSelecaoMultipla } from '../../../utils/respostaMultipla';
+import { referenciaDoLocal } from '../../../utils/localVistoria';
 
 // ─── Form JSONs (require() deve ser estático no RN) ───────────────────────────
 const FORM_JSONS: Record<string, any> = {
@@ -290,11 +291,11 @@ export default function RelatorioScreen() {
       setTermoForm({
         nomeNotificado: r['Responsável'] || r['Nome do Responsável'] || '',
         cpfNotificado: r['CPF do Responsável'] || r['CPF'] || '',
-        enderecoRua: draft?.endereco || '',
+        enderecoRua: referenciaDoLocal(r) ? '' : draft?.endereco || '',
         enderecoNumero: r['Número'] || '',
         bairro: r['Bairro'] || '',
         cidade: draft?.municipio || '',
-        complemento: r['Complemento'] || '',
+        complemento: r['Complemento'] || referenciaDoLocal(r),
         telefone: r['Telefone de Contato'] || r['Telefone'] || '',
       });
       setShowTermoModal(true);
@@ -394,6 +395,8 @@ export default function RelatorioScreen() {
         condutaRecomendada: draft.condutaRecomendada,
         observacoesTecnicas: draft.observacoesTecnicas,
         cargo: draft.cargo,
+        latitude: draft.latitude,
+        longitude: draft.longitude,
         foto_url: draft.foto_url ?? null,
         fotosUrls: draft.fotosUrls ?? (draft.foto_url ? [draft.foto_url] : null),
         responsavelNome: draft.responsavelNome || (draft.respostas || {})['Responsável'] || (draft.respostas || {})['Nome do Responsável'],
@@ -568,6 +571,8 @@ export default function RelatorioScreen() {
         condutaRecomendada: draft.condutaRecomendada,
         observacoesTecnicas: draft.observacoesTecnicas,
         cargo: draft.cargo,
+        latitude: draft.latitude,
+        longitude: draft.longitude,
         foto_url: draft.foto_url ?? null,
         fotosUrls: draft.fotosUrls ?? (draft.foto_url ? [draft.foto_url] : null),
         responsavelNome: draft.responsavelNome || (draft.respostas || {})['Responsável'] || (draft.respostas || {})['Nome do Responsável'],

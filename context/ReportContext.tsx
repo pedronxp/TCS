@@ -15,6 +15,8 @@ export interface ReportDraft {
   pontuacaoTotal: number;
   respostas: Record<string, string>; // id → valor
   calculoRisco?: CalculoRiscoSnapshot | string | null;
+  latitude?: number | null;
+  longitude?: number | null;
   foto_url?: string | null;
   fotosUrls?: string[] | null;
   modoTreinamento?: boolean;

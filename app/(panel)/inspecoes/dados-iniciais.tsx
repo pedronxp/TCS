@@ -12,6 +12,7 @@ import { useTraining } from '../../../context/TrainingContext';
 import { TextStyles } from '../../../constants/Typography';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { sanitizarTexto, validarNome, validarMunicipio } from '../../../utils/validationUtils';
+import { MAX_REFERENCIA_LOCAL } from '../../../utils/localVistoria';
 import { safeBack } from '../../../utils/navigationUtils';
 import { normalizeCoordinatePair } from '../../../utils/coordinateUtils';
 import {
@@ -45,6 +46,8 @@ interface AddressForm {
 export default function DadosIniciaisScreen() {
   const { theme } = useTheme();
   const [tentouAvancar, setTentouAvancar] = useState(false);
+  const [semEndereco, setSemEndereco] = useState(false);
+  const [referencia, setReferencia] = useState('');
   const [sairAberto, setSairAberto] = useState(false);
   const faltando = (valor: string) => (tentouAvancar && !valor.trim() ? 'Obrigatório' : undefined);
   const insets = useSafeAreaInsets();
@@ -222,7 +225,17 @@ export default function DadosIniciaisScreen() {
   };
 
   const avancar = () => {
-    if (!form.rua.trim() || !form.numero.trim() || !form.bairro.trim()) {
+    if (semEndereco) {
+      if (!normalizeCoordinatePair(form.lat, form.lng)) {
+        Alert.alert('Localização necessária', 'Sem endereço, a coordenada do GPS é obrigatória. Toque em Obter localização.');
+        return;
+      }
+      if (!referencia.trim()) {
+        setTentouAvancar(true);
+        AccessibilityInfo.announceForAccessibility('Informe uma referência do local para continuar.');
+        return;
+      }
+    } else if (!form.rua.trim() || !form.numero.trim() || !form.bairro.trim()) {
       // Erro no próprio campo (e a mesma mensagem de antes para o leitor de tela).
       setTentouAvancar(true);
       AccessibilityInfo.announceForAccessibility('Preencha Logradouro, Número e Bairro para continuar.');
@@ -246,10 +259,11 @@ export default function DadosIniciaisScreen() {
     router.push({
       pathname: '/(panel)/inspecoes/selecao-formulario',
       params: {
-        cep: form.cep,
-        rua: ruaLimpa,
-        numero: form.numero.trim().substring(0, 20),
-        bairro: bairroLimpo,
+        cep: semEndereco ? '' : form.cep,
+        rua: semEndereco ? '' : ruaLimpa,
+        numero: semEndereco ? '' : form.numero.trim().substring(0, 20),
+        bairro: semEndereco ? '' : bairroLimpo,
+        ...(semEndereco ? { referenciaLocal: sanitizarTexto(referencia).substring(0, MAX_REFERENCIA_LOCAL) } : {}),
         municipio: sanitizarTexto(form.municipio).substring(0, 80),
         responsavelNome: responsavelLimpo,
         lat: form.lat?.toString() ?? '',
@@ -308,7 +322,9 @@ export default function DadosIniciaisScreen() {
         <InsetGroup
           header="Endereço"
           style={styles.group}
-          footer={municipioOrigem === 'gps'
+          footer={semEndereco
+            ? 'Vale só para a Vistoria Geral. A coordenada do GPS é obrigatória.'
+            : municipioOrigem === 'gps'
             ? 'Município detectado pelo GPS. Você pode corrigir.'
             : municipioOrigem === 'cep'
               ? 'Município preenchido pelo CEP. Você pode corrigir.'
@@ -316,67 +332,91 @@ export default function DadosIniciaisScreen() {
                 ? 'Município preenchido com o do seu perfil. Você pode corrigir.'
                 : 'Confira o endereço antes de avançar. O CEP é opcional, mas ajuda no preenchimento.'}
         >
-          <FormField
-            ref={cepRef}
-            variant="settings"
-            label="CEP"
-            placeholder="00000-000"
-            keyboardType="numeric"
-            returnKeyType="search"
-            maxLength={9}
-            value={form.cep}
-            onChangeText={handleCepChange}
-            onSubmitEditing={() => buscarCep()}
-            error={erroCep ?? undefined}
-            valueAlign="start"
-            quietPlaceholder
-            trailing={(
-              <Pressable
-                onPress={() => buscarCep()}
-                disabled={buscandoCep}
-                accessibilityRole="button"
-                accessibilityLabel="Buscar endereço pelo CEP"
-                hitSlop={8}
-              >
-                <Text style={[TextStyles.body, { color: theme.primaryText, opacity: buscandoCep ? 0.5 : 1 }]}>{buscandoCep ? 'Buscando…' : 'Buscar'}</Text>
-              </Pressable>
-            )}
+          <InsetRow
+            title="Local sem endereço (zona rural, estrada)"
+            tone="action"
+            leading={<Feather name={semEndereco ? 'check-square' : 'square'} size={20} color={theme.primaryText} />}
+            onPress={() => { setSemEndereco(valor => !valor); setTentouAvancar(false); }}
+            chevron={false}
+            value={semEndereco ? 'Marcado' : undefined}
           />
-          <FormField
-            variant="settings"
-            valueAlign="start"
-            quietPlaceholder
-            label="Logradouro"
-            required
-            placeholder="Rua, avenida ou travessa"
-            value={form.rua}
-            onChangeText={t => setForm(f => ({ ...f, rua: t }))}
-            autoCapitalize="words"
-            error={faltando(form.rua)}
-          />
-          <FormField
-            variant="settings"
-            valueAlign="start"
-            quietPlaceholder
-            label="Número"
-            required
-            placeholder="Nº ou s/n"
-            value={form.numero}
-            onChangeText={t => setForm(f => ({ ...f, numero: t }))}
-            error={faltando(form.numero)}
-          />
-          <FormField
-            variant="settings"
-            valueAlign="start"
-            quietPlaceholder
-            label="Bairro"
-            required
-            placeholder="Bairro"
-            value={form.bairro}
-            onChangeText={t => setForm(f => ({ ...f, bairro: t }))}
-            autoCapitalize="words"
-            error={faltando(form.bairro)}
-          />
+          {semEndereco ? (
+            <FormField
+              variant="settings"
+              valueAlign="start"
+              quietPlaceholder
+              label="Referência"
+              accessibilityLabel="Referência do local"
+              required
+              maxLength={MAX_REFERENCIA_LOCAL}
+              placeholder="Ex.: estrada rural, após a ponte"
+              value={referencia}
+              onChangeText={setReferencia}
+              error={faltando(referencia)}
+            />
+          ) : (<>
+            <FormField
+              ref={cepRef}
+              variant="settings"
+              label="CEP"
+              placeholder="00000-000"
+              keyboardType="numeric"
+              returnKeyType="search"
+              maxLength={9}
+              value={form.cep}
+              onChangeText={handleCepChange}
+              onSubmitEditing={() => buscarCep()}
+              error={erroCep ?? undefined}
+              valueAlign="start"
+              quietPlaceholder
+              trailing={(
+                <Pressable
+                  onPress={() => buscarCep()}
+                  disabled={buscandoCep}
+                  accessibilityRole="button"
+                  accessibilityLabel="Buscar endereço pelo CEP"
+                  hitSlop={8}
+                >
+                  <Text style={[TextStyles.body, { color: theme.primaryText, opacity: buscandoCep ? 0.5 : 1 }]}>{buscandoCep ? 'Buscando…' : 'Buscar'}</Text>
+                </Pressable>
+              )}
+            />
+            <FormField
+              variant="settings"
+              valueAlign="start"
+              quietPlaceholder
+              label="Logradouro"
+              required
+              placeholder="Rua, avenida ou travessa"
+              value={form.rua}
+              onChangeText={t => setForm(f => ({ ...f, rua: t }))}
+              autoCapitalize="words"
+              error={faltando(form.rua)}
+            />
+            <FormField
+              variant="settings"
+              valueAlign="start"
+              quietPlaceholder
+              label="Número"
+              required
+              placeholder="Nº ou s/n"
+              value={form.numero}
+              onChangeText={t => setForm(f => ({ ...f, numero: t }))}
+              error={faltando(form.numero)}
+            />
+            <FormField
+              variant="settings"
+              valueAlign="start"
+              quietPlaceholder
+              label="Bairro"
+              required
+              placeholder="Bairro"
+              value={form.bairro}
+              onChangeText={t => setForm(f => ({ ...f, bairro: t }))}
+              autoCapitalize="words"
+              error={faltando(form.bairro)}
+            />
+          </>)}
           <FormField
             variant="settings"
             valueAlign="start"

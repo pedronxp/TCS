@@ -27,6 +27,7 @@ import { Button, EmptyState, IconTile, LoadingState, OptionSheet, RiskBadge } fr
 import { FieldThemeProvider } from '../../context/FieldThemeProvider';
 import { TabularNums, TextStyles } from '../../constants/Typography';
 import { TCSTheme } from '../../constants/Colors';
+import { descreverEndereco, referenciaDoLocal } from '../../utils/localVistoria';
 
 interface VistoriaMarker {
   id: string;
@@ -549,7 +550,7 @@ function MapasContent() {
           lat: Number(v.latitude),
           lng: Number(v.longitude),
           nivelRisco: v.nivel_risco || 'r1',
-          endereco: `${v.endereco_rua || ''}, ${v.endereco_numero || ''} - ${v.endereco_bairro || ''}`,
+          endereco: descreverEndereco(v.endereco_rua, v.endereco_numero, v.endereco_bairro, referenciaDoLocal(v.respostas_json)),
           agenteNome: v.agente_nome || '—',
           dataVistoria: v.data_vistoria,
           pontuacaoTotal: v.pontuacao_total,
