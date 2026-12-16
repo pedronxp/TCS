@@ -11,6 +11,7 @@ import { useTheme } from '../../../context/ThemeContext';
 import { FieldThemeProvider } from '../../../context/FieldThemeProvider';
 import { supabase } from '../../../utils/supabase';
 import { insertTrainingVistoria, insertVistoria, markErroSync, markSincronizado, storeOfficialProtocol, updateAgendamentoVistoriaId, getFormularioCacheById, updateVistoriaMedia, getVistoriaById } from '../../../utils/database';
+import { registrarOrigemCoordenada } from '../../../utils/coordenadaOrigem';
 import { withInspectionSyncLock } from '../../../services/SyncService';
 import { useConnectivity } from '../../../context/ConnectivityContext';
 import { useAuth } from '../../../context/AuthContext';
@@ -660,6 +661,7 @@ function WizardAvaliacaoConteudo() {
       // 1. Salvar localmente primeiro (garante zero perda de dados)
       if (isolatedMode) insertTrainingVistoria(vistoriaLocal);
       else insertVistoria(vistoriaLocal);
+      if (!isolatedMode) registrarOrigemCoordenada(id, params.coordOrigem, params.coordPrecisao);
       logger.info('vistoria', isolatedMode ? `Vistoria de treinamento salva somente no aparelho - nível ${nivel}` : `Vistoria salva localmente - nível ${nivel}`, {
         id,
         endereco: descreverEndereco(params.rua, params.numero, null, params.referenciaLocal),

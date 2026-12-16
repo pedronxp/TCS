@@ -9,12 +9,13 @@ import { EscolhaFuncaoAssinante } from '../components/EscolhaFuncaoAssinante';
 jest.mock('expo-router', () => ({ router: { push: jest.fn(), replace: jest.fn(), back: jest.fn() }, useLocalSearchParams: () => ({}) }));
 jest.mock('@expo/vector-icons', () => ({ Feather: () => null }));
 jest.mock('expo-location', () => ({
-  Accuracy: { High: 4 },
+  Accuracy: { BestForNavigation: 6 },
   requestForegroundPermissionsAsync: jest.fn(),
-  getCurrentPositionAsync: jest.fn(),
+  watchPositionAsync: jest.fn(),
   getLastKnownPositionAsync: jest.fn(),
 }));
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0 }) }));
+jest.mock('react-native-maps', () => ({ __esModule: true, default: () => null, Circle: () => null }));
 jest.mock('../context/AuthContext', () => ({ useAuth: () => ({ profile: { uid: 'agente-1', municipio: 'Cidade', role: 'agent' } }) }));
 jest.mock('../context/TrainingContext', () => ({ useTraining: () => ({ trainingProfile: null }) }));
 jest.mock('../context/ThemeContext', () => ({ useTheme: () => ({ theme: {} }) }));
@@ -34,7 +35,10 @@ jest.mock('../components/ui', () => {
 
 const gps = (concedido: boolean) => {
   (Location.requestForegroundPermissionsAsync as jest.Mock).mockResolvedValue({ status: concedido ? 'granted' : 'denied' });
-  (Location.getCurrentPositionAsync as jest.Mock).mockResolvedValue({ coords: { latitude: -10, longitude: -50, accuracy: 5 } });
+  (Location.watchPositionAsync as jest.Mock).mockImplementation(async (_opcoes, receber) => {
+    receber({ coords: { latitude: -10, longitude: -50, accuracy: 5 }, timestamp: Date.now() });
+    return { remove: jest.fn() };
+  });
 };
 const marcar = () => fireEvent.press(screen.getByText('Local sem endereço (zona rural, estrada)'));
 const avancar = () => fireEvent.press(screen.getByText('Escolher formulário'));
@@ -60,7 +64,7 @@ it('sem coordenada não avança', async () => {
 it('com coordenada exige a referência e dispensa rua, número e bairro', async () => {
   gps(true);
   render(<DadosIniciaisScreen />);
-  await waitFor(() => expect(Location.getCurrentPositionAsync).toHaveBeenCalled());
+  await waitFor(() => expect(Location.watchPositionAsync).toHaveBeenCalled());
   marcar();
   expect(screen.queryByLabelText('Logradouro')).toBeNull();
   fireEvent.changeText(screen.getByLabelText('Nome'), 'Comunidade Exemplo');

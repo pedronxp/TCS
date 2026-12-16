@@ -1,11 +1,15 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
   View, Text, StyleSheet, TextInput, Pressable,
-  ScrollView, KeyboardAvoidingView, Platform, Alert, AccessibilityInfo,
+  ScrollView, KeyboardAvoidingView, Platform, Alert, AccessibilityInfo, Linking,
 } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
-import * as Location from 'expo-location';
+import { medirPosicao, pedirPermissaoGps, ultimaPosicaoAceitavel, PRECISAO_ATENCAO_M } from '../../../services/gpsService';
+import type { LeituraGps, Medicao } from '../../../services/gpsService';
+import type { OrigemCoordenada } from '../../../utils/coordenadaOrigem';
+import { AjusteNoMapa } from '../../../components/AjusteNoMapa';
+import { useConnectivity } from '../../../context/ConnectivityContext';
 import { useTheme } from '../../../context/ThemeContext';
 import { useAuth } from '../../../context/AuthContext';
 import { useTraining } from '../../../context/TrainingContext';
@@ -41,6 +45,8 @@ interface AddressForm {
   lat: number | null;
   lng: number | null;
   gpsAcuracia: number | null;
+  origem: OrigemCoordenada | null;
+  medidaEm: number | null;
 }
 
 export default function DadosIniciaisScreen() {
@@ -75,6 +81,8 @@ export default function DadosIniciaisScreen() {
     lat: coordsPreenchidas?.latitude ?? null,
     lng: coordsPreenchidas?.longitude ?? null,
     gpsAcuracia: null,
+    origem: null,
+    medidaEm: null,
   });
   const [municipioOrigem, setMunicipioOrigem] = useState<'perfil' | 'gps' | 'cep' | 'manual'>('perfil');
   const [detectandoGps, setDetectandoGps] = useState(false);
@@ -82,10 +90,16 @@ export default function DadosIniciaisScreen() {
   const [buscandoCep, setBuscandoCep] = useState(false);
   const [erroCep, setErroCep] = useState<string | null>(null);
   const cepRef = useRef<React.ComponentRef<typeof TextInput>>(null);
+  const { isOnlineReal } = useConnectivity();
+  const [aproximada, setAproximada] = useState(false);
+  const [ajustando, setAjustando] = useState(false);
+  const medicaoRef = useRef<Medicao | null>(null);
+  const vezRef = useRef(0);
 
   useEffect(() => {
-    if (coordsPreenchidas) return;
-    detectarGps();
+    if (!coordsPreenchidas) detectarGps();
+    // Sair da tela encerra a escuta do GPS.
+    return () => { vezRef.current += 1; medicaoRef.current?.cancelar(); };
   }, []);
 
   // Sincroniza municipio do profile quando carrega (caso profile chegue depois do mount)
@@ -142,48 +156,72 @@ export default function DadosIniciaisScreen() {
     }
   };
 
-  /** Obtém a coordenada GPS e autocompleta o endereço */
+  /** Mede a posição mostrando a precisão melhorar, e autocompleta o endereço. */
   const detectarGps = async () => {
+    medicaoRef.current?.cancelar();
+    medicaoRef.current = null;
+    const vez = ++vezRef.current;
+    const atual = () => vez === vezRef.current;
     setDetectandoGps(true);
     setGpsMessage(null);
     try {
-      const { status } = await Location.requestForegroundPermissionsAsync();
-      if (status !== 'granted') {
+      const permissao = await pedirPermissaoGps();
+      if (!atual()) return;
+      setAproximada(permissao.aproximada);
+      if (!permissao.concedida) {
         setGpsMessage('Permissão de localização negada. Preencha o endereço manualmente para continuar.');
         return;
       }
-      const loc = await Promise.race([
-        Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High }),
-        new Promise<never>((_, reject) => setTimeout(() => reject(new Error('GPS timeout')), 15000)),
-      ]);
-      const valid = normalizeCoordinatePair(loc.coords.latitude, loc.coords.longitude);
-      if (!valid) {
-        setGpsMessage('O GPS retornou coordenadas inválidas. Preencha o endereço manualmente para continuar.');
-        return;
-      }
-      setForm(f => ({ ...f, lat: valid.latitude, lng: valid.longitude, gpsAcuracia: loc.coords.accuracy }));
-      await reverseGeocode(valid.latitude, valid.longitude);
-    } catch (e) {
-      // Última posição conhecida só é aceitável se for recente: leitura antiga
-      // pode apontar outro local e gerar coordenada errada na vistoria.
-      try {
-        const IDADE_MAXIMA_ULTIMA_POSICAO_MS = 15 * 60 * 1000;
-        const last = await Location.getLastKnownPositionAsync();
-        const recente = !!last && Date.now() - last.timestamp <= IDADE_MAXIMA_ULTIMA_POSICAO_MS;
-        const valid = last ? normalizeCoordinatePair(last.coords.latitude, last.coords.longitude) : null;
-        if (recente && valid) {
-          setForm(f => ({ ...f, lat: valid.latitude, lng: valid.longitude }));
-          await reverseGeocode(valid.latitude, valid.longitude);
-        } else {
-          setGpsMessage('Não foi possível obter o GPS agora. Preencha o endereço manualmente para continuar.');
+      const aplicar = (leitura: LeituraGps, origem: OrigemCoordenada) => {
+        setForm(f => ({ ...f, lat: leitura.latitude, lng: leitura.longitude, gpsAcuracia: leitura.accuracy, origem, medidaEm: leitura.timestamp }));
+      };
+      const medicao = medirPosicao({ aoMelhorar: leitura => { if (atual()) aplicar(leitura, 'gps'); } });
+      medicaoRef.current = medicao;
+      let leitura = await medicao.resultado;
+      if (!atual()) return;
+      medicaoRef.current = null;
+      if (!leitura) {
+        leitura = await ultimaPosicaoAceitavel();
+        if (!atual()) return;
+        if (!leitura) {
+          setGpsMessage('Não foi possível obter o GPS agora. Tente de novo em céu aberto ou preencha o endereço manualmente.');
+          return;
         }
-      } catch (_) {
-        setGpsMessage('Não foi possível obter o GPS agora. Preencha o endereço manualmente para continuar.');
+        aplicar(leitura, 'ultima_posicao');
       }
-    } finally {
       setDetectandoGps(false);
+      await reverseGeocode(leitura.latitude, leitura.longitude);
+    } finally {
+      if (atual()) setDetectandoGps(false);
     }
   };
+
+  /** Encerra a escuta e invalida o que ainda estiver a caminho. */
+  const pararMedicao = () => {
+    vezRef.current += 1;
+    medicaoRef.current?.cancelar();
+    medicaoRef.current = null;
+    setDetectandoGps(false);
+  };
+
+  const confirmarAjuste = async ({ latitude, longitude }: { latitude: number; longitude: number }) => {
+    setAjustando(false);
+    const valido = normalizeCoordinatePair(latitude, longitude);
+    if (!valido) return;
+    setForm(f => ({ ...f, lat: valido.latitude, lng: valido.longitude, gpsAcuracia: null, origem: 'ajustado', medidaEm: null }));
+    setGpsMessage(null);
+    await reverseGeocode(valido.latitude, valido.longitude);
+  };
+
+  const precisao = form.gpsAcuracia;
+  const impreciso = precisao !== null && precisao > PRECISAO_ATENCAO_M;
+  const rodapeGps = !isOnlineReal && form.lat !== null
+    ? 'Sem internet não dá para ajustar no mapa. O ponto do GPS continua sendo registrado.'
+    : form.origem === 'ajustado'
+      ? 'Ponto marcado à mão no mapa. Toque em Medir de novo para voltar ao GPS.'
+      : form.origem === 'ultima_posicao'
+        ? `O GPS não respondeu: esta é a última posição conhecida, de ${Math.max(1, Math.round((Date.now() - (form.medidaEm ?? Date.now())) / 60000))} min atrás.`
+        : 'Use o GPS para registrar a posição e preencher o endereço. Quanto maior a precisão, melhor o registro técnico.';
 
   /** Busca endereço pelo CEP via ViaCEP */
   const buscarCep = async (cepOverride?: string) => {
@@ -255,6 +293,7 @@ export default function DadosIniciaisScreen() {
     const ruaLimpa = sanitizarTexto(form.rua).substring(0, 200);
     const bairroLimpo = sanitizarTexto(form.bairro).substring(0, 100);
     const responsavelLimpo = sanitizarTexto(form.responsavelNome).substring(0, 100);
+    pararMedicao();
     // Passa os dados para a próxima etapa via params
     router.push({
       pathname: '/(panel)/inspecoes/selecao-formulario',
@@ -268,6 +307,7 @@ export default function DadosIniciaisScreen() {
         responsavelNome: responsavelLimpo,
         lat: form.lat?.toString() ?? '',
         lng: form.lng?.toString() ?? '',
+        ...(form.origem ? { coordOrigem: form.origem, coordPrecisao: form.gpsAcuracia?.toString() ?? '' } : {}),
         ...(params.agendamentoId ? { agendamentoId: params.agendamentoId } : {}),
       }
     });
@@ -287,35 +327,74 @@ export default function DadosIniciaisScreen() {
         <FlowProgress currentStep={1} totalSteps={3} label="Dados da ocorrência" />
 
         <View style={styles.locationBlock}>
-          <InsetGroup
-            header="Localização"
-            style={styles.group}
-            footer={form.gpsAcuracia !== null
-              ? (form.gpsAcuracia <= 20
-                ? 'Sinal adequado para o registro. Toque em Atualizar para medir de novo.'
-                : 'Se possível, aguarde em uma área aberta e atualize a localização.')
-              : 'Use o GPS para registrar a posição e preencher o endereço. Quanto maior a precisão, melhor o registro técnico.'}
-          >
+          <InsetGroup header="Localização" style={styles.group} footer={rodapeGps}>
             {form.lat !== null && <InsetRow title="Latitude" value={`${form.lat.toFixed(6)}°`} />}
             {form.lat !== null && <InsetRow title="Longitude" value={`${form.lng?.toFixed(6)}°`} />}
-            {form.gpsAcuracia !== null && (
+            {form.origem === 'ajustado' && <InsetRow title="Origem" value="Ajustado no mapa" />}
+            {form.origem === 'ultima_posicao' && <InsetRow title="Origem" value="Última posição conhecida" />}
+            {precisao !== null && (
               <InsetRow
-                title="Precisão"
-                trailing={<Badge label={`±${Math.round(form.gpsAcuracia)} m`} variant={form.gpsAcuracia <= 20 ? 'success' : 'warning'} size="sm" />}
+                title={detectandoGps ? 'Precisão (melhorando…)' : aproximada ? 'Precisão (aproximada)' : 'Precisão'}
+                trailing={<Badge label={`±${Math.round(precisao)} m`} variant={impreciso || aproximada ? 'warning' : 'success'} size="sm" />}
+              />
+            )}
+            {detectandoGps && precisao !== null && (
+              <InsetRow
+                title="Usar este ponto agora"
+                tone="action"
+                leading={<Feather name="check" size={20} color={theme.primaryText} />}
+                onPress={() => medicaoRef.current?.usarAgora()}
+                chevron={false}
               />
             )}
             <InsetRow
-              title={detectandoGps ? 'Obtendo localização…' : form.lat !== null ? 'Atualizar localização' : 'Obter localização'}
+              title={detectandoGps ? (precisao === null ? 'Obtendo localização…' : 'Recomeçar a medição') : form.lat !== null ? 'Medir de novo' : 'Obter localização'}
               tone="action"
               leading={<Feather name="navigation" size={20} color={theme.primaryText} />}
               onPress={detectarGps}
-              disabled={detectandoGps}
               chevron={false}
             />
+            {form.lat !== null && (
+              <InsetRow
+                title={isOnlineReal ? 'Ajustar no mapa' : 'Ajustar no mapa (sem internet)'}
+                tone="action"
+                leading={<Feather name="map" size={20} color={theme.primaryText} />}
+                onPress={() => { pararMedicao(); setAjustando(true); }}
+                disabled={!isOnlineReal}
+                chevron={false}
+              />
+            )}
           </InsetGroup>
 
+          {aproximada && (
+            <StateBanner
+              variant="warning"
+              title="Localização aproximada"
+              description={Platform.OS === 'ios'
+                ? 'O aparelho informa só a região, não o ponto. Em Ajustes, abra este app, toque em Localização e ligue "Localização Precisa"; depois meça de novo.'
+                : 'O aparelho informa só a região, não o ponto. Nas configurações do app, em Permissões > Localização, ligue "Usar localização precisa"; depois meça de novo.'}
+            />
+          )}
+          {aproximada && (
+            <Button label="Abrir configurações" variant="tinted" size="lg" onPress={() => { Linking.openSettings().catch(() => undefined); }} fullWidth />
+          )}
+          {!aproximada && !detectandoGps && impreciso && (
+            <StateBanner
+              variant="warning"
+              title={`Precisão baixa (±${Math.round(precisao as number)} m)`}
+              description="Vá para céu aberto e meça de novo, ou ajuste o ponto no mapa."
+            />
+          )}
           {gpsMessage && (
             <StateBanner variant="warning" title="Localização não confirmada" description={gpsMessage} />
+          )}
+          {ajustando && form.lat !== null && form.lng !== null && (
+            <AjusteNoMapa
+              ponto={{ latitude: form.lat, longitude: form.lng }}
+              precisao={form.gpsAcuracia}
+              onConfirmar={confirmarAjuste}
+              onCancelar={() => setAjustando(false)}
+            />
           )}
         </View>
 
