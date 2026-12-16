@@ -1,7 +1,8 @@
 import React, { useRef, useState } from 'react';
 import { Modal, Platform, StyleSheet, Text, View } from 'react-native';
 import MapView, { Circle, PROVIDER_DEFAULT, PROVIDER_GOOGLE } from 'react-native-maps';
-import { Feather } from '@expo/vector-icons';
+import Svg, { Circle as CirculoSvg, Path } from 'react-native-svg';
+import simbolos from '../constants/simbolosVistoria.json';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../context/ThemeContext';
 import { TextStyles } from '../constants/Typography';
@@ -49,8 +50,13 @@ export function AjusteNoMapa({ ponto, precisao, onConfirmar, onCancelar }: {
             )}
           </MapView>
           <View style={styles.centro} pointerEvents="none">
-            {/* A ponta do ícone fica exatamente no centro do mapa. */}
-            <Feather name="map-pin" size={PINO} color={theme.riscoR4} style={styles.pino} />
+            {/* A caixa tem duas alturas do pino e o desenho ocupa a de cima: a ponta cai no centro. */}
+            <View style={styles.pino}>
+              <Svg width={PINO * 0.8} height={PINO} viewBox="0 0 32 40">
+                <Path d={simbolos._pino.corpo.d} fill={theme.riscoR4} />
+                <CirculoSvg cx="16" cy="15" r="5" fill="#FFFFFF" />
+              </Svg>
+            </View>
           </View>
         </View>
         <View style={[styles.rodape, { paddingBottom: Math.max(insets.bottom, Spacing[4]) }]}>
@@ -69,6 +75,6 @@ const styles = StyleSheet.create({
   tela: { flex: 1 },
   mapa: { flex: 1 },
   centro: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' },
-  pino: { transform: [{ translateY: -PINO / 2 }] },
+  pino: { height: PINO * 2, justifyContent: 'flex-start' },
   rodape: { padding: Spacing[4], gap: Spacing[2] },
 });
