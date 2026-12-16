@@ -6,7 +6,7 @@ import {
 import MapView, { Marker, Heatmap, PROVIDER_GOOGLE, PROVIDER_DEFAULT, MapType } from 'react-native-maps';
 import { medirPosicao, pedirPermissaoGps } from '../../services/gpsService';
 import type { Medicao } from '../../services/gpsService';
-import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
+import { Feather } from '@expo/vector-icons';
 import { router, useFocusEffect } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../context/ThemeContext';
@@ -21,8 +21,10 @@ import type { ValidCoordinates } from '../../utils/coordinateUtils';
 import { TAB_BAR_HEIGHT } from '../../components/ui/TabBar';
 import { tcDark } from '../../constants/tokens';
 import { safeBack } from '../../utils/navigationUtils';
-import { normalizarNivelRisco as normalizeNivel, resolverApresentacaoRisco, formatarPontuacaoRisco } from '../../utils/riscoUtils';
+import { normalizarNivelRisco as normalizeNivel, resolverApresentacaoRisco, formatarPontuacaoRisco, FORMULARIO_AVALIACAO_ARVORE_CBMMG_V1 } from '../../utils/riscoUtils';
 import { matchesInspectionForm } from '../../utils/inspectionFormFilter';
+import { resolverCodigosDeFormulario, tipoDoCodigo, TITULO_TIPO } from '../../utils/tipoVistoria';
+import { PinoVistoria, MarcadorMapa, ANCORA_PINO, DESLOCAMENTO_PINO } from '../../components/PinoVistoria';
 import { vistoriaClassificadaPeloVistoriador } from '../../utils/formulariosAssets';
 import { Button, EmptyState, IconTile, LoadingState, OptionSheet, RiskBadge } from '../../components/ui';
 import { FieldThemeProvider } from '../../context/FieldThemeProvider';
@@ -41,6 +43,7 @@ interface VistoriaMarker {
   pontuacaoTotal: number | null;
   formularioId?: string | null;
   calculoRisco?: unknown;
+  protocolo?: string | null;
 }
 
 interface AgendamentoMarker {
@@ -125,152 +128,17 @@ function getRiscoShortLabel(nivel: string): string {
 
 function getMarkerRiscoLabel(marker: VistoriaMarker): string {
   return resolverApresentacaoRisco({
-    formularioId: marker.formularioId,
+    formularioId: tipoDoCodigo(marker.formularioId) === 'avaliacao_arvore_cbmmg' ? FORMULARIO_AVALIACAO_ARVORE_CBMMG_V1 : marker.formularioId,
     pontuacao: marker.pontuacaoTotal,
     nivelRisco: marker.nivelRisco,
     calculoRisco: marker.calculoRisco,
   }).label;
 }
 
-function getMarkerRiscoShortLabel(marker: VistoriaMarker): string {
-  if (marker.formularioId !== 'avaliacao_arvore_cbmmg_v1') return getRiscoShortLabel(marker.nivelRisco);
-  return getMarkerRiscoLabel(marker) === 'RISCO IMINENTE' ? '!' : 'OK';
+/** Cor do símbolo sobre o risco: escura só no amarelo (R2). */
+function getCorSimbolo(nivel: string, theme: TCSTheme): string {
+  return normalizeNivel(nivel) === 'r2' ? theme.riscoR2On : '#FFFFFF';
 }
-
-type InspectionMarkerIcon = keyof typeof Feather.glyphMap | 'fire';
-
-// Formulários operacionais recebem um símbolo próprio para que a leitura do
-// território não dependa apenas da cor do risco. Os demais mantêm o pin atual.
-function getInspectionMarkerIcon(formularioId?: string | null): InspectionMarkerIcon | null {
-  switch (formularioId) {
-    case 'inspecao_bueiro_drenagem_v1': return 'grid';
-    case 'risco_incendio_vegetacao_v1': return 'fire';
-    case 'risco_inundacao_v1': return 'droplet';
-    case 'avaliacao_arvore_cbmmg_v1': return 'git-branch';
-    default: return null;
-  }
-}
-
-// Tamanhos do marcador — visual neutro para não sumir no mapa do Android.
-const PIN_WRAP_WIDTH  = Platform.OS === 'android' ? 52 : 44;
-const PIN_WRAP_HEIGHT = Platform.OS === 'android' ? 78 : 68;
-const PIN_HEAD        = Platform.OS === 'android' ? 42 : 34;
-const PIN_CENTER      = Platform.OS === 'android' ? 17 : 14;
-const PIN_TIP         = Platform.OS === 'android' ? 16 : 13;
-const PIN_ACCENT      = Platform.OS === 'android' ? 11 : 8;
-const ICON_SIZE       = Platform.OS === 'android' ? 18 : 15;
-const MARKER_ANCHOR = { x: 0.5, y: 1 };
-const MARKER_CENTER_OFFSET = { x: 0, y: 0 };
-const USE_NATIVE_ANDROID_MARKERS = Platform.OS === 'android';
-
-// Marcador customizado sem pinColor para manter renderização consistente no mapa nativo.
-function MarkerPin({ color, label, icon }: { color: string; label: string; icon?: InspectionMarkerIcon | null }) {
-  const { theme, isDark } = useTheme();
-  // Amarelo precisa de contorno escuro sobre fundo claro.
-  const outline = !isDark && color === theme.riscoR2 ? theme.riscoR2Outline : color;
-  return (
-    <View style={markerStyles.markerWrap}>
-      <View style={[markerStyles.pinShadow, { shadowColor: theme.foreground }]}>
-        <View style={[markerStyles.pinHead, { borderColor: outline, backgroundColor: theme.surface }]}>
-          {icon
-            ? icon === 'fire'
-              ? <MaterialCommunityIcons name="fire" size={ICON_SIZE} color={outline} />
-              : <Feather name={icon} size={ICON_SIZE} color={outline} />
-            : <View style={[markerStyles.pinCenter, { backgroundColor: color, borderColor: theme.surface }]} />}
-          <View style={[markerStyles.riskAccent, { backgroundColor: color, borderColor: theme.surface }]} />
-        </View>
-        <View style={[markerStyles.pinTip, { borderColor: outline, backgroundColor: theme.surface }]} />
-      </View>
-      <View style={[markerStyles.labelBadge, { backgroundColor: theme.surface, borderColor: theme.border, shadowColor: theme.foreground }]}>
-        <Text style={[markerStyles.labelBadgeText, { color: theme.text }]}>{label}</Text>
-      </View>
-    </View>
-  );
-}
-
-function AgendamentoPin({ color }: { color: string }) {
-  const { theme } = useTheme();
-  return (
-    <View style={markerStyles.markerWrap}>
-      <View style={[markerStyles.pinShadow, { shadowColor: theme.foreground }]}>
-        <View style={[markerStyles.pinHead, { borderColor: color, backgroundColor: theme.surface }]}>
-          <Feather name="calendar" size={ICON_SIZE} color={theme.text} />
-          <View style={[markerStyles.riskAccent, { backgroundColor: color, borderColor: theme.surface }]} />
-        </View>
-        <View style={[markerStyles.pinTip, { borderColor: color, backgroundColor: theme.surface }]} />
-      </View>
-      <View style={[markerStyles.labelBadge, { backgroundColor: theme.surface, borderColor: theme.border, shadowColor: theme.foreground }]}>
-        <Text style={[markerStyles.labelBadgeText, { color }]}>AG</Text>
-      </View>
-    </View>
-  );
-}
-
-const markerStyles = StyleSheet.create({
-  markerWrap: {
-    width: PIN_WRAP_WIDTH,
-    height: PIN_WRAP_HEIGHT,
-    alignItems: 'center',
-    justifyContent: 'flex-start',
-  },
-  pinShadow: {
-    alignItems: 'center',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.25,
-    shadowRadius: 4,
-    elevation: 8,
-  },
-  pinHead: {
-    width: PIN_HEAD,
-    height: PIN_HEAD,
-    borderRadius: PIN_HEAD / 2,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 2,
-  },
-  pinCenter: {
-    width: PIN_CENTER,
-    height: PIN_CENTER,
-    borderRadius: PIN_CENTER / 2,
-    borderWidth: 3,
-  },
-  riskAccent: {
-    position: 'absolute',
-    right: 5,
-    bottom: 5,
-    width: PIN_ACCENT,
-    height: PIN_ACCENT,
-    borderRadius: PIN_ACCENT / 2,
-    borderWidth: 1,
-  },
-  pinTip: {
-    width: PIN_TIP,
-    height: PIN_TIP,
-    marginTop: -5,
-    borderRightWidth: 2,
-    borderBottomWidth: 2,
-    transform: [{ rotate: '45deg' }],
-  },
-  labelBadge: {
-    minWidth: 32,
-    height: 20,
-    marginTop: -1,
-    paddingHorizontal: 7,
-    borderRadius: 10,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 1,
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.18,
-    shadowRadius: 3,
-    elevation: 5,
-  },
-  labelBadgeText: {
-    fontSize: 11,
-    fontWeight: '900',
-    letterSpacing: 0,
-  },
-});
 
 // Mapa é tela de campo: sempre no tema claro (00-fonte-de-verdade §2). O estilo "Escuro" continua como escolha do usuário.
 export default function MapasScreen() {
@@ -296,7 +164,6 @@ function MapasContent() {
   const hasLoadedRef = useRef(false); // primeira carga concluída — recargas NÃO desmontam o mapa
   const timer1Ref = useRef<ReturnType<typeof setTimeout> | null>(null);
   const timer2Ref = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const markerRenderTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const [loading, setLoading]           = useState(true);
   const [loadError, setLoadError]       = useState<string | null>(null);
@@ -312,16 +179,13 @@ function MapasContent() {
   const [selectedMarker, setSelectedMarker] = useState<VistoriaMarker | null>(null);
   const [selectedAgendamento, setSelectedAgendamento] = useState<AgendamentoMarker | null>(null);
   const [userLocation, setUserLocation] = useState<{ lat: number; lng: number } | null>(null);
-  const [tracksMarkerChanges, setTracksMarkerChanges] = useState(true);
   const [mapVisible, setMapVisible] = useState(true);
 
   const clearMapTimers = useCallback(() => {
     if (timer1Ref.current) clearTimeout(timer1Ref.current);
     if (timer2Ref.current) clearTimeout(timer2Ref.current);
-    if (markerRenderTimerRef.current) clearTimeout(markerRenderTimerRef.current);
     timer1Ref.current = null;
     timer2Ref.current = null;
-    markerRenderTimerRef.current = null;
   }, []);
 
   // Chave estável do perfil: recarrega só se uid/papel/município mudarem de fato.
@@ -391,23 +255,13 @@ function MapasContent() {
     });
   };
 
-  const refreshMarkerRendering = () => {
-    setTracksMarkerChanges(true);
-    if (markerRenderTimerRef.current) clearTimeout(markerRenderTimerRef.current);
-    markerRenderTimerRef.current = setTimeout(() => {
-      if (mountedRef.current) setTracksMarkerChanges(false);
-    }, 1400);
-  };
-
   useFocusEffect(useCallback(() => {
     mountedRef.current = true;
     setMapVisible(true);
-    refreshMarkerRendering();
     return () => {
       clearMapTimers();
       setSelectedMarker(null);
       setSelectedAgendamento(null);
-      setTracksMarkerChanges(false);
       setMapVisible(false);
       currentRegionRef.current = null;
     };
@@ -424,14 +278,13 @@ function MapasContent() {
     // atualizam os marcadores com o mapa já montado — sem flicker.
     if (!hasLoadedRef.current) setLoading(true);
     setLoadError(null);
-    refreshMarkerRendering();
     try {
       const isAdmin = ['admin', 'master_admin', 'owner', 'supervisor'].includes(profile.role);
 
       if (isOnlineReal) {
         let query = supabase
           .from('vistorias')
-          .select('id, latitude, longitude, nivelRisco, endereco, agenteNome, dataVistoria, pontuacaoTotal, formularioId, calculoRisco')
+          .select('id, latitude, longitude, nivelRisco, endereco, agenteNome, dataVistoria, pontuacaoTotal, formularioId, calculoRisco, protocolo')
           .not('latitude', 'is', null)
           .not('longitude', 'is', null);
 
@@ -447,6 +300,7 @@ function MapasContent() {
         }
 
         if (data) {
+          const codigos = await resolverCodigosDeFormulario(data.map((v: any) => v.formularioId), true);
           if (!mountedRef.current) return;
           const loaded: VistoriaMarker[] = data
             .filter((v: any) => hasValidCoordinates(v.latitude, v.longitude))
@@ -459,8 +313,9 @@ function MapasContent() {
               agenteNome: v.agenteNome || '—',
               dataVistoria: v.dataVistoria,
               pontuacaoTotal: v.pontuacaoTotal,
-              formularioId: v.formularioId,
+              formularioId: codigos[v.formularioId] ?? v.formularioId,
               calculoRisco: v.calculoRisco,
+              protocolo: v.protocolo,
             }));
           setMarkers(loaded);
 
@@ -546,6 +401,8 @@ function MapasContent() {
           ? getVistoriasByMunicipio(profile.municipio)
           : getVistoriasByAgente(profile.uid);
 
+      const codigos = await resolverCodigosDeFormulario(locais.map((v: any) => v.formulario_id), false);
+      if (!mountedRef.current) return;
       const offlineMarkers: VistoriaMarker[] = locais
         .filter((v: any) => hasValidCoordinates(v.latitude, v.longitude))
         .map((v: any) => ({
@@ -557,8 +414,9 @@ function MapasContent() {
           agenteNome: v.agente_nome || '—',
           dataVistoria: v.data_vistoria,
           pontuacaoTotal: v.pontuacao_total,
-          formularioId: v.formulario_id,
+          formularioId: codigos[v.formulario_id] ?? v.formulario_id,
           calculoRisco: v.calculo_json,
+          protocolo: v.protocolo,
         }));
       setMarkers(offlineMarkers);
 
@@ -642,11 +500,6 @@ function MapasContent() {
     return acc;
   }, { todos: 0, muito_alto: 0, alto: 0, medio: 0, baixo: 0 });
 
-  useEffect(() => {
-    if (filteredMarkers.length === 0 && agendamentos.length === 0) return;
-    refreshMarkerRendering();
-  }, [filteredMarkers.length, agendamentos.length, filter, formularioFilter, filtroPeriodo, showHeatmap, termoBusca]);
-
   const currentStyleConfig = MAP_STYLES.find(s => s.key === mapStyle)!;
   const initialRegion = userLocation
     ? { latitude: userLocation.lat, longitude: userLocation.lng, latitudeDelta: 0.05, longitudeDelta: 0.05 }
@@ -718,52 +571,32 @@ function MapasContent() {
           }}
         >
           {shouldRenderPins && filteredMarkers.map(m => {
-            const icon = getInspectionMarkerIcon(m.formularioId);
-            return USE_NATIVE_ANDROID_MARKERS && !icon ? (
-              <Marker
-                key={m.id}
+            const selecionado = selectedMarker?.id === m.id;
+            return (
+              <MarcadorMapa
+                // A chave muda com a seleção para o Android redesenhar o pino.
+                key={`${m.id}-${selecionado}`}
                 coordinate={{ latitude: m.lat, longitude: m.lng }}
                 onPress={() => { setSelectedAgendamento(null); setSelectedMarker(m); }}
-                pinColor={getRiscoColor(m.nivelRisco, theme)}
-                title={getMarkerRiscoLabel(m)}
-                description={m.endereco}
-              />
-            ) : (
-              <Marker
-                key={m.id}
-                coordinate={{ latitude: m.lat, longitude: m.lng }}
-                onPress={() => { setSelectedAgendamento(null); setSelectedMarker(m); }}
-                anchor={MARKER_ANCHOR}
-                centerOffset={MARKER_CENTER_OFFSET}
-                tracksViewChanges={tracksMarkerChanges}
+                anchor={ANCORA_PINO}
+                centerOffset={DESLOCAMENTO_PINO}
+                zIndex={selecionado ? 1 : 0}
               >
-                <MarkerPin color={getRiscoColor(m.nivelRisco, theme)} label={getMarkerRiscoShortLabel(m)} icon={icon} />
-              </Marker>
+                <PinoVistoria tipo={tipoDoCodigo(m.formularioId)} cor={getRiscoColor(m.nivelRisco, theme)} corSimbolo={getCorSimbolo(m.nivelRisco, theme)} selecionado={selecionado} />
+              </MarcadorMapa>
             );
           })}
 
           {agendamentos.map(a => (
-            USE_NATIVE_ANDROID_MARKERS ? (
-              <Marker
-                key={`agend-${a.id}`}
-                coordinate={{ latitude: a.lat, longitude: a.lng }}
-                onPress={() => { setSelectedMarker(null); setSelectedAgendamento(a); }}
-                pinColor={theme.primary}
-                title="Agendamento"
-                description={a.titulo}
-              />
-            ) : (
-              <Marker
-                key={`agend-${a.id}`}
-                coordinate={{ latitude: a.lat, longitude: a.lng }}
-                onPress={() => { setSelectedMarker(null); setSelectedAgendamento(a); }}
-                anchor={MARKER_ANCHOR}
-                centerOffset={MARKER_CENTER_OFFSET}
-                tracksViewChanges={tracksMarkerChanges}
-              >
-                <AgendamentoPin color={theme.primary} />
-              </Marker>
-            )
+            <MarcadorMapa
+              key={`agend-${a.id}`}
+              coordinate={{ latitude: a.lat, longitude: a.lng }}
+              onPress={() => { setSelectedMarker(null); setSelectedAgendamento(a); }}
+              anchor={ANCORA_PINO}
+              centerOffset={DESLOCAMENTO_PINO}
+            >
+              <PinoVistoria tipo="agendamento" cor={theme.primary} corSimbolo={theme.onPrimary} />
+            </MarcadorMapa>
           ))}
 
           {showHeatmap && Platform.OS === 'android' && (
@@ -981,7 +814,7 @@ function MapasContent() {
           <View style={[styles.popupHandle, { backgroundColor: theme.border }]} />
           <View style={styles.popupHead}>
             {/* A árvore (CBMMG) tem rótulo próprio, sem código R1–R4. */}
-            {selectedMarker.formularioId !== 'avaliacao_arvore_cbmmg_v1' && (
+            {tipoDoCodigo(selectedMarker.formularioId) !== 'avaliacao_arvore_cbmmg' && (
               <RiskBadge code={getRiscoShortLabel(selectedMarker.nivelRisco) as 'R1' | 'R2' | 'R3' | 'R4'} size={28} />
             )}
             <Text style={[styles.popupTag, { color: theme.text }]}>{getMarkerRiscoLabel(selectedMarker)}</Text>
@@ -997,6 +830,9 @@ function MapasContent() {
               <Feather name="x" size={18} color={theme.textSecondary} />
             </TouchableOpacity>
           </View>
+          <Text style={[TextStyles.footnote, { color: theme.textSecondary }]}>
+            {TITULO_TIPO(tipoDoCodigo(selectedMarker.formularioId))} · {selectedMarker.protocolo ? `Protocolo ${selectedMarker.protocolo}` : 'Sem protocolo ainda'}
+          </Text>
           <Text style={[styles.popupEndereco, { color: theme.text }]} numberOfLines={2}>
             {selectedMarker.endereco}
           </Text>
