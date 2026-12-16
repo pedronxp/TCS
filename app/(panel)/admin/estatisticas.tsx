@@ -103,13 +103,19 @@ export default function EstatisticasScreen() {
   // Vistorias por dia: agrupa no período selecionado (máx 14 barras)
   const dias = getDias(periodo);
   const diasGrafico = Math.min(dias, 14);
-  const diaIso = (d: Date) => d.toISOString().split('T')[0];
+  // Dia no fuso do aparelho (toISOString usaria UTC e jogaria a noite para o dia seguinte).
+  const diaIso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const porDia: Record<string, number> = {};
+  vistorias.forEach(v => {
+    const d = v.dataVistoria ? new Date(v.dataVistoria) : null;
+    if (d && !Number.isNaN(d.getTime())) porDia[diaIso(d)] = (porDia[diaIso(d)] ?? 0) + 1;
+  });
   const barData: BarData[] = Array.from({ length: diasGrafico }, (_, i) => {
     const d = new Date();
     d.setDate(d.getDate() - (diasGrafico - 1 - i));
     // Só o dia; com 14 barras, um rótulo sim e outro não (o mais recente sempre aparece).
     const label = diasGrafico <= 7 || (diasGrafico - 1 - i) % 2 === 0 ? String(d.getDate()).padStart(2, '0') : '';
-    const value = vistorias.filter(v => v.dataVistoria?.startsWith(diaIso(d))).length;
+    const value = porDia[diaIso(d)] ?? 0;
     return { label, dia: d.toLocaleDateString('pt-BR', { day: 'numeric', month: 'long' }), value, max: 0, color: theme.primary };
   });
   const maxBar = Math.max(...barData.map(b => b.value), 1);
@@ -121,7 +127,7 @@ export default function EstatisticasScreen() {
   for (let i = dias - 1; i >= 0; i--) {
     const d = new Date();
     d.setDate(d.getDate() - i);
-    soma += vistorias.filter(v => v.dataVistoria?.startsWith(diaIso(d))).length;
+    soma += porDia[diaIso(d)] ?? 0;
     acumulado.push(soma);
   }
 
