@@ -14,6 +14,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/Dialog';
 import { supabase } from '@/lib/supabase';
 import { InspectionMediaPanel } from '@/components/InspectionMediaPanel';
+import { TrashInspectionButton } from '@/components/inspectionTrash/TrashInspectionButton';
 import { inspectionMediaLabel, parseInspectionMediaStatus } from '@/lib/inspectionWorkflow';
 import { buildAcknowledgementUrl } from '@/lib/documentAcknowledgementLinks';
 
@@ -48,6 +49,7 @@ type ResourceResult = { kind: ResourceKind; mode: 'view' | 'download'; resources
 
 export function ProtocolInspectionPage() {
   const { inspectionId } = useParams();
+  const navigateToList = useNavigate();
   const query = useQuery({
     queryKey: ['protocol-inspection', inspectionId],
     enabled: Boolean(inspectionId),
@@ -66,6 +68,7 @@ export function ProtocolInspectionPage() {
     <div className="page-stack mx-auto max-w-[1180px]">
       <ToolbarActions>
         {query.data && <Button asChild><Link to={`/app/protocolos/${query.data.id}/relatorio`}><Pencil aria-hidden="true" />Gerar ou editar</Link></Button>}
+        {query.data && <TrashInspectionButton inspectionId={query.data.id} protocol={query.data.protocol} onTrashed={() => navigateToList('/app/protocolos')} />}
       </ToolbarActions>
 
       <header className="flex flex-wrap items-center gap-4">

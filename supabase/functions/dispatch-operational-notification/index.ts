@@ -134,52 +134,7 @@ Deno.serve(async (request) => {
     return json({ ok: true });
   }
 
-  const inspectionId = typeof body.inspectionId === 'string' ? body.inspectionId.trim() : '';
-  const reason = typeof body.reason === 'string' ? body.reason.trim() : '';
-  if (!/^[0-9a-f-]{36}$/i.test(inspectionId) || reason.length < 5 || reason.length > 500) {
-    return json({ error: 'invalid_deletion_request' }, 400);
-  }
-  if (profile.role !== 'master_admin') return json({ error: 'forbidden' }, 403);
-
-  const { data: inspection, error: inspectionError } = await admin
-    .from('vistorias')
-    .select('id,agenteUid,municipio,municipio_agente,endereco')
-    .eq('id', inspectionId)
-    .maybeSingle();
-  if (inspectionError || !inspection) return json({ error: 'inspection_not_found' }, 404);
-
-  // Execute the database mutation under the user's JWT, preserving the database authorization boundary.
-  const caller = createClient(supabaseUrl, anonKey, {
-    auth: { persistSession: false, autoRefreshToken: false },
-    global: { headers: { Authorization: authorization! } },
-  });
-  const { error: deleteError } = await caller.rpc('delete_operational_inspection', {
-    p_inspection_id: inspectionId,
-    p_reason: reason,
-  });
-  if (deleteError) return json({ error: 'deletion_failed' }, 403);
-
-  const municipio = inspection.municipio || inspection.municipio_agente || '';
-  const [agentResult, staffResult] = await Promise.all([
-    inspection.agenteUid
-      ? admin.from('users').select('uid').eq('uid', inspection.agenteUid)
-      : Promise.resolve({ data: [], error: null }),
-    admin.from('users').select('uid').eq('municipio', municipio).in('role', ['admin', 'supervisor']).eq('isApproved', true),
-  ]);
-  if (agentResult.error || staffResult.error) console.error('push_recipient_lookup_failed');
-  const recipientIds = [...new Set([
-    ...(agentResult.data ?? []).map((row) => row.uid),
-    ...(staffResult.data ?? []).map((row) => row.uid),
-  ])];
-  const tokens = await userPushTokens(recipientIds);
-  const address = String(inspection.endereco ?? 'Endereço não informado');
-  const shortAddress = address.length > 50 ? `${address.slice(0, 47)}…` : address;
-  await sendExpo(tokens.map((token) => ({
-    to: token,
-    title: 'Vistoria excluída',
-    body: `"${shortAddress}" foi removida por ${profileName(profile)}. Motivo: ${reason}`,
-    data: { tipo: 'vistoria_deletada', municipio },
-    sound: 'default', channelId: 'alertas', priority: 'high', ttl: 86400,
-  })));
-  return json({ ok: true });
+  // A exclusão passou para a lixeira do Console (senha, motivo e auditoria no servidor).
+  // Versões antigas do app que ainda chamem este evento não apagam mais nada.
+  return json({ error: 'deletion_moved_to_console' }, 410);
 });

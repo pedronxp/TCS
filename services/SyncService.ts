@@ -262,7 +262,9 @@ export async function syncPendentes(isRetry = false): Promise<{ sucesso: number;
           const tentativaAtual = (v.tentativas_sync ?? 0) + (bloqueadoPorLimite ? 0 : 1);
           if (bloqueadoPorLimite) { if (!abandonada) bloqueiosLimite++; }
           else incrementTentativasSync(v.id);
-          markErroSync(v.id, subscriptionLimitSyncMessage(e));
+          markErroSync(v.id, /inspection_deleted/.test(e?.message ?? '')
+            ? 'Vistoria excluída no Console. A cópia deste aparelho foi preservada.'
+            : subscriptionLimitSyncMessage(e));
           if (!abandonada) falha++;
           logger.error('sync', bloqueadoPorLimite ? 'Sincronização aguardando liberação de limite' : `Falha individual (tentativa ${tentativaAtual}/${MAX_TENTATIVAS_SYNC})`, {
             id: v.id, endereco: v.endereco_rua, erro: e.message,

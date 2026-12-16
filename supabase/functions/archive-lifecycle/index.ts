@@ -195,7 +195,12 @@ Deno.serve(async (request) => {
 
   for (const inspection of inspections) {
     try {
-      await admin.from('vistorias').update({ storage_location: 'archiving' }).eq('id', inspection.id);
+      // Sem a marcação (ex.: vistoria na lixeira, que o banco protege) nenhum arquivo é movido.
+      const { error: claimError } = await admin.from('vistorias').update({ storage_location: 'archiving' }).eq('id', inspection.id);
+      if (claimError) {
+        results.push({ id: inspection.id, status: 'skipped' });
+        continue;
+      }
       const date = new Date(inspection.dataVistoria ?? Date.now());
       const year = date.getFullYear().toString();
       const month = date.toLocaleString('pt-BR', {

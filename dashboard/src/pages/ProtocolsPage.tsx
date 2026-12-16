@@ -10,6 +10,7 @@ import { Segmented } from '@/components/ui/Segmented';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/Table';
 import { AsyncBoundary } from '@/components/states/AsyncBoundary';
 import { PageHeader } from '@/components/domain/PageHeader';
+import { TrashPanel } from '@/components/inspectionTrash/TrashPanel';
 import { RiskBadge, StatusBadge } from '@/components/domain/Badges';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/Dialog';
 import { Button } from '@/components/ui/Button';
@@ -118,6 +119,7 @@ export function ProtocolsPage() {
   const [nextCode, setNextCode] = useState('');
   const [confirmingRotation, setConfirmingRotation] = useState(false);
   const canRotate = profile?.role === 'owner';
+  const showTrash = canRotate && searchParams.get('lixeira') === '1';
   useEffect(() => {
     setSearchParams((current) => {
       const next = new URLSearchParams(current);
@@ -185,7 +187,8 @@ export function ProtocolsPage() {
     <section className="page-stack mx-auto w-full max-w-[1160px]">
       <ToolbarActions>
         <Button variant="secondary" size="icon" aria-label="Atualizar" onClick={() => { void registry.refetch(); void series.refetch(); }}><RefreshCw className={registry.isFetching ? 'animate-spin' : undefined} /></Button>
-        {canRotate && rows.some((item) => item.active) && (
+        {canRotate && <Button variant="secondary" aria-pressed={showTrash} onClick={() => updateFilter('lixeira', showTrash ? '' : '1', '', false)}>{showTrash ? 'Voltar aos protocolos' : 'Lixeira'}</Button>}
+        {canRotate && !showTrash && rows.some((item) => item.active) && (
           <Button onClick={() => { setSelectedSeries(rows.find((item) => item.active) ?? null); setNextCode(''); }}><Plus aria-hidden="true" />Nova série</Button>
         )}
       </ToolbarActions>
@@ -201,6 +204,7 @@ export function ProtocolsPage() {
         )}
       />
 
+      {showTrash ? <TrashPanel /> : (<>
       <section aria-labelledby="series-title" className="space-y-3">
         <h2 id="series-title" className="text-[17px] font-semibold">Séries municipais</h2>
         <AsyncBoundary loading={series.isLoading} error={series.error} onRetry={() => void series.refetch()}>
@@ -304,6 +308,7 @@ export function ProtocolsPage() {
           </nav>
         )}
       </div>
+      </>)}
 
       <HighRiskDialog open={confirmingRotation} title="Trocar código do protocolo" description={`A série atual de ${selectedSeries?.organization || 'esta prefeitura'} será preservada como histórica. Nenhum protocolo emitido será alterado.`} confirmLabel="Trocar código" onClose={() => setConfirmingRotation(false)} onConfirm={async (reason) => {
         if (!selectedSeries || !PROTOCOL_CODE_PATTERN.test(nextCode)) throw new Error(protocolCodeError('invalid_protocol_series_code'));

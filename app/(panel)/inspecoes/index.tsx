@@ -1,4 +1,5 @@
 import { mergePendingInspectionArchiveState } from '../../../services/InspectionListMerge';
+import { hideDeletedInspections } from '../../../services/DeletedInspections';
 import React, { useState, useCallback, useEffect, useMemo, useRef } from 'react';
 import { View, Text, StyleSheet, FlatList, Pressable, TextInput, Alert } from 'react-native';
 import { canDiscardUnsynchronizedInspection } from '../../../services/InspectionDocumentPolicy';
@@ -323,7 +324,7 @@ export default function InspecoesListScreen() {
             }),
           ].sort((a, b) => new Date(b.criado_em).getTime() - new Date(a.criado_em).getTime());
 
-          setVistorias(merged);
+          setVistorias(await hideDeletedInspections(merged));
         }
         // Devolvidas: revisão de qualidade mais recente de cada vistoria do agente, a mesma consulta do Início.
         try {

@@ -39,6 +39,9 @@ vi.mock('@/lib/supabase', () => {
   };
 });
 
+// A lixeira só aparece para o dono; aqui quem consulta é o suporte.
+vi.mock('@/contexts/AuthContext', () => ({ useAuth: () => ({ profile: { role: 'support' } }) }));
+
 afterEach(cleanup);
 
 function Where() {

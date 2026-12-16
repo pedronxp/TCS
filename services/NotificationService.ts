@@ -146,10 +146,6 @@ export function notificarMasterTokenGerado(invitationCode: string): Promise<void
   return dispatchOperationalNotification({ event: 'token_generated', invitationCode });
 }
 
-export function excluirVistoriaComNotificacao(inspectionId: string, reason: string): Promise<void> {
-  return dispatchOperationalNotification({ event: 'delete_inspection', inspectionId, reason });
-}
-
 export function addNotificationReceivedListener(callback: (notification: Notifications.Notification) => void): Notifications.EventSubscription {
   return Notifications.addNotificationReceivedListener(callback);
 }
