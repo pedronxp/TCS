@@ -6,7 +6,7 @@ export type DocumentPreparationResult = {
 
 export type DocumentReleaseDecision = 'collect_acknowledgement' | 'share' | 'blocked';
 
-export type DocumentPublishFailure = 'technical_responsibility_required' | 'version_conflict' | 'retryable';
+export type DocumentPublishFailure = 'technical_responsibility_required' | 'version_conflict' | 'inspection_deleted' | 'retryable';
 
 /** Documento de outra conta no aparelho: não é erro dele, só espera a pessoa certa entrar. */
 export class DocumentOwnerError extends Error {
@@ -28,7 +28,7 @@ export class DocumentBlockedError extends Error {
 
 /**
  * Erros de rede, 5xx e sessão expirada seguem com nova tentativa. Só a falta de
- * responsável técnico (42501) e a versão repetida (23505) são definitivas.
+ * responsável técnico (42501), a versão repetida (23505) e a vistoria excluída são definitivas.
  */
 export function classifyDocumentPublishError(error: unknown): DocumentPublishFailure {
   if (error instanceof DocumentBlockedError) return error.failure;
@@ -38,12 +38,16 @@ export function classifyDocumentPublishError(error: unknown): DocumentPublishFai
     return 'technical_responsibility_required';
   }
   if (candidate?.code === '23505' && !isFinalOutcomeConflict(error)) return 'version_conflict';
+  if (/inspection_deleted/i.test(message)) return 'inspection_deleted';
   return 'retryable';
 }
 
 export function documentBlockedMessage(failure: Exclude<DocumentPublishFailure, 'retryable'>): string {
   if (failure === 'technical_responsibility_required') {
     return 'Só quem fez a vistoria pode emitir este documento como final, e o envio partiu de outra conta. O PDF continua salvo no aparelho. Gere novamente: para quem não é o autor, o documento sai como preliminar.';
+  }
+  if (failure === 'inspection_deleted') {
+    return 'A vistoria foi excluída no Console, por isso este documento não será enviado. O PDF continua salvo no aparelho. Se a vistoria for restaurada, gere o documento novamente.';
   }
   return 'Já existe essa versão do documento no servidor. O PDF continua salvo no aparelho. Gere o documento novamente para criar outra versão.';
 }

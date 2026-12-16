@@ -524,6 +524,22 @@ describe('DocumentAcknowledgementService', () => {
       expect(databaseMock.updateGeneratedDocumentRemote).not.toHaveBeenCalledWith(document.id, expect.anything(), 'available');
     });
 
+    it.each([['42501', 'document_scope_denied'], ['P0001', 'inspection_deleted']])('vistoria excluída (%s %s) para de tentar', async (code, message) => {
+      mockRpc.mockImplementation(async (name: string) => name === 'deleted_inspection_ids'
+        ? { data: [document.vistoriaId], error: null }
+        : { data: null, error: { code, message } });
+      await expect(syncPreparedGeneratedDocuments()).resolves.toEqual({ success: 0, failed: 0, blocked: 1 });
+      expect(databaseMock.markGeneratedDocumentBlocked).toHaveBeenCalledWith(document.id, 'inspection_deleted');
+    });
+
+    it('sem acesso a uma vistoria que não foi excluída segue tentando', async () => {
+      mockRpc.mockImplementation(async (name: string) => name === 'deleted_inspection_ids'
+        ? { data: [], error: null }
+        : { data: null, error: { code: '42501', message: 'document_scope_denied' } });
+      await expect(syncPreparedGeneratedDocuments()).resolves.toEqual({ success: 0, failed: 1, blocked: 0 });
+      expect(databaseMock.markGeneratedDocumentBlocked).not.toHaveBeenCalled();
+    });
+
     it('23505 de outro documento na mesma versão bloqueia como versão repetida', async () => {
       rpcError('23505', 'duplicate key value violates unique constraint generated_documents_vistoria_id_document_type_document_version_key');
       supabase.from.mockReturnValue(chain({ data: [{ id: 'outro', pdf_hash: 'f'.repeat(64), storage_path: 'outro.pdf' }], error: null }));

@@ -617,7 +617,10 @@ LANGUAGE sql STABLE SECURITY DEFINER
 SET search_path = ''
 AS $$
   SELECT v.id FROM public.vistorias v
-   WHERE v.id = ANY (p_ids[1:500]) AND v.deleted_at IS NOT NULL AND v."agenteUid"::text = auth.uid()::text
+   WHERE v.id = ANY (p_ids[1:500]) AND v.deleted_at IS NOT NULL
+     AND (v."agenteUid"::text = auth.uid()::text
+       -- Quem emite documento de vistoria de outro agente também precisa saber.
+       OR private.can_access_document_scope(v.organization_id, nullif(v."agenteUid"::text, '')::uuid))
   UNION
   SELECT t.inspection_id FROM private.inspection_tombstones t
    WHERE t.inspection_id = ANY (p_ids[1:500]) AND t.agent_uid = auth.uid()::text

@@ -45,6 +45,7 @@ import {
   isFinalOutcomeConflict,
   syncPreparedDocumentBatch,
 } from './DocumentReleaseWorkflow';
+import { isDeletedInspection } from './DeletedInspections';
 import {
   CreateAcknowledgementInput,
   DocumentContentSnapshot,
@@ -381,6 +382,19 @@ async function renumberAfterServer(document: LocalGeneratedDocument): Promise<Lo
   }
 }
 
+/**
+ * Vistoria na lixeira some das funções do servidor, que respondem "sem acesso" ou
+ * "não encontrada"; só a consulta das excluídas distingue isso de falha passageira.
+ */
+async function publishFailureFor(error: unknown, vistoriaId: string) {
+  const failure = classifyDocumentPublishError(error);
+  const code = (error as { code?: string } | null)?.code;
+  if (failure === 'retryable' && ['42501', 'P0001', 'P0002'].includes(code ?? '') && await isDeletedInspection(vistoriaId)) {
+    return 'inspection_deleted' as const;
+  }
+  return failure;
+}
+
 /** Publica somente a versão imutável do documento, sem criar um evento de ciência. */
 export async function publishGeneratedDocument(document: LocalGeneratedDocument, renumbered = false): Promise<string> {
   if (document.trainingMode) throw new Error('training_document_cannot_be_shared');
@@ -407,7 +421,7 @@ export async function publishGeneratedDocument(document: LocalGeneratedDocument,
     },
   });
   if (error) {
-    const failure = classifyDocumentPublishError(error);
+    const failure = await publishFailureFor(error, document.vistoriaId);
     if (failure === 'retryable') throw error;
     if (failure === 'version_conflict') {
       const remote = await findSameRemoteDocument(document, storagePath);
@@ -596,7 +610,7 @@ async function sendPendingAcknowledgements(): Promise<AcknowledgementSyncResult>
       }
       // Documento sem como ser aceito: a ciência fica preservada no aparelho e a
       // tela mostra a situação (não volta para a fila nem se perde em silêncio).
-      const publishFailure = classifyDocumentPublishError(error);
+      const publishFailure = await publishFailureFor(error, document.vistoriaId);
       if (publishFailure !== 'retryable') {
         // Versão repetida só é definitiva se o registro remoto não for este mesmo documento.
         const keepRetrying = publishFailure === 'version_conflict'

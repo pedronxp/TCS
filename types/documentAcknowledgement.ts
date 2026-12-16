@@ -2,7 +2,7 @@ export type GeneratedDocumentType = 'report' | 'technical_report' | 'interdictio
 
 export type GeneratedDocumentStatus = 'pending_upload' | 'available' | 'superseded';
 
-export type DocumentSyncBlockCode = 'technical_responsibility_required' | 'version_conflict';
+export type DocumentSyncBlockCode = 'technical_responsibility_required' | 'version_conflict' | 'inspection_deleted';
 
 export type AcknowledgementOutcome =
   | 'acknowledged'

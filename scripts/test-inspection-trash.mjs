@@ -62,6 +62,7 @@ try {
       SELECT role FROM public.internal_staff WHERE user_id = $1 AND status = 'active' $$;
     CREATE FUNCTION private.is_active_internal_staff() RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER AS $$
       SELECT EXISTS (SELECT 1 FROM public.internal_staff WHERE user_id = auth.uid() AND status = 'active') $$;
+    CREATE FUNCTION private.can_access_document_scope(uuid, p_owner uuid, p_user uuid DEFAULT auth.uid()) RETURNS boolean LANGUAGE sql STABLE AS $$ SELECT p_owner = p_user $$;
     CREATE FUNCTION private.can_manage_own_mobile_field_inspections() RETURNS boolean LANGUAGE sql AS $$ SELECT false $$;
     ALTER TABLE public.vistorias ENABLE ROW LEVEL SECURITY;
     CREATE POLICY everyone ON public.vistorias FOR SELECT TO authenticated USING (true);

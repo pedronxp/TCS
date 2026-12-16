@@ -413,11 +413,13 @@ export default function ElectronicAcknowledgementScreen() {
         {document.syncBlockCode ? (
           <View style={styles.block}>
             <StateBanner variant="danger" title="Este documento não será enviado" description={documentBlockedMessage(document.syncBlockCode)} />
-            <Button
-              label={document.syncBlockCode === 'technical_responsibility_required' ? 'Gerar de novo como preliminar' : 'Gerar de novo'}
-              onPress={() => router.replace(`/(panel)/inspecoes/resultado?id=${document.vistoriaId}`)}
-              fullWidth
-            />
+            {document.syncBlockCode !== 'inspection_deleted' && (
+              <Button
+                label={document.syncBlockCode === 'technical_responsibility_required' ? 'Gerar de novo como preliminar' : 'Gerar de novo'}
+                onPress={() => router.replace(`/(panel)/inspecoes/resultado?id=${document.vistoriaId}`)}
+                fullWidth
+              />
+            )}
           </View>
         ) : null}
         {isPreliminaryInspectionDocument(document.contentSnapshot) ? (
