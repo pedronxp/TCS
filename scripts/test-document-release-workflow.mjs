@@ -54,7 +54,7 @@ test('mantém versão preparada na fila quando a publicação falha', async () =
     },
   );
 
-  assert.deepEqual(result, { success: 1, failed: 1 });
+  assert.deepEqual(result, { success: 1, failed: 1, blocked: 0 });
 });
 
 test('reconhece somente conflito terminal de resultado já finalizado', () => {

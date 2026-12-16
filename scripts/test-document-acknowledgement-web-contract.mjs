@@ -1,14 +1,15 @@
 import { readFileSync, readdirSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
 
-const migrationsDirectory = new URL('../supabase/migrations/', import.meta.url);
+const migrationsDirectory = fileURLToPath(new URL('../supabase/migrations/', import.meta.url));
 const migrationSql = readdirSync(migrationsDirectory)
   .filter((name) => name.endsWith('.sql'))
   .sort()
-  .map((name) => readFileSync(join(migrationsDirectory.pathname, name), 'utf8'))
+  .map((name) => readFileSync(join(migrationsDirectory, name), 'utf8'))
   .join('\n');
 const actionMigrationSql = readFileSync(
-  join(migrationsDirectory.pathname, '20260826090000_portal_document_acknowledgement_actions.sql'),
+  join(migrationsDirectory, '20260826090000_portal_document_acknowledgement_actions.sql'),
   'utf8',
 );
 

@@ -5,6 +5,35 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
 ---
 
+## [v1.3.75] - 2026-12-16 - Formulário geral, GPS, mapa por tipo e telas novas
+
+### Adicionado
+- **Formulário geral (Vistoria Geral):** modelo curto e avulso, com ocorrência marcada com X, parecer digitado pelo agente e PDF no padrão das outras vistorias.
+- **Mapa por tipo de vistoria:** cada ponto mostra o símbolo do tipo e a cor do risco, no aplicativo, no Console e no Portal, com filtro por tipo. O Console abre enquadrando os pontos.
+- **Ajuste do ponto no mapa:** o agente corrige o local arrastando o mapa sob o pino.
+- **Lixeira no Console:** excluir e restaurar vistoria; no aplicativo ela some e volta, também sem internet depois da primeira consulta.
+- **Cabeçalho do documento:** brasão e frase configuráveis por organização.
+- **Exportação KML** do mapa para o Google Earth, seguindo os filtros.
+- **Vínculos de contas, modelos de termos e protocolos por série** no Console.
+
+### Alterado
+- GPS espera uma leitura mais precisa e mostra a precisão. A última posição conhecida sai identificada na foto e no laudo.
+- Assinatura do responsável mais fluida.
+- Telas do aplicativo, do Console e do Portal no desenho novo, em claro e escuro.
+- Rótulos de risco: R1 Sem risco, R2 Risco baixo, R3 Risco médio, R4 Risco alto.
+- Ações sensíveis pedem só a senha. A cobrança fica desligada e os preços não aparecem.
+
+### Corrigido
+- Ilustração da abertura cortada em aparelhos largos.
+- Ícone da notificação e ícone temático do Android, que perdiam o visto.
+- Sincronização e renumeração de protocolo quando a vistoria foi excluída ou já existe.
+
+### Depende de publicação separada
+- Migrações ainda não aplicadas: `20261216130000_seed_vistoria_geral` (só depois do APK distribuído), `20261219100000_preliminary_keeps_final` e `20261220100000_form_system_codes` (hoje desnecessária).
+- Funções do Supabase alteradas nesta versão não são publicadas pelo merge.
+
+---
+
 ## [v1.3.4] - 2026-05-26 - Fluxo altura x distancia para talude
 
 ### Alterado
