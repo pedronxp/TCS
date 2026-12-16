@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, useCallback } from 'react';
 import * as maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
-import { Layers, MapPin, Calendar, RotateCcw, Loader2, Search, X, Navigation, Download } from 'lucide-react';
+import { Layers, MapPin, Calendar, RotateCcw, Loader2, Search, X, Navigation, Download, Maximize2 } from 'lucide-react';
 import { useMapaDados } from '@/hooks/useMapaDados';
 import { cn } from '@/lib/utils';
 import { riskLabel } from '@/lib/riskLevels';
@@ -13,7 +13,9 @@ import { countTypes, INSPECTION_TYPES, type InspectionTypeKey } from '@/lib/insp
 
 // ─── Constantes ───────────────────────────────────────────────────────────────
 
-const CENTER_PADRAO: [number, number] = [-48.5044, -1.4558]; // Belém-PA
+// Sem pontos para enquadrar, o mapa mostra o Brasil.
+const CENTRO_BRASIL: [number, number] = [-54, -14.5];
+const ZOOM_BRASIL = 3;
 const ZOOM = 13;
 
 const RISCO_LABEL: Record<string, string> = {
@@ -53,6 +55,7 @@ async function geocodificarNominatim(query: string): Promise<[number, number] | 
 // ─── Página ───────────────────────────────────────────────────────────────────
 
 export function MapaPage() {
+  const mapaUsadoRef = useRef(false);
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
   const pinsRef = useRef<PinLayer | null>(null);
@@ -123,6 +126,15 @@ export function MapaPage() {
     })) : []),
   ], [agendamentosFiltrados, mostrarAgendamentos, mostrarVistorias, vistoriasFiltradas]);
 
+  const enquadrar = useCallback(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    if (!pontos.length) { map.jumpTo({ center: CENTRO_BRASIL, zoom: ZOOM_BRASIL }); return; }
+    if (pontos.length === 1) { map.jumpTo({ center: [pontos[0].lng, pontos[0].lat], zoom: ZOOM }); return; }
+    const area = pontos.reduce((caixa, p) => caixa.extend([p.lng, p.lat]), new maplibregl.LngLatBounds());
+    map.fitBounds(area, { padding: 64, maxZoom: 15, duration: 0 });
+  }, [pontos]);
+
   // Inicializa o mapa
   useEffect(() => {
     if (!containerRef.current || mapRef.current) return;
@@ -141,8 +153,8 @@ export function MapaPage() {
         },
         layers: [{ id: 'osm', type: 'raster', source: 'osm' }],
       },
-      center: CENTER_PADRAO,
-      zoom: ZOOM,
+      center: CENTRO_BRASIL,
+      zoom: ZOOM_BRASIL,
     });
 
     map.addControl(new maplibregl.NavigationControl(), 'top-right');
@@ -150,8 +162,17 @@ export function MapaPage() {
     map.on('load', () => setMapPronto(true));
 
     mapRef.current = map;
+    // Depois que a pessoa mexe no mapa, ele não se move mais sozinho.
+    const area = containerRef.current;
+    const marcarUso = (event: Event) => {
+      if (event instanceof KeyboardEvent && (event.key === 'Tab' || event.key === 'Shift')) return;
+      mapaUsadoRef.current = true;
+    };
+    const gestos = ['pointerdown', 'wheel', 'keydown'] as const;
+    gestos.forEach((gesto) => area.addEventListener(gesto, marcarUso, { capture: true, passive: true }));
 
     return () => {
+      gestos.forEach((gesto) => area.removeEventListener(gesto, marcarUso, { capture: true }));
       pinsRef.current?.destroy();
       pinsRef.current = null;
       map.remove();
@@ -166,6 +187,11 @@ export function MapaPage() {
     pinsRef.current.update(pontos);
   }, [mapPronto, pontos]);
 
+  // Ao abrir (e ao filtrar, enquanto a pessoa não mexeu), enquadra o que está visível.
+  useEffect(() => {
+    if (mapPronto && !mapaUsadoRef.current) enquadrar();
+  }, [mapPronto, enquadrar]);
+
   // Busca cidade / CEP
   const handleBusca = useCallback(async (e: React.FormEvent) => {
     e.preventDefault();
@@ -179,6 +205,7 @@ export function MapaPage() {
       return;
     }
     const map = mapRef.current;
+    mapaUsadoRef.current = true;
     map.flyTo({ center: coords, zoom: ZOOM, duration: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 600 });
 
     // Marker temporário do local buscado
@@ -199,6 +226,7 @@ export function MapaPage() {
       (pos) => {
         setGeolocalizando(false);
         const coords: [number, number] = [pos.coords.longitude, pos.coords.latitude];
+        mapaUsadoRef.current = true;
         mapRef.current!.flyTo({ center: coords, zoom: ZOOM, duration: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 600 });
 
         geoMarkerRef.current?.remove();
@@ -321,6 +349,10 @@ export function MapaPage() {
         {/* Mapa */}
         <div className="flex-1 rounded-lg overflow-hidden border border-border relative" style={{ minHeight: 0 }}>
           <div ref={containerRef} className="w-full h-[55vw] sm:h-[420px] lg:h-[calc(100vh-220px)]" />
+
+          <button type="button" onClick={enquadrar} disabled={!mapPronto} title="Enquadrar" className="absolute right-[52px] top-3 z-10 inline-flex h-9 items-center gap-2 rounded-lg border border-border bg-card px-3 text-sm font-medium shadow-card hover:bg-secondary disabled:opacity-50">
+            <Maximize2 className="h-4 w-4" aria-hidden="true" /><span className="sr-only sm:not-sr-only">Enquadrar</span>
+          </button>
 
           <MapLegend types={pontos.map((p) => p.type)} className="absolute bottom-8 left-3 z-10" />
 

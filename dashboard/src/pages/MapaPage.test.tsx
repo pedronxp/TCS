@@ -3,12 +3,15 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MapaPage } from './MapaPage';
 
+const enquadre = vi.hoisted(() => ({ fitBounds: vi.fn(), jumpTo: vi.fn() }));
+
 vi.mock('maplibre-gl', () => {
   class Falso {
-    addControl() {} on() {} remove() {} setLngLat() { return this; } setPopup() { return this; } addTo() { return this; }
+    addControl() {} on(evento: string, fn: () => void) { if (evento === 'load') fn(); } off() {} remove() {}
+    fitBounds = enquadre.fitBounds; jumpTo = enquadre.jumpTo; extend() { return this; } setLngLat() { return this; } setPopup() { return this; } addTo() { return this; }
     setHTML() { return this; } setText() { return this; } flyTo() {}
   }
-  return { Map: Falso, Marker: Falso, Popup: Falso, NavigationControl: Falso, ScaleControl: Falso };
+  return { Map: Falso, Marker: Falso, Popup: Falso, NavigationControl: Falso, ScaleControl: Falso, LngLatBounds: Falso };
 });
 
 let dados: Record<string, unknown>;
@@ -68,6 +71,29 @@ describe('MapaPage — exportar para Google Earth', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Limpar' }));
     expect(screen.getByRole('button', { name: /\(2 vistorias e 1 agendamento\)/ })).toBeTruthy();
     click.mockRestore();
+  });
+
+  it('enquadra ao abrir e ao filtrar; depois que a pessoa mexe, só pelo botão', () => {
+    enquadre.fitBounds.mockClear();
+    enquadre.jumpTo.mockClear();
+    render(<MapaPage />);
+    expect(enquadre.fitBounds).toHaveBeenCalledOnce();
+    fireEvent.change(screen.getByLabelText('Filtrar por responsável'), { target: { value: 'Beltrano' } });
+    expect(enquadre.jumpTo).toHaveBeenCalledWith({ center: [-48.5, -1.4], zoom: 13 });
+    enquadre.jumpTo.mockClear();
+    fireEvent.pointerDown(document.querySelector('.lg\\:h-\\[calc\\(100vh-220px\\)\\]')!);
+    fireEvent.change(screen.getByLabelText('Filtrar por responsável'), { target: { value: 'all' } });
+    expect(enquadre.jumpTo).not.toHaveBeenCalled();
+    expect(enquadre.fitBounds).toHaveBeenCalledOnce();
+    fireEvent.click(screen.getByRole('button', { name: 'Enquadrar' }));
+    expect(enquadre.fitBounds).toHaveBeenCalledTimes(2);
+  });
+
+  it('sem pontos, mostra o Brasil', () => {
+    enquadre.jumpTo.mockClear();
+    dados = { vistorias: { data: [], isLoading: false, isError: false }, agendamentos: { data: [], isLoading: false, isError: false } };
+    render(<MapaPage />);
+    expect(enquadre.jumpTo).toHaveBeenCalledWith({ center: [-54, -14.5], zoom: 3 });
   });
 
   it('não exporta com a carga incompleta', () => {
