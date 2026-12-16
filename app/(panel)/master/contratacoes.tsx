@@ -2,11 +2,11 @@ import React, { useCallback, useMemo, useState } from 'react';
 import {
   Alert,
   Linking,
-  Modal,
   RefreshControl,
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   View,
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
@@ -20,11 +20,10 @@ import { supabase } from '../../../utils/supabase';
 import { COMMERCIAL_PLANS, formatPlanPrice } from '../../../constants/CommercialPlans';
 import { useBottomTabPadding } from '../../../utils/useBottomTabPadding';
 import {
-  AppHeader, Button, EmptyState, FormField, IconTile, InsetGroup, InsetRow, LoadingState, MetricCard, Segmented,
+  AppHeader, Badge, EmptyState, FormSheet, IconTile, InsetGroup, InsetRow, LoadingState, MetricCard, Segmented,
 } from '../../../components/ui';
 import type { TcTileColor } from '../../../constants/tokens';
-import { SpacingAlias } from '../../../constants/Spacing';
-import { FontWeight, TabularNums, TextStyles } from '../../../constants/Typography';
+import { TabularNums, TextStyles } from '../../../constants/Typography';
 
 type RequestStatus = 'pending' | 'contacted' | 'awaiting_account' | 'approved' | 'rejected' | 'canceled';
 type ReviewAction = 'contacted' | 'approve' | 'reject';
@@ -46,17 +45,17 @@ interface PurchaseRequest {
   plans: { code: string; name: string; audience: string } | { code: string; name: string; audience: string }[];
 }
 
-const STATUS_CONFIG: Record<RequestStatus, { label: string; tone: 'primary' | 'success' | 'warning' | 'danger' | 'muted'; icon: keyof typeof Feather.glyphMap }> = {
-  pending: { label: 'Pendente', tone: 'warning', icon: 'clock' },
-  contacted: { label: 'Em contato', tone: 'primary', icon: 'phone-call' },
-  awaiting_account: { label: 'Aguardando conta', tone: 'primary', icon: 'user-plus' },
-  approved: { label: 'Ativado', tone: 'success', icon: 'check-circle' },
-  rejected: { label: 'Recusado', tone: 'danger', icon: 'x-circle' },
-  canceled: { label: 'Cancelado', tone: 'muted', icon: 'slash' },
+const STATUS_CONFIG: Record<RequestStatus, { label: string; badge: 'warning' | 'info' | 'neutral' | 'success' | 'error' }> = {
+  pending: { label: 'Pendente', badge: 'warning' },
+  contacted: { label: 'Em contato', badge: 'info' },
+  awaiting_account: { label: 'Aguardando conta', badge: 'neutral' },
+  approved: { label: 'Ativado', badge: 'success' },
+  rejected: { label: 'Recusado', badge: 'error' },
+  canceled: { label: 'Cancelado', badge: 'neutral' },
 };
 
 const ACTION_LABEL: Record<ReviewAction, string> = {
-  contacted: 'Marcar contato iniciado',
+  contacted: 'Registrar contato',
   approve: 'Ativar plano',
   reject: 'Recusar solicitação',
 };
@@ -157,13 +156,6 @@ export default function ContractRequestsScreen() {
     { value: 'rejected', label: 'Encerradas' },
     { value: 'all', label: 'Todas' },
   ];
-  const statusVisual = (tone: (typeof STATUS_CONFIG)[RequestStatus]['tone']) => {
-    if (tone === 'success') return { ink: theme.successText, bg: theme.successLight };
-    if (tone === 'warning') return { ink: theme.warningText, bg: theme.warningLight };
-    if (tone === 'danger') return { ink: theme.errorText, bg: theme.errorLight };
-    if (tone === 'muted') return { ink: theme.textSecondary, bg: theme.sunken };
-    return { ink: theme.primaryText, bg: theme.primarySubtle };
-  };
   const ACTION_TILE: Record<ReviewAction, { icon: keyof typeof Feather.glyphMap; color: TcTileColor }> = {
     contacted: { icon: 'phone-call', color: 'blue' },
     approve: { icon: 'check-circle', color: 'green' },
@@ -176,35 +168,34 @@ export default function ContractRequestsScreen() {
   return (
     <View style={[styles.root, { backgroundColor: theme.background }]}>
       <View style={{ paddingTop: insets.top }}>
-        <AppHeader title="Contratações" subtitle="Análise e ativação manual de planos" onBack={() => router.back()} />
+        <AppHeader title="Contratações" onBack={() => router.back()} backLabel="Início" />
       </View>
 
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.metricsRow}>
-        <MetricCard value={abertas} label="Em aberto" tone="warning" style={styles.metricCard} />
-        <MetricCard value={aprovadas} label="Ativadas" tone="success" style={styles.metricCard} />
-        <MetricCard value={encerradas} label="Encerradas" tone="danger" style={styles.metricCard} />
-      </ScrollView>
+      <ScrollView
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => loadRequests(true)} tintColor={theme.primary} />}
+        contentContainerStyle={[styles.content, { paddingBottom: bottomPad }]}
+      >
+        <Text style={[TextStyles.subhead, styles.intro, { color: theme.textSecondary }]}>Análise e ativação manual de planos.</Text>
 
-      <View style={styles.filters}>
-        <Segmented options={filterOptions} value={filter} onChange={setFilter} accessibilityLabel="Situação das solicitações" style={styles.segmented} />
-      </View>
+        <View style={styles.metricsRow}>
+          <MetricCard value={abertas} label="Em aberto" tone="warning" style={styles.metricCard} />
+          <MetricCard value={aprovadas} label="Ativadas" tone="success" style={styles.metricCard} />
+          <MetricCard value={encerradas} label="Encerradas" tone="primary" style={styles.metricCard} />
+        </View>
 
-      {loading ? (
-        <LoadingState message="Carregando solicitações..." />
-      ) : (
-        <ScrollView
-          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => loadRequests(true)} tintColor={theme.primary} />}
-          contentContainerStyle={[styles.content, { paddingBottom: bottomPad }]}
-        >
-          {filtered.length === 0 && (
-            <EmptyState icon="inbox" title="Nenhuma solicitação" description="Os pedidos enviados pela vitrine de planos aparecerão aqui." />
-          )}
+        <View style={styles.filters}>
+          <Segmented options={filterOptions} value={filter} onChange={setFilter} accessibilityLabel="Situação das solicitações" />
+        </View>
 
-          {filtered.map(request => {
+        {loading ? (
+          <LoadingState mode="inline" message="Carregando solicitações..." />
+        ) : filtered.length === 0 ? (
+          <EmptyState icon="inbox" title="Nenhuma solicitação" description="Os pedidos enviados pela vitrine de planos aparecem aqui." />
+        ) : (
+          filtered.map(request => {
             const planRelation = Array.isArray(request.plans) ? request.plans[0] : request.plans;
             const plan = COMMERCIAL_PLANS.find(item => item.code === planRelation?.code);
             const status = STATUS_CONFIG[request.status];
-            const visual = statusVisual(status.tone);
             const price = plan
               ? request.billing_cycle === 'annual' ? plan.annualPriceCents : plan.monthlyPriceCents
               : null;
@@ -217,112 +208,117 @@ export default function ContractRequestsScreen() {
               >
                 <View style={styles.cardTop}>
                   <View style={styles.flex}>
-                    <Text accessibilityRole="header" style={[styles.planName, { color: theme.text }]}>{planRelation?.name || 'Plano TCS'}</Text>
-                    <Text style={[styles.date, TabularNums, { color: theme.textSecondary }]}>{new Date(request.created_at).toLocaleString('pt-BR')}</Text>
+                    <Text accessibilityRole="header" style={[TextStyles.headline, { color: theme.text }]}>{planRelation?.name || 'Plano TCS'}</Text>
+                    <Text style={[TextStyles.subhead, TabularNums, { color: theme.textSecondary }]}>{dataHora(request.created_at)}</Text>
                   </View>
-                  <View style={[styles.status, { backgroundColor: visual.bg }]} accessible accessibilityLabel={`Situação: ${status.label}`}>
-                    <Feather name={status.icon} size={13} color={visual.ink} />
-                    <Text style={[styles.statusText, { color: visual.ink }]}>{status.label}</Text>
-                  </View>
+                  <Badge label={status.label} variant={status.badge} size="sm" />
                 </View>
 
-                {billingActive ? (
-                  <InsetRow
-                    title="Condição"
-                    value={request.billing_cycle === 'custom' ? 'Sob contrato' : `${price ? formatPlanPrice(price) : '—'} / ${request.billing_cycle === 'annual' ? 'ano' : 'mês'}`}
-                  />
-                ) : null}
+                {/* Cobrança desligada: sem preço nem ciclo, só a condição. */}
+                <InsetRow
+                  title="Condição"
+                  value={billingActive
+                    ? request.billing_cycle === 'custom' ? 'Sob contrato' : `${price ? formatPlanPrice(price) : '—'} / ${request.billing_cycle === 'annual' ? 'ano' : 'mês'}`
+                    : 'Sem cobrança'}
+                />
 
                 <InsetRow
+                  leading={<IconTile icon="user" color="gray" size={30} />}
                   title={request.contact_name}
                   subtitle={[request.organization_name, request.municipality_name].filter(Boolean).join(' · ') || undefined}
                 />
                 <InsetRow
-                  leading={<IconTile icon="mail" color="blue" />}
+                  leading={<IconTile icon="mail" color="blue" size={30} />}
                   title={request.contact_email}
                   onPress={() => Linking.openURL(`mailto:${request.contact_email}`)}
+                  chevron={false}
                   accessibilityHint="Abre o aplicativo de e-mail"
                 />
                 {request.contact_phone ? (
                   <InsetRow
-                    leading={<IconTile icon="phone" color="green" />}
+                    leading={<IconTile icon="phone" color="green" size={30} />}
                     title={request.contact_phone}
                     onPress={() => Linking.openURL(`tel:${request.contact_phone}`)}
+                    chevron={false}
                     accessibilityHint="Liga para o contato"
                   />
                 ) : null}
 
                 {request.customer_message ? (
-                  <View style={styles.messageBlock}>
-                    <Text style={[styles.messageLabel, { color: theme.textSecondary }]}>Mensagem do contato</Text>
-                    <Text style={[styles.message, { color: theme.text }]}>{request.customer_message}</Text>
+                  <View style={styles.messageBlock} accessible accessibilityLabel={`Mensagem do contato: ${request.customer_message}`}>
+                    <Text style={[TextStyles.subhead, { color: theme.textSecondary }]}>{`“${request.customer_message}”`}</Text>
                   </View>
                 ) : null}
 
                 {open && request.status === 'pending' ? (
-                  <InsetRow title="Marcar contato iniciado" tone="action" onPress={() => beginReview(request, 'contacted')} />
+                  <InsetRow title="Registrar contato" tone="action" chevron={false} onPress={() => beginReview(request, 'contacted')} />
                 ) : null}
                 {open ? (
-                  <InsetRow title="Ativar plano" tone="action" onPress={() => beginReview(request, 'approve')} />
+                  <InsetRow title="Ativar plano" tone="action" chevron={false} onPress={() => beginReview(request, 'approve')} />
                 ) : null}
                 {open ? (
-                  <InsetRow title="Recusar solicitação" tone="danger" onPress={() => beginReview(request, 'reject')} />
+                  <InsetRow title="Recusar solicitação" tone="danger" chevron={false} onPress={() => beginReview(request, 'reject')} />
                 ) : null}
               </InsetGroup>
             );
-          })}
-        </ScrollView>
-      )}
+          })
+        )}
+      </ScrollView>
 
-      <Modal visible={!!reviewTarget} transparent animationType="fade" onRequestClose={closeReview}>
-        <View style={[styles.modalOverlay, { backgroundColor: theme.overlay }]}>
-          <View style={[styles.modal, { backgroundColor: theme.surface }]}>
-            <IconTile icon={ACTION_TILE[reviewAction].icon} color={ACTION_TILE[reviewAction].color} size={44} />
-            <Text accessibilityRole="header" style={[styles.modalTitle, { color: theme.text }]}>{ACTION_LABEL[reviewAction]}</Text>
-            <Text style={[styles.modalText, { color: theme.textSecondary }]}>
-              {reviewAction === 'approve'
-                ? 'A assinatura será ativada manualmente. Para uma prefeitura nova, a organização será criada automaticamente.'
-                : 'Registre uma observação interna para manter o histórico comercial.'}
+      <FormSheet
+        visible={!!reviewTarget}
+        title="Revisar contratação"
+        onCancel={closeReview}
+        onSubmit={() => void performReview()}
+        submitLabel="Confirmar"
+        submitDisabled={reviewing}
+        submitting={reviewing}
+      >
+        <View style={styles.revisao}>
+          <IconTile icon={ACTION_TILE[reviewAction].icon} color={ACTION_TILE[reviewAction].color} size={44} />
+          <Text accessibilityRole="header" style={[TextStyles.title3, { color: theme.text }]}>{ACTION_LABEL[reviewAction]}</Text>
+          {reviewTarget ? (
+            <Text style={[TextStyles.subhead, { color: theme.textSecondary }]}>
+              {[reviewTarget.contact_name, (Array.isArray(reviewTarget.plans) ? reviewTarget.plans[0] : reviewTarget.plans)?.name].filter(Boolean).join(' · ')}
             </Text>
-            <FormField
-              label="Observação interna"
-              value={reviewNote}
-              onChangeText={value => setReviewNote(value.slice(0, 1000))}
-              placeholder="Observação interna (opcional)"
-              multiline
-              helperText="Opcional · máximo de 1.000 caracteres"
-            />
-            <View style={styles.modalActions}>
-              <Button label="Cancelar" variant="ghost" onPress={closeReview} disabled={reviewing} style={styles.modalButton} />
-              <Button label="Confirmar" variant={reviewAction === 'reject' ? 'danger' : 'primary'} onPress={performReview} disabled={reviewing} loading={reviewing} style={styles.modalButton} />
-            </View>
-          </View>
+          ) : null}
+          <Text style={[TextStyles.subhead, { color: theme.textSecondary }]}>
+            {reviewAction === 'approve'
+              ? 'A assinatura será ativada manualmente. Para uma prefeitura nova, a organização será criada automaticamente.'
+              : 'Registre uma observação interna para manter o histórico comercial.'}
+          </Text>
         </View>
-      </Modal>
+        <InsetGroup header="Observação interna" footer="Opcional · máximo de 1.000 caracteres">
+          <TextInput
+            value={reviewNote}
+            onChangeText={value => setReviewNote(value.slice(0, 1000))}
+            placeholder="Observação interna (opcional)"
+            placeholderTextColor={theme.textSecondary}
+            accessibilityLabel="Observação interna"
+            multiline
+            style={[TextStyles.body, styles.nota, { color: theme.text }]}
+          />
+        </InsetGroup>
+      </FormSheet>
     </View>
   );
+}
+
+function dataHora(iso: string) {
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? '' : d.toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }).replace(',', '');
 }
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
   flex: { flex: 1 },
-  metricsRow: { gap: 10, padding: 16 },
-  metricCard: { width: 120 },
-  filters: { paddingHorizontal: 16, paddingBottom: 12 },
-  segmented: { minHeight: 44 },
-  content: { paddingTop: 8, gap: 20 },
+  intro: { marginHorizontal: 20 },
+  metricsRow: { flexDirection: 'row', gap: 10, paddingHorizontal: 16 },
+  metricCard: { flex: 1 },
+  filters: { paddingHorizontal: 16 },
+  content: { paddingTop: 4, gap: 16 },
   cardTop: { flexDirection: 'row', gap: 10, alignItems: 'flex-start', paddingHorizontal: 16, paddingVertical: 12 },
-  planName: { ...TextStyles.headline },
-  date: { ...TextStyles.footnote, marginTop: 2 },
-  status: { flexDirection: 'row', gap: 5, alignItems: 'center', borderRadius: 999, paddingHorizontal: 10, minHeight: 26 },
-  statusText: { ...TextStyles.footnote, fontWeight: FontWeight.semibold },
-  messageBlock: { paddingHorizontal: 16, paddingVertical: 12, gap: 4 },
-  messageLabel: { ...TextStyles.footnote },
-  message: { ...TextStyles.subhead },
-  modalOverlay: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 20 },
-  modal: { width: '100%', maxWidth: 500, borderRadius: SpacingAlias.radiusLg, padding: 20 },
-  modalTitle: { ...TextStyles.title3, marginTop: 14 },
-  modalText: { ...TextStyles.subhead, marginTop: 6, marginBottom: 12 },
-  modalActions: { flexDirection: 'row', gap: 10, marginTop: 16 },
-  modalButton: { flex: 1 },
+  messageBlock: { paddingHorizontal: 16, paddingVertical: 12 },
+  revisao: { alignItems: 'center', gap: 6, paddingHorizontal: 24, paddingVertical: 8 },
+  nota: { minHeight: 96, paddingHorizontal: 16, paddingVertical: 12, textAlignVertical: 'top' },
 });

@@ -6,10 +6,10 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '../../../context/AuthContext';
 import { useConnectivity } from '../../../context/ConnectivityContext';
 import { useTheme } from '../../../context/ThemeContext';
-import { IconTile, InsetGroup, InsetRow, LargeTitle, MetricCard, SectionHeader, StateBanner, badgeText } from '../../../components/ui';
-import type { TcTileColor } from '../../../constants/tokens';
-import { FontSize, FontWeight, TextStyles } from '../../../constants/Typography';
-import { Spacing, SpacingAlias } from '../../../constants/Spacing';
+import { IconTile, InsetGroup, InsetRow, LargeTitle, MetricCard, StateBanner, badgeText } from '../../../components/ui';
+import { tcTile, type TcTileColor } from '../../../constants/tokens';
+import { FontWeight, TextStyles } from '../../../constants/Typography';
+import { HitSlop, Spacing } from '../../../constants/Spacing';
 import { supabase } from '../../../utils/supabase';
 import { logger } from '../../../utils/logger';
 import { useBottomTabPadding } from '../../../utils/useBottomTabPadding';
@@ -29,10 +29,10 @@ interface InternalAttention {
 }
 
 const ROLE_PRESENTATION = {
-  owner: { label: 'Proprietário TCS', title: 'Visão executiva' },
-  developer: { label: 'Desenvolvimento', title: 'Saúde técnica' },
-  support: { label: 'Suporte TCS', title: 'Atendimento e operação' },
-  auditor: { label: 'Auditoria TCS', title: 'Acompanhamento' },
+  owner: { label: 'Proprietário TCS', title: 'Visão executiva', desc: 'Acompanhe a operação sem misturar sua conta com uma prefeitura.' },
+  developer: { label: 'Desenvolvimento', title: 'Saúde técnica', desc: 'Indicadores técnicos liberados pelo seu perfil.' },
+  support: { label: 'Suporte TCS', title: 'Atendimento e operação', desc: 'Indicadores de atendimento liberados pelo seu perfil.' },
+  auditor: { label: 'Auditoria TCS', title: 'Acompanhamento', desc: 'Indicadores liberados pelo seu perfil, somente leitura.' },
 } as const;
 
 function parseMetrics(value: unknown): InternalMetric[] {
@@ -74,6 +74,7 @@ export default function InternalDashboardScreen() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [atualizadoEm, setAtualizadoEm] = useState('');
 
   const permissions = useMemo(() => new Set(profile?.permissions ?? []), [profile?.permissions]);
   const presentation = profile?.role === 'support'
@@ -81,6 +82,7 @@ export default function InternalDashboardScreen() {
     ? {
         label: 'Comercial TCS',
         title: 'Carteira e assinaturas',
+        desc: 'Indicadores comerciais liberados pelo seu perfil.',
       }
     : profile && profile.role in ROLE_PRESENTATION
       ? ROLE_PRESENTATION[profile.role as keyof typeof ROLE_PRESENTATION]
@@ -114,6 +116,7 @@ export default function InternalDashboardScreen() {
       if (dashboardError) throw dashboardError;
       setMetrics(parseMetrics(data));
       setAttention(parseAttention(data));
+      setAtualizadoEm(new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }));
     } catch (cause) {
       logger.warn('system', 'Não foi possível carregar o painel interno mobile', { erro: String(cause) });
       setError('Os indicadores internos não puderam ser atualizados agora.');
@@ -136,22 +139,22 @@ export default function InternalDashboardScreen() {
   const operando = profile?.role === 'owner' && ownerMode === 'operate';
   const atalhos: { title: string; subtitle: string; icon: React.ComponentProps<typeof Feather>['name']; color: TcTileColor; onPress: () => void }[] = [
     ...(operando ? [
-      { title: 'Administrar TCS', subtitle: 'Contas, equipe e decisões', icon: 'shield' as const, color: 'indigo' as TcTileColor, onPress: () => router.push('/(panel)/internal/administracao') },
+      { title: 'Administrar TCS', subtitle: 'Contas, equipe e decisões', icon: 'briefcase' as const, color: 'graphite' as TcTileColor, onPress: () => router.push('/(panel)/internal/administracao') },
       { title: 'Qualidade', subtitle: 'Revisar vistorias', icon: 'check-square' as const, color: 'teal' as TcTileColor, onPress: () => router.push('/(panel)/qe') },
-      { title: 'Vistorias', subtitle: 'Protocolos, fotos e laudos', icon: 'clipboard' as const, color: 'indigo' as TcTileColor, onPress: () => router.push('/(panel)/inspecoes') },
+      { title: 'Vistorias', subtitle: 'Protocolos, fotos e laudos', icon: 'file-text' as const, color: 'blue' as TcTileColor, onPress: () => router.push('/(panel)/inspecoes') },
       { title: 'Equipe interna', subtitle: 'Membros e permissões', icon: 'users' as const, color: 'orange' as TcTileColor, onPress: () => router.push('/(panel)/internal/equipe') },
-      { title: 'Tokens de acesso', subtitle: 'Consultar e gerenciar convites', icon: 'key' as const, color: 'gray' as TcTileColor, onPress: () => router.push('/(panel)/internal/tokens') },
+      { title: 'Tokens de acesso', subtitle: 'Convites e validade', icon: 'key' as const, color: 'indigo' as TcTileColor, onPress: () => router.push('/(panel)/internal/tokens') },
     ] : []),
     ...(fieldOperations.has('new-inspection') ? [
-      { title: 'Nova vistoria', subtitle: 'Iniciar coleta técnica', icon: 'plus-circle' as const, color: 'blue' as TcTileColor, onPress: () => router.push('/(panel)/inspecoes/dados-iniciais') },
+      { title: 'Nova vistoria', subtitle: 'Iniciar coleta técnica', icon: 'plus' as const, color: 'green' as TcTileColor, onPress: () => router.push('/(panel)/inspecoes/dados-iniciais') },
     ] : []),
     ...(['owner', 'support', 'developer'].includes(profile?.role ?? '') ? [
-      { title: 'Vistoria de teste', subtitle: 'Pratique neste aparelho · não entra na base', icon: 'clipboard' as const, color: 'green' as TcTileColor, onPress: () => router.push({ pathname: '/(panel)/inspecoes/selecao-formulario', params: { teste: '1' } }) },
+      { title: 'Vistoria de teste', subtitle: 'Pratique neste aparelho · não entra na base', icon: 'list' as const, color: 'gray' as TcTileColor, onPress: () => router.push({ pathname: '/(panel)/inspecoes/selecao-formulario', params: { teste: '1' } }) },
     ] : []),
     ...(profile?.role === 'owner' ? [
-      { title: 'Modo do proprietário', subtitle: ownerModeError || (ownerMode === 'operate' ? 'Administrar e operar' : 'Acompanhar'), icon: 'sliders' as const, color: 'gray' as TcTileColor, onPress: () => router.push('/(panel)/internal/modo') },
+      { title: 'Modo do proprietário', subtitle: ownerModeError || (ownerMode === 'operate' ? 'Atual: administrar e operar' : 'Atual: acompanhar'), icon: 'sliders' as const, color: 'purple' as TcTileColor, onPress: () => router.push('/(panel)/internal/modo') },
     ] : []),
-    { title: 'Minha conta', subtitle: 'Perfil, acesso e segurança', icon: 'user' as const, color: 'gray' as TcTileColor, onPress: () => router.push('/(panel)/perfil') },
+    { title: 'Minha conta', subtitle: 'Acesso e segurança', icon: 'user' as const, color: 'gray' as TcTileColor, onPress: () => router.push('/(panel)/perfil') },
   ];
   const iniciais = (() => {
     const partes = (profile?.name ?? '').trim().split(/\s+/).filter(Boolean);
@@ -159,53 +162,70 @@ export default function InternalDashboardScreen() {
     return ((partes[0][0] ?? '') + (partes.length > 1 ? partes[partes.length - 1][0] : '')).toLocaleUpperCase('pt-BR');
   })();
 
+  const dataHoje = new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
+  const webNota = 'Ativação de módulos, permissões, planos e ações administrativas são feitas somente pelo painel web.';
+
   return (
     <SafeAreaView style={[styles.safeArea, { backgroundColor: theme.background }]} edges={['top']}>
-      <LargeTitle
-        title="Início"
-        subtitle={`${new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' })} · ${presentation.label}`}
-        trailing={(
-          <View style={styles.headerActions}>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={badgeCount > 0 ? `Avisos, ${badgeText(badgeCount)} não lidos` : 'Avisos'}
-              onPress={() => router.push('/(panel)/avisos')}
-              style={[styles.profileButton, { backgroundColor: theme.surface, borderColor: theme.border }]}
-            >
-              <Feather name="bell" size={20} color={theme.text} />
-              {badgeCount > 0 ? (
-                <View style={[styles.bellBadge, { backgroundColor: theme.error }]}>
-                  <Text style={[styles.bellBadgeText, { color: theme.onError }]} maxFontSizeMultiplier={1}>{badgeText(badgeCount)}</Text>
-                </View>
-              ) : null}
-            </Pressable>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={`Abrir perfil${profile?.name ? ` de ${profile.name}` : ''}`}
-              onPress={() => router.push('/(panel)/perfil')}
-              style={[styles.avatar, { backgroundColor: theme.primarySubtle }]}
-            >
-              <Text style={[styles.avatarText, { color: theme.primaryText }]} maxFontSizeMultiplier={1.2}>{iniciais}</Text>
-            </Pressable>
-          </View>
-        )}
-      />
-
       <ScrollView
         contentContainerStyle={[styles.content, { paddingBottom: bottomPadding + Spacing[4] }]}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void load(true)} tintColor={theme.primary} />}
         showsVerticalScrollIndicator={false}
       >
+        <LargeTitle
+          title="Início"
+          subtitle={`${presentation.label} · ${dataHoje.charAt(0).toUpperCase()}${dataHoje.slice(1)}`}
+          trailing={(
+            <View style={styles.headerActions}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={badgeCount > 0 ? `Avisos, ${badgeText(badgeCount)} não lidos` : 'Avisos'}
+                onPress={() => router.push('/(panel)/avisos')}
+                hitSlop={HitSlop}
+                style={styles.iconBtn}
+              >
+                <Feather name="bell" size={22} color={theme.primaryText} />
+                {badgeCount > 0 ? (
+                  <View style={[styles.bellBadge, { backgroundColor: theme.error }]}>
+                    <Text style={[styles.bellBadgeText, { color: theme.onError }]} maxFontSizeMultiplier={1}>{badgeText(badgeCount)}</Text>
+                  </View>
+                ) : null}
+              </Pressable>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`Abrir perfil${profile?.name ? ` de ${profile.name}` : ''}`}
+                onPress={() => router.push('/(panel)/perfil')}
+                hitSlop={HitSlop}
+                style={styles.iconBtn}
+              >
+                <View style={[styles.avatar, { backgroundColor: tcTile.indigo }]}>
+                  <Text style={styles.avatarText} maxFontSizeMultiplier={1.2}>{iniciais}</Text>
+                </View>
+              </Pressable>
+            </View>
+          )}
+        />
+
         {!isOnlineReal ? (
-          <StateBanner variant="warning" title="Sem conexão" description="O painel interno será atualizado quando a internet retornar." />
+          <View style={styles.padded}>
+            <StateBanner variant="warning" title="Sem conexão" description="O painel interno será atualizado quando a internet retornar." />
+          </View>
         ) : null}
 
         {error && isOnlineReal ? (
-          <StateBanner variant="warning" title="Atualização indisponível" description={error} actionLabel="Tentar" onAction={() => void load(true)} />
+          <View style={styles.padded}>
+            <StateBanner variant="warning" title="Atualização indisponível" description={error} actionLabel="Tentar" onAction={() => void load(true)} />
+          </View>
         ) : null}
 
-        <View>
-          <SectionHeader title={presentation.title} subtitle="Informações reais liberadas pelo seu perfil" />
+        <View style={styles.padded}>
+          <View style={styles.secaoTopo}>
+            <Text accessibilityRole="header" style={[TextStyles.title3, { color: theme.text }]}>{presentation.title}</Text>
+            {atualizadoEm && metrics.length ? (
+              <Text style={[TextStyles.subhead, { color: theme.textSecondary }]}>{`Atualizado ${atualizadoEm}`}</Text>
+            ) : null}
+          </View>
+          <Text style={[TextStyles.subhead, styles.desc, { color: theme.textSecondary }]}>{presentation.desc}</Text>
           {loading ? (
             <ActivityIndicator size="small" color={theme.primary} style={styles.loading} />
           ) : metrics.length ? (
@@ -213,9 +233,9 @@ export default function InternalDashboardScreen() {
               {metrics.map((metric, index) => (
                 <MetricCard
                   key={`${metric.key}-${index}`}
-                  value={metric.value}
+                  value={metric.value.toLocaleString('pt-BR')}
                   label={metric.label}
-                  tone={index === 0 ? 'primary' : index % 3 === 0 ? 'warning' : 'success'}
+                  tone="primary"
                   style={styles.metricCard}
                 />
               ))}
@@ -230,55 +250,64 @@ export default function InternalDashboardScreen() {
         </View>
 
         {attention.length ? (
-          <InsetGroup header="Exige atenção" separatorInset={58}>
-            {attention.map((item, index) => (
+          <View>
+            <View style={[styles.secaoTopo, styles.padded]}>
+              <Text accessibilityRole="header" style={[TextStyles.title3, { color: theme.text }]}>Exige atenção</Text>
+              <Text style={[TextStyles.subhead, { color: theme.textSecondary }]}>{`${attention.length} · informado pelo servidor`}</Text>
+            </View>
+            <InsetGroup separatorInset={58} style={styles.grupoColado}>
+              {attention.map((item, index) => (
+                <InsetRow
+                  key={`${item.label}-${index}`}
+                  title={item.label}
+                  subtitle={item.detail || undefined}
+                  leading={<IconTile icon="alert-triangle" color="orange" />}
+                />
+              ))}
+            </InsetGroup>
+          </View>
+        ) : null}
+
+        <View>
+          <View style={[styles.secaoTopo, styles.padded]}>
+            <Text accessibilityRole="header" style={[TextStyles.title3, { color: theme.text }]}>Acesso rápido</Text>
+            <Text style={[TextStyles.subhead, { color: theme.textSecondary }]}>{`${atalhos.length} ${atalhos.length === 1 ? 'ferramenta' : 'ferramentas'}`}</Text>
+          </View>
+          <InsetGroup
+            separatorInset={58}
+            style={styles.grupoColado}
+            footer={operando ? undefined : webNota}
+          >
+            {atalhos.map(atalho => (
               <InsetRow
-                key={`${item.label}-${index}`}
-                title={item.label}
-                subtitle={item.detail || undefined}
-                leading={<IconTile icon="alert-circle" color="orange" />}
+                key={atalho.title}
+                title={atalho.title}
+                subtitle={atalho.subtitle}
+                leading={<IconTile icon={atalho.icon} color={atalho.color} />}
+                onPress={atalho.onPress}
               />
             ))}
           </InsetGroup>
-        ) : null}
-
-        <InsetGroup header={`Acesso rápido · ${atalhos.length} ${atalhos.length === 1 ? 'ferramenta' : 'ferramentas'}`} separatorInset={58}>
-          {atalhos.map(atalho => (
-            <InsetRow
-              key={atalho.title}
-              title={atalho.title}
-              subtitle={atalho.subtitle}
-              leading={<IconTile icon={atalho.icon} color={atalho.color} />}
-              onPress={atalho.onPress}
-            />
-          ))}
-        </InsetGroup>
-
-        {!(profile?.role === 'owner' && ownerMode === 'operate') && <StateBanner
-          variant="info"
-          title="Administração disponível na web"
-          description="Ativação de módulos, permissões, planos e ações administrativas são gerenciados somente pelo painel web."
-        />}
+        </View>
       </ScrollView>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  avatar: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', margin: 2 },
-  avatarText: { ...TextStyles.subhead, fontWeight: '600' },
   safeArea: { flex: 1 },
-  headerActions: { flexDirection: 'row', alignItems: 'center', gap: Spacing[3], marginRight: Spacing[3] },
-  profileButton: { width: 44, height: 44, borderRadius: SpacingAlias.radiusMd, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
-  bellBadge: { position: 'absolute', top: -4, right: -4, minWidth: 18, height: 18, paddingHorizontal: 5, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
+  padded: { paddingHorizontal: 16 },
+  headerActions: { flexDirection: 'row', alignItems: 'center', gap: 4, marginRight: 12 },
+  iconBtn: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
+  avatar: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
+  avatarText: { ...TextStyles.footnote, fontWeight: FontWeight.bold, color: '#FFFFFF' },
+  bellBadge: { position: 'absolute', top: 2, right: 0, minWidth: 18, height: 18, paddingHorizontal: 4, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
   bellBadgeText: { fontSize: 11, fontWeight: FontWeight.semibold },
-  content: { paddingHorizontal: Spacing[5], gap: Spacing[6] },
+  content: { gap: 28 },
+  secaoTopo: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 8, paddingHorizontal: 4 },
+  desc: { marginHorizontal: 4, marginTop: 2, marginBottom: 10 },
+  grupoColado: { marginTop: 8 },
   loading: { marginVertical: Spacing[5] },
-  metricGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing[3] },
+  metricGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
   metricCard: { width: '47%', flexGrow: 1, minWidth: 140 },
-  attentionList: { gap: Spacing[2] },
-  attentionCard: { flexDirection: 'row', gap: Spacing[3], borderWidth: 1, borderRadius: SpacingAlias.radiusMd, padding: Spacing[3] },
-  attentionCopy: { flex: 1 },
-  attentionTitle: { fontSize: FontSize.sm, fontWeight: FontWeight.semibold },
-  attentionDetail: { fontSize: FontSize.xs, lineHeight: 17, marginTop: 4 },
 });

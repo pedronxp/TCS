@@ -1,9 +1,7 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import {
   Alert,
-  KeyboardAvoidingView,
   Modal,
-  Platform,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -22,8 +20,9 @@ import { useAuth } from '../../../context/AuthContext';
 import { useBottomTabPadding } from '../../../utils/useBottomTabPadding';
 import { TCSTheme } from '../../../constants/Colors';
 import {
-  AppHeader, Button, EmptyState, FormField, InsetGroup, InsetRow, LoadingState, MetricCard, StateBanner,
+  AppHeader, Badge, EmptyState, FormField, FormSheet, IconTile, InsetGroup, InsetRow, LoadingState, MetricCard,
 } from '../../../components/ui';
+import { tcTile } from '../../../constants/tokens';
 import { HitSlop, SpacingAlias } from '../../../constants/Spacing';
 import { FontWeight, TabularNums, TextStyles } from '../../../constants/Typography';
 import {
@@ -78,11 +77,11 @@ function fmtDateTime(iso: string) {
   });
 }
 
-function getStatus(item: TrainingClass, theme: TCSTheme) {
+function getStatus(item: TrainingClass, _theme: TCSTheme) {
   const now = Date.now();
-  if (isTrainingClassEnded(item)) return { label: 'Encerrado', color: theme.textSecondary, background: theme.sunken, icon: 'lock' as const };
-  if (now < new Date(item.inicio_em).getTime()) return { label: 'Agendado', color: theme.primaryText, background: theme.primarySubtle, icon: 'clock' as const };
-  return { label: 'Ativo', color: theme.successText, background: theme.successLight, icon: 'radio' as const };
+  if (isTrainingClassEnded(item)) return { label: 'Encerrado', badge: 'neutral' as const };
+  if (now < new Date(item.inicio_em).getTime()) return { label: 'Agendado', badge: 'info' as const };
+  return { label: 'Ativo', badge: 'success' as const };
 }
 
 export default function MasterTreinamentosScreen() {
@@ -232,61 +231,78 @@ export default function MasterTreinamentosScreen() {
     setForm(prev => ({ ...prev, token: formatTrainingToken(value) }));
   };
 
+  const cabecalho = (
+    <View style={{ paddingTop: insets.top }}>
+      <AppHeader
+        title="Treinamentos"
+        onBack={() => router.back()}
+        backLabel="Início"
+        actionIcon="plus"
+        actionLabel="Nova turma"
+        onAction={abrirCriacao}
+      />
+    </View>
+  );
+
   if (loading) {
     return (
-      <View style={[styles.container, { backgroundColor: theme.background, paddingTop: insets.top }]}>
+      <View style={[styles.container, { backgroundColor: theme.background }]}>
+        {cabecalho}
         <LoadingState message="Carregando treinamentos..." />
       </View>
     );
   }
 
+  const fmtCurta = (iso: string) => {
+    const d = new Date(iso);
+    return Number.isNaN(d.getTime()) ? '—' : d.toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).replace(',', '');
+  };
+
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>
-      <View style={{ paddingTop: insets.top }}>
-        <AppHeader
-          title="Treinamentos"
-          subtitle="Turmas presenciais e acessos temporários"
-          onBack={() => router.back()}
-          actionIcon="plus"
-          actionLabel="Criar turma"
-          onAction={abrirCriacao}
-        />
-      </View>
+      {cabecalho}
 
       <ScrollView
         contentContainerStyle={[styles.scroll, { paddingBottom: bottomPad }]}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => carregar(true)} tintColor={theme.primary} />}
       >
+        <Text style={[TextStyles.subhead, styles.intro, { color: theme.textSecondary }]}>Turmas presenciais e acessos temporários.</Text>
+
         <View style={styles.summaryRow}>
-          <MetricCard value={summary.abertas} label="Turmas abertas" style={styles.summaryBox} />
-          <MetricCard value={`${summary.participantes} de ${summary.limite}`} label="Participantes" tone="success" style={styles.summaryBox} />
+          <MetricCard icon="book-open" value={summary.abertas} label="Turmas abertas" tone="warning" style={styles.summaryBox} />
+          <MetricCard icon="users" value={summary.participantes} unit={`de ${summary.limite} vagas`} label="Participantes" tone="indigo" style={styles.summaryBox} />
         </View>
 
         {classes.length === 0 ? (
-          <EmptyState icon="users" title="Nenhuma turma criada" description="Crie um acesso coletivo para liberar o ambiente controlado de treinamento." actionLabel="Criar turma" onAction={abrirCriacao} />
+          <EmptyState icon="users" title="Nenhuma turma criada" description="Crie um acesso coletivo para liberar o ambiente controlado de treinamento." actionLabel="Nova turma" onAction={abrirCriacao} />
         ) : (
           classes.map(item => {
             const status = getStatus(item, theme);
             const encerrada = isTrainingClassEnded(item);
+            const ocupados = item.participant_count || 0;
+            const ocupacao = item.limite_participantes > 0 ? Math.min(100, (ocupados / item.limite_participantes) * 100) : 0;
             return (
-              <InsetGroup key={item.id}>
+              <InsetGroup key={item.id} separatorInset={16}>
                 <View style={styles.classHeader}>
                   <View style={styles.flex}>
-                    <Text accessibilityRole="header" style={[styles.className, { color: theme.text }]} numberOfLines={2}>{item.nome}</Text>
-                    <Text style={[styles.classMeta, TabularNums, { color: theme.textSecondary }]}>
+                    <Text accessibilityRole="header" style={[TextStyles.headline, { color: theme.text }]} numberOfLines={2}>{item.nome}</Text>
+                    <Text style={[TextStyles.subhead, TabularNums, { color: theme.textSecondary }]}>
                       {fmtDateTime(item.inicio_em)} até {fmtDateTime(item.fim_em)}
                     </Text>
                   </View>
-                  <View style={[styles.statusBadge, { backgroundColor: status.background }]} accessible accessibilityLabel={`Situação: ${status.label}`}>
-                    <Feather name={status.icon} size={13} color={status.color} />
-                    <Text style={[styles.statusText, { color: status.color }]}>{status.label}</Text>
-                  </View>
+                  <Badge label={status.label} variant={status.badge} size="sm" />
                 </View>
 
                 <View style={styles.tokenRow}>
                   <View style={styles.flex}>
-                    <Text style={[styles.tokenLabel, { color: theme.textSecondary }]}>Token da turma</Text>
-                    <Text style={[styles.tokenText, { color: theme.text }]} selectable>{item.token}</Text>
+                    <Text style={[TextStyles.caption, { color: theme.textSecondary }]}>Token da turma</Text>
+                    <Text
+                      style={[styles.tokenText, { color: encerrada ? theme.textSecondary : theme.text }, encerrada && styles.riscado]}
+                      selectable
+                      accessibilityLabel={`Token ${item.token}${encerrada ? ', sem validade' : ''}`}
+                    >
+                      {item.token}
+                    </Text>
                   </View>
                   <Pressable
                     style={({ pressed }) => [styles.iconBtn, pressed && { backgroundColor: theme.sunken }]}
@@ -308,14 +324,23 @@ export default function MasterTreinamentosScreen() {
                   </Pressable>
                 </View>
 
+                <View style={styles.ocupacao} accessible accessibilityLabel={`Participantes: ${ocupados} de ${item.limite_participantes}`}>
+                  <View style={styles.ocupacaoTopo}>
+                    <Text style={[TextStyles.body, styles.flex, { color: theme.text }]}>Participantes</Text>
+                    <Text style={[TextStyles.body, TabularNums, { color: theme.textSecondary }]}>{`${ocupados} de ${item.limite_participantes}`}</Text>
+                  </View>
+                  <View style={[styles.trilho, { backgroundColor: theme.sunken }]}>
+                    <View style={[styles.trilhoValor, { width: `${ocupacao}%`, backgroundColor: theme.success }]} />
+                  </View>
+                </View>
+                <InsetRow title="Criado por" value={item.criado_por_nome || 'Master'} />
                 <InsetRow
-                  title="Participantes"
-                  value={`${item.participant_count || 0} de ${item.limite_participantes}`}
+                  leading={<IconTile icon="users" color="indigo" size={30} />}
+                  title="Ver participantes"
                   onPress={() => abrirParticipantes(item)}
                 />
-                <InsetRow title="Criado por" value={item.criado_por_nome || 'Master'} />
                 {!encerrada ? (
-                  <InsetRow title="Encerrar turma" tone="danger" onPress={() => encerrarTurma(item)} />
+                  <InsetRow title="Encerrar turma" tone="danger" chevron={false} onPress={() => encerrarTurma(item)} />
                 ) : null}
               </InsetGroup>
             );
@@ -323,78 +348,50 @@ export default function MasterTreinamentosScreen() {
         )}
       </ScrollView>
 
-      <Modal visible={showCreate} animationType={reduzirMovimento ? 'fade' : 'slide'} transparent onRequestClose={() => setShowCreate(false)}>
-        <KeyboardAvoidingView style={[styles.modalOverlay, { backgroundColor: theme.overlay }]} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-          <View style={[styles.modalCard, { backgroundColor: theme.background }]}>
-            <View style={[styles.sheetHandle, { backgroundColor: theme.border }]} />
-            <View style={styles.modalHeader}>
-              <Text accessibilityRole="header" style={[styles.modalTitle, { color: theme.text }]}>Criar treinamento</Text>
-              <Pressable
-                onPress={() => setShowCreate(false)}
-                disabled={creating}
-                hitSlop={HitSlop}
-                accessibilityRole="button"
-                accessibilityLabel="Fechar"
-                style={({ pressed }) => [styles.iconBtn, pressed && { backgroundColor: theme.sunken }]}
-              >
-                <Feather name="x" size={22} color={theme.textSecondary} />
-              </Pressable>
-            </View>
-
-            <ScrollView contentContainerStyle={styles.modalScroll} keyboardShouldPersistTaps="handled">
-              <FormField label="Nome da turma" value={form.nome} onChangeText={nome => setForm(prev => ({ ...prev, nome }))} placeholder="Ex: Turma Defesa Civil - manhã" />
-              <FormField label="Limite de participantes" value={form.limite} onChangeText={limite => setForm(prev => ({ ...prev, limite: limite.replace(/\D/g, '') }))} keyboardType="numeric" />
-
-              <View style={styles.formRow}>
-                <FormField label="Data inicial" containerStyle={styles.flex} value={form.dataInicio} onChangeText={dataInicio => setForm(prev => ({ ...prev, dataInicio }))} placeholder="dd/mm/aaaa" />
-                <FormField label="Hora inicial" containerStyle={styles.flex} value={form.horaInicio} onChangeText={horaInicio => setForm(prev => ({ ...prev, horaInicio }))} placeholder="hh:mm" />
-              </View>
-              <View style={styles.formRow}>
-                <FormField label="Data final" containerStyle={styles.flex} value={form.dataFim} onChangeText={dataFim => setForm(prev => ({ ...prev, dataFim }))} placeholder="dd/mm/aaaa" />
-                <FormField label="Hora final" containerStyle={styles.flex} value={form.horaFim} onChangeText={horaFim => setForm(prev => ({ ...prev, horaFim }))} placeholder="hh:mm" />
-              </View>
-
-              <View>
-                <Text style={[styles.inputLabel, { color: theme.textSecondary }]}>Token coletivo</Text>
-                <View style={[styles.tokenInputRow, { backgroundColor: theme.surface, borderColor: theme.border }]}>
-                  <TextInput
-                    style={[styles.tokenInput, { color: theme.text }]}
-                    value={form.token}
-                    onChangeText={updateToken}
-                    autoCapitalize="characters"
-                    placeholder="XXXX-XXXX-XXXX"
-                    placeholderTextColor={theme.textSecondary}
-                    accessibilityLabel="Token coletivo"
-                  />
-                  <Pressable
-                    onPress={() => setForm(prev => ({ ...prev, token: generateTrainingToken() }))}
-                    hitSlop={HitSlop}
-                    accessibilityRole="button"
-                    accessibilityLabel="Gerar outro token"
-                    style={({ pressed }) => [styles.iconBtn, pressed && { backgroundColor: theme.sunken }]}
-                  >
-                    <Feather name="refresh-cw" size={20} color={theme.primaryText} />
-                  </Pressable>
-                </View>
-              </View>
-
-              <StateBanner title="Formulários liberados" description="Vistoria de deslizamento e risco estrutural novo." variant="info" />
-            </ScrollView>
-
-            <View style={[styles.modalActions, { paddingBottom: Math.max(insets.bottom, 16) }]}>
-              <Button label="Cancelar" variant="ghost" onPress={() => setShowCreate(false)} disabled={creating} style={styles.flex} />
-              <Button
-                label="Criar turma"
-                onPress={criarTurma}
-                loading={creating}
-                disabled={creating}
-                iconLeft={<Feather name="check" size={18} color={theme.onPrimary} />}
-                style={styles.saveBtn}
-              />
-            </View>
+      <FormSheet
+        visible={showCreate}
+        title="Nova turma"
+        onCancel={() => setShowCreate(false)}
+        onSubmit={() => void criarTurma()}
+        submitLabel="Criar"
+        submitDisabled={creating}
+        submitting={creating}
+      >
+        <InsetGroup header="Turma">
+          <FormField variant="settings" label="Nome" value={form.nome} onChangeText={nome => setForm(prev => ({ ...prev, nome }))} placeholder="Ex.: Defesa Civil · manhã" inputStyle={styles.campoEsq} />
+          <FormField variant="settings" label="Limite" value={form.limite} onChangeText={limite => setForm(prev => ({ ...prev, limite: limite.replace(/\D/g, '') }))} keyboardType="numeric" placeholder="pessoas" inputStyle={styles.campoEsq} />
+        </InsetGroup>
+        <InsetGroup header="Período">
+          <FormField variant="settings" label="Data inicial" value={form.dataInicio} onChangeText={dataInicio => setForm(prev => ({ ...prev, dataInicio }))} placeholder="dd/mm/aaaa" inputStyle={styles.campoEsq} />
+          <FormField variant="settings" label="Hora inicial" value={form.horaInicio} onChangeText={horaInicio => setForm(prev => ({ ...prev, horaInicio }))} placeholder="hh:mm" inputStyle={styles.campoEsq} />
+          <FormField variant="settings" label="Data final" value={form.dataFim} onChangeText={dataFim => setForm(prev => ({ ...prev, dataFim }))} placeholder="dd/mm/aaaa" inputStyle={styles.campoEsq} />
+          <FormField variant="settings" label="Hora final" value={form.horaFim} onChangeText={horaFim => setForm(prev => ({ ...prev, horaFim }))} placeholder="hh:mm" inputStyle={styles.campoEsq} />
+        </InsetGroup>
+        <InsetGroup header="Acesso" footer="O token coletivo vale para todos os participantes até o fim do período.">
+          <View style={styles.tokenInputRow}>
+            <Text style={[TextStyles.body, styles.tokenRotulo, { color: theme.text }]}>Token</Text>
+            <TextInput
+              style={[styles.tokenInput, { color: theme.text }]}
+              value={form.token}
+              onChangeText={updateToken}
+              autoCapitalize="characters"
+              placeholder="XXXX-XXXX-XXXX"
+              placeholderTextColor={theme.textSecondary}
+              accessibilityLabel="Token coletivo"
+            />
+            <Pressable
+              onPress={() => setForm(prev => ({ ...prev, token: generateTrainingToken() }))}
+              hitSlop={HitSlop}
+              accessibilityRole="button"
+              accessibilityLabel="Gerar outro token"
+              style={styles.gerar}
+            >
+              <Text style={[TextStyles.body, { color: theme.primaryText }]}>Gerar</Text>
+            </Pressable>
           </View>
-        </KeyboardAvoidingView>
-      </Modal>
+          <InsetRow title="Formulários liberados" subtitle="Vistoria de deslizamento e risco estrutural novo." chevron={false} />
+        </InsetGroup>
+      </FormSheet>
 
       <Modal visible={!!participantsClass} animationType={reduzirMovimento ? 'fade' : 'slide'} transparent onRequestClose={() => setParticipantsClass(null)}>
         <View style={[styles.modalOverlay, { backgroundColor: theme.overlay }]}>
@@ -402,31 +399,37 @@ export default function MasterTreinamentosScreen() {
             <View style={[styles.sheetHandle, { backgroundColor: theme.border }]} />
             <View style={styles.modalHeader}>
               <View style={styles.flex}>
-                <Text accessibilityRole="header" style={[styles.modalTitle, { color: theme.text }]}>Participantes</Text>
-                <Text style={[styles.subtitle, { color: theme.textSecondary }]}>{participantsClass?.nome}</Text>
+                <Text accessibilityRole="header" style={[TextStyles.headline, { color: theme.text }]}>Participantes</Text>
+                <Text style={[TextStyles.footnote, { color: theme.textSecondary }]} numberOfLines={1}>{participantsClass?.nome}</Text>
               </View>
               <Pressable
                 onPress={() => setParticipantsClass(null)}
                 hitSlop={HitSlop}
                 accessibilityRole="button"
-                accessibilityLabel="Fechar"
-                style={({ pressed }) => [styles.iconBtn, pressed && { backgroundColor: theme.sunken }]}
+                style={styles.okBtn}
               >
-                <Feather name="x" size={22} color={theme.textSecondary} />
+                <Text style={[TextStyles.headline, { color: theme.primaryText }]}>OK</Text>
               </Pressable>
             </View>
             {participantsLoading ? (
               <LoadingState mode="inline" message="Carregando participantes..." />
             ) : participants.length === 0 ? (
-              <EmptyState icon="users" title="Nenhum participante" description="Ninguém entrou nesta turma ainda." />
+              <EmptyState icon="users" title="Ninguém conectado" description="Nenhum participante entrou com o token desta turma ainda." />
             ) : (
               <ScrollView contentContainerStyle={styles.participantsList}>
-                <InsetGroup>
-                  {participants.map((p, index) => (
+                <InsetGroup separatorInset={60}>
+                  {participants.map(p => (
                     <InsetRow
                       key={p.id}
-                      title={`${index + 1}. ${p.nome}`}
-                      subtitle={`${p.status} · entrou em ${fmtDateTime(p.entrou_em)}`}
+                      leading={(
+                        <View style={[styles.avatar, { backgroundColor: tcTile.indigo }]}>
+                          <Text style={styles.avatarText}>{iniciais(p.nome)}</Text>
+                        </View>
+                      )}
+                      title={p.nome}
+                      subtitle={`Entrou em ${fmtCurta(p.entrou_em)}`}
+                      trailing={<Badge label={p.status === 'ativo' ? 'Ativo' : p.status === 'expirado' ? 'Expirado' : 'Encerrado'} variant={p.status === 'ativo' ? 'success' : 'neutral'} size="sm" />}
+                      chevron={false}
                     />
                   ))}
                 </InsetGroup>
@@ -439,57 +442,39 @@ export default function MasterTreinamentosScreen() {
   );
 }
 
+function iniciais(nome?: string | null): string {
+  const partes = (nome ?? '').trim().split(/\s+/).filter(Boolean);
+  if (!partes.length) return '?';
+  return ((partes[0][0] ?? '') + (partes.length > 1 ? partes[partes.length - 1][0] : '')).toUpperCase();
+}
+
 const styles = StyleSheet.create({
   container: { flex: 1 },
   flex: { flex: 1 },
-  subtitle: { ...TextStyles.subhead, marginTop: 2 },
-  scroll: { paddingVertical: 16, gap: 20 },
-  summaryRow: { flexDirection: 'row', gap: 10, paddingHorizontal: 16 },
+  intro: { marginHorizontal: 20 },
+  scroll: { paddingTop: 4, paddingBottom: 16, gap: 16 },
+  summaryRow: { flexDirection: 'row', gap: 12, paddingHorizontal: 16 },
   summaryBox: { flex: 1 },
   classHeader: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, paddingHorizontal: 16, paddingVertical: 12 },
-  className: { ...TextStyles.headline },
-  classMeta: { ...TextStyles.footnote, marginTop: 2 },
-  statusBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    borderRadius: 999,
-    paddingHorizontal: 10,
-    minHeight: 26,
-  },
-  statusText: { ...TextStyles.footnote, fontWeight: FontWeight.semibold },
-  tokenRow: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingLeft: 16, paddingRight: 6, paddingVertical: 8 },
-  tokenLabel: { ...TextStyles.footnote },
-  tokenText: { ...TextStyles.title3, ...TextStyles.mono, letterSpacing: 1.5, marginTop: 2 },
+  tokenRow: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingLeft: 16, paddingRight: 6, paddingVertical: 6 },
+  tokenText: { ...TextStyles.headline, ...TextStyles.mono, letterSpacing: 1.5, marginTop: 2 },
+  riscado: { textDecorationLine: 'line-through' },
+  ocupacao: { paddingHorizontal: 16, paddingVertical: 11, gap: 8 },
+  ocupacaoTopo: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  trilho: { height: 4, borderRadius: 2, overflow: 'hidden' },
+  trilhoValor: { height: 4, borderRadius: 2 },
   iconBtn: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
+  okBtn: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8 },
   modalOverlay: { flex: 1, justifyContent: 'flex-end' },
-  modalCard: { maxHeight: '88%', borderTopLeftRadius: SpacingAlias.radiusLg, borderTopRightRadius: SpacingAlias.radiusLg },
   participantsCard: { maxHeight: '80%', borderTopLeftRadius: SpacingAlias.radiusLg, borderTopRightRadius: SpacingAlias.radiusLg },
   sheetHandle: { alignSelf: 'center', width: 36, height: 5, borderRadius: 3, marginTop: 8 },
-  modalHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    paddingLeft: 20,
-    paddingRight: 8,
-    paddingVertical: 4,
-  },
-  modalTitle: { ...TextStyles.title3 },
-  modalScroll: { padding: 16, gap: 12 },
-  inputLabel: { ...TextStyles.footnote, marginBottom: 6 },
-  formRow: { flexDirection: 'row', gap: 10 },
-  tokenInputRow: {
-    minHeight: 52,
-    borderRadius: 12,
-    borderWidth: 1,
-    paddingLeft: 12,
-    paddingRight: 4,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  tokenInput: { ...TextStyles.headline, ...TextStyles.mono, flex: 1, letterSpacing: 1 },
-  modalActions: { flexDirection: 'row', gap: 10, paddingHorizontal: 16, paddingTop: 12 },
-  saveBtn: { flex: 1.4 },
+  modalHeader: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingLeft: 20, paddingRight: 8, paddingVertical: 4 },
+  tokenInputRow: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44, paddingLeft: 16, paddingRight: 8 },
+  tokenRotulo: { width: 112 },
+  tokenInput: { ...TextStyles.body, ...TextStyles.mono, flex: 1, letterSpacing: 1, minHeight: 44 },
+  gerar: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 8 },
+  campoEsq: { textAlign: 'left' },
   participantsList: { paddingBottom: 8 },
+  avatar: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
+  avatarText: { ...TextStyles.footnote, fontWeight: FontWeight.bold, color: '#FFFFFF' },
 });

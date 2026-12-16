@@ -1,5 +1,5 @@
 import React from 'react';
-import { ScrollView } from 'react-native';
+import { ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { OwnerExperienceChoice } from '../../../components/OwnerExperienceChoice';
@@ -12,7 +12,7 @@ export default function OwnerModeScreen() {
   const bottom = useBottomTabPadding();
   const { profile } = useAuth();
   return <SafeAreaView style={{ flex: 1, backgroundColor: theme.background }} edges={['top']}>
-    <AppHeader title="Modo do proprietário" onBack={() => router.back()} />
-    <ScrollView contentContainerStyle={{ paddingBottom: bottom }}>{profile?.role === 'owner' ? <OwnerExperienceChoice /> : <StateBanner variant="warning" title="Acesso restrito" description="Esta preferência é exclusiva do proprietário." />}</ScrollView>
+    <AppHeader title="Modo do proprietário" onBack={() => router.back()} backLabel="Início" />
+    <ScrollView contentContainerStyle={{ paddingBottom: bottom }}>{profile?.role === 'owner' ? <OwnerExperienceChoice /> : <View style={{ padding: 16 }}><StateBanner variant="warning" title="Acesso restrito" description="Esta preferência é exclusiva do proprietário." /></View>}</ScrollView>
   </SafeAreaView>;
 }
