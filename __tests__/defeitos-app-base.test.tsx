@@ -40,8 +40,11 @@ describe('defeitos corrigidos na base do app', () => {
 
   it('Protocolo documental ensina a série do município, o ano e 6 dígitos (não o formato antigo)', () => {
     render(<ProtocoloDocScreen />);
-    expect(screen.getByText('TCS-CAT-2026-000001')).toBeTruthy();
-    expect(screen.getByText('000001')).toBeTruthy();
+    // O exemplo vem do dado real do município; sem dado, a anatomia mostra só os nomes das partes.
+    expect(screen.queryByText('TCS-CAT-2026-000001')).toBeNull();
+    expect(screen.getAllByText('SÉRIE').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('NÚMERO').length).toBeGreaterThan(0);
+    expect(screen.getByText(/6 dígitos/)).toBeTruthy();
     expect(screen.getByText(/não são renumerados/)).toBeTruthy();
     expect(screen.queryByText(/AAAAMMDD/)).toBeNull();
     expect(screen.queryByText('HASH')).toBeNull();

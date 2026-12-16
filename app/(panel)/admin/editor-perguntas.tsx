@@ -3,6 +3,7 @@ import {
   View,
   Text,
   StyleSheet,
+  Pressable,
   TouchableOpacity,
   ScrollView,
   Alert,
@@ -20,7 +21,8 @@ import { generateUUID } from '../../../utils/uuid';
 import { LoadingState } from '../../../components/ui/LoadingState';
 import { ErrorState } from '../../../components/ui/ErrorState';
 import { EmptyState } from '../../../components/ui/EmptyState';
-import { AppHeader, Badge, Button, FormField, InsetGroup, Segmented, StateBanner } from '../../../components/ui';
+import { AppHeader, Badge, Button, ConfirmSheet, FormField, IconTile, InsetGroup, Segmented, StateBanner } from '../../../components/ui';
+import { Spacing } from '../../../constants/Spacing';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { TabularNums, TextStyles } from '../../../constants/Typography';
 import { useReducedMotion } from '../../../components/ui/useReducedMotion';
@@ -66,7 +68,7 @@ function opcaoVazia(): OpcaoModel {
 }
 
 const TIPO_LABELS: Record<TipoPergunta, string> = {
-  cards: 'Cards',
+  cards: 'Cartões',
   multipla_escolha: 'Lista',
   texto: 'Texto',
   foto: 'Foto',
@@ -99,6 +101,9 @@ export default function EditorPerguntasScreen() {
   const [classificacao, setClassificacao] = useState<any>(null);
   const [tipoCalculo, setTipoCalculo] = useState<string>('soma_total');
   const [erro, setErro] = useState<string | null>(null);
+  const [reordenando, setReordenando] = useState(false);
+  const [erroPergunta, setErroPergunta] = useState<string | null>(null);
+  const [removerIdx, setRemoverIdx] = useState<number | null>(null);
 
   // ── Load ──────────────────────────────────────────────────────────────────
 
@@ -158,12 +163,10 @@ export default function EditorPerguntasScreen() {
     });
     if (invalidIdx >= 0) {
       setEditingIdx(invalidIdx);
-      Alert.alert(
-        'Pergunta incompleta',
-        `Revise a pergunta ${invalidIdx + 1}. Informe o texto${perguntas[invalidIdx].tipo === 'cards' || perguntas[invalidIdx].tipo === 'multipla_escolha' ? ' e todas as opções de resposta' : ''}.`,
-      );
+      setErroPergunta(`Revise a pergunta ${invalidIdx + 1}. Informe o texto${perguntas[invalidIdx].tipo === 'cards' || perguntas[invalidIdx].tipo === 'multipla_escolha' ? ' e todas as opções de resposta' : ''}.`);
       return;
     }
+    setErroPergunta(null);
     setSalvando(true);
     try {
       const { data: novaVersao, error } = await supabase.rpc('update_operational_form_questions', {
@@ -206,26 +209,16 @@ export default function EditorPerguntasScreen() {
     setEditingIdx(novaLista.length - 1);
   };
 
-  const deletarPergunta = (idx: number) => {
-    Alert.alert(
-      'Remover pergunta?',
-      `"${perguntas[idx].texto || 'Pergunta ' + (idx + 1)}" será removida.`,
-      [
-        { text: 'Cancelar', style: 'cancel' },
-        {
-          text: 'Remover',
-          style: 'destructive',
-          onPress: () => {
-            const novaLista = perguntas.filter((_, i) => i !== idx);
-            setPerguntas(novaLista);
-            if (editingIdx === idx) setEditingIdx(null);
-            else if (editingIdx !== null && editingIdx > idx) {
-              setEditingIdx(editingIdx - 1);
-            }
-          },
-        },
-      ]
-    );
+  const deletarPergunta = (idx: number) => setRemoverIdx(idx);
+
+  const confirmarRemocao = () => {
+    const idx = removerIdx;
+    setRemoverIdx(null);
+    if (idx === null) return;
+    const novaLista = perguntas.filter((_, i) => i !== idx);
+    setPerguntas(novaLista);
+    if (editingIdx === idx) setEditingIdx(null);
+    else if (editingIdx !== null && editingIdx > idx) setEditingIdx(editingIdx - 1);
   };
 
   const moverCima = (idx: number) => {
@@ -347,84 +340,58 @@ export default function EditorPerguntasScreen() {
     </View>
   );
 
-  const renderPerguntaCard = (p: PerguntaModel, idx: number) => {
-    const isEditing = editingIdx === idx;
-    const temOpcoes = p.tipo === 'cards' || p.tipo === 'multipla_escolha';
-
+  const renderPerguntaRow = (p: PerguntaModel, idx: number) => {
+    const meta = [TIPO_LABELS[p.tipo], p.obrigatoria ? 'Obrigatória' : null, p.grupo || null].filter(Boolean).join(' · ');
     return (
-      <InsetGroup key={p.id} style={styles.group}>
-        {/* ── Collapsed header ── */}
-        <View style={styles.cardHeader}>
-          <View style={[styles.numBadge, { backgroundColor: isEditing ? theme.primary : theme.sunken }]}>
-            <Text style={[styles.numText, { color: isEditing ? theme.onPrimary : theme.primaryText }]}>{idx + 1}</Text>
+      <View key={p.id} style={styles.listaLinha}>
+        <Pressable
+          style={({ pressed }) => [styles.listaLinhaToque, pressed && { backgroundColor: theme.sunken }]}
+          onPress={() => setEditingIdx(idx)}
+          accessibilityRole="button"
+          accessibilityLabel={`Pergunta ${idx + 1}: ${p.texto || 'sem texto'}. ${meta}`}
+          accessibilityHint="Abre a edição da pergunta"
+        >
+          <Text style={[styles.numero, TabularNums, { color: theme.textSecondary }]}>{String(idx + 1).padStart(2, '0')}</Text>
+          <View style={{ flex: 1, gap: 2 }}>
+            <Text style={[TextStyles.body, { color: theme.text }]} numberOfLines={2}>{p.texto || '(sem texto)'}</Text>
+            <Text style={[TextStyles.footnote, { color: theme.textSecondary }]} numberOfLines={1}>{meta}</Text>
           </View>
-
-          <View style={styles.cardHeaderInfo}>
-            <Text
-              style={[styles.cardTextoPreview, { color: theme.text }]}
-              numberOfLines={2}
-            >
-              {p.texto || '(sem texto)'}
-            </Text>
-            <View style={styles.cardHeaderMeta}>
-              {renderTipoBadge(p.tipo)}
-              {p.obrigatoria && (
-                <Badge label="Obrigatória" variant="warning" size="sm" />
-              )}
-              {p.grupo ? (
-                <Text style={[styles.grupoPreview, { color: theme.textSecondary }]}>
-                  {p.grupo}
-                </Text>
-              ) : null}
-            </View>
+          {!reordenando ? <Feather name="chevron-right" size={18} color={theme.textTertiary} /> : null}
+        </Pressable>
+        {reordenando ? (
+          <View style={styles.reordenarBotoes}>
+            <Pressable onPress={() => moverCima(idx)} disabled={idx === 0} style={[styles.iconBtn, { opacity: idx === 0 ? 0.3 : 1 }]} accessibilityRole="button" accessibilityLabel={`Mover pergunta ${idx + 1} para cima`}>
+              <Feather name="chevron-up" size={20} color={theme.textSecondary} />
+            </Pressable>
+            <Pressable onPress={() => moverBaixo(idx)} disabled={idx === perguntas.length - 1} style={[styles.iconBtn, { opacity: idx === perguntas.length - 1 ? 0.3 : 1 }]} accessibilityRole="button" accessibilityLabel={`Mover pergunta ${idx + 1} para baixo`}>
+              <Feather name="chevron-down" size={20} color={theme.textSecondary} />
+            </Pressable>
           </View>
-        </View>
+        ) : null}
+      </View>
+    );
+  };
 
-        <View style={styles.cardActions}>
-          <TouchableOpacity
-            style={[styles.iconBtn, { opacity: idx === 0 ? 0.3 : 1 }]}
-            onPress={() => moverCima(idx)}
-            disabled={idx === 0}
-            accessibilityRole="button"
-            accessibilityLabel={`Mover pergunta ${idx + 1} para cima`}
-          >
-            <Feather name="chevron-up" size={20} color={theme.textSecondary} />
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={[styles.iconBtn, { opacity: idx === perguntas.length - 1 ? 0.3 : 1 }]}
-            onPress={() => moverBaixo(idx)}
-            disabled={idx === perguntas.length - 1}
-            accessibilityRole="button"
-            accessibilityLabel={`Mover pergunta ${idx + 1} para baixo`}
-          >
-            <Feather name="chevron-down" size={20} color={theme.textSecondary} />
-          </TouchableOpacity>
-          <View style={styles.spacer} />
-          <TouchableOpacity
-            style={[styles.iconBtn, { backgroundColor: isEditing ? theme.primarySubtle : theme.sunken }]}
-            onPress={() => setEditingIdx(isEditing ? null : idx)}
-            accessibilityRole="button"
-            accessibilityLabel={`${isEditing ? 'Recolher' : 'Editar'} pergunta ${idx + 1}`}
-          >
-            <Feather
-              name={isEditing ? 'chevron-up' : 'edit-2'}
-              size={18}
-              color={isEditing ? theme.primary : theme.textSecondary}
+  /** Edição da pergunta em folha de tela cheia. Mesmos campos, regras e validações de antes. */
+  const renderEditorModal = () => {
+    const idx = editingIdx;
+    const p = idx !== null ? perguntas[idx] : null;
+    const temOpcoes = !!p && (p.tipo === 'cards' || p.tipo === 'multipla_escolha');
+    return (
+      <Modal visible={!!p} animationType={reduzirMovimento ? 'fade' : 'slide'} presentationStyle="pageSheet" onRequestClose={() => setEditingIdx(null)}>
+        {p && idx !== null ? (
+          <KeyboardAvoidingView style={[styles.modalContainer, { backgroundColor: theme.background }]} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+            <AppHeader
+              title={`Pergunta ${idx + 1}`}
+              subtitle={formTitulo}
+              onBack={() => setEditingIdx(null)}
+              backLabel="Perguntas"
+              actionText="Concluir"
+              actionLabel="Concluir edição da pergunta"
+              onAction={() => setEditingIdx(null)}
+              style={{ paddingTop: Spacing[2] }}
             />
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={[styles.iconBtn, { backgroundColor: theme.errorLight }]}
-            onPress={() => deletarPergunta(idx)}
-            accessibilityRole="button"
-            accessibilityLabel={`Remover pergunta ${idx + 1}`}
-          >
-            <Feather name="trash-2" size={18} color={theme.errorText} />
-          </TouchableOpacity>
-        </View>
-
-        {/* ── Expanded editor ── */}
-        {isEditing && (
-          <View style={styles.editorBody}>
+            <ScrollView contentContainerStyle={styles.editorBody} keyboardShouldPersistTaps="handled">
             {/* Texto */}
             <FormField
               label="Texto da Pergunta"
@@ -519,17 +486,17 @@ export default function EditorPerguntasScreen() {
               </View>
             )}
 
-            {/* Close button */}
-            <Button
-              label="Recolher"
-              variant="ghost"
-              onPress={() => setEditingIdx(null)}
-              iconLeft={<Feather name="chevron-up" size={16} color={theme.textSecondary} />}
-              style={styles.collapseBtn}
-            />
-          </View>
-        )}
-      </InsetGroup>
+              <Button
+                label="Remover pergunta"
+                variant="danger"
+                onPress={() => deletarPergunta(idx)}
+                iconLeft={<Feather name="trash-2" size={16} color={theme.onPrimary} />}
+                style={styles.collapseBtn}
+              />
+            </ScrollView>
+          </KeyboardAvoidingView>
+        ) : null}
+      </Modal>
     );
   };
 
@@ -625,55 +592,89 @@ export default function EditorPerguntasScreen() {
       style={[styles.container, { backgroundColor: theme.background }]}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
-      <View style={{ paddingTop: insets.top }}>
-        <AppHeader
-          title={formTitulo}
-          subtitle={`${perguntas.length} ${perguntas.length === 1 ? 'pergunta' : 'perguntas'} · versão ${versaoAtual}`}
-          onBack={() => router.back()}
-        />
-        <View style={[styles.toolbar, { borderBottomColor: theme.border, backgroundColor: theme.background }]}>
-          <Badge label={statusForm === 'publicado' ? 'Publicado' : 'Rascunho'} variant={statusForm === 'publicado' ? 'success' : 'neutral'} />
-          <View style={styles.toolbarActions}>
-            <Button label="Prévia" variant="secondary" size="sm" onPress={() => setPreviewVisible(true)} iconLeft={<Feather name="eye" size={16} color={theme.primary} />} />
-            <Button label="Salvar" variant="primary" size="sm" onPress={salvar} loading={salvando} disabled={salvando} />
+      <AppHeader
+        title="Perguntas"
+        backLabel="Modelos"
+        onBack={() => router.back()}
+        secondaryIcon="eye"
+        secondaryLabel="Pré-visualizar"
+        onSecondary={() => setPreviewVisible(true)}
+        actionIcon="plus"
+        actionLabel="Adicionar pergunta"
+        onAction={adicionarPergunta}
+        style={{ paddingTop: insets.top + Spacing[2] }}
+      />
+
+      <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
+        <View style={styles.modeloCab}>
+          <IconTile icon="clipboard" color="orange" size={44} />
+          <View style={{ flex: 1 }}>
+            <Text style={[TextStyles.headline, { color: theme.text }]} numberOfLines={2}>{formTitulo}</Text>
+            <Text style={[TextStyles.footnote, { color: theme.textSecondary }]}>
+              {perguntas.length} {perguntas.length === 1 ? 'pergunta' : 'perguntas'} · versão {versaoAtual} · {statusForm === 'publicado' ? 'Publicado' : 'Rascunho'}
+            </Text>
           </View>
         </View>
-      </View>
 
-      {/* ── Aviso versão ── */}
-      {statusForm === 'publicado' && (
-        <View style={styles.bannerWrap}>
-          <StateBanner title={`Nova versão ao salvar`} description={`Este formulário está publicado. A alteração será registrada como versão ${versaoAtual + 1}.`} variant="warning" />
-        </View>
-      )}
+        {statusForm === 'publicado' ? (
+          <View style={styles.bannerWrap}>
+            <StateBanner title="Nova versão ao salvar" description={`Este modelo está publicado. A alteração será registrada como versão ${versaoAtual + 1}.`} variant="info" />
+          </View>
+        ) : null}
 
-      {/* ── Questions list ── */}
-      <ScrollView
-        contentContainerStyle={styles.scroll}
-        keyboardShouldPersistTaps="handled"
-      >
-        {perguntas.length === 0 && (
+        {erroPergunta ? (
+          <View style={styles.bannerWrap}>
+            <StateBanner title="Pergunta incompleta" description={erroPergunta} variant="danger" />
+          </View>
+        ) : null}
+
+        {perguntas.length === 0 ? (
           <EmptyState
             icon="list"
             title="Nenhuma pergunta"
-            description="Adicione perguntas ao formulário."
-            actionLabel="Adicionar Pergunta"
+            description="Adicione perguntas ao modelo."
+            actionLabel="Adicionar pergunta"
             onAction={adicionarPergunta}
           />
+        ) : (
+          <InsetGroup
+            header="Perguntas"
+            footer={perguntas.length > 1 ? undefined : undefined}
+            style={styles.group}
+          >
+            {perguntas.map((p, idx) => renderPerguntaRow(p, idx))}
+          </InsetGroup>
         )}
 
-        {perguntas.map((p, idx) => renderPerguntaCard(p, idx))}
+        {perguntas.length > 1 ? (
+          <Button label={reordenando ? 'Concluir ordem' : 'Reordenar'} variant="ghost" onPress={() => setReordenando(r => !r)} />
+        ) : null}
+      </ScrollView>
 
-        {/* Add button */}
+      <View style={[styles.rodape, { backgroundColor: theme.background, borderTopColor: theme.border, paddingBottom: Math.max(insets.bottom, 12) }]}>
         <Button
-          label="Adicionar Pergunta"
+          label={statusForm === 'publicado' ? `Salvar versão ${versaoAtual + 1}` : 'Salvar'}
           variant="primary"
           size="lg"
-          onPress={adicionarPergunta}
-          iconLeft={<Feather name="plus-circle" size={20} color={theme.onPrimary} />}
-          style={styles.addPerguntaBtn}
+          onPress={salvar}
+          loading={salvando}
+          disabled={salvando}
+          fullWidth
         />
-      </ScrollView>
+      </View>
+
+      {renderEditorModal()}
+
+      <ConfirmSheet
+        visible={removerIdx !== null}
+        title="Remover pergunta?"
+        description={removerIdx !== null ? `"${perguntas[removerIdx]?.texto || 'Pergunta ' + (removerIdx + 1)}" será removida.` : undefined}
+        onDismiss={() => setRemoverIdx(null)}
+        actions={[
+          { label: 'Remover', variant: 'danger', onPress: confirmarRemocao },
+          { label: 'Cancelar', variant: 'ghost', onPress: () => setRemoverIdx(null) },
+        ]}
+      />
 
       {/* ── Preview modal ── */}
       {renderPreviewModal()}
@@ -683,11 +684,9 @@ export default function EditorPerguntasScreen() {
 
 // ─── Helper: peso color ───────────────────────────────────────────────────────
 
-function getPesoColor(peso: number, theme: ReturnType<typeof useTheme>['theme']): { bg: string; fg: string } {
-  if (peso <= 25) return { bg: theme.successLight, fg: theme.successText };
-  if (peso <= 50) return { bg: theme.warningLight, fg: theme.warningText };
-  if (peso <= 75) return { bg: theme.riscoR3Light, fg: theme.riscoR3Text };
-  return { bg: theme.errorLight, fg: theme.errorText };
+/** Peso não é risco: cor neutra, nunca a escala R1–R4. */
+function getPesoColor(_peso: number, theme: ReturnType<typeof useTheme>['theme']): { bg: string; fg: string } {
+  return { bg: theme.sunken, fg: theme.text };
 }
 
 // ─── Styles ───────────────────────────────────────────────────────────────────
@@ -697,7 +696,13 @@ const styles = StyleSheet.create({
 
   toolbar: { minHeight: 58, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, borderBottomWidth: StyleSheet.hairlineWidth },
   toolbarActions: { flexDirection: 'row', gap: 8 },
-  bannerWrap: { paddingHorizontal: 16, paddingTop: 12 },
+  bannerWrap: { paddingHorizontal: 16 },
+  modeloCab: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16 },
+  listaLinha: { flexDirection: 'row', alignItems: 'center' },
+  listaLinhaToque: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 12 },
+  numero: { ...TextStyles.footnote, width: 24 },
+  reordenarBotoes: { flexDirection: 'row', paddingRight: 8 },
+  rodape: { paddingHorizontal: 16, paddingTop: 10, borderTopWidth: StyleSheet.hairlineWidth },
 
   // Scroll
   scroll: { paddingTop: 16, paddingBottom: 80 },
