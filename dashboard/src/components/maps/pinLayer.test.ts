@@ -50,6 +50,12 @@ describe('pino dos mapas', () => {
     expect(mocks.popups[0].textContent).toContain('TCS-1');
   });
 
+  it('R1, R3 e R4 usam desenho branco', () => {
+    createPinLayer(map as never).update([item('1', { risk: 'r3' })]);
+    expect(mocks.markers[0].innerHTML).toContain('stroke="#FFFFFF"');
+    expect(mocks.markers[0].innerHTML).not.toContain('#1F0E00');
+  });
+
   it('mesma coordenada abre lista e escolher um item seleciona', () => {
     const onSelect = vi.fn();
     createPinLayer(map as never).update([item('1'), item('2', { risk: 'r4' })], null, { onSelect });

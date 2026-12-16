@@ -22,9 +22,9 @@ export type MapPinItem = {
   address?: string | null;
 };
 
-/** Preenchimento oficial da escala e a cor legível sobre ele; R2 leva desenho escuro. */
+/** Preenchimento oficial da escala e a cor do desenho sobre ele; só o R2 (amarelo) leva desenho escuro. */
 export const RISK_FILL = { r1: '#1E7A4A', r2: '#F2C230', r3: '#DF6510', r4: '#C62A21', agenda: '#2563EB', sem: '#64748B' } as const;
-const RISK_ON = { r1: '#FFFFFF', r2: '#2B2000', r3: '#1F0E00', r4: '#FFFFFF', agenda: '#FFFFFF', sem: '#FFFFFF' } as const;
+const RISK_ON = { r1: '#FFFFFF', r2: '#2B2000', r3: '#FFFFFF', r4: '#FFFFFF', agenda: '#FFFFFF', sem: '#FFFFFF' } as const;
 
 type Path = { d: string; fill: boolean };
 const SYMBOLS = desenhos as unknown as Record<PinType, { paths: Path[] }>;
