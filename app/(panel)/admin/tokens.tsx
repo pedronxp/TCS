@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  View, Text, StyleSheet, TouchableOpacity, ScrollView,
+  View, Text, StyleSheet, ScrollView, Platform, Pressable,
   ActivityIndicator, Alert, Share
 } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
@@ -14,7 +14,7 @@ import { LoadingState } from '../../../components/ui/LoadingState';
 import { ErrorState } from '../../../components/ui/ErrorState';
 import { EmptyState } from '../../../components/ui/EmptyState';
 import {
-  AppHeader, Badge, ConfirmSheet, IconTile, InsetGroup, InsetRow, MetricCard, StateBanner,
+  AppHeader, Badge, Button, ConfirmSheet, FormSheet, IconTile, InsetGroup, InsetRow, Segmented,
 } from '../../../components/ui';
 import { TabularNums, TextStyles } from '../../../constants/Typography';
 import { formatarDataHora } from '../../../utils/htmlUtils';
@@ -55,6 +55,8 @@ export default function TokensScreen() {
   const [pendingRemoval, setPendingRemoval] = useState<{ lista: any[]; titulo: string } | null>(null);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const [tick, setTick] = useState(0);
+  const [aba, setAba] = useState<'ativos' | 'usados' | 'expirados'>('ativos');
+  const [abertoCodigo, setAbertoCodigo] = useState<string | null>(null);
 
   // Atualiza contagem de tempo a cada minuto
   useEffect(() => {
@@ -222,105 +224,59 @@ export default function TokensScreen() {
     );
   }
 
-  const renderToken = (t: any, variante: 'ativo' | 'expirado' | 'usado') => {
-    const { texto: tempoTexto, tone: tempoTone } = getTempoRestante(t.expiraEm);
-    const role = ROLE_LABELS[t.role] || t.role;
-    const isExpirado = variante === 'expirado';
-    const isUsado = variante === 'usado';
-    const dimmed = isExpirado || isUsado;
-
-    return (
-      <InsetGroup key={t.codigo}>
-        {/* Código */}
-        <View style={styles.tokenHeader}>
-          <IconTile
-            icon={isUsado ? 'check-circle' : 'key'}
-            color={isUsado ? 'green' : isExpirado ? 'red' : 'blue'}
-          />
-          <Text style={[styles.tokenCode, TabularNums, { color: dimmed ? theme.textSecondary : theme.text }]}>
-            {t.codigo}
-          </Text>
-          {variante === 'ativo' && (
-            <TouchableOpacity
-              style={styles.copyBtn}
-              onPress={() => copiarToken(t.codigo)}
-              accessibilityRole="button"
-              accessibilityLabel={`Copiar código ${t.codigo}`}
-            >
-              <Feather name="copy" size={20} color={theme.primary} />
-            </TouchableOpacity>
-          )}
-        </View>
-
-        {/* Info */}
-        <View style={styles.tokenInfo}>
-          <Badge label={role} variant={t.role} size="sm" />
-          <View style={styles.infoItem}>
-            <Feather name="map-pin" size={14} color={theme.textSecondary} />
-            <Text style={[styles.infoText, { color: theme.textSecondary }]}>{t.municipio}</Text>
-          </View>
-          {isUsado ? (
-            <Badge label="Utilizado" variant="success" size="sm" />
-          ) : (
-            <Badge
-              label={tempoTexto}
-              variant={tempoTone}
-              size="sm"
-            />
-          )}
-        </View>
-
-        {/* Info de quem usou o token */}
-        {isUsado && (t.usadoPorNome || t.usadoPorIp || t.usadoEm) ? (
-          <InsetRow
-            leading={<IconTile icon="user-check" color="green" />}
-            title={t.usadoPorNome || 'Usuário desconhecido'}
-            subtitle={[t.usadoEm ? formatarDataHora(t.usadoEm) : null, t.usadoPorIp ? `IP ${t.usadoPorIp}` : null].filter(Boolean).join('\n')}
-          />
-        ) : null}
-
-        {/* Ações */}
-        {variante === 'ativo' ? (
-          <InsetRow title="Compartilhar" tone="action" onPress={() => compartilharToken(t)} />
-        ) : null}
-        {variante === 'ativo' ? (
-          cancelando === t.codigo ? (
-            <InsetRow title="Cancelar" tone="danger" trailing={<ActivityIndicator size="small" color={theme.error} />} />
-          ) : (
-            <InsetRow title="Cancelar" tone="danger" onPress={() => cancelarToken(t)} />
-          )
-        ) : null}
-      </InsetGroup>
-    );
+  const statusDe = (t: any): Aba => (t.usado === true ? 'usados' : t.expiraEm && new Date(t.expiraEm).getTime() <= Date.now() ? 'expirados' : 'ativos');
+  const listas: Record<Aba, any[]> = { ativos, usados, expirados };
+  const lista = listas[aba];
+  const cidade = profile?.municipio ? profile.municipio.replace(/\s*\([A-Z]{2}\)$/, '') : null;
+  const tituloAba: Record<Aba, string> = { ativos: 'Ativos', usados: 'Utilizados', expirados: 'Expirados' };
+  const rodapeAba: Record<Aba, string> = {
+    ativos: 'Toque em um convite para copiar, compartilhar ou cancelar.',
+    usados: 'Limpar a lista não afeta contas já criadas.',
+    expirados: 'Limpar a lista não afeta contas já criadas.',
+  };
+  const vazioAba: Record<Aba, string> = { ativos: 'Nenhum convite ativo', usados: 'Nenhum convite utilizado', expirados: 'Nenhum convite expirado' };
+  const novoConvite = () => router.push('/(panel)/admin/gerar-token');
+  const aberto = abertoCodigo ? tokens.find(t => t.codigo === abertoCodigo) ?? null : null;
+  const abertoStatus = aberto ? statusDe(aberto) : null;
+  const pill = (t: any) => {
+    const st = statusDe(t);
+    if (st === 'usados') return <Badge label="Utilizado" variant="success" size="sm" />;
+    if (st === 'expirados') return <Badge label="Expirado" variant="neutral" size="sm" />;
+    const { texto, tone } = getTempoRestante(t.expiraEm);
+    return <Badge label={texto} variant={tone} size="sm" />;
   };
 
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>
-      <View style={{ paddingTop: insets.top }}>
+      <ScrollView contentContainerStyle={[styles.scrollContent, { paddingTop: insets.top, paddingBottom: bottomPad }]}>
         <AppHeader
-          title="Convites de acesso"
-          subtitle={`${tokens.length} ${tokens.length === 1 ? 'convite emitido' : 'convites emitidos'}`}
+          title="Convites"
+          subtitle={[`${tokens.length} ${tokens.length === 1 ? 'convite emitido' : 'convites emitidos'}`, isMasterAdmin ? null : cidade].filter(Boolean).join(' · ')}
+          large
           onBack={() => router.back()}
+          backLabel="Início"
           actionIcon="plus"
-          actionLabel="Gerar convite"
-          onAction={() => router.push('/(panel)/admin/gerar-token')}
+          actionLabel="Novo convite"
+          onAction={novoConvite}
         />
-      </View>
 
-      <ScrollView contentContainerStyle={[styles.scrollContent, { paddingBottom: bottomPad }]}>
-        <View style={[styles.metricsRow, styles.padded]}>
-          <MetricCard value={ativos.length} label="Ativos" tone="primary" style={styles.metric} />
-          <MetricCard value={usados.length} label="Utilizados" tone="success" style={styles.metric} />
-          <MetricCard value={expirados.length} label="Expirados" tone="danger" style={styles.metric} />
-        </View>
         <View style={styles.padded}>
-          <StateBanner
-            title="Convites são pessoais e de uso único"
-            description="Confirme perfil, município e validade antes de compartilhar o código."
-            variant="info"
+          <Segmented<Aba>
+            accessibilityLabel="Situação dos convites"
+            options={[
+              { value: 'ativos', label: `Ativos · ${ativos.length}` },
+              { value: 'usados', label: `Utilizados · ${usados.length}` },
+              { value: 'expirados', label: `Expirados · ${expirados.length}` },
+            ]}
+            value={aba}
+            onChange={setAba}
           />
+          <Text style={[TextStyles.footnote, styles.nota, { color: theme.textSecondary }]}>
+            Convites são pessoais e de uso único. Confirme perfil, município e validade antes de compartilhar o código.
+          </Text>
         </View>
-        {/* Resumo por admin — apenas para master_admin */}
+
+        {/* Resumo por admin, só para o master_admin (como antes). */}
         {isMasterAdmin && Object.keys(tokensPorAdmin).length > 0 && (
           <InsetGroup header="Por administrador">
             {Object.entries(tokensPorAdmin).map(([uid, stats]) => {
@@ -329,39 +285,15 @@ export default function TokensScreen() {
               const corBarra = pct >= 1 ? theme.error : pct >= 0.8 ? theme.warning : theme.success;
               return (
                 <View key={uid} style={styles.adminSummaryCard}>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 10 }}>
-                    <IconTile icon="shield" />
+                  <View style={styles.adminTopo}>
                     <View style={{ flex: 1 }}>
-                      <Text style={[styles.adminSummaryNome, { color: theme.text }]} numberOfLines={1}>
-                        {stats.nome}
-                      </Text>
-                      <Text style={[styles.adminSummaryMun, { color: theme.textSecondary }]}>
-                        {stats.municipio}
-                      </Text>
+                      <Text style={[TextStyles.body, { color: theme.text }]} numberOfLines={1}>{stats.nome}</Text>
+                      {stats.municipio ? <Text style={[TextStyles.subhead, { color: theme.textSecondary }]}>{stats.municipio}</Text> : null}
                     </View>
-                    {/* Quota numérica */}
-                    <View style={{ alignItems: 'flex-end' }}>
-                      <Text style={[styles.adminQuotaNum, TabularNums, { color: pct >= 1 ? theme.errorText : theme.text }]}>
-                        {totalGerado}/{stats.limite}
-                      </Text>
-                      <Text style={[styles.adminQuotaLabel, { color: theme.textSecondary }]}>este mês</Text>
-                    </View>
+                    <Text style={[TextStyles.subhead, TabularNums, { color: pct >= 1 ? theme.errorText : theme.textSecondary }]}>{`${totalGerado} de ${stats.limite} este mês`}</Text>
                   </View>
-
-                  {/* Barra de progresso */}
                   <View style={[styles.adminProgressBg, { backgroundColor: theme.sunken }]}>
-                    <View style={[styles.adminProgressFill, {
-                      width: `${pct * 100}%`,
-                      backgroundColor: corBarra,
-                    }]} />
-                  </View>
-
-                  {/* Badges contagem */}
-                  <View style={[styles.adminSummaryStats, { marginTop: 10 }]}>
-                    {stats.ativos > 0 && <Badge label={`${stats.ativos} ativos`} variant="info" size="sm" />}
-                    {stats.usados > 0 && <Badge label={`${stats.usados} usados`} variant="success" size="sm" />}
-                    {stats.expirados > 0 && <Badge label={`${stats.expirados} expirados`} variant="error" size="sm" />}
-                    {pct >= 1 && <Badge label="limite atingido" variant="error" size="sm" style={{ marginLeft: 'auto' }} />}
+                    <View style={[styles.adminProgressFill, { width: `${pct * 100}%`, backgroundColor: corBarra }]} />
                   </View>
                 </View>
               );
@@ -369,86 +301,111 @@ export default function TokensScreen() {
           </InsetGroup>
         )}
 
-        {tokens.length === 0 ? (
+        {tokens.length === 0 || lista.length === 0 ? (
           <EmptyState
             icon="key"
-            title="Nenhum convite"
-            description="Gere um convite para permitir que novos usuários criem conta."
+            title={tokens.length === 0 ? 'Nenhum convite' : vazioAba[aba]}
+            description="Gere um convite para liberar o acesso de uma nova pessoa."
             actionLabel="Novo convite"
-            onAction={() => router.push('/(panel)/admin/gerar-token')}
+            onAction={novoConvite}
           />
         ) : (
           <>
-            {/* Tokens ativos */}
-            {ativos.length > 0 && (
-              <View style={styles.tokenSection}>
-                <View style={styles.sectionHeaderRow}>
-                  <Text accessibilityRole="header" style={[styles.sectionLabel, { color: theme.textSecondary }]}>
-                    ATIVOS — {ativos.length}
-                  </Text>
-                </View>
-                {ativos.map(t => renderToken(t, 'ativo'))}
-              </View>
-            )}
-
-            {/* Tokens expirados */}
-            {expirados.length > 0 && (
-              <View style={styles.tokenSection}>
-                <View style={styles.sectionHeaderRow}>
-                  <Text accessibilityRole="header" style={[styles.sectionLabel, { color: theme.errorText }]}>
-                    EXPIRADOS — {expirados.length}
-                  </Text>
-                  <TouchableOpacity
-                    style={styles.limparBtn}
-                    onPress={() => limparSecao(expirados, 'Expirados')}
-                    disabled={limpando}
+            <InsetGroup header={`${tituloAba[aba]} · ${lista.length}`} footer={rodapeAba[aba]} separatorInset={58}>
+              {lista.map(t => {
+                const role = ROLE_LABELS[t.role] || t.role;
+                const removendo = cancelando === t.codigo;
+                return (
+                  <Pressable
+                    key={t.codigo}
+                    onPress={() => setAbertoCodigo(t.codigo)}
                     accessibilityRole="button"
+                    accessibilityLabel={`Convite ${t.codigo.split('').join(' ')}, ${role}`}
+                    accessibilityHint="Abre o convite para copiar, compartilhar ou cancelar"
+                    style={({ pressed }) => [styles.linha, pressed && { backgroundColor: theme.sunken }]}
                   >
-                    {limpando
-                      ? <ActivityIndicator size="small" color={theme.error} />
-                      : (
-                        <>
-                          <Feather name="trash-2" size={15} color={theme.errorText} />
-                          <Text style={[styles.limparBtnText, { color: theme.errorText }]}>Limpar todos</Text>
-                        </>
-                      )
-                    }
-                  </TouchableOpacity>
-                </View>
-                {expirados.map(t => renderToken(t, 'expirado'))}
-              </View>
-            )}
-
-            {/* Tokens utilizados */}
-            {usados.length > 0 && (
-              <View style={styles.tokenSection}>
-                <View style={styles.sectionHeaderRow}>
-                  <Text accessibilityRole="header" style={[styles.sectionLabel, { color: theme.successText }]}>
-                    UTILIZADOS — {usados.length}
-                  </Text>
-                  <TouchableOpacity
-                    style={styles.limparBtn}
-                    onPress={() => limparSecao(usados, 'Utilizados')}
-                    disabled={limpando}
-                    accessibilityRole="button"
-                  >
-                    {limpando
-                      ? <ActivityIndicator size="small" color={theme.success} />
-                      : (
-                        <>
-                          <Feather name="trash-2" size={15} color={theme.successText} />
-                          <Text style={[styles.limparBtnText, { color: theme.successText }]}>Limpar todos</Text>
-                        </>
-                      )
-                    }
-                  </TouchableOpacity>
-                </View>
-                {usados.map(t => renderToken(t, 'usado'))}
-              </View>
-            )}
+                    <IconTile icon="grid" color={aba === 'ativos' ? 'blue' : 'gray'} />
+                    <View style={styles.flex}>
+                      <Text style={[TextStyles.body, styles.codigo, { color: aba === 'ativos' ? theme.text : theme.textSecondary }]} numberOfLines={1}>{t.codigo}</Text>
+                      <Text style={[TextStyles.subhead, { color: theme.textSecondary }]} numberOfLines={1}>
+                        {[role, t.municipio ? String(t.municipio).replace(/\s*\([A-Z]{2}\)$/, '') : null, isMasterAdmin && t.criadoPorNome ? t.criadoPorNome : null].filter(Boolean).join(' · ')}
+                      </Text>
+                    </View>
+                    {removendo ? <ActivityIndicator size="small" color={theme.error} /> : pill(t)}
+                    <Feather name="chevron-right" size={20} color={theme.textTertiary} />
+                  </Pressable>
+                );
+              })}
+            </InsetGroup>
+            {aba !== 'ativos' ? (
+              <InsetGroup>
+                <InsetRow
+                  title={limpando ? 'Limpando…' : aba === 'usados' ? 'Limpar utilizados' : 'Limpar expirados'}
+                  tone="danger"
+                  chevron={false}
+                  disabled={limpando}
+                  onPress={() => limparSecao(lista, tituloAba[aba])}
+                />
+              </InsetGroup>
+            ) : null}
           </>
         )}
       </ScrollView>
+
+      {/* Um convite: código, copiar e compartilhar como antes; cancelar só para ativo. */}
+      <FormSheet
+        visible={Boolean(aberto)}
+        title="Convite"
+        onCancel={() => setAbertoCodigo(null)}
+        onSubmit={() => setAbertoCodigo(null)}
+        submitLabel="OK"
+      >
+        {aberto ? (
+          <>
+            <View style={styles.heroi}>
+              <Text style={[TextStyles.footnote, { color: theme.textSecondary }]}>Código de convite</Text>
+              <Text style={[styles.codigoGrande, { color: abertoStatus === 'ativos' ? theme.text : theme.textSecondary }]} selectable>{aberto.codigo}</Text>
+              {pill(aberto)}
+            </View>
+            {abertoStatus === 'ativos' ? (
+              <View style={styles.acoes}>
+                <Button label="Copiar" variant="secondary" iconLeft={<Feather name="copy" size={18} color={theme.primaryText} />} onPress={() => copiarToken(aberto.codigo)} style={styles.flex} />
+                <Button label="Compartilhar" variant="secondary" iconLeft={<Feather name="share" size={18} color={theme.primaryText} />} onPress={() => compartilharToken(aberto)} style={styles.flex} />
+              </View>
+            ) : null}
+            <InsetGroup>
+              <InsetRow title="Perfil" value={ROLE_LABELS[aberto.role] || aberto.role} chevron={false} />
+              {aberto.municipio ? <InsetRow title="Município" value={aberto.municipio} chevron={false} /> : null}
+              {aberto.expiraEm ? (
+                <InsetRow title={abertoStatus === 'expirados' ? 'Expirou em' : 'Expira em'} value={formatarDataHora(aberto.expiraEm)} chevron={false} />
+              ) : null}
+              {isMasterAdmin && aberto.criadoPorNome ? <InsetRow title="Gerado por" value={aberto.criadoPorNome} chevron={false} /> : null}
+            </InsetGroup>
+            {abertoStatus === 'usados' && (aberto.usadoPorNome || aberto.usadoPorIp || aberto.usadoEm) ? (
+              <InsetGroup header="Conta criada">
+                <InsetRow
+                  leading={<IconTile icon="user-check" color="green" />}
+                  title={aberto.usadoPorNome || 'Usuário desconhecido'}
+                  subtitle={[aberto.usadoEm ? formatarDataHora(aberto.usadoEm) : null, aberto.usadoPorIp ? `IP ${aberto.usadoPorIp}` : null].filter(Boolean).join(' · ') || undefined}
+                  chevron={false}
+                />
+              </InsetGroup>
+            ) : null}
+            {abertoStatus === 'ativos' ? (
+              <InsetGroup footer="O código deixa de funcionar na hora.">
+                <InsetRow
+                  title="Cancelar convite"
+                  tone="danger"
+                  chevron={false}
+                  disabled={cancelando === aberto.codigo}
+                  onPress={() => { const t = aberto; setAbertoCodigo(null); setTimeout(() => cancelarToken(t), 350); }}
+                />
+              </InsetGroup>
+            ) : null}
+          </>
+        ) : null}
+      </FormSheet>
+
       <ConfirmSheet
         visible={Boolean(pendingRemoval)}
         title={pendingRemoval?.lista.length === 1 ? 'Cancelar convite?' : `Limpar ${pendingRemoval?.titulo.toLowerCase()}?`}
@@ -465,32 +422,21 @@ export default function TokensScreen() {
   );
 }
 
+type Aba = 'ativos' | 'usados' | 'expirados';
+
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  scrollContent: { paddingTop: 16, paddingBottom: 60, gap: 18 },
+  flex: { flex: 1 },
+  scrollContent: { paddingBottom: 60, gap: 20 },
   padded: { paddingHorizontal: 16 },
-  metricsRow: { flexDirection: 'row', gap: 8 },
-  metric: { flex: 1, minWidth: 0 },
-  adminSummaryCard: { paddingHorizontal: 16, paddingVertical: 12 },
-  adminSummaryNome: { ...TextStyles.headline },
-  adminSummaryMun: { ...TextStyles.footnote, marginTop: 1 },
-  adminSummaryStats: { flexDirection: 'row', gap: 6, flexWrap: 'wrap' },
-  adminQuotaNum: { ...TextStyles.headline },
-  adminQuotaLabel: { ...TextStyles.footnote },
+  nota: { marginTop: 10, paddingHorizontal: 20 },
+  codigo: { fontFamily: Platform.select({ ios: 'Menlo', android: 'monospace', default: 'monospace' }), fontWeight: '700', letterSpacing: 1 },
+  codigoGrande: { fontFamily: Platform.select({ ios: 'Menlo', android: 'monospace', default: 'monospace' }), fontSize: 28, lineHeight: 34, fontWeight: '700', letterSpacing: 2 },
+  linha: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 10, minHeight: 60 },
+  heroi: { alignItems: 'center', gap: 8, paddingVertical: 12 },
+  acoes: { flexDirection: 'row', gap: 12, paddingHorizontal: 16 },
+  adminSummaryCard: { paddingHorizontal: 16, paddingVertical: 12, gap: 8 },
+  adminTopo: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   adminProgressBg: { height: 5, borderRadius: 3, overflow: 'hidden' },
   adminProgressFill: { height: 5, borderRadius: 3 },
-  tokenSection: { gap: 10 },
-  sectionHeaderRow: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-    minHeight: 44, paddingHorizontal: 32,
-  },
-  sectionLabel: { ...TextStyles.footnote },
-  limparBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44, paddingHorizontal: 4 },
-  limparBtnText: { ...TextStyles.subhead, fontWeight: '600' },
-  tokenHeader: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 8, minHeight: 60 },
-  tokenCode: { flex: 1, fontSize: 20, fontWeight: '700', letterSpacing: 2 },
-  copyBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', marginRight: -10 },
-  tokenInfo: { flexDirection: 'row', alignItems: 'center', gap: 12, flexWrap: 'wrap', paddingHorizontal: 16, paddingVertical: 12 },
-  infoItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  infoText: { ...TextStyles.subhead },
 });
