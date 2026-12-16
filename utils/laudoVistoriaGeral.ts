@@ -36,6 +36,8 @@ export interface VistoriaGeralPdfParams {
   /** "Endereço", ou "Local" quando é só a referência. */
   rotuloLocal?: string;
   assinanteCrea?: string;
+  /** O motor de impressão desenha o rodapé por página; sem isso o protocolo fecha o texto. */
+  rodapeNoMotor?: boolean;
   latitude?: number | null;
   longitude?: number | null;
   cargo?: string;
@@ -96,7 +98,7 @@ export function buildVistoriaGeralHtml(params: VistoriaGeralPdfParams): string {
 
   // Texto de rodapé dentro de CSS: sem aspas, barras ou marcação.
   const protocoloCss = params.protocoloRotulo.replace(/["\\<>\r\n]/g, ' ');
-  // Só o motor Chromium 131+ desenha estas margens; por isso o protocolo também fecha o texto.
+  // Só o motor Chromium 131+ desenha estas margens; nos demais o protocolo fecha o texto.
   const rodape = `@page {
     @bottom-left { content: "${protocoloCss}"; font: 8pt "Times New Roman", serif; color: #555555; }
     @bottom-right { content: "Página " counter(page) " de " counter(pages); font: 8pt "Times New Roman", serif; color: #555555; }
@@ -184,7 +186,7 @@ export function buildVistoriaGeralHtml(params: VistoriaGeralPdfParams): string {
   ${baseLegal ? `<p class="base-legal pdf-preserve-lines">${escapeHtml(baseLegal)}</p>` : ''}
   <div class="assinaturas">${assinaturas}</div>
   ${params.fotosHtml ? `<div class="fotos">${params.fotosHtml}</div>` : ''}
-  <div class="fecho">${escapeHtml(params.protocoloRotulo)}</div>
+  ${params.rodapeNoMotor ? '' : `<div class="fecho">${escapeHtml(params.protocoloRotulo)}</div>`}
 </body>
 </html>`;
 }

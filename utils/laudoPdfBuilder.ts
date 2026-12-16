@@ -91,6 +91,8 @@ export interface LaudoData {
   assinanteFuncao?: FuncaoAssinante;
   /** Só a Vistoria Geral: CREA conferido por quem assina como engenheiro. */
   assinanteCrea?: string;
+  /** Só a Vistoria Geral: o motor de impressão desenha o rodapé por página. */
+  rodapeNoMotor?: boolean;
   /** Só a Vistoria Geral: cabeçalho institucional já resolvido. */
   identidade?: DocumentIdentity | null;
 }
@@ -675,6 +677,7 @@ export async function buildLaudoHtml(dados: LaudoData): Promise<string> {
           .filter(valor => String(valor ?? '').replace(/[\s,—-]/g, '')).join(' - '),
       rotuloLocal: referenciaDoLocal(respostasObjeto) ? 'Local' : 'Endereço',
       assinanteCrea: dados.assinanteCrea,
+      rodapeNoMotor: dados.rodapeNoMotor,
       latitude: dados.latitude,
       longitude: dados.longitude,
       identidade: dados.identidade,
