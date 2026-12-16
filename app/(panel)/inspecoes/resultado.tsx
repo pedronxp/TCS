@@ -21,7 +21,7 @@ import { getSignedUrl } from '../../../services/StorageService';
 import { buildLaudoHtml, buildTermoInterdicaoHtml, LaudoData, LaudoLayout, LAUDO_LAYOUTS, TermoInterdicaoData } from '../../../utils/laudoPdfBuilder';
 import { useDocumentTerms } from '../../../context/DocumentTermsContext';
 import { dadosDoNotificado, erroDoCpf, MODELO_DESATIVADO } from '../../../utils/documentTerms';
-import { formatarPontuacaoRisco, normalizarNivelRisco, resolverApresentacaoRisco } from '../../../utils/riscoUtils';
+import { formatarPontuacaoRisco, normalizarNivelRisco, parseCalculoRiscoSnapshot, resolverApresentacaoRisco } from '../../../utils/riscoUtils';
 import { protocolDisplay } from '../../../utils/protocoloDisplay';
 import { TermoInterdicaoModal } from '../../../components/TermoInterdicaoModal';
 import { buildShareMessage } from '../../../utils/shareUtils';
@@ -55,6 +55,7 @@ import {
   LoadingState,
   OptionSheet,
   RiskBadge,
+  RISK_LABELS,
   type RiskCode,
 } from '../../../components/ui';
 import { FontSize, TabularNums, TextStyles } from '../../../constants/Typography';
@@ -1049,6 +1050,18 @@ export default function ResultadoScreen() {
     ? apresentacao.codigo.toUpperCase() as RiskCode
     : null;
   const isAltoRisco = nivel === 'r3' || nivel === 'r4';
+  // Escala R1–R4: as faixas vêm do mesmo cálculo gravado na vistoria (nunca fixas aqui). Sem elas, só os níveis.
+  const faixasCalculo = parseCalculoRiscoSnapshot(vistoria?.calculoRisco)?.limites ?? [];
+  const escalaRisco = (['r1', 'r2', 'r3', 'r4'] as const).map((codigo, indice, todos) => {
+    const limite = faixasCalculo.find(item => normalizarNivelRisco(item.nivel, 'r1') === codigo);
+    const anterior = indice > 0 ? faixasCalculo.find(item => normalizarNivelRisco(item.nivel, 'r1') === todos[indice - 1]) : null;
+    const maximo = limite && Number.isFinite(Number(limite.max)) ? Number(limite.max) : null;
+    const minimo = indice === 0 ? 0 : anterior && Number.isFinite(Number(anterior.max)) ? Number(anterior.max) : null;
+    const faixa = maximo === null || minimo === null ? null
+      : codigo === 'r4' ? `acima de ${formatarPontuacaoRisco(minimo)}`
+      : `${formatarPontuacaoRisco(minimo)} a ${formatarPontuacaoRisco(maximo)}`;
+    return { codigo, faixa };
+  });
   const currentAcknowledgements = acknowledgementHistory.filter(item => item.document.status !== 'superseded');
   // O laudo técnico pode ser preparado como 'report' (tela de resultado) ou
   // como 'technical_report' (tela de laudo). A ciência do morador vale para
@@ -1223,6 +1236,23 @@ export default function ResultadoScreen() {
           </Text>
         </View>
 
+        {codigoRisco ? (
+          <InsetGroup header="Escala de risco">
+            {escalaRisco.map(({ codigo, faixa }) => {
+              const atual = codigo.toUpperCase() === codigoRisco;
+              return (
+                <InsetRow
+                  key={codigo}
+                  leading={<RiskBadge code={codigo.toUpperCase() as RiskCode} size={40} />}
+                  title={`${codigo.toUpperCase()} · ${RISK_LABELS[codigo.toUpperCase() as RiskCode]}`}
+                  subtitle={[faixa, atual ? apresentacao.conduta : null].filter(Boolean).join(' · ') || undefined}
+                  trailing={atual ? <Badge label="Atual" variant="neutral" size="sm" /> : undefined}
+                  chevron={false}
+                />
+              );
+            })}
+          </InsetGroup>
+        ) : null}
         <InsetGroup header="Endereço" separatorInset={58}>
           <InsetRow
             leading={<IconTile icon="map-pin" color="red" />}
