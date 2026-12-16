@@ -1,3 +1,8 @@
+-- NÃO APLICADA, e não é necessária hoje (conferido no banco em 2026-12-16): as 71
+-- vistorias com UUID usam 5 formulários ativos, publicados, globais e com
+-- "codigoSistema", que o painel já consegue ler direto. Só passa a valer se algum
+-- deles for desativado ou sair do escopo de quem consulta o mapa.
+--
 -- Os mapas precisam do tipo de cada vistoria. `formularioId` guarda muitas vezes o
 -- UUID do formulário, e a RLS de `formularios` esconde modelo desativado ou de fora
 -- do escopo. Devolve só o código do sistema, que não é dado sensível.
