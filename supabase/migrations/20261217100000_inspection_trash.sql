@@ -1,5 +1,5 @@
 -- ============================================================
--- Lixeira de vistorias. NÃO APLICADA: revisar e autorizar antes.
+-- Lixeira de vistorias. APLICADA em produção em 2026-12-16 (versão 20261216151223).
 --
 -- "Excluir" manda para a lixeira (deleted_at); "Excluir definitivamente" só dentro
 -- dela e só sem documento emitido. Somente Master (users.role = master_admin) ou

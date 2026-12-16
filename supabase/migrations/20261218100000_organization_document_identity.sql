@@ -1,5 +1,5 @@
 -- ============================================================
--- Brasão e cabeçalho dos documentos por organização. NÃO APLICADA: revisar antes.
+-- Brasão e cabeçalho dos documentos por organização. APLICADA em produção em 2026-12-16.
 --
 -- A imagem fica na própria tabela (WebP pequeno, até 200 KB), e não em bucket:
 -- o PDF precisa dela embutida e o app precisa guardá-la para usar sem internet,
