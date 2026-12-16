@@ -41,7 +41,7 @@ describe('formularioSvgs', () => {
   it('todo xml é um SVG válido, leve e só com elementos aceitos pelo SvgXml', () => {
     for (const [chave, xml] of Object.entries(FORM_SVGS)) {
       validarXml(chave, xml);
-      expect(xml.length).toBeLessThanOrEqual(1500);
+      if (xml.length > 1500) throw new Error(`${chave}: ${xml.length} bytes (máximo 1500)`);
     }
   });
 
@@ -82,6 +82,16 @@ describe('formularioSvgs', () => {
     for (const chave of Object.keys(FORM_SVG_POR_PERGUNTA)) {
       const [codigo, perguntaId] = chave.split(':');
       expect(perguntasDoModelo(codigo).some(p => p.id === perguntaId)).toBe(true);
+    }
+  });
+
+  it('todo svgKey dos JSON tem desenho em DESL_SVGS ou FORM_SVGS', () => {
+    for (const arquivo of fs.readdirSync(pastaModelos).filter(n => n.endsWith('.json'))) {
+      for (const p of perguntasDoModelo(arquivo.replace('.json', '')) as (Pergunta & { opcoes?: { id: string; svgKey?: string }[] })[]) {
+        for (const o of p.opcoes ?? []) {
+          if (o.svgKey && !DESL_SVGS[o.svgKey] && !FORM_SVGS[o.svgKey]) throw new Error(`${arquivo}: svgKey ${o.svgKey} sem desenho`);
+        }
+      }
     }
   });
 
