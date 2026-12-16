@@ -75,15 +75,15 @@ it('com coordenada exige a referência e dispensa rua, número e bairro', async 
 
 it('"Você assina como" troca a função e avisa quando o nome digitado é de outra pessoa', () => {
   const onChange = jest.fn();
-  const props = { onChange, onCreaChange: jest.fn(), assinanteNome: 'Agente Exemplo', respostasJson: '{"vg_engenheiro_nome":"Engenheira Fictícia"}' };
+  const props = { onChange, onCreaChange: jest.fn(), assinanteNome: 'Agente Exemplo', respostasJson: '{"vg_engenheiro_nome":"Engenheira Fictícia","vg_engenheiro_crea":"UF-000000"}' };
   const tela = render(<EscolhaFuncaoAssinante {...props} funcao="vistoriador" />);
   fireEvent.press(screen.getByRole('radio', { name: 'Engenheiro' }));
   expect(onChange).toHaveBeenCalledWith('engenheiro');
   tela.rerender(<EscolhaFuncaoAssinante {...props} funcao="engenheiro" />);
   expect(screen.getByText(/"Engenheira Fictícia".*não será usado/)).toBeTruthy();
-  // O CREA da outra pessoa não vem preenchido, e dá para digitar o próprio.
+  // O CREA digitado na vistoria vem preenchido para conferência.
   const campo = screen.getByLabelText('CREA de quem assina');
-  expect(campo.props.value).toBe('');
+  expect(campo.props.value).toBe('UF-000000');
   fireEvent.changeText(campo, 'UF-333333');
   expect(props.onCreaChange).toHaveBeenCalledWith('UF-333333');
 });

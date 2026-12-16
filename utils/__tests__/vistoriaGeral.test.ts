@@ -153,18 +153,14 @@ describe('PDF da vistoria geral', () => {
     expect(bloco(html, 'engenheiro')).toContain('CREA UF-000000');
   });
 
-  it('nunca assina sob o nome digitado de outra pessoa, nem leva o CREA dela', async () => {
+  it('nunca assina sob o nome digitado de outra pessoa', async () => {
     const html = await assinado('engenheiro');
-    expect(corpo(html)).not.toMatch(/Engenheira Fictícia|UF-000000/);
+    expect(corpo(html)).not.toContain('Engenheira Fictícia');
+    expect(bloco(html, 'engenheiro')).toContain('Agente Exemplo');
   });
 
-  it('o CREA de quem assina sai: o digitado na vistoria ou o informado na hora', async () => {
-    expect(bloco(await assinado('engenheiro', 'engenheira ficticia'), 'engenheiro')).toContain('CREA UF-000000');
-    const semNome = await buildLaudoHtml({
-      ...base, respostasJson: respostas({ vg_engenheiro_crea: 'UF-111111' }),
-      agentSignatureStrokes: traco, assinanteFuncao: 'engenheiro', assinanteNome: 'Agente Exemplo',
-    });
-    expect(bloco(semNome, 'engenheiro')).toContain('CREA UF-111111');
+  it('o CREA sai no bloco de quem assina como engenheiro: o digitado ou o conferido na hora', async () => {
+    expect(bloco(await assinado('engenheiro'), 'engenheiro')).toContain('CREA UF-000000');
     const informado = await buildLaudoHtml({
       ...base, respostasJson: respostas(nomes), agentSignatureStrokes: traco,
       assinanteFuncao: 'engenheiro', assinanteNome: 'Agente Exemplo', assinanteCrea: 'UF-222222',
@@ -191,6 +187,9 @@ describe('PDF da vistoria geral', () => {
     expect(html).toContain('counter(page) " de " counter(pages)');
     expect(html).toMatch(/@bottom-left \{ content: "Protocolo TCS-XXX-2026-000001"/);
     expect(corpo(html)).toContain('<div class="fecho">Protocolo TCS-XXX-2026-000001</div>');
+    // Com o rodapé desenhado pelo motor, a linha do fim sairia em dobro.
+    const comRodape = await buildLaudoHtml({ ...base, protocolo: 'TCS-XXX-2026-000001', respostasJson: respostas(), rodapeNoMotor: true });
+    expect(corpo(comRodape)).not.toContain('class="fecho"');
   });
 
   it('local sem endereço mostra a referência, sem rua inventada', async () => {

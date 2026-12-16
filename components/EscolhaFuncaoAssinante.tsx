@@ -41,7 +41,7 @@ export function EscolhaFuncaoAssinante({ funcao, onChange, assinanteNome, respos
       </View>
       <Text style={[styles.aviso, { color: theme.textSecondary }]}>
         {outraPessoa
-          ? `O bloco sai com o seu nome (${assinanteNome}). "${outraPessoa}", digitado na vistoria, não será usado.`
+          ? `O bloco sai com o seu nome (${assinanteNome}). "${outraPessoa}", digitado na vistoria, não será usado. Confira se o CREA abaixo é o seu.`
           : funcao === 'vistoriador'
             ? `Sua assinatura sai num bloco próprio, com o nome ${assinanteNome} e o seu cargo.`
             : `Sua assinatura sai só neste bloco, com o nome ${assinanteNome}.`}
@@ -51,7 +51,7 @@ export function EscolhaFuncaoAssinante({ funcao, onChange, assinanteNome, respos
           accessibilityLabel="CREA de quem assina"
           placeholder="CREA (opcional)"
           placeholderTextColor={theme.textSecondary}
-          value={creaDoAssinante(respostas, assinanteNome, crea)}
+          value={creaDoAssinante(respostas, crea)}
           onChangeText={onCreaChange}
           maxLength={40}
           style={[styles.campo, { borderColor: theme.border, color: theme.text, backgroundColor: theme.background }]}
