@@ -16,7 +16,7 @@ jest.mock('../components/ui', () => {
   const { Text } = require('react-native');
   return {
     AppHeader: ({ title, onBack }: any) => <Text onPress={onBack}>{title}</Text>,
-    Badge: () => null, FormField: () => null, OptionSheet: () => null,
+    Badge: () => null, Segmented: () => null, FormField: () => null, OptionSheet: () => null,
     LoadingState: ({ message }: any) => <Text>{message}</Text>,
     ErrorState: ({ message }: any) => <Text>{message}</Text>,
     StateBanner: ({ title }: any) => <Text>{title}</Text>,

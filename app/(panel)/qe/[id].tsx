@@ -76,7 +76,7 @@ export default function QeRevisarScreen() {
   const [salvando, setSalvando] = useState<'aprovar' | 'devolver' | null>(null);
   const submitting = useRef(false);
   const [notaSheetVisible, setNotaSheetVisible] = useState(false);
-  const [aba, setAba] = useState<'respostas' | 'fotos' | 'conferencia'>('conferencia');
+  const [abaEscolhida, setAba] = useState<'respostas' | 'fotos' | 'conferencia' | null>(null);
 
   const carregar = useCallback(async () => {
     setLoading(true);
@@ -157,6 +157,7 @@ export default function QeRevisarScreen() {
   );
 
   const itensResposta = (parseCalculoRiscoSnapshot(vistoria.calculoRisco)?.itens ?? []).filter(item => item.pergunta && item.resposta);
+  const aba = abaEscolhida ?? (itensResposta.length > 0 ? 'respostas' : 'fotos');
   const marcados = checklist.filter(Boolean).length;
   const tudoOk = checklist.every(Boolean);
   const risco = riscoParaRevisao({

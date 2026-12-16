@@ -64,13 +64,13 @@ describe('Termo de Interdição (uma cópia só)', () => {
     expect(screen.getByLabelText('Nº').props.keyboardType).toBe('numeric');
   });
 
-  it('o nome obrigatório mostra o erro no campo; Gerar Termo e Cancelar chamam as telas', () => {
+  it('o nome obrigatório mostra o erro no campo; Gerar termo e Cancelar chamam as telas', () => {
     const props = montar({ nomeErro: true, protocolo: 'Protocolo pendente de sincronização' });
     expect(screen.getByText('Campo obrigatório')).toBeTruthy();
     expect(screen.getByText(/Protocolo pendente de sincronização/)).toBeTruthy();
-    fireEvent.press(screen.getByLabelText('Gerar Termo'));
+    fireEvent.press(screen.getByLabelText('Gerar termo'));
     expect(props.onConfirm).toHaveBeenCalledTimes(1);
-    fireEvent.press(screen.getByLabelText('Cancelar'));
+    fireEvent.press(screen.getByLabelText('Voltar para Cancelar'));
     expect(props.onClose).toHaveBeenCalledTimes(1);
   });
 });
