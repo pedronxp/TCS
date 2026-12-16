@@ -22,10 +22,13 @@ import {
   reconcileRemoteDocumentAvailability,
   getNextDocumentVersion,
   listAcknowledgementEventsForDocument,
+  listBlockedDocuments,
   listGeneratedDocuments,
   listPendingAcknowledgementEvents,
   listPendingGeneratedDocuments,
   markGeneratedDocumentBlocked,
+  markGeneratedDocumentSuperseded,
+  unblockGeneratedDocument,
   markAcknowledgementConfirmed,
   markAcknowledgementFailed,
   markAcknowledgementSuperseded,
@@ -223,7 +226,11 @@ export async function prepareGeneratedDocument<TPayload extends object>(
   // Reuse the active version when the immutable source content did not change.
   // This prevents repeated taps from creating an unlimited version sequence.
   const reusable = findReusableGeneratedDocument(input.vistoriaId, input.documentType, contentHash);
-  if (reusable) return confirmFinalIssuance(reusable);
+  if (reusable) {
+    const replaced = !input.trainingMode && reusable.status === 'available' && await isSupersededOnServer(reusable.id);
+    if (!replaced) return confirmFinalIssuance(reusable);
+    markGeneratedDocumentSuperseded(reusable.id);
+  }
 
   if (!input.replaceAcknowledged && hasAcknowledgedVersion(input.vistoriaId, input.documentType)) {
     throw new AcknowledgedVersionError();
@@ -375,21 +382,28 @@ async function sessionUserId(): Promise<string | null> {
 
 /**
  * Versão repetida por outro documento: devolve este mesmo documento numerado
- * depois do último do servidor. Com ciência (aqui ou lá) não renumera, porque a
- * versão nova substituiria a que o morador já viu.
+ * depois do último do servidor. O servidor marca as anteriores como
+ * substituídas, então só quando este é mais recente que todas, não é preliminar
+ * sobre final e nenhuma delas tem ciência. O número não faz parte do que foi
+ * assinado (PDF, hash e declaração), por isso a ciência daqui vai junto.
  */
 async function renumberAfterServer(document: LocalGeneratedDocument): Promise<LocalGeneratedDocument | null | 'unknown'> {
-  if (listAcknowledgementEventsForDocument(document.id).some(event => event.syncStatus !== 'superseded')) return null;
   try {
     const { data, error } = await supabase.from('generated_documents')
-      .select('id,document_version')
+      .select('id,document_version,created_at_device,issuance_status')
       .eq('vistoria_id', document.vistoriaId)
       .eq('document_type', document.documentType)
       .eq('training_mode', false)
       .order('document_version', { ascending: false });
     if (error) return 'unknown';
-    const rows = (data ?? []) as Array<{ id: string; document_version: number }>;
-    if (!rows.length) return null;
+    const rows = (data ?? []) as Array<{ id: string; document_version: number; created_at_device: string | null; issuance_status: string | null }>;
+    if (!rows.length || rows.some(row => row.id === document.id)) return null;
+    const created = Date.parse(document.createdAtDevice);
+    // Data ausente ou ilegível não prova que este é mais novo.
+    if (!rows.every(row => created > Date.parse(row.created_at_device ?? ''))) return null;
+    const isFinal = JSON.parse(document.contentSnapshot)?.payload?.documentStatus === 'final';
+    // 'legacy' não diz se era final; na dúvida, não substitui.
+    if (!isFinal && rows.some(row => row.issuance_status !== 'preliminary')) return null;
     const events = await supabase.from('document_acknowledgement_events')
       .select('id').in('document_id', rows.map(row => row.id)).limit(1);
     if (events.error) return 'unknown';
@@ -399,6 +413,34 @@ async function renumberAfterServer(document: LocalGeneratedDocument): Promise<Lo
     return { ...document, documentVersion: version, supersedesId: rows[0].id };
   } catch {
     return 'unknown';
+  }
+}
+
+/**
+ * Antes de enviar, revê os bloqueios que podem ter deixado de valer: vistoria
+ * restaurada no Console, e ciência presa numa versão que já dá para renumerar.
+ * Uma consulta por envio; enquanto nada mudar, nada volta para a fila.
+ */
+async function releaseResolvedBlocks(userId: string): Promise<void> {
+  try {
+    const blocked = listBlockedDocuments(userId) ?? [];
+    const deleted = blocked.filter(document => document.syncBlockCode === 'inspection_deleted');
+    if (deleted.length) {
+      // A excluída fica fora da leitura direta; só a que voltou aparece.
+      const { data, error } = await supabase.from('vistorias').select('id').in('id', [...new Set(deleted.map(document => document.vistoriaId))]);
+      const back = new Set(error ? [] : ((data ?? []) as Array<{ id: string }>).map(row => row.id));
+      for (const document of deleted) if (back.has(document.vistoriaId)) unblockGeneratedDocument(document.id);
+    }
+    for (const document of blocked) {
+      if (document.syncBlockCode !== 'version_conflict') continue;
+      const waiting = listAcknowledgementEventsForDocument(document.id)
+        .some(event => event.syncStatus !== 'confirmed' && event.syncStatus !== 'superseded');
+      if (!waiting) continue;
+      const next = await renumberAfterServer(document);
+      if (next && next !== 'unknown') unblockGeneratedDocument(document.id);
+    }
+  } catch (error) {
+    logger.warn('sync', 'Não foi possível rever documentos bloqueados', { erro: error instanceof Error ? error.message : String(error) });
   }
 }
 
@@ -490,6 +532,7 @@ async function findSameRemoteDocument(
 export async function syncPreparedGeneratedDocuments(): Promise<{ success: number; failed: number; blocked: number }> {
   const userId = await sessionUserId();
   if (!userId) return { success: 0, failed: 0, blocked: 0 };
+  await releaseResolvedBlocks(userId);
   return syncPreparedDocumentBatch(listPendingGeneratedDocuments(userId), async (document) => {
     try {
       await publishGeneratedDocument(document);
@@ -556,7 +599,9 @@ async function sendPendingAcknowledgements(): Promise<AcknowledgementSyncResult>
   let failed = 0;
   let blocked = 0;
   const userId = await sessionUserId();
-  for (const event of userId ? listPendingAcknowledgementEvents(userId) : []) {
+  const queue = userId ? [...listPendingAcknowledgementEvents(userId)] : [];
+  const renumbered = new Set<string>();
+  for (let event = queue.shift(); event; event = queue.shift()) {
     const document = getGeneratedDocument(event.documentId);
     if (!document || document.trainingMode) continue;
     markAcknowledgementSyncing(event.id);
@@ -633,8 +678,19 @@ async function sendPendingAcknowledgements(): Promise<AcknowledgementSyncResult>
       const publishFailure = await publishFailureFor(error, document.vistoriaId);
       if (publishFailure !== 'retryable') {
         // Versão repetida só é definitiva se o registro remoto não for este mesmo documento.
-        const keepRetrying = publishFailure === 'version_conflict'
-          && await findSameRemoteDocument(document, document.remotePath ?? '') !== null;
+        const remote = publishFailure === 'version_conflict'
+          ? await findSameRemoteDocument(document, document.remotePath ?? '')
+          : undefined;
+        let keepRetrying = remote !== undefined && remote !== null;
+        if (remote === null && !renumbered.has(event.id)) {
+          const next = await renumberAfterServer(document);
+          if (next && next !== 'unknown') {
+            renumbered.add(event.id);
+            queue.unshift(event);
+            continue;
+          }
+          keepRetrying = next === 'unknown';
+        }
         if (!keepRetrying) {
           markGeneratedDocumentBlocked(document.id, publishFailure);
           markAcknowledgementFailed(event.id, publishFailure);

@@ -4,13 +4,14 @@ import {
   listPendingAcknowledgementEvents,
   listPendingGeneratedDocuments,
   markGeneratedDocumentBlocked,
+  unblockGeneratedDocument,
 } from '../documentAcknowledgementDatabase';
 
 const mockRunSync = jest.fn();
 const mockGetAllSync = jest.fn();
 const mockGetFirstSync = jest.fn();
 jest.mock('../database', () => ({
-  ensureDocumentAcknowledgementSchema: () => ({ runSync: mockRunSync, getAllSync: mockGetAllSync, getFirstSync: mockGetFirstSync }),
+  ensureDocumentAcknowledgementSchema: () => ({ withTransactionSync: (acao: () => void) => acao(), runSync: mockRunSync, getAllSync: mockGetAllSync, getFirstSync: mockGetFirstSync }),
 }));
 
 beforeEach(() => {
@@ -40,6 +41,14 @@ describe('documento bloqueado no envio', () => {
     expect(mockGetAllSync.mock.calls[1][0]).toContain("status <> 'available' AND created_by <> ?");
     expect(mockGetAllSync.mock.calls[1][1]).toEqual(['u', 'u', 20]);
     expect(mockRunSync).not.toHaveBeenCalled();
+  });
+
+  it('desbloquear não toca em PDF, hash nem horário', () => {
+    unblockGeneratedDocument('doc-1');
+    const sql = mockRunSync.mock.calls.map(call => call[0]).join(' ');
+    expect(sql).toContain('sync_block_code = NULL');
+    expect(sql).toContain("sync_status = 'pending'");
+    expect(sql).not.toMatch(/DELETE|pdf_|content_|occurred_at|created_at/i);
   });
 
   it('não é reaproveitado ao gerar o documento de novo', () => {

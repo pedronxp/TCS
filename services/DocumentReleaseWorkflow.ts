@@ -49,7 +49,7 @@ export function documentBlockedMessage(failure: Exclude<DocumentPublishFailure, 
   if (failure === 'inspection_deleted') {
     return 'A vistoria foi excluída no Console, por isso este documento não será enviado. O PDF continua salvo no aparelho. Se a vistoria for restaurada, gere o documento novamente.';
   }
-  return 'Já existe essa versão do documento no servidor. O PDF continua salvo no aparelho. Gere o documento novamente para criar outra versão.';
+  return 'Já existe essa versão do documento no servidor, e este não a substitui: a de lá é mais recente, é final ou já tem ciência. O PDF continua salvo no aparelho. Gere o documento novamente para criar outra versão.';
 }
 
 export class DocumentPublicationError extends Error {

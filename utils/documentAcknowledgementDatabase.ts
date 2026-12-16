@@ -229,6 +229,36 @@ export function updateGeneratedDocumentVersion(id: string, version: number, supe
   );
 }
 
+/** O servidor já considera esta versão substituída: ela não é reaproveitada. */
+export function markGeneratedDocumentSuperseded(id: string): void {
+  ensureDocumentAcknowledgementSchema().runSync(
+    `UPDATE generated_documents_local SET status = 'superseded' WHERE id = ?`,
+    [id]
+  );
+}
+
+/** Bloqueios desta conta que ainda podem deixar de valer. */
+export function listBlockedDocuments(userId: string): LocalGeneratedDocument[] {
+  return ensureDocumentAcknowledgementSchema().getAllSync<DocumentRow>(
+    `SELECT * FROM generated_documents_local
+      WHERE sync_block_code IN ('inspection_deleted','version_conflict') AND training_mode = 0 AND created_by = ?`,
+    [userId],
+  ).map(mapDocument);
+}
+
+/** Devolve o documento e as ciências dele às filas, sem tocar em PDF, hash ou horários. */
+export function unblockGeneratedDocument(id: string): void {
+  const db = ensureDocumentAcknowledgementSchema();
+  db.withTransactionSync(() => {
+    db.runSync(`UPDATE generated_documents_local SET sync_block_code = NULL WHERE id = ?`, [id]);
+    db.runSync(
+      `UPDATE document_ack_events_local SET sync_status = 'pending', attempts = 0, error_code = NULL
+        WHERE document_id = ? AND sync_status = 'failed'`,
+      [id],
+    );
+  });
+}
+
 /** Tira o documento da fila de envio sem apagar PDF nem registro. */
 export function markGeneratedDocumentBlocked(id: string, code: NonNullable<LocalGeneratedDocument['syncBlockCode']>): void {
   ensureDocumentAcknowledgementSchema().runSync(

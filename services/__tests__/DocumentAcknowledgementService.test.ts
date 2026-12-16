@@ -63,6 +63,9 @@ jest.mock('../../utils/documentAcknowledgementDatabase', () => ({
   listPendingAcknowledgementEvents: jest.fn(),
   listPendingGeneratedDocuments: jest.fn(),
   markGeneratedDocumentBlocked: jest.fn(),
+  markGeneratedDocumentSuperseded: jest.fn(),
+  listBlockedDocuments: jest.fn(() => []),
+  unblockGeneratedDocument: jest.fn(),
   markAcknowledgementConfirmed: jest.fn(),
   markAcknowledgementFailed: jest.fn(),
   markAcknowledgementSuperseded: jest.fn(),
@@ -705,51 +708,134 @@ describe('fila de documentos por conta e versão repetida', () => {
   const service = require('../DocumentAcknowledgementService');
   const database = require('../../utils/documentAcknowledgementDatabase');
   const { supabase } = require('../../utils/supabase');
-  const documento = {
+  const storage = require('../StorageService');
+  const documento = (status = 'preliminary', criado = '2026-12-16T11:00:00Z') => ({
     id: 'doc-1', vistoriaId: 'v', documentType: 'report', documentVersion: 1, templateVersion: 't',
-    contentSnapshot: '{}', contentHash: 'h', pdfHash: 'p', pdfLocalUri: 'file:///a.pdf', previewHtml: '',
-    remotePath: 'owner/v/doc-1/document.pdf', byteSize: 1, createdBy: 'owner', createdAtDevice: 'd',
-    trainingMode: false, status: 'pending_upload', supersedesId: null,
-  };
+    contentSnapshot: JSON.stringify({ payload: { documentStatus: status } }), contentHash: 'h', pdfHash: 'p',
+    pdfLocalUri: 'file:///a.pdf', previewHtml: '', remotePath: 'owner/v/doc-1/document.pdf', byteSize: 1,
+    createdBy: 'owner', createdAtDevice: criado, trainingMode: false, status: 'pending_upload', supersedesId: null,
+  });
+  const remoto = (issuance = 'preliminary', criado = '2026-12-16T10:00:00Z') =>
+    ({ id: 'remoto', document_version: 3, created_at_device: criado, issuance_status: issuance });
   const consulta = (resposta: unknown) => {
     const passo: any = {};
     for (const nome of ['select', 'eq', 'or', 'order', 'in', 'limit']) passo[nome] = () => passo;
     passo.then = (resolve: (valor: unknown) => void) => resolve(resposta);
     return passo;
   };
+  const servidor = (linhas: unknown[], eventos: unknown[] = []) => supabase.from
+    .mockReturnValueOnce(consulta({ data: [], error: null }))
+    .mockReturnValueOnce(consulta({ data: linhas, error: null }))
+    .mockReturnValueOnce(consulta({ data: eventos, error: null }));
   const repetida = { error: { code: '23505', message: 'duplicate key' } };
 
   beforeEach(() => {
     jest.clearAllMocks();
+    mockRpc.mockReset();
+    supabase.from.mockReset();
     database.listAcknowledgementEventsForDocument.mockReturnValue([]);
+    database.listBlockedDocuments.mockReturnValue([]);
+    database.listPendingGeneratedDocuments.mockReturnValue([]);
   });
 
   it('documento de outra conta espera, sem ser enviado nem bloqueado', async () => {
-    await expect(service.publishGeneratedDocument({ ...documento, createdBy: 'outra' })).rejects.toThrow('outra conta');
+    await expect(service.publishGeneratedDocument({ ...documento(), createdBy: 'outra' })).rejects.toThrow('outra conta');
     expect(mockRpc).not.toHaveBeenCalled();
     expect(database.markGeneratedDocumentBlocked).not.toHaveBeenCalled();
   });
 
-  it('versão ocupada por outro documento: o mesmo passa para a seguinte do servidor', async () => {
+  it.each([
+    ['preliminar mais novo que o preliminar de lá', documento(), remoto()],
+    ['final mais novo que o final de lá', documento('final'), remoto('final')],
+  ])('%s passa para a versão seguinte, sem trocar de documento', async (_caso, local, linha) => {
     mockRpc.mockResolvedValueOnce(repetida).mockResolvedValueOnce({ error: null });
-    supabase.from
-      .mockReturnValueOnce(consulta({ data: [], error: null }))
-      .mockReturnValueOnce(consulta({ data: [{ id: 'remoto', document_version: 3 }], error: null }))
-      .mockReturnValueOnce(consulta({ data: [], error: null }));
-    await service.publishGeneratedDocument(documento);
+    servidor([linha]);
+    await service.publishGeneratedDocument(local);
     expect(database.updateGeneratedDocumentVersion).toHaveBeenCalledWith('doc-1', 4, 'remoto');
-    expect(mockRpc.mock.calls[1][1].p_payload).toMatchObject({ document_id: 'doc-1', document_version: 4, supersedes_id: 'remoto' });
+    expect(mockRpc.mock.calls[1][1].p_payload).toMatchObject({ document_id: 'doc-1', document_version: 4, supersedes_id: 'remoto', pdf_hash: 'p' });
     expect(database.markGeneratedDocumentBlocked).not.toHaveBeenCalled();
   });
 
-  it('com ciência no servidor não renumera: fica bloqueado, sem apagar', async () => {
+  it.each([
+    ['preliminar das 9h depois do final das 10h', documento('preliminary', '2026-12-16T09:00:00Z'), remoto('final'), []],
+    ['mais antigo que a versão de lá', documento('final', '2026-12-16T09:00:00Z'), remoto('preliminary'), []],
+    ['preliminar novo sobre final', documento(), remoto('final'), []],
+    ['preliminar sobre registro antigo sem situação', documento(), remoto('legacy'), []],
+    ['sem data no servidor', documento(), { ...remoto(), created_at_device: null }, []],
+    ['versão de lá já com ciência', documento(), remoto(), [{ id: 'evento' }]],
+  ])('%s: não renumera, bloqueia e mostra a causa', async (_caso, local, linha, eventos) => {
     mockRpc.mockResolvedValueOnce(repetida);
-    supabase.from
-      .mockReturnValueOnce(consulta({ data: [], error: null }))
-      .mockReturnValueOnce(consulta({ data: [{ id: 'remoto', document_version: 3 }], error: null }))
-      .mockReturnValueOnce(consulta({ data: [{ id: 'evento' }], error: null }));
-    await expect(service.publishGeneratedDocument(documento)).rejects.toThrow('Já existe essa versão');
+    servidor([linha], eventos);
+    await expect(service.publishGeneratedDocument(local)).rejects.toThrow('não a substitui');
     expect(database.updateGeneratedDocumentVersion).not.toHaveBeenCalled();
     expect(database.markGeneratedDocumentBlocked).toHaveBeenCalledWith('doc-1', 'version_conflict');
+  });
+
+  it('ciência sem internet em versão já ocupada vai junto, com o PDF e o horário originais', async () => {
+    const local = documento();
+    const evento = {
+      id: 'e1', clientEventId: 'c1', documentId: 'doc-1', outcome: 'refused', declarationVersion: 'v1', declarationText: 't',
+      declarationHash: 'h', recipientName: 'Morador Exemplo', recipientRelationship: 'Morador', signatureStrokes: null,
+      signatureHash: null, reason: 'motivo', witness: null, occurredAtDevice: '2026-12-16T11:05:00Z', deviceIdHash: null,
+      createdBy: 'owner', remoteSignaturePath: null,
+    };
+    database.listPendingAcknowledgementEvents.mockReturnValue([evento]);
+    database.listAcknowledgementEventsForDocument.mockReturnValue([{ ...evento, syncStatus: 'pending' }]);
+    database.getGeneratedDocument.mockReturnValueOnce(local).mockReturnValueOnce({ ...local, documentVersion: 4, supersedesId: 'remoto' });
+    mockRpc.mockResolvedValueOnce(repetida).mockResolvedValueOnce({ data: { protocol: 'P', recorded_at_server: 'r' }, error: null });
+    supabase.from
+      .mockReturnValueOnce(consulta({ data: [], error: null }))
+      .mockReturnValueOnce(consulta({ data: [remoto()], error: null }))
+      .mockReturnValueOnce(consulta({ data: [], error: null }));
+    await expect(service.syncPendingDocumentAcknowledgements()).resolves.toEqual({ success: 1, failed: 0, blocked: 0 });
+    expect(mockRpc.mock.calls[1][1].p_payload).toMatchObject({
+      document_id: 'doc-1', document_version: 4, pdf_hash: 'p', content_hash: 'h', event_id: 'e1', occurred_at_device: '2026-12-16T11:05:00Z',
+    });
+    expect(database.markAcknowledgementConfirmed).toHaveBeenCalled();
+  });
+
+  it('vistoria restaurada volta para a fila sozinha; ainda excluída continua parada', async () => {
+    const parado = (id: string, vistoriaId: string) => ({ ...documento(), id, vistoriaId, syncBlockCode: 'inspection_deleted' });
+    database.listBlockedDocuments.mockReturnValue([parado('a', 'voltou'), parado('b', 'excluida')]);
+    supabase.from.mockReturnValue(consulta({ data: [{ id: 'voltou' }], error: null }));
+    await service.syncPreparedGeneratedDocuments();
+    expect(database.unblockGeneratedDocument.mock.calls).toEqual([['a']]);
+    expect(supabase.from).toHaveBeenCalledTimes(1);
+    expect(mockRpc).not.toHaveBeenCalled();
+  });
+
+  it('sem conseguir consultar, nada é desbloqueado', async () => {
+    database.listBlockedDocuments.mockReturnValue([{ ...documento(), syncBlockCode: 'inspection_deleted' }]);
+    supabase.from.mockReturnValue(consulta({ data: null, error: { message: 'Network request failed' } }));
+    await service.syncPreparedGeneratedDocuments();
+    expect(database.unblockGeneratedDocument).not.toHaveBeenCalled();
+  });
+
+  const publicado = { ...documento('final'), status: 'available' };
+  const gerar = () => service.prepareGeneratedDocument({
+    vistoriaId: 'v', documentType: 'report', templateVersion: 't', payload: { documentStatus: 'final' },
+    pdfUri: 'file:///x.pdf', previewHtml: '', createdBy: 'owner',
+  });
+
+  it.each([['substituído no servidor', 'superseded', true], ['ainda válido', 'available', false]])(
+    'final %s', async (_caso, status, novo) => {
+      database.findReusableGeneratedDocument.mockReturnValue(publicado);
+      supabase.from.mockReturnValue(consulta({ data: [{ status }], error: null }));
+      mockRpc.mockResolvedValue({ error: null });
+      const emitido = await gerar();
+      expect(database.markGeneratedDocumentSuperseded.mock.calls.length).toBe(novo ? 1 : 0);
+      expect(emitido.id === publicado.id).toBe(!novo);
+      database.findReusableGeneratedDocument.mockReset();
+    });
+
+  it('o termo não leva o resumo do cabeçalho usado no relatório da mesma vistoria', async () => {
+    const { registrarIdentidadeUsada } = require('../../utils/identidadeUsada');
+    registrarIdentidadeUsada('v', { motto: 'Frase fictícia' });
+    const snapshot = async (documentType: string) => (await service.prepareGeneratedDocument({
+      vistoriaId: 'v', documentType, templateVersion: 't', payload: {}, pdfUri: 'file:///x.pdf', previewHtml: '', createdBy: 'owner',
+    })).contentSnapshot;
+    expect(await snapshot('interdiction_term')).not.toContain('resumoIdentidade');
+    expect(await snapshot('report')).toContain('resumoIdentidade');
+    registrarIdentidadeUsada('v', undefined);
   });
 });

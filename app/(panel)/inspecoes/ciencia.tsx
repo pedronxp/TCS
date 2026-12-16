@@ -410,7 +410,15 @@ export default function ElectronicAcknowledgementScreen() {
             onPress={checkIntegrity}
           />
         </InsetGroup>
-        {document.syncBlockCode ? (
+        {document.syncBlockCode === 'version_conflict' && event && event.syncStatus !== 'confirmed' && event.syncStatus !== 'superseded' ? (
+          <View style={styles.block}>
+            <StateBanner
+              variant="danger"
+              title="A ciência do morador ainda não chegou ao servidor"
+              description="O registro e a assinatura estão guardados neste aparelho e nada foi alterado. O servidor tem outra versão deste documento que esta não pode substituir. Não desinstale o app e avise o responsável."
+            />
+          </View>
+        ) : document.syncBlockCode ? (
           <View style={styles.block}>
             <StateBanner variant="danger" title="Este documento não será enviado" description={documentBlockedMessage(document.syncBlockCode)} />
             {document.syncBlockCode !== 'inspection_deleted' && (
