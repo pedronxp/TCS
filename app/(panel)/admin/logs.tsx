@@ -210,29 +210,33 @@ export default function AdminLogsScreen() {
       <AppHeader
         title="Auditoria"
         subtitle={`${profile?.municipio || 'Geral'} · ${filtrados.length} registro${filtrados.length !== 1 ? 's' : ''}`}
-        backLabel="Mais"
+        large
+        backLabel="Início"
         onBack={() => router.back()}
         actionIcon="refresh-cw"
         actionLabel="Atualizar auditoria"
         onAction={() => loadAuditLogs(true)}
+        secondaryIcon="filter"
+        secondaryLabel="Filtrar por ação"
+        onSecondary={() => setEscolhendoAcao(true)}
         style={{ paddingTop: insets.top + 8 }}
       />
 
-      {/* KPIs */}
-      <View style={styles.kpiGrid}>
-        {kpis.map(kpi => (
-          <MetricCard key={kpi.label} {...kpi} style={styles.kpiCard} />
-        ))}
-      </View>
-
-      {/* Filtros: Período + Ação */}
       <View style={styles.filterSection}>
         <View style={styles.padded}>
           <Segmented options={PERIODOS} value={filtroPeriodo} onChange={setFiltroPeriodo} accessibilityLabel="Período" style={styles.segmented} />
         </View>
-        <InsetGroup>
-          <InsetRow title="Ação" value={rotuloAcao(filtroAcao)} onPress={() => setEscolhendoAcao(true)} />
-        </InsetGroup>
+        {filtroAcao !== 'todas' ? (
+          <InsetGroup>
+            <InsetRow title={`Ação: ${rotuloAcao(filtroAcao)}`} value="Limpar" onPress={() => setFiltroAcao('todas')} chevron={false} />
+          </InsetGroup>
+        ) : null}
+      </View>
+
+      <View style={styles.kpiGrid}>
+        {kpis.map(kpi => (
+          <MetricCard key={kpi.label} {...kpi} style={styles.kpiCard} />
+        ))}
       </View>
 
       {loading ? (

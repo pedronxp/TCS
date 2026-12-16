@@ -164,7 +164,8 @@ export default function RiscoConfigScreen() {
     <View style={[styles.container, { backgroundColor: theme.background }]}>
       <AppHeader
         title="Regras de risco"
-        backLabel="Início"
+        backLabel={editMode ? 'Cancelar' : 'Início'}
+        backAccessibilityLabel={editMode ? 'Cancelar edição' : undefined}
         onBack={editMode ? cancelarEdicao : () => router.back()}
         actionText={editMode ? (salvando ? 'Salvando…' : 'Salvar') : 'Editar'}
         actionLabel={editMode ? 'Salvar regras' : 'Editar regras'}
@@ -188,17 +189,19 @@ export default function RiscoConfigScreen() {
           <View style={{ flex: 1 }}>
             <Text style={[TextStyles.subhead, { color: theme.text, fontWeight: '600' }]}>Ainda não entram no cálculo</Text>
             <Text style={[TextStyles.footnote, { color: theme.textSecondary }]}>
-              O risco da vistoria é definido pelas faixas de cada formulário. Alterar os valores aqui não muda resultados nem laudos. As faixas precisam ser contínuas e não podem se sobrepor.
+              O risco da vistoria é definido pelas faixas de cada formulário. Alterar os valores aqui não muda resultados nem laudos.
             </Text>
           </View>
         </View>
 
         {!editMode ? (
-          <InsetGroup header="Escala" style={styles.group}>
+          <InsetGroup header="Escala" footer="A pontuação é a soma dos pesos das respostas. As faixas são contínuas e não se sobrepõem." style={styles.group}>
             <View style={styles.escalaBox}>
               <View style={styles.escalaBarra}>
                 {config.map(item => (
-                  <View key={item.nivel} style={{ flex: 1, backgroundColor: (tcRisk as any)[item.nivel].fill }} />
+                  <View key={item.nivel} style={{ flex: 1, backgroundColor: (tcRisk as any)[item.nivel].fill, alignItems: 'center', justifyContent: 'center' }}>
+                    <Text style={{ color: (tcRisk as any)[item.nivel].onFill ?? '#fff', fontWeight: '700', fontSize: 11 }}>{item.nivel.toUpperCase()}</Text>
+                  </View>
                 ))}
               </View>
               <View style={styles.escalaMarcas}>
@@ -254,7 +257,7 @@ export default function RiscoConfigScreen() {
               <InsetRow
                 key={item.nivel}
                 leading={<RiskBadge code={codigoRisco(item.nivel)} size={30} />}
-                title={`${codigoRisco(item.nivel)} · ${riscoLabel(item.nivel)}`}
+                title={riscoLabel(item.nivel)}
                 subtitle={item.descricao}
                 value={faixaTexto(item)}
               />
@@ -289,7 +292,7 @@ const styles = StyleSheet.create({
   cabecalho: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   aviso: { flexDirection: 'row', gap: 10, padding: 14, borderRadius: SpacingAlias.radiusLg },
   escalaBox: { padding: 16, gap: 6 },
-  escalaBarra: { flexDirection: 'row', height: 14, borderRadius: 7, overflow: 'hidden' },
+  escalaBarra: { flexDirection: 'row', height: 24, borderRadius: 7, overflow: 'hidden' },
   escalaMarcas: { flexDirection: 'row' },
   stepper: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   scroll: { padding: 16, paddingBottom: 60, gap: 14 },

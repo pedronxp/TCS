@@ -26,6 +26,7 @@ import { Spacing } from '../../../constants/Spacing';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { TabularNums, TextStyles } from '../../../constants/Typography';
 import { useReducedMotion } from '../../../components/ui/useReducedMotion';
+import { useBottomTabPadding } from '../../../utils/useBottomTabPadding';
 
 // ─── Types ──────────────────────────────────────────────────────────────────
 
@@ -87,6 +88,7 @@ export default function EditorPerguntasScreen() {
   const { theme } = useTheme();
   const reduzirMovimento = useReducedMotion();
   const insets = useSafeAreaInsets();
+  const bottomPad = useBottomTabPadding();
   const params = useLocalSearchParams<{ id: string; titulo: string }>();
   const formId = params.id as string;
   const formTitulo = params.titulo as string;
@@ -637,21 +639,24 @@ export default function EditorPerguntasScreen() {
             onAction={adicionarPergunta}
           />
         ) : (
-          <InsetGroup
-            header="Perguntas"
-            footer={perguntas.length > 1 ? undefined : undefined}
-            style={styles.group}
-          >
-            {perguntas.map((p, idx) => renderPerguntaRow(p, idx))}
-          </InsetGroup>
+          <>
+            <View style={styles.secaoCab}>
+              <Text style={[TextStyles.footnote, { color: theme.textSecondary, textTransform: 'uppercase' }]}>Perguntas</Text>
+              {perguntas.length > 1 ? (
+                <Pressable onPress={() => setReordenando(r => !r)} accessibilityRole="button" hitSlop={8}>
+                  <Text style={[TextStyles.body, { color: theme.primaryText }]}>{reordenando ? 'Concluir' : 'Reordenar'}</Text>
+                </Pressable>
+              ) : null}
+            </View>
+            <InsetGroup style={styles.group}>
+              {perguntas.map((p, idx) => renderPerguntaRow(p, idx))}
+            </InsetGroup>
+          </>
         )}
 
-        {perguntas.length > 1 ? (
-          <Button label={reordenando ? 'Concluir ordem' : 'Reordenar'} variant="ghost" onPress={() => setReordenando(r => !r)} />
-        ) : null}
       </ScrollView>
 
-      <View style={[styles.rodape, { backgroundColor: theme.background, borderTopColor: theme.border, paddingBottom: Math.max(insets.bottom, 12) }]}>
+      <View style={[styles.rodape, { backgroundColor: theme.background, borderTopColor: theme.border, paddingBottom: Math.max(bottomPad, 12) }]}>
         <Button
           label={statusForm === 'publicado' ? `Salvar versão ${versaoAtual + 1}` : 'Salvar'}
           variant="primary"
@@ -697,6 +702,7 @@ const styles = StyleSheet.create({
   toolbar: { minHeight: 58, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, borderBottomWidth: StyleSheet.hairlineWidth },
   toolbarActions: { flexDirection: 'row', gap: 8 },
   bannerWrap: { paddingHorizontal: 16 },
+  secaoCab: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20 },
   modeloCab: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16 },
   listaLinha: { flexDirection: 'row', alignItems: 'center' },
   listaLinhaToque: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 12 },

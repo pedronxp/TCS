@@ -183,7 +183,7 @@ export default function FormEditorScreen() {
       <AppHeader
         title="Modelos de vistoria"
         subtitle={`${formularios.length} ${formularios.length === 1 ? 'modelo' : 'modelos'}${profile?.municipio ? ` · ${profile.municipio}` : ''}`}
-        backLabel="Mais"
+        backLabel="Início"
         onBack={() => router.back()}
         actionIcon="plus"
         actionLabel="Novo modelo"
@@ -211,8 +211,8 @@ export default function FormEditorScreen() {
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => carregar(true)} tintColor={theme.primary} />}
       >
         <View style={[styles.padded, styles.metricsRow]}>
-          <MetricCard value={publicados} label="Publicados · em uso" tone="success" style={styles.metric} />
-          <MetricCard value={rascunhos} label="Em preparação · rascunhos" tone="warning" style={styles.metric} />
+          <MetricCard value={publicados} label="Publicados" detail="em uso" tone="success" style={styles.metric} />
+          <MetricCard value={rascunhos} label="Em preparação" detail="rascunhos" tone="warning" style={styles.metric} />
         </View>
         {formularios.length === 0 ? (
           <EmptyState
