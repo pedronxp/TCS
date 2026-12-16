@@ -45,7 +45,7 @@ beforeAll(() => {
     configurable: true,
     value: vi.fn().mockReturnValue({
       setTransform: vi.fn(), clearRect: vi.fn(), beginPath: vi.fn(),
-      moveTo: vi.fn(), lineTo: vi.fn(), stroke: vi.fn(),
+      moveTo: vi.fn(), lineTo: vi.fn(), quadraticCurveTo: vi.fn(), stroke: vi.fn(),
       set strokeStyle(_value: string) {},
       set lineWidth(_value: number) {},
       set lineCap(_value: string) {},

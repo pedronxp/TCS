@@ -1,4 +1,4 @@
-import { FormEvent, KeyboardEvent, PointerEvent, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { FormEvent, KeyboardEvent, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useParams } from 'react-router-dom';
 import {
   AlertCircle,
@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { TcsMark } from '@/components/brand/TcsMark';
 import { supabaseConfigurationAvailable } from '@/lib/supabase';
+import { useSignatureCanvas } from '@/hooks/useSignatureCanvas';
 
 type Outcome = 'acknowledged' | 'refused' | 'unable_to_sign';
 type SignaturePoint = { x: number; y: number };
@@ -45,23 +46,9 @@ function endpoint() {
   return url ? `${url}/functions/v1/remote-document-acknowledgement` : '';
 }
 
-function getCanvasPoint(
-  canvas: HTMLCanvasElement,
-  clientX: number,
-  clientY: number,
-): SignaturePoint {
-  const bounds = canvas.getBoundingClientRect();
-  return {
-    x: Math.max(0, Math.min(1, (clientX - bounds.left) / Math.max(bounds.width, 1))),
-    y: Math.max(0, Math.min(1, (clientY - bounds.top) / Math.max(bounds.height, 1))),
-  };
-}
-
 export function DocumentAcknowledgementLinkPage() {
   const { token = '' } = useParams();
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const drawingRef = useRef(false);
-  const activePointerRef = useRef<number | null>(null);
   const keyboardDrawingRef = useRef(false);
   const keyboardPointRef = useRef<SignaturePoint>({ x: 0.5, y: 0.5 });
   const keyboardStrokeStartRef = useRef<SignaturePoint | null>(null);
@@ -112,77 +99,16 @@ export function DocumentAcknowledgementLinkPage() {
     return () => { active = false; };
   }, [request]);
 
-  const draw = useCallback((strokes: SignatureStroke[]) => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const context = canvas.getContext('2d');
-    if (!context) return;
-    const bounds = canvas.getBoundingClientRect();
-    const scale = window.devicePixelRatio || 1;
-    const width = Math.max(1, Math.floor(bounds.width * scale));
-    const height = Math.max(1, Math.floor(bounds.height * scale));
-    if (canvas.width !== width || canvas.height !== height) {
-      canvas.width = width;
-      canvas.height = height;
-    }
-    context.setTransform(scale, 0, 0, scale, 0, 0);
-    context.clearRect(0, 0, bounds.width, bounds.height);
-    context.strokeStyle = '#172033';
-    context.lineWidth = 2.6;
-    context.lineCap = 'round';
-    context.lineJoin = 'round';
-    strokes.forEach((stroke) => {
-      context.beginPath();
-      stroke.points.forEach((point, index) => {
-        const x = point.x * bounds.width;
-        const y = point.y * bounds.height;
-        if (index === 0) context.moveTo(x, y); else context.lineTo(x, y);
-      });
-      context.stroke();
-    });
-  }, []);
-
-  useEffect(() => {
-    draw(signature);
-    if (typeof ResizeObserver === 'undefined') return;
-    const observer = new ResizeObserver(() => draw(signature));
-    if (canvasRef.current) observer.observe(canvasRef.current);
-    return () => observer.disconnect();
-  }, [draw, signature]);
-
-  const startSignature = (event: PointerEvent<HTMLCanvasElement>) => {
-    event.preventDefault();
-    const canvas = event.currentTarget;
-    const firstPoint = getCanvasPoint(canvas, event.clientX, event.clientY);
-    canvas.setPointerCapture(event.pointerId);
-    drawingRef.current = true;
-    activePointerRef.current = event.pointerId;
-    setSignature((previous) => [...previous, { points: [firstPoint] }]);
-  };
-
-  const extendSignature = (event: PointerEvent<HTMLCanvasElement>) => {
-    if (!drawingRef.current || activePointerRef.current !== event.pointerId) return;
-    event.preventDefault();
-    const nextPoint = getCanvasPoint(event.currentTarget, event.clientX, event.clientY);
-    setSignature((previous) => previous.map((stroke, index) => index === previous.length - 1
-      ? { points: [...stroke.points, nextPoint] }
-      : stroke));
-  };
-
-  const finishSignature = (event: PointerEvent<HTMLCanvasElement>) => {
-    if (activePointerRef.current !== event.pointerId) return;
-    drawingRef.current = false;
-    activePointerRef.current = null;
+  // Toque isolado não vira assinatura; depois de um traço visível, o ponto é mantido.
+  const signatureCanvas = useSignatureCanvas(canvasRef, signature, (novos) => {
     setSignature((previous) => {
-      const lastStroke = previous.at(-1);
-      return lastStroke && !isVisibleStroke(lastStroke) ? previous.slice(0, -1) : previous;
+      const next = [...previous, ...novos];
+      return isVisibleSignature(next) ? next : previous;
     });
-    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
-      event.currentTarget.releasePointerCapture(event.pointerId);
-    }
-  };
+  }, 2.6);
 
   const clearSignature = () => {
+    signatureCanvas.reset();
     keyboardDrawingRef.current = false;
     keyboardPointRef.current = { x: 0.5, y: 0.5 };
     keyboardStrokeStartRef.current = null;
@@ -362,7 +288,7 @@ export function DocumentAcknowledgementLinkPage() {
           <div className="mt-5 flex items-center justify-between gap-3"><div><p className="text-[13px] font-semibold">Assinatura manuscrita <span className="text-destructive" aria-hidden="true">*</span></p><p className="mt-0.5 text-xs text-muted-foreground">Use o dedo, caneta, mouse ou teclado</p></div>{hasVisibleSignature ? <span className="flex items-center gap-1 rounded-full bg-success-soft px-2.5 py-1 text-xs font-semibold text-success-soft-foreground"><Check className="h-3.5 w-3.5" aria-hidden="true" />Assinatura capturada</span> : null}</div>
           <p id="keyboard-signature-instructions" className="mt-3 rounded-lg bg-background px-3 py-2 text-xs leading-5 text-muted-foreground">Pelo teclado: foque a área de assinatura, pressione Enter ou Espaço para iniciar, use as setas para estender o traço e pressione Enter ou Espaço novamente para finalizar. Delete ou Backspace limpa todos os traços.</p>
           <div className="relative mt-3 overflow-hidden rounded-xl border-2 border-dashed border-primary/40 bg-white">
-            <canvas ref={canvasRef} role="application" tabIndex={0} aria-label="Área para assinatura manuscrita" aria-describedby="keyboard-signature-instructions" onKeyDown={handleSignatureKeyDown} onPointerDown={startSignature} onPointerMove={extendSignature} onPointerUp={finishSignature} onPointerCancel={finishSignature} className="block h-48 w-full cursor-crosshair touch-none outline-none ring-primary [touch-action:none] focus-visible:ring-2 focus-visible:ring-inset" />
+            <canvas ref={canvasRef} role="application" tabIndex={0} aria-label="Área para assinatura manuscrita" aria-describedby="keyboard-signature-instructions" onKeyDown={handleSignatureKeyDown} {...signatureCanvas.handlers} className="block h-48 w-full cursor-crosshair touch-none outline-none ring-primary [touch-action:none] focus-visible:ring-2 focus-visible:ring-inset" />
             {!hasVisibleSignature && <div className="pointer-events-none absolute inset-0 flex items-center justify-center"><div className="text-center text-[#5E5E66]"><PenLine className="mx-auto h-7 w-7" aria-hidden="true" /><p className="mt-2 text-sm font-semibold">Assine dentro desta área</p></div></div>}
             <div className="pointer-events-none absolute bottom-8 left-8 right-8 border-b border-[#D1D1D6]" />
           </div>

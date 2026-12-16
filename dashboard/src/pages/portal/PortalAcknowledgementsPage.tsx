@@ -43,6 +43,7 @@ import { fetchPortalWorkspace, portalRestrictionMessage } from '@/lib/portal';
 import { buildAcknowledgementUrl, parseAcknowledgementLinkResult } from '@/lib/documentAcknowledgementLinks';
 import { supabase } from '@/lib/supabase';
 import { useAsyncTimeout } from '@/pages/portal/useAsyncTimeout';
+import { signaturePath } from '../../../../utils/signatureCurve';
 
 type AcknowledgementStatus = 'pending' | 'link_sent' | 'acknowledged' | 'refused' | 'unable_to_sign';
 
@@ -574,7 +575,7 @@ function SignaturePreview({ url }: { url: string }) {
   }, [url]);
   if (strokes === null) return <p className="mt-3 text-xs text-muted-foreground">Carregando assinatura…</p>;
   if (!strokes.length) return <p className="mt-3 text-xs text-muted-foreground">Não foi possível renderizar a assinatura. Use o download para acessar a evidência original.</p>;
-  return <div className="mt-3 overflow-hidden rounded-lg border bg-card p-2"><p className="mb-2 text-xs font-medium">Assinatura capturada</p><svg viewBox="0 0 600 200" className="h-32 w-full rounded bg-white" role="img" aria-label="Assinatura capturada"><title>Assinatura capturada</title>{strokes.map((stroke, index) => <polyline key={index} points={stroke.points.map((point) => `${point.x * 600},${point.y * 200}`).join(' ')} fill="none" stroke="#172033" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />)}</svg></div>;
+  return <div className="mt-3 overflow-hidden rounded-lg border bg-card p-2"><p className="mb-2 text-xs font-medium">Assinatura capturada</p><svg viewBox="0 0 600 200" className="h-32 w-full rounded bg-white" role="img" aria-label="Assinatura capturada"><title>Assinatura capturada</title>{strokes.map((stroke, index) => <path key={index} d={signaturePath(stroke.points, 600, 200)} fill="none" stroke="#172033" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />)}</svg></div>;
 }
 
 function parseSignatureStrokes(value: unknown): SignatureStroke[] {

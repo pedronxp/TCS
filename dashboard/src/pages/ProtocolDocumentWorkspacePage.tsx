@@ -18,7 +18,8 @@ import { buildAcknowledgementUrl } from '@/lib/documentAcknowledgementLinks';
 import { MODELO_DESATIVADO, useDocumentTerms } from '@/hooks/useDocumentTerms';
 import { cpfValido } from '../../../utils/cpf';
 import { BASE_LEGAL_PADRAO, buildLaudoHtml, buildTermoInterdicaoHtml, type LaudoData } from '../../../utils/laudoPdfBuilder';
-import type { SignaturePoint, SignatureStroke } from '../../../types/documentAcknowledgement';
+import type { SignatureStroke } from '../../../types/documentAcknowledgement';
+import { useSignatureCanvas } from '@/hooks/useSignatureCanvas';
 
 type WorkspaceKind = 'laudo' | 'relatorio' | 'termo' | 'fotos';
 type Inspection = {
@@ -238,38 +239,14 @@ function Field({ label, value, onChange }: { label: string; value: string; onCha
 /** Área de assinatura manuscrita; produz traços normalizados (0–1) iguais aos do app. */
 function SignaturePad({ strokes, onChange }: { strokes: SignatureStroke[]; onChange: (strokes: SignatureStroke[]) => void }) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const drawingRef = useRef(false);
-  const currentRef = useRef<SignaturePoint[]>([]);
-  const context = () => canvasRef.current?.getContext('2d') ?? null;
-  const pointAt = (event: React.PointerEvent<HTMLCanvasElement>): SignaturePoint | null => {
-    const canvas = canvasRef.current; const rect = canvas?.getBoundingClientRect(); if (!canvas || !rect) return null;
-    return { x: Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width)), y: Math.min(1, Math.max(0, (event.clientY - rect.top) / rect.height)) };
-  };
-  const start = (event: React.PointerEvent<HTMLCanvasElement>) => {
-    if (event.pointerType === 'mouse' && event.button !== 0) return;
-    const canvas = canvasRef.current; const point = pointAt(event); const ctx = context(); if (!canvas || !point || !ctx) return;
-    canvas.setPointerCapture(event.pointerId);
-    drawingRef.current = true;
-    currentRef.current = [point];
-    ctx.strokeStyle = '#172033'; ctx.lineWidth = 2.4; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-    ctx.beginPath(); ctx.moveTo(point.x * canvas.width, point.y * canvas.height); ctx.lineTo(point.x * canvas.width + 0.1, point.y * canvas.height + 0.1); ctx.stroke();
-  };
-  const move = (event: React.PointerEvent<HTMLCanvasElement>) => {
-    if (!drawingRef.current) return;
-    const canvas = canvasRef.current; const point = pointAt(event); const ctx = context(); if (!canvas || !point || !ctx) return;
-    const previous = currentRef.current[currentRef.current.length - 1];
-    currentRef.current.push(point);
-    ctx.beginPath(); ctx.moveTo(previous.x * canvas.width, previous.y * canvas.height); ctx.lineTo(point.x * canvas.width, point.y * canvas.height); ctx.stroke();
-  };
-  const end = () => {
-    if (!drawingRef.current) return;
-    drawingRef.current = false;
-    if (currentRef.current.length > 1) onChange([...strokes, { points: currentRef.current }]);
-    currentRef.current = [];
-  };
-  const clear = () => { context()?.clearRect(0, 0, canvasRef.current?.width ?? 0, canvasRef.current?.height ?? 0); onChange([]); };
+  // Só um toque não é assinatura; depois de um traço, o ponto é mantido.
+  const signatureCanvas = useSignatureCanvas(canvasRef, strokes, (novos) => {
+    const next = [...strokes, ...novos];
+    if (next.some((stroke) => stroke.points.length > 1)) onChange(next);
+  }, 2.4);
+  const clear = () => { signatureCanvas.reset(); onChange([]); };
   return <div className="mt-2">
-    <canvas ref={canvasRef} width={600} height={180} className="h-36 w-full touch-none rounded-xl border bg-white" onPointerDown={start} onPointerMove={move} onPointerUp={end} onPointerLeave={end} onPointerCancel={end} aria-label="Área de assinatura do agente" />
+    <canvas ref={canvasRef} width={600} height={180} className="h-36 w-full touch-none rounded-xl border bg-white [touch-action:none]" {...signatureCanvas.handlers} aria-label="Área de assinatura do agente" />
     <div className="mt-2 flex items-center justify-between">
       <p className="text-xs text-muted-foreground">Assine com o mouse, caneta ou o dedo na área acima.</p>
       <Button type="button" variant="outline" onClick={clear}>Limpar</Button>

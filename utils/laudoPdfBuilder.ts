@@ -33,6 +33,7 @@ import {
   PerguntaModel,
 } from './formulariosAssets';
 import { SignatureStroke } from '../types/documentAcknowledgement';
+import { signaturePath } from './signatureCurve';
 import { buildVistoriaGeralHtml } from './laudoVistoriaGeral';
 
 /** Texto padrão da Base Legal do relatório (editável por emissão no Console). */
@@ -150,9 +151,8 @@ function signatureSvg(strokes: SignatureStroke[] | null | undefined): string {
   const paths = strokes.map(stroke => {
     const points = (stroke.points || [])
       .filter(point => Number.isFinite(point.x) && Number.isFinite(point.y))
-      .map(point => `${Math.round(Math.max(0, Math.min(1, point.x)) * 600)},${Math.round(Math.max(0, Math.min(1, point.y)) * 180)}`)
-      .join(' ');
-    return points ? `<polyline points="${points}" fill="none" stroke="${PDF_COLORS.navy}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />` : '';
+      .map(point => ({ x: Math.max(0, Math.min(1, point.x)), y: Math.max(0, Math.min(1, point.y)) }));
+    return points.length ? `<path d="${signaturePath(points, 600, 180)}" fill="none" stroke="${PDF_COLORS.navy}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />` : '';
   }).join('');
   if (!paths) return '';
   return `<svg viewBox="0 0 600 180" role="img" aria-label="Assinatura manuscrita do agente" style="display:block;width:100%;height:72px">${paths}</svg>`;

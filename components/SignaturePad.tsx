@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   GestureResponderEvent,
   PanResponder,
@@ -7,15 +7,29 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import Svg, { Polyline } from 'react-native-svg';
+import Svg, { Path } from 'react-native-svg';
 import { SignatureStroke } from '../types/documentAcknowledgement';
 import { useTheme } from '../context/ThemeContext';
+import { createSignatureRecorder, signaturePath } from '../utils/signatureCurve';
 
-// Os mesmos tetos de normalizeSignatureStrokes: passar deles invalidaria a assinatura só no envio.
-const MAX_STROKES = 80;
-const MAX_POINTS_PER_STROKE = 2000;
-/** Fração da área abaixo da qual o ponto novo não muda o desenho. */
-const MIN_POINT_DISTANCE = 0.004;
+/** Traço pronto: memorizado, não redesenha enquanto outro é feito. */
+const Traco = React.memo(function Traco({ points, width, height, color }: {
+  points: SignatureStroke['points'];
+  width: number;
+  height: number;
+  color: string;
+}) {
+  return (
+    <Path
+      d={signaturePath(points, width, height)}
+      fill="none"
+      stroke={color}
+      strokeWidth={2.4}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+  );
+});
 
 interface SignaturePadProps {
   value: SignatureStroke[];
@@ -44,46 +58,103 @@ export function SignaturePad({
   const resolvedBackgroundColor = backgroundColor ?? theme.surface;
   const resolvedTextColor = textColor ?? theme.textSecondary;
   const [size, setSize] = useState({ width: 1, height: 1 });
+  /** Gesto em andamento: só este componente redesenha; o pai é avisado ao soltar. */
+  const [emAndamento, setEmAndamento] = useState<SignatureStroke[]>([]);
   const strokesRef = useRef(value);
   strokesRef.current = value;
+  const gestoRef = useRef<{
+    recorder: ReturnType<typeof createSignatureRecorder>;
+    origemX: number | null;
+    origemY: number | null;
+    dedo?: number | string;
+  } | null>(null);
+  const quadroRef = useRef<number | null>(null);
+  const propsRef = useRef({ disabled, onChange, onInteractionChange, size });
+  propsRef.current = { disabled, onChange, onInteractionChange, size };
 
-  const pointFromEvent = (event: GestureResponderEvent) => ({
-    x: Math.max(0, Math.min(1, event.nativeEvent.locationX / size.width)),
-    y: Math.max(0, Math.min(1, event.nativeEvent.locationY / size.height)),
-  });
+  const cancelarQuadro = () => {
+    if (quadroRef.current !== null) cancelAnimationFrame(quadroRef.current);
+    quadroRef.current = null;
+  };
+  const agendarDesenho = () => {
+    if (quadroRef.current !== null) return;
+    quadroRef.current = requestAnimationFrame(() => {
+      quadroRef.current = null;
+      if (gestoRef.current) setEmAndamento(gestoRef.current.recorder.strokes());
+    });
+  };
 
-  const responder = useMemo(() => PanResponder.create({
-    onStartShouldSetPanResponder: () => !disabled,
-    onMoveShouldSetPanResponder: () => !disabled,
-    onStartShouldSetPanResponderCapture: () => !disabled,
-    onMoveShouldSetPanResponderCapture: () => !disabled,
-    onPanResponderGrant: event => {
-      onInteractionChange?.(true);
-      if (strokesRef.current.length >= MAX_STROKES) return;
-      const next = [...strokesRef.current, { points: [pointFromEvent(event)] }];
+  // A posição sai de pageX/pageY menos a origem da área: no Android, locationX
+  // passa a ser relativo a outra view quando o dedo sai, e criava saltos.
+  const pointFromEvent = (event: GestureResponderEvent) => {
+    const { pageX, pageY, locationX, locationY } = event.nativeEvent;
+    const gesto = gestoRef.current;
+    const x = gesto?.origemX != null && Number.isFinite(pageX) ? pageX - gesto.origemX : locationX;
+    const y = gesto?.origemY != null && Number.isFinite(pageY) ? pageY - gesto.origemY : locationY;
+    return { x: x / propsRef.current.size.width, y: y / propsRef.current.size.height };
+  };
+
+  const concluir = () => {
+    const gesto = gestoRef.current;
+    if (!gesto) return;
+    gestoRef.current = null;
+    cancelarQuadro();
+    gesto.recorder.end();
+    const novos = gesto.recorder.strokes();
+    if (novos.length) {
+      const next = [...strokesRef.current, ...novos];
       strokesRef.current = next;
-      onChange(next);
+      propsRef.current.onChange(next);
+    }
+    propsRef.current.onInteractionChange?.(false);
+  };
+
+  const outroDedo = (event: GestureResponderEvent) => gestoRef.current?.dedo !== event.nativeEvent.identifier;
+
+  // Criado uma vez: recriar no meio do gesto perderia o traço. Os valores atuais vêm das refs.
+  const [responder] = useState(() => PanResponder.create({
+    onStartShouldSetPanResponder: () => !propsRef.current.disabled,
+    onMoveShouldSetPanResponder: () => !propsRef.current.disabled,
+    onStartShouldSetPanResponderCapture: () => !propsRef.current.disabled,
+    onMoveShouldSetPanResponderCapture: () => !propsRef.current.disabled,
+    onPanResponderGrant: event => {
+      propsRef.current.onInteractionChange?.(true);
+      const { pageX, pageY, locationX, locationY, identifier } = event.nativeEvent;
+      gestoRef.current = {
+        recorder: createSignatureRecorder(strokesRef.current.length),
+        origemX: Number.isFinite(pageX) ? pageX - locationX : null,
+        origemY: Number.isFinite(pageY) ? pageY - locationY : null,
+        dedo: identifier as number | string,
+      };
+      gestoRef.current!.recorder.start(pointFromEvent(event));
+      agendarDesenho();
     },
     onPanResponderMove: event => {
-      const current = strokesRef.current;
-      if (current.length === 0) return;
-      const { points } = current[current.length - 1];
-      const point = pointFromEvent(event);
-      const last = points[points.length - 1];
-      if (points.length >= MAX_POINTS_PER_STROKE || (last && Math.hypot(point.x - last.x, point.y - last.y) < MIN_POINT_DISTANCE)) return;
-      const next = current.map((stroke, index) =>
-        index === current.length - 1
-          ? { points: [...stroke.points, point] }
-          : stroke
-      );
-      strokesRef.current = next;
-      onChange(next);
+      if (!gestoRef.current || outroDedo(event)) return;
+      gestoRef.current.recorder.add(pointFromEvent(event));
+      agendarDesenho();
     },
-    onPanResponderRelease: () => onInteractionChange?.(false),
-    onPanResponderTerminate: () => onInteractionChange?.(false),
+    onPanResponderRelease: event => {
+      const gesto = gestoRef.current;
+      // A soltura pode trazer um ponto que nenhum movimento entregou.
+      if (gesto && !outroDedo(event)) {
+        const point = pointFromEvent(event);
+        if (point.x >= 0 && point.x <= 1 && point.y >= 0 && point.y <= 1) gesto.recorder.add(point);
+      }
+      concluir();
+    },
+    onPanResponderTerminate: () => concluir(),
     onPanResponderTerminationRequest: () => false,
     onShouldBlockNativeResponder: () => true,
-  }), [disabled, onChange, onInteractionChange, size.height, size.width]);
+  }));
+
+  // O traço já está no valor: sai do desenho provisório quando o pai o devolve.
+  useEffect(() => {
+    if (!gestoRef.current) setEmAndamento([]);
+  }, [value]);
+
+  // Fechar a tela no meio do gesto não pode perder o traço.
+  useEffect(() => () => concluir(), []);
 
   return (
     <View>
@@ -100,30 +171,36 @@ export function SignaturePad({
       >
         <Svg pointerEvents="none" width="100%" height="100%" viewBox={`0 0 ${size.width} ${size.height}`}>
           {value.map((stroke, index) => (
-            <Polyline
-              key={index}
-              points={stroke.points.map(point => `${point.x * size.width},${point.y * size.height}`).join(' ')}
-              fill="none"
-              stroke={resolvedColor}
-              strokeWidth={2.4}
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
+            <Traco key={index} points={stroke.points} width={size.width} height={size.height} color={resolvedColor} />
+          ))}
+          {emAndamento.map((stroke, index) => (
+            <Traco key={value.length + index} points={stroke.points} width={size.width} height={size.height} color={resolvedColor} />
           ))}
         </Svg>
-        {value.length === 0 && (
+        {value.length === 0 && emAndamento.length === 0 && (
           <Text pointerEvents="none" style={[styles.placeholder, { color: resolvedTextColor }]}>Assine dentro da área</Text>
         )}
       </View>
-      <TouchableOpacity
-        accessibilityRole="button"
-        accessibilityLabel="Limpar assinatura"
-        disabled={disabled || value.length === 0}
-        onPress={() => onChange([])}
-        style={styles.clearButton}
-      >
-        <Text style={[styles.clearText, { color: value.length ? theme.error : resolvedTextColor }]}>Limpar e refazer</Text>
-      </TouchableOpacity>
+      <View style={styles.actions}>
+        <TouchableOpacity
+          accessibilityRole="button"
+          accessibilityLabel="Desfazer último traço"
+          disabled={disabled || value.length === 0}
+          onPress={() => onChange(value.slice(0, -1))}
+          style={styles.actionButton}
+        >
+          <Text style={[styles.clearText, { color: value.length ? theme.text : resolvedTextColor }]}>Desfazer último traço</Text>
+        </TouchableOpacity>
+        <TouchableOpacity
+          accessibilityRole="button"
+          accessibilityLabel="Limpar assinatura"
+          disabled={disabled || value.length === 0}
+          onPress={() => onChange([])}
+          style={styles.actionButton}
+        >
+          <Text style={[styles.clearText, { color: value.length ? theme.error : resolvedTextColor }]}>Limpar e refazer</Text>
+        </TouchableOpacity>
+      </View>
     </View>
   );
 }
@@ -144,6 +221,7 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     fontSize: 13,
   },
-  clearButton: { alignSelf: 'flex-end', paddingVertical: 10, paddingHorizontal: 2 },
+  actions: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: 8 },
+  actionButton: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 2 },
   clearText: { fontSize: 12, fontWeight: '700' },
 });

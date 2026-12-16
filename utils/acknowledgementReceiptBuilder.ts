@@ -11,6 +11,7 @@ import {
   PDF_COLORS,
   PDF_DESIGN_LABEL,
 } from '../supabase/functions/_shared/pdfDesignSystem';
+import { signaturePath } from './signatureCurve';
 
 const OUTCOME_LABELS: Record<LocalAcknowledgementEvent['outcome'], string> = {
   acknowledged: 'Ciência confirmada',
@@ -62,10 +63,7 @@ function receiptExplanation(outcome: LocalAcknowledgementEvent['outcome']): stri
 function signatureSvg(strokes: SignatureStroke[] | null): string {
   if (!strokes?.length) return '';
   const paths = strokes.map(stroke => {
-    const points = stroke.points
-      .map(point => `${Math.round(point.x * 600)},${Math.round(point.y * 180)}`)
-      .join(' ');
-    return `<polyline points="${points}" fill="none" stroke="#172033" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />`;
+    return `<path d="${signaturePath(stroke.points, 600, 180)}" fill="none" stroke="#172033" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />`;
   }).join('');
   return `<svg viewBox="0 0 600 180" role="img" aria-label="Assinatura manuscrita" style="display:block;width:100%;height:86px">${paths}</svg>`;
 }
