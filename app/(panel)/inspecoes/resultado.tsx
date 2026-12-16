@@ -775,7 +775,7 @@ export default function ResultadoScreen() {
           municipio_agente: vistoria?.municipio_agente ?? null,
           nivelRisco: vistoria?.nivelRisco || 'r1',
           formularioId: vistoria?.formularioId,
-          formularioTitulo: vistoria?.formularioId === 'avaliacao_arvore_cbmmg_v1' ? 'Avaliação de Árvore de Risco - CBMMG' : undefined,
+          formularioTitulo: vistoria?.formularioId === 'avaliacao_arvore_cbmmg_v1' ? 'Avaliação de Árvore de Risco' : undefined,
           pontuacaoTotal: vistoria?.pontuacaoTotal,
           calculoRisco: vistoria?.calculoRisco,
           agenteNome: vistoria?.agenteNome || activeProfile?.name || 'Agente',

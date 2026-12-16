@@ -340,7 +340,7 @@ export default function RelatorioScreen() {
   const isAvaliacaoArvore = draft.formularioId === 'avaliacao_arvore_cbmmg_v1';
   const doVistoriador = vistoriaClassificadaPeloVistoriador(draft.formularioId, draft.calculoRisco);
   const formularioLabel = isAvaliacaoArvore
-    ? 'Avaliação de Árvore de Risco - CBMMG'
+    ? 'Avaliação de Árvore de Risco'
     : String((ASSETS as Record<string, any>)[draft.formularioId]?.titulo ?? '');
   const proto = parseProtocolo(draft.protocolo);
   // Risco oficial usa o selo do kit; a árvore (CBMMG) mantém o próprio rótulo, sem R1–R4.
@@ -435,7 +435,7 @@ export default function RelatorioScreen() {
             municipio: draft.municipio || '',
             nivelRisco: draft.nivelRisco || 'r1',
             formularioId: draft.formularioId,
-            formularioTitulo: isAvaliacaoArvore ? 'Avaliação de Árvore de Risco - CBMMG' : undefined,
+            formularioTitulo: isAvaliacaoArvore ? 'Avaliação de Árvore de Risco' : undefined,
             pontuacaoTotal: draft.pontuacaoTotal,
             calculoRisco: draft.calculoRisco,
             agenteNome: draft.agenteNome || profile?.name || 'Agente',
@@ -618,7 +618,7 @@ export default function RelatorioScreen() {
           <View style={s.riskRow}>
             {codigoRisco && <RiskBadge code={codigoRisco} size={56} />}
             <View style={s.flex}>
-              <Text style={[s.riskCaption, { color: theme.textSecondary }]}>{isAvaliacaoArvore ? 'RESULTADO CBMMG' : doVistoriador ? 'CLASSIFICAÇÃO DO VISTORIADOR' : 'NÍVEL DE RISCO'}</Text>
+              <Text style={[s.riskCaption, { color: theme.textSecondary }]}>{isAvaliacaoArvore ? 'RESULTADO DA AVALIAÇÃO' : doVistoriador ? 'CLASSIFICAÇÃO DO VISTORIADOR' : 'NÍVEL DE RISCO'}</Text>
               <Text style={[s.riskLabel, { color: theme.text }]}>{label}</Text>
               {totalRespondidas > 0 ? (
                 <Text style={[s.riskPoints, { color: theme.textSecondary }]}>

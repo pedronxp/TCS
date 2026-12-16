@@ -14,6 +14,9 @@ import {
   resolverApresentacaoRisco,
 } from '../riscoUtils';
 import { buildShareMessage } from '../shareUtils';
+import { buildLaudoHtml } from '../laudoPdfBuilder';
+
+jest.mock('expo-file-system', () => ({ File: class {}, Paths: { cache: { uri: 'file:///cache' } } }));
 
 const formulario = require('../../assets/formularios/avaliacao_arvore_cbmmg_v1.json');
 const perguntas = flattenPerguntas(formulario);
@@ -174,5 +177,45 @@ describe('cálculo, snapshot e apresentação CBMMG', () => {
     expect(mensagem).toContain('RISCO IMINENTE');
     expect(mensagem).toContain('Pontuação: 9 pontos');
     expect(mensagem).not.toContain('R4');
+    expect(mensagem).toContain('Formulário: Avaliação de Árvore de Risco');
+    expect(mensagem).not.toMatch(/CBMMG/i);
+  });
+
+  it('PDF de vistoria antiga não mostra a origem do método nem muda o resultado', async () => {
+    const antigo = calcular({
+      arv_item1_alvo: 'pessoas_frequente', arv_item2_severidade: 'extremamente_alto', arv_item3_diametro_faixa: 'maior_51',
+    });
+    // O snapshot gravado continua guardando a fonte; só não é impresso.
+    expect(antigo.fonteMetodologica).toContain('Bombeiros');
+    const html = await buildLaudoHtml({
+      id: 'arvore-antiga', nivelRisco: antigo.nivelRisco, pontuacaoTotal: antigo.pontuacaoTotal,
+      endereco: 'Rua das Amostras, 10', municipio: 'Cidade Exemplo', dataVistoria: '2026-07-16T12:00:00.000Z',
+      agenteNome: 'Agente Exemplo', formularioId: formulario.id, respostasJson: '{}', calculoRisco: antigo,
+    });
+    expect(html).toContain('RISCO IMINENTE');
+    expect(html).toContain('Quadro de Avaliação de Árvore de Risco');
+    expect(html).not.toMatch(/CBMMG|Bombeiros Militar|ITO n|Pokorny/i);
+  });
+});
+
+describe('textos visíveis da Avaliação de Árvore', () => {
+  const fs = require('fs');
+  const path = require('path');
+  const arquivos = (pasta: string): string[] => fs.readdirSync(pasta, { withFileTypes: true })
+    .flatMap((item: any) => item.isDirectory()
+      ? arquivos(path.join(pasta, item.name))
+      : /\.tsx$/.test(item.name) ? [path.join(pasta, item.name)] : []);
+
+  it('nenhuma tela nem o modelo (fora o registro interno) cita a origem do método', () => {
+    const raiz = path.resolve(__dirname, '../..');
+    for (const arquivo of [...arquivos(path.join(raiz, 'app')), ...arquivos(path.join(raiz, 'components'))]) {
+      const semComentariosNemCodigos = fs.readFileSync(arquivo, 'utf8')
+        .replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '')
+        .replace(/avaliacao_arvore_cbmmg_v1/g, '');
+      expect([arquivo, /CBMMG/i.test(semComentariosNemCodigos)]).toEqual([arquivo, false]);
+    }
+    const { metodologia, id, ...visivel } = formulario;
+    const { fonte, id: codigo, ...metodo } = metodologia;
+    expect(JSON.stringify([visivel, metodo])).not.toMatch(/CBMMG|Bombeiros Militar|ITO n/i);
   });
 });

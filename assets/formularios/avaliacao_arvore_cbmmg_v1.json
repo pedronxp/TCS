@@ -1,11 +1,11 @@
 {
   "id": "avaliacao_arvore_cbmmg_v1",
-  "titulo": "Avaliação de Árvore de Risco - CBMMG",
+  "titulo": "Avaliação de Árvore de Risco",
   "versao": 1,
   "ativo": true,
   "featureCode": "inspection_arv",
   "tipoCalculo": "soma_total",
-  "descricao": "Avaliação de árvore de risco conforme ITO nº 06 do CBMMG, Apêndice B, Quadro 2.",
+  "descricao": "Avaliação do risco de queda de árvore, com pontuação por alvo, grau e diâmetro.",
   "metodologia": {
     "id": "cbmmg_ito06_quadro2",
     "versao": "1.0",

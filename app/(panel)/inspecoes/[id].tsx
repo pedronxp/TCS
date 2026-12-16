@@ -351,7 +351,7 @@ export default function VistoriaDetalhesScreen() {
         <View
           style={styles.nivelRow}
           accessible
-          accessibilityLabel={`${isAvaliacaoArvore ? 'Resultado CBMMG' : 'Nível de risco'}: ${nivel}${doVistoriador ? ', classificação do vistoriador' : vistoria.pontuacaoTotal != null ? `, ${formatarPontuacaoRisco(vistoria.pontuacaoTotal)} pontos` : ''}`}
+          accessibilityLabel={`${isAvaliacaoArvore ? 'Resultado da avaliação' : 'Nível de risco'}: ${nivel}${doVistoriador ? ', classificação do vistoriador' : vistoria.pontuacaoTotal != null ? `, ${formatarPontuacaoRisco(vistoria.pontuacaoTotal)} pontos` : ''}`}
         >
           {isAvaliacaoArvore
             ? <IconTile icon="feather" color="green" size={56} />

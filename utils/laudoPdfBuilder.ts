@@ -713,7 +713,7 @@ export async function buildLaudoHtml(dados: LaudoData): Promise<string> {
     : '';
 
   const classificacaoValor = isAvaliacaoArvore ? label : nivel.toUpperCase();
-  const classificacaoLegenda = isAvaliacaoArvore ? 'Resultado CBMMG' : 'Classificação Técnica';
+  const classificacaoLegenda = isAvaliacaoArvore ? 'Resultado da avaliação' : 'Classificação Técnica';
   const labelSuave = label ? label.charAt(0).toUpperCase() + label.slice(1).toLowerCase() : '';
   const classificacaoCompleta = isAvaliacaoArvore ? label : `${nivel.toUpperCase()} — ${labelSuave}`;
   const pontuacaoTxt = `${formatarPontuacaoRisco(pontuacaoTotal)} pontos`;
@@ -886,7 +886,6 @@ export async function buildLaudoHtml(dados: LaudoData): Promise<string> {
     <div class="section-title">Metodologia e Quadro de Pontuação</div>
     <div class="legal-note" style="margin-bottom:12px;">
       <strong>${escapeHtml(schemaForm?.metodologia?.titulo || 'Quadro de Avaliação de Árvore de Risco')}</strong><br/>
-      ${escapeHtml(calculo?.fonteMetodologica || schemaForm?.metodologia?.fonte || '')}<br/>
       Versão metodológica: ${escapeHtml(calculo?.metodologiaVersao || schemaForm?.metodologia?.versao || '1.0')}
     </div>
     <table class="resp-table">
@@ -1280,7 +1279,6 @@ export async function buildLaudoHtml(dados: LaudoData): Promise<string> {
   <div class="section" style="page-break-inside: avoid;">
     <div class="section-title">Base Legal</div>
     <div class="legal-note">
-      ${isAvaliacaoArvore ? `${escapeHtml(schemaForm?.metodologia?.fonte || '')}<br/>` : ''}
       ${dados.baseLegal?.trim()
         ? escapeHtml(dados.baseLegal).replace(/\n/g, '<br/>')
         : `Este relatório técnico foi elaborado em conformidade com a Lei Federal

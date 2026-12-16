@@ -149,7 +149,8 @@ describe('laudoPdfBuilder', () => {
     expect(html).toContain('Metodologia e Quadro de Pontuação');
     expect(html).toContain('Raio de referência dos alvos');
     expect(html).toContain('RISCO IMINENTE');
-    expect(html).toContain('Resultado CBMMG');
+    expect(html).toContain('Resultado da avaliação');
+    expect(html).not.toMatch(/CBMMG|Bombeiros|ITO n/i);
     expect(html).not.toContain('>R4<');
     expect(html).not.toMatch(/conduta recomendada/i);
     expect(html).not.toContain('Corte controlado da parte perigosa.');

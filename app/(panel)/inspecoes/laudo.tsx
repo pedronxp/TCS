@@ -467,7 +467,7 @@ export default function LaudoScreen() {
           <View style={styles.paperRisk}>
             <RiskBadge code={riskVariant} size={44} />
             <View style={{ flex: 1 }}>
-              <Text style={[styles.paperCaption, { color: theme.textSecondary }]}>{isAvaliacaoArvore ? 'RESULTADO CBMMG' : doVistoriador ? 'CLASSIFICAÇÃO DO VISTORIADOR' : 'NÍVEL DE RISCO'}</Text>
+              <Text style={[styles.paperCaption, { color: theme.textSecondary }]}>{isAvaliacaoArvore ? 'RESULTADO DA AVALIAÇÃO' : doVistoriador ? 'CLASSIFICAÇÃO DO VISTORIADOR' : 'NÍVEL DE RISCO'}</Text>
               <Text style={[styles.nivelText, { color: theme.text }]}>{nivel}</Text>
             </View>
             {doVistoriador ? null : <Text style={[styles.pontuacao, TabularNums, { color: theme.text }]}>{formatarPontuacaoRisco(vistoria.pontuacaoTotal ?? 0)}<Text style={styles.pontuacaoUnidade}> pontos</Text></Text>}

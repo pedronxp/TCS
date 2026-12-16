@@ -1,5 +1,6 @@
 import { formatarPontuacaoRisco, resolverApresentacaoRisco } from './riscoUtils';
 import { protocolDisplay } from './protocoloDisplay';
+import { ASSETS } from './formulariosAssets';
 
 export interface ShareMessageParams {
   protocolo?: string | null;
@@ -40,6 +41,10 @@ export function buildShareMessage(p: ShareMessageParams): string {
     p.municipio_agente &&
     p.municipio_agente.trim().toLowerCase() !== p.municipio.trim().toLowerCase();
 
+  // Sem título, usa o do modelo: o código interno não é texto para o morador.
+  const formulario = p.formularioTitulo
+    || (p.formularioId ? ASSETS[p.formularioId]?.titulo || p.formularioId : null);
+
   const linhas: (string | null)[] = [
     `*TCS — Relatório de Risco*`,
     protocolDisplay(p.protocolo).isOfficial ? `Protocolo: ${p.protocolo}` : protocolDisplay(p.protocolo).value,
@@ -48,7 +53,7 @@ export function buildShareMessage(p: ShareMessageParams): string {
     `Município: ${p.municipio}`,
     crossMunicipio ? `Secretaria de Origem: ${p.municipio_agente}` : null,
     ``,
-    p.formularioTitulo ? `Formulário: ${p.formularioTitulo}` : (p.formularioId ? `Formulário: ${p.formularioId}` : null),
+    formulario ? `Formulário: ${formulario}` : null,
     p.pontuacaoTotal !== undefined && p.pontuacaoTotal !== null
       ? `Pontuação: ${formatarPontuacaoRisco(p.pontuacaoTotal)} pontos`
       : null,
