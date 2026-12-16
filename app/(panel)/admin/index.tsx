@@ -264,7 +264,7 @@ export default function AdminDashboardScreen() {
                       <View style={styles.metricGrid}>
                         <MetricCard value={kpis[1]?.value || 0} label="Hoje" unit="vistorias" icon="file-text" tone="primary" style={styles.metricHalf} onPress={() => router.push('/(panel)/inspecoes')} />
                         {r4 !== null ? (
-                          <MetricCard value={r4} label="Alto risco" unit="R4" icon="alert-triangle" tone="danger" style={styles.metricHalf} onPress={() => router.push('/(panel)/inspecoes')} />
+                          <MetricCard value={r4} label="Alto risco" unit="R4" icon="alert-triangle" tone="r4" style={styles.metricHalf} onPress={() => router.push('/(panel)/inspecoes')} />
                         ) : (
                           // Sem a contagem por nível, só existe a soma R3 + R4: tom roxo, nunca a cor de um nível só.
                           <MetricCard value={kpis[2]?.value || 0} label="R3 e R4" unit="vistorias" icon="alert-triangle" tone="purple" style={styles.metricHalf} onPress={() => router.push('/(panel)/inspecoes')} />
