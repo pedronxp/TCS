@@ -59,6 +59,13 @@ it('não trava o PDF quando o servidor não responde', async () => {
   jest.useRealTimers();
 });
 
+it('função removida do servidor (reversão): volta ao padrão apesar da cópia', async () => {
+  mockRpc.mockResolvedValueOnce({ data: full, error: null });
+  await getDocumentIdentity('v1');
+  mockRpc.mockResolvedValueOnce({ data: null, error: { code: 'PGRST202' } });
+  expect(await getDocumentIdentity('v1')).toBeUndefined();
+});
+
 describe('vistoria ainda não enviada, sem internet', () => {
   const own = (organization_id: string, title: string) => ({
     data: { organization_id, version: 1, use_municipal_crest: false, crest: 'QUJD', title }, error: null,

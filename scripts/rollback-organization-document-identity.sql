@@ -1,5 +1,7 @@
 -- Reverte 20261218100000_organization_document_identity.sql. NÃO é migração: rodar à
 -- mão, só com autorização. Depois, o app e o painel voltam ao padrão do sistema.
+-- Aparelho com cópia guardada volta ao padrão na primeira geração de PDF com internet;
+-- sem internet, continua usando a cópia até conectar.
 BEGIN;
 -- Não apaga cadastro feito por ninguém sem que alguém o remova antes, de propósito.
 DO $$

@@ -16,6 +16,8 @@ export async function getDocumentIdentity(vistoriaId: string): Promise<DocumentI
       p_inspection_id: vistoriaId,
       p_known_version: cached?.version ?? null,
     }));
+    // Função removida do servidor (reversão): volta ao padrão, sem usar a cópia.
+    if (isMissingFunction(error)) return undefined;
     if (error || !data) return known ? cached?.identity ?? undefined : await ownIdentityFor(vistoriaId);
 
     const result = data as Payload;
@@ -45,8 +47,8 @@ export async function refreshOwnDocumentIdentity(): Promise<void> {
     if (!uid) return;
     const { data, error } = await withTimeout(supabase.rpc('get_organization_document_identity', {}));
     if (error) {
-      // Sem organização (agente individual): esquece a anterior. Falha de rede mantém.
-      if (/organization_not_found|document_identity_forbidden/.test(error.message ?? '')) {
+      // Sem organização (agente individual) ou sem a função: esquece a anterior. Falha de rede mantém.
+      if (isMissingFunction(error) || /organization_not_found|document_identity_forbidden/.test(error.message ?? '')) {
         await AsyncStorage.removeItem(userKey(uid));
       }
       return;
@@ -76,6 +78,8 @@ async function ownIdentityFor(vistoriaId: string): Promise<DocumentIdentity | un
     return undefined;
   }
 }
+
+const isMissingFunction = (error: unknown) => (error as { code?: string } | null)?.code === 'PGRST202';
 
 async function sessionUid(): Promise<string | null> {
   const { data } = await supabase.auth.getSession();

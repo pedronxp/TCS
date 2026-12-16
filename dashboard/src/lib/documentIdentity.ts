@@ -117,9 +117,12 @@ export async function prepareCrest(file: File): Promise<string> {
     if (Math.min(bitmap.width, bitmap.height) < 64) throw new Error('A imagem é pequena demais (mínimo de 64 pixels).');
     const scale = Math.min(1, MAX_SIDE / Math.max(bitmap.width, bitmap.height));
     const canvas = document.createElement('canvas');
-    canvas.width = Math.max(32, Math.round(bitmap.width * scale));
-    canvas.height = Math.max(32, Math.round(bitmap.height * scale));
-    canvas.getContext('2d')?.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    const width = Math.max(1, Math.round(bitmap.width * scale));
+    const height = Math.max(1, Math.round(bitmap.height * scale));
+    // Imagem muito alongada ganha margem transparente até os 32 px; nunca é esticada.
+    canvas.width = Math.max(32, width);
+    canvas.height = Math.max(32, height);
+    canvas.getContext('2d')?.drawImage(bitmap, Math.floor((canvas.width - width) / 2), Math.floor((canvas.height - height) / 2), width, height);
     for (const quality of [0.92, 0.8, 0.65]) {
       const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/webp', quality));
       if (!blob || blob.type !== 'image/webp') {
