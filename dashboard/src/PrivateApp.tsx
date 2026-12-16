@@ -27,6 +27,7 @@ const CustomersPage = lazy(() => import('@/pages/CustomersPage').then((module) =
 const ModelosTermosPage = lazy(() => import('@/pages/ModelosTermosPage').then((module) => ({ default: module.ModelosTermosPage })));
 const VinculosPage = lazy(() => import('@/pages/VinculosPage').then((module) => ({ default: module.VinculosPage })));
 const CustomerDetailPage = lazy(() => import('@/pages/CustomerDetailPage').then((module) => ({ default: module.CustomerDetailPage })));
+const OrganizationDocumentHeaderPage = lazy(() => import('@/pages/OrganizationDocumentHeaderPage').then((module) => ({ default: module.OrganizationDocumentHeaderPage })));
 const TechnicalEventsPage = lazy(() => import('@/pages/TechnicalEventsPage').then((module) => ({ default: module.TechnicalEventsPage })));
 const AuditPage = lazy(() => import('@/pages/AuditPage').then((module) => ({ default: module.AuditPage })));
 const VersionsPage = lazy(() => import('@/pages/VersionsPage').then((module) => ({ default: module.VersionsPage })));
@@ -108,6 +109,7 @@ export default function PrivateApp() {
             <Route path="clientes" element={<ProtectedRoute requirePermission="customer.read"><CustomersPage /></ProtectedRoute>} />
             <Route path="modelos-de-termos" element={<ProtectedRoute requirePermission="technical.write"><ModelosTermosPage /></ProtectedRoute>} />
             <Route path="vinculos" element={<ProtectedRoute requirePermission="customer.read"><VinculosPage /></ProtectedRoute>} />
+            <Route path="clientes/organizacoes/:recordId/cabecalho" element={<ProtectedRoute requirePermission="customer.read"><OrganizationDocumentHeaderPage /></ProtectedRoute>} />
             <Route path="clientes/organizacoes/:recordId/:section?" element={<ProtectedRoute requirePermission="customer.read"><CustomerDetailPage kind="organization" /></ProtectedRoute>} />
             <Route path="clientes/contas/:recordId/:section?" element={<ProtectedRoute requirePermission="customer.read"><CustomerDetailPage kind="user" /></ProtectedRoute>} />
             <Route path="clientes/:customerId/usuarios/:userId/:userSection?" element={<ProtectedRoute requirePermission="customer.read"><LegacyCustomerUserRedirect /></ProtectedRoute>} />

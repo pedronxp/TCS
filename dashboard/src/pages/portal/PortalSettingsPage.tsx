@@ -1,7 +1,8 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
-import { Building2, Lock } from 'lucide-react';
+import { Building2, FileText, Lock } from 'lucide-react';
+import { DocumentHeaderEditor } from '@/components/documentIdentity/DocumentHeaderEditor';
 import { PageHeader } from '@/components/domain/PageHeader';
 import { ToolbarActions } from '@/components/layout/Toolbar';
 import { cn } from '@/lib/utils';
@@ -117,9 +118,10 @@ export function PortalSettingsPage() {
   const failed = query.isError || (query.isLoading && timedOut);
   const profilePath = `${portalHome(access?.accountKind ?? 'organization')}/perfil`;
 
-  const [section, setSection] = useState<'organizacao' | 'seguranca'>('organizacao');
+  const [section, setSection] = useState<'organizacao' | 'documentos' | 'seguranca'>('organizacao');
   const sections = [
     { key: 'organizacao' as const, title: 'Organização', hint: 'Nome e contato do órgão', icon: Building2, tile: 'bg-tile-blue' },
+    { key: 'documentos' as const, title: 'Documentos', hint: 'Brasão e cabeçalho', icon: FileText, tile: 'bg-tile-blue' },
     { key: 'seguranca' as const, title: 'Segurança', hint: 'Sessão e auditoria', icon: Lock, tile: 'bg-tile-gray' },
   ];
 
@@ -183,6 +185,8 @@ export function PortalSettingsPage() {
               <Input id="settings-contact-email" type="email" value={contactEmail} onChange={(event) => setContactEmail(event.target.value)} disabled={!mayManage} />
             </SettingsRow>
           </SettingsSection>}
+
+          {section === 'documentos' && <DocumentHeaderEditor organizationId={access?.organizationId ?? null} />}
 
           {section === 'seguranca' && <SettingsSection title="Segurança" description="Política de sessão para toda a equipe no portal.">
             <SettingsRow label="Encerrar sessão inativa após" htmlFor="settings-session-timeout">

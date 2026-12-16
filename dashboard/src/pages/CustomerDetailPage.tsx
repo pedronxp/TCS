@@ -197,6 +197,11 @@ export function CustomerDetailWorkspace({
   return (
     <section className="page-stack mx-auto w-full max-w-[1240px]">
       <ToolbarActions>
+        {customer.kind === 'organization' && (
+          <Button asChild variant="outline" size="sm">
+            <Link to={`${customerDetailPath(customer.customer_id)}/cabecalho`}>Cabeçalho dos documentos</Link>
+          </Button>
+        )}
         {canEdit && customer.kind === 'individual' && detail.subscription && (
           <ActionMenu
             label="Mais ações do cliente"

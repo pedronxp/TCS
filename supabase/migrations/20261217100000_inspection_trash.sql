@@ -267,6 +267,7 @@ DECLARE
     'private.protocol_code_max_seq(text,integer)',
     -- SECURITY INVOKER: a política de leitura já esconde a excluída
     'public.get_municipios_stats()',
+    'public.get_inspection_document_identity(uuid,text)',
     -- A própria lixeira (criadas ou substituídas nesta migração)
     'private.guard_inspection_trash()',
     'private.guard_trashed_inspection_child()',

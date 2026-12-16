@@ -322,6 +322,16 @@ export const routeManifest = [
     automatedVisualBaselines: null,
   }),
   route({
+    id: 'customer-organization-document-header',
+    path: '/app/clientes/organizacoes/:recordId/cabecalho',
+    audience: ['owner', 'developer'],
+    permission: 'customer.read',
+    template: 'context-detail',
+    penpot: 'sem quadro (brasão e cabeçalho dos documentos)',
+    approvalStatus: 'pending-design',
+    automatedVisualBaselines: null,
+  }),
+  route({
     id: 'customer-organization-detail',
     path: '/app/clientes/organizacoes/:recordId/:section?',
     audience: ['owner', 'developer'],
