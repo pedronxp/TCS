@@ -86,6 +86,8 @@ export interface Traco {
   pessoa(x: number, chao: number, h: number): string;
   /** Árvore em elevação: tronco e copa. */
   arvore(x: number, chao: number, h: number, copa: number, inclinacao?: number): string;
+  /** Trinca em zigue-zague de (x1,y1) a (x2,y2): larg 0 = fissura (traço fino); larg > 0 = trinca aberta, larga no início. */
+  trinca(x1: number, y1: number, x2: number, y2: number, larg?: number, passos?: number): string;
   /** Peso numérico do traço na variante atual. */
   w(p: Peso): number;
   /** Mesmo traço, modo "item inexistente". */
@@ -160,6 +162,7 @@ function criarTraco(id: string, det: boolean, usados: Set<Mat>, fantasma = false
       return `<path d="M${pt(a1)}A${r} ${r} 0 ${grande} ${a2 > a1 ? 1 : 0} ${pt(a2)}" fill="none" stroke="${cor}" stroke-width="${P[peso]}"/>`;
     },
     solo(y, mat = 's') {
+      if (fantasma) return '';
       return t.area(`M${XE} ${y}H${XD}V${YB}H${XE}Z`, mat, null) + t.linha(`M${XE} ${y}H${XD}`, 'corte');
     },
     agua(y, ate = YB, xNivel = 20) {
@@ -192,6 +195,18 @@ function criarTraco(id: string, det: boolean, usados: Set<Mat>, fantasma = false
       const ty = r1(chao - h + copa);
       return `<g${g}>` + t.liso(`M${r1(x - 1.6)} ${chao}L${r1(x - 1)} ${ty}H${r1(x + 1)}L${r1(x + 1.6)} ${chao}Z`, K.madeira, 'aux')
         + t.liso(`M${r1(x - copa)} ${r1(ty + copa * 0.3)}A${r1(copa * 0.5)} ${r1(copa * 0.5)} 0 0 1 ${r1(x - copa * 0.5)} ${r1(ty - copa * 0.5)}A${r1(copa * 0.62)} ${r1(copa * 0.62)} 0 0 1 ${r1(x + copa * 0.5)} ${r1(ty - copa * 0.5)}A${r1(copa * 0.5)} ${r1(copa * 0.5)} 0 0 1 ${r1(x + copa)} ${r1(ty + copa * 0.3)}Q${x} ${r1(ty + copa * 0.75)} ${r1(x - copa)} ${r1(ty + copa * 0.3)}Z`, K.veg, 'aux') + '</g>';
+    },
+    trinca(x1, y1, x2, y2, larg = 0, passos = 4) {
+      const L = Math.hypot(x2 - x1, y2 - y1) || 1;
+      const nx = -(y2 - y1) / L, ny = (x2 - x1) / L;
+      const pts: [number, number][] = [];
+      for (let i = 0; i <= passos; i++) {
+        const z = i === 0 || i === passos ? 0 : (i % 2 ? 1.4 : -1.4);
+        pts.push([x1 + ((x2 - x1) * i) / passos + nx * z, y1 + ((y2 - y1) * i) / passos + ny * z]);
+      }
+      if (larg <= 0) return t.linha('M' + pts.map(([x, y]) => `${r1(x)} ${r1(y)}`).join('L'), det ? 'vista' : 'acc', K.acc, ' stroke-linejoin="round"');
+      const lado = (sn: number) => pts.map(([x, y], i) => { const w = ((larg * (1 - i / passos)) / 2) * sn; return `${r1(x + nx * w)} ${r1(y + ny * w)}`; });
+      return t.abertura(`M${[...lado(1), ...lado(-1).reverse()].join('L')}Z`);
     },
     comoFantasma: () => criarTraco(id, det, usados, true),
   };

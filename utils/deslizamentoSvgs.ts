@@ -9,6 +9,7 @@
  */
 import { catalogoSobDemanda, type Corpo } from './desenhoTecnico';
 import { DESL_CORPOS as CORPOS_DESLIZAMENTO } from './desenhos/deslizamento';
+import { EST_CORPOS } from './desenhos/estrutural';
 
 /** Desenhos ainda no formato antigo (100×100), trocados lote a lote. */
 const LEGADO: Record<string, string> = {
@@ -54,6 +55,6 @@ const LEGADO: Record<string, string> = {
   est_q10_critico: `<svg width="100" height="100" viewBox="0 0 100 100"><defs><linearGradient id="skyC" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#87CEEB"/><stop offset="1" stop-color="#E0F4FF"/></linearGradient></defs><rect x="0" y="0" width="100" height="100" fill="url(#skyC)" rx="8"/><path d="M0 75 Q30 45 60 55 Q80 62 100 55 L100 100 L0 100 Z" fill="#8D6E63"/><path d="M15 65 L35 85" fill="none" stroke="#EF4444" stroke-width="3" stroke-linecap="round"/><path d="M40 58 L60 82" fill="none" stroke="#EF4444" stroke-width="3" stroke-linecap="round"/><path d="M65 55 L80 75" fill="none" stroke="#EF4444" stroke-width="2.5" stroke-linecap="round"/><circle cx="82" cy="18" r="12" fill="#EF4444"/><line x1="76" y1="12" x2="88" y2="24" stroke="white" stroke-width="2.5" stroke-linecap="round"/><line x1="88" y1="12" x2="76" y2="24" stroke="white" stroke-width="2.5" stroke-linecap="round"/></svg>`,
 };
 
-export const DESL_CORPOS: Record<string, Corpo> = { ...CORPOS_DESLIZAMENTO };
+export const DESL_CORPOS: Record<string, Corpo> = { ...CORPOS_DESLIZAMENTO, ...EST_CORPOS };
 
 export const DESL_SVGS: Record<string, string> = catalogoSobDemanda(DESL_CORPOS, LEGADO);
