@@ -10,11 +10,11 @@ import { supabase } from '../../../utils/supabase';
 import { riscoLabel } from '../../../utils/riscoUtils';
 import { useBottomTabPadding } from '../../../utils/useBottomTabPadding';
 import {
-  AppHeader, Button, ConfirmSheet, FormField, InsetGroup, InsetRow, LoadingState, RiskBadge, StateBanner,
+  AppHeader, Button, ConfirmSheet, FormField, IconTile, InsetGroup, InsetRow, LoadingState, RiskBadge,
 } from '../../../components/ui';
 import type { RiskCode } from '../../../components/ui';
 import { tcRisk } from '../../../constants/tokens';
-import { SpacingAlias } from '../../../constants/Spacing';
+import { Spacing, SpacingAlias } from '../../../constants/Spacing';
 import { TextStyles } from '../../../constants/Typography';
 
 const STORAGE_KEY = '@risco_config_v1';
@@ -42,6 +42,7 @@ export default function RiscoConfigScreen() {
   const [editMode, setEditMode] = useState(false);
   const [syncStatus, setSyncStatus] = useState<'local' | 'cloud' | null>(null);
   const [resetVisible, setResetVisible] = useState(false);
+  const [original, setOriginal] = useState<typeof DEFAULT_CONFIG | null>(null);
 
   useEffect(() => { loadConfig(); }, []);
 
@@ -137,9 +138,19 @@ export default function RiscoConfigScreen() {
     ));
   };
 
+  /** Passo de 1 ponto nos limites; as validações de faixa seguem em `salvar`. */
+  const ajustar = (nivel: string, field: 'minPontos' | 'maxPontos', delta: number) => {
+    setConfig(prev => prev.map(c => c.nivel === nivel
+      ? { ...c, [field]: Math.max(0, c[field] + delta) }
+      : c
+    ));
+  };
+  const iniciarEdicao = () => { setOriginal(config); setEditMode(true); };
+  const cancelarEdicao = () => { if (original) setConfig(original); setEditMode(false); };
+
   const codigoRisco = (nivel: string) => nivel.toUpperCase() as RiskCode;
   const faixaTexto = (item: { minPontos: number; maxPontos: number }) =>
-    `${item.minPontos}–${item.maxPontos === 9999 ? '∞' : item.maxPontos} pts`;
+    item.maxPontos === 9999 ? `${item.minPontos}+ pts` : `${item.minPontos}–${item.maxPontos} pts`;
 
   if (loading) {
     return (
@@ -151,28 +162,55 @@ export default function RiscoConfigScreen() {
 
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>
-      <View style={{ paddingTop: insets.top }}>
-        <AppHeader
-          title="Regras de risco"
-          subtitle="Faixas de pontuação do município"
-          onBack={() => router.back()}
-          actionIcon={editMode ? 'x' : 'edit-2'}
-          actionLabel={editMode ? 'Cancelar edição' : 'Editar regras'}
-          onAction={() => setEditMode(!editMode)}
-        />
-      </View>
+      <AppHeader
+        title="Regras de risco"
+        backLabel="Início"
+        onBack={editMode ? cancelarEdicao : () => router.back()}
+        actionText={editMode ? (salvando ? 'Salvando…' : 'Salvar') : 'Editar'}
+        actionLabel={editMode ? 'Salvar regras' : 'Editar regras'}
+        onAction={editMode ? salvar : iniciarEdicao}
+        style={{ paddingTop: insets.top + Spacing[2], minHeight: insets.top + 56 }}
+      />
 
       <ScrollView contentContainerStyle={[styles.scroll, { paddingBottom: bottomPad }]} keyboardShouldPersistTaps="handled">
-        <StateBanner
-          title={syncStatus === 'cloud' ? 'Sincronizado com o município' : syncStatus === 'local' ? 'Configuração carregada do aparelho' : 'Configuração padrão ativa'}
-          description="A pontuação é calculada pela soma dos pesos. As faixas precisam ser contínuas e não podem se sobrepor."
-          variant={syncStatus === 'local' ? 'warning' : 'info'}
-        />
-        <StateBanner
-          title="Estas faixas ainda não entram no cálculo"
-          description="O risco da vistoria é definido pelas faixas de cada formulário. Alterar os valores aqui não muda resultados nem laudos."
-          variant="warning"
-        />
+        <View style={styles.cabecalho}>
+          <IconTile icon="sliders" color="red" size={44} />
+          <View style={{ flex: 1 }}>
+            <Text style={[TextStyles.headline, { color: theme.text }]}>Faixas de pontuação</Text>
+            <Text style={[TextStyles.footnote, { color: theme.textSecondary }]}>
+              {syncStatus === 'cloud' ? 'Sincronizado com o município' : syncStatus === 'local' ? 'Carregado deste aparelho' : 'Configuração padrão ativa'}
+            </Text>
+          </View>
+        </View>
+
+        <View style={[styles.aviso, { backgroundColor: theme.warningLight }]}>
+          <Feather name="info" size={18} color={theme.warningText} />
+          <View style={{ flex: 1 }}>
+            <Text style={[TextStyles.subhead, { color: theme.text, fontWeight: '600' }]}>Ainda não entram no cálculo</Text>
+            <Text style={[TextStyles.footnote, { color: theme.textSecondary }]}>
+              O risco da vistoria é definido pelas faixas de cada formulário. Alterar os valores aqui não muda resultados nem laudos. As faixas precisam ser contínuas e não podem se sobrepor.
+            </Text>
+          </View>
+        </View>
+
+        {!editMode ? (
+          <InsetGroup header="Escala" style={styles.group}>
+            <View style={styles.escalaBox}>
+              <View style={styles.escalaBarra}>
+                {config.map(item => (
+                  <View key={item.nivel} style={{ flex: 1, backgroundColor: (tcRisk as any)[item.nivel].fill }} />
+                ))}
+              </View>
+              <View style={styles.escalaMarcas}>
+                {config.map((item, i) => (
+                  <Text key={item.nivel} style={[TextStyles.caption, { color: theme.textSecondary, flex: 1 }]}>
+                    {item.minPontos}{i === config.length - 1 ? '+' : ''}
+                  </Text>
+                ))}
+              </View>
+            </View>
+          </InsetGroup>
+        ) : null}
 
         {editMode ? config.map((item, index) => (
           <View key={item.nivel} style={[styles.card, { backgroundColor: theme.surface }]}>
@@ -189,25 +227,24 @@ export default function RiscoConfigScreen() {
                 placeholder="Descreva a ação esperada"
               />
               <View style={styles.rangeRow}>
-                <FormField
-                  label="Mínimo"
-                  required
-                  containerStyle={styles.rangeItem}
-                  value={String(item.minPontos)}
-                  onChangeText={value => updateField(item.nivel, 'minPontos', value)}
-                  keyboardType="numeric"
-                  editable={index > 0}
-                />
-                <Feather name="arrow-right" size={18} color={theme.textSecondary} style={styles.rangeArrow} />
-                <FormField
-                  label="Máximo"
-                  required
-                  containerStyle={styles.rangeItem}
-                  value={item.maxPontos === 9999 ? '∞' : String(item.maxPontos)}
-                  onChangeText={value => updateField(item.nivel, 'maxPontos', value)}
-                  keyboardType="numeric"
-                  editable={index < config.length - 1}
-                />
+                {(['minPontos', 'maxPontos'] as const).map(field => {
+                  const fixo = field === 'minPontos' ? index === 0 : index === config.length - 1;
+                  const valor = item[field];
+                  return (
+                    <View key={field} style={styles.rangeItem}>
+                      <Text style={[TextStyles.footnote, { color: theme.textSecondary, marginBottom: 6 }]}>{field === 'minPontos' ? 'Mínimo' : 'Máximo'}</Text>
+                      {fixo ? (
+                        <Text style={[TextStyles.body, { color: theme.textSecondary }]}>{field === 'maxPontos' ? 'Sem limite · Fixo' : `${valor} · Fixo`}</Text>
+                      ) : (
+                        <View style={styles.stepper}>
+                          <Button label="−" variant="secondary" size="sm" accessibilityLabel={`Diminuir ${field === 'minPontos' ? 'mínimo' : 'máximo'} de ${riscoLabel(item.nivel)}`} onPress={() => ajustar(item.nivel, field, -1)} />
+                          <Text style={[TextStyles.headline, { color: theme.text, minWidth: 36, textAlign: 'center' }]}>{valor}</Text>
+                          <Button label="+" variant="secondary" size="sm" accessibilityLabel={`Aumentar ${field === 'minPontos' ? 'mínimo' : 'máximo'} de ${riscoLabel(item.nivel)}`} onPress={() => ajustar(item.nivel, field, 1)} />
+                        </View>
+                      )}
+                    </View>
+                  );
+                })}
               </View>
             </View>
           </View>
@@ -227,7 +264,6 @@ export default function RiscoConfigScreen() {
 
         {editMode ? (
           <View style={styles.actions}>
-            <Button label="Salvar regras" variant="primary" size="lg" onPress={salvar} loading={salvando} disabled={salvando} fullWidth />
             <Button label="Restaurar padrão" variant="secondary" onPress={() => setResetVisible(true)} fullWidth />
           </View>
         ) : null}
@@ -236,7 +272,7 @@ export default function RiscoConfigScreen() {
       <ConfirmSheet
         visible={resetVisible}
         title="Restaurar regras padrão?"
-        description="A configuração personalizada deste município será removida para todos os administradores."
+        description="As faixas voltam a 0–24, 25–49, 50–74 e 75+. A configuração personalizada será removida para todos os administradores do município."
         onDismiss={() => setResetVisible(false)}
         actions={[
           { label: 'Restaurar padrão', variant: 'danger', onPress: confirmarReset },
@@ -250,6 +286,12 @@ export default function RiscoConfigScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   loading: { flex: 1 },
+  cabecalho: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  aviso: { flexDirection: 'row', gap: 10, padding: 14, borderRadius: SpacingAlias.radiusLg },
+  escalaBox: { padding: 16, gap: 6 },
+  escalaBarra: { flexDirection: 'row', height: 14, borderRadius: 7, overflow: 'hidden' },
+  escalaMarcas: { flexDirection: 'row' },
+  stepper: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   scroll: { padding: 16, paddingBottom: 60, gap: 14 },
   group: { marginHorizontal: 0 },
   card: { borderRadius: SpacingAlias.radiusLg, padding: 16 },
@@ -258,6 +300,5 @@ const styles = StyleSheet.create({
   editorFields: { gap: 14 },
   rangeRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
   rangeItem: { flex: 1 },
-  rangeArrow: { marginTop: 39 },
   actions: { gap: 12, marginTop: 4 },
 });
