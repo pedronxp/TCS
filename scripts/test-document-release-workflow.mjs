@@ -41,7 +41,7 @@ test('publica todas as versões preparadas para ficarem disponíveis no portal',
   );
 
   assert.deepEqual(published, ['doc-1', 'doc-2']);
-  assert.deepEqual(result, { success: 2, failed: 0 });
+  assert.deepEqual(result, { success: 2, failed: 0, blocked: 0 });
 });
 
 test('mantém versão preparada na fila quando a publicação falha', async () => {
