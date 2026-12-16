@@ -1241,14 +1241,21 @@ export default function ResultadoScreen() {
             {escalaRisco.map(({ codigo, faixa }) => {
               const atual = codigo.toUpperCase() === codigoRisco;
               return (
-                <InsetRow
-                  key={codigo}
-                  leading={<RiskBadge code={codigo.toUpperCase() as RiskCode} size={40} />}
-                  title={`${codigo.toUpperCase()} · ${RISK_LABELS[codigo.toUpperCase() as RiskCode]}`}
-                  subtitle={[faixa, atual ? apresentacao.conduta : null].filter(Boolean).join(' · ') || undefined}
-                  trailing={atual ? <Badge label="Atual" variant="neutral" size="sm" /> : undefined}
-                  chevron={false}
-                />
+                <React.Fragment key={codigo}>
+                  <InsetRow
+                    leading={<RiskBadge code={codigo.toUpperCase() as RiskCode} size={40} />}
+                    title={`${codigo.toUpperCase()} · ${RISK_LABELS[codigo.toUpperCase() as RiskCode]}`}
+                    subtitle={faixa || undefined}
+                    trailing={atual ? <Badge label="Atual" variant="neutral" size="sm" /> : undefined}
+                    chevron={false}
+                  />
+                  {atual && apresentacao.conduta ? (
+                    <View style={[styles.condutaIndicada, { borderColor: theme.primary }]}>
+                      <Text style={[styles.condutaTitle, { color: theme.primaryText }]}>Conduta indicada</Text>
+                      <Text style={[styles.condutaText, { color: theme.text }]}>{apresentacao.conduta}</Text>
+                    </View>
+                  ) : null}
+                </React.Fragment>
               );
             })}
           </InsetGroup>
@@ -1588,6 +1595,7 @@ const styles = StyleSheet.create({
   rowButton: { marginHorizontal: 16, marginBottom: 10 },
 
   condutaCard: { flexDirection: 'row', gap: 12, padding: 16, marginHorizontal: 16, borderRadius: SpacingAlias.radiusLg, borderWidth: 1, alignItems: 'flex-start' },
+  condutaIndicada: { marginHorizontal: 16, marginBottom: 12, padding: 12, borderWidth: 1.5, borderRadius: SpacingAlias.radiusMd },
   condutaTitle: { fontSize: 13, fontWeight: '800', textTransform: 'uppercase', letterSpacing: 0.6, marginBottom: 5 },
   condutaText: { fontSize: 13, lineHeight: 20 },
 
