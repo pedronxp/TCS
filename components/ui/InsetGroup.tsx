@@ -54,10 +54,12 @@ export interface InsetRowProps {
   disabled?: boolean;
   testID?: string;
   accessibilityHint?: string;
+  /** Linhas do subtítulo antes de cortar com reticências. 0 mostra o texto inteiro (orientação de segurança nunca é cortada). Padrão 3. */
+  subtitleLines?: number;
 }
 
 export function InsetRow({
-  title, subtitle, value, leading, trailing, onPress, chevron, tone = 'default', disabled, testID, accessibilityHint,
+  title, subtitle, value, leading, trailing, onPress, chevron, tone = 'default', disabled, testID, accessibilityHint, subtitleLines = 3,
 }: InsetRowProps) {
   const { theme } = useTheme();
   const showChevron = chevron ?? (Boolean(onPress) && tone === 'default');
@@ -67,7 +69,7 @@ export function InsetRow({
       {leading}
       <View style={styles.copy}>
         <Text style={[styles.title, { color: titleColor }]} numberOfLines={2}>{title}</Text>
-        {subtitle ? <Text style={[styles.subtitle, { color: theme.textSecondary }]} numberOfLines={3}>{subtitle}</Text> : null}
+        {subtitle ? <Text style={[styles.subtitle, { color: theme.textSecondary }]} numberOfLines={subtitleLines === 0 ? undefined : subtitleLines}>{subtitle}</Text> : null}
       </View>
       {value ? <Text style={[styles.value, TabularNums, { color: theme.textSecondary }]} numberOfLines={1}>{value}</Text> : null}
       {trailing ? <View style={styles.trailing}>{trailing}</View> : null}

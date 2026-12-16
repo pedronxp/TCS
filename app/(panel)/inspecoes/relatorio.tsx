@@ -680,6 +680,7 @@ export default function RelatorioScreen() {
           <InsetRow
             title="Conduta recomendada"
             subtitle={draft.condutaRecomendada || 'Toque para preencher'}
+            subtitleLines={0}
             trailing={<Feather name="edit-2" size={16} color={theme.primaryText} />}
             chevron={false}
             onPress={() => abrirEdicao('condutaRecomendada', 'Conduta recomendada', true, 'Descreva a conduta recomendada...')}
@@ -687,6 +688,7 @@ export default function RelatorioScreen() {
           <InsetRow
             title="Observações técnicas (opcional)"
             subtitle={draft.observacoesTecnicas || 'Toque para preencher'}
+            subtitleLines={0}
             trailing={<Feather name="edit-2" size={16} color={theme.primaryText} />}
             chevron={false}
             onPress={() => abrirEdicao('observacoesTecnicas', 'Observações técnicas', true, 'Condições climáticas, acesso, particularidades do local...')}

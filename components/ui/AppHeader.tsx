@@ -14,6 +14,8 @@ export interface AppHeaderProps {
   onBack?: () => void;
   /** Nome da tela anterior ao lado da seta ("‹ Vistorias"). Sem ele, só a seta. */
   backLabel?: string;
+  /** Texto anunciado pelo leitor de tela no botão de voltar, quando não é "Voltar para <rótulo>" (ex.: "Cancelar"). */
+  backAccessibilityLabel?: string;
   /** `x`: o voltar vira um X (fluxos que saem da tela, como a coleta). */
   backIcon?: 'x';
   /** `success`: ícone da ação em verde (indicador de "salvo"). */
@@ -55,6 +57,7 @@ export function AppHeader({
   onClose,
   large,
   style,
+  backAccessibilityLabel,
 }: AppHeaderProps) {
   const { theme } = useTheme();
   const showLarge = large ?? !onBack;
@@ -67,7 +70,7 @@ export function AppHeader({
       onPress={onBack}
       style={({ pressed }) => [styles.back, pressed && { opacity: 0.6 }]}
       accessibilityRole="button"
-      accessibilityLabel={backLabel ? `Voltar para ${backLabel}` : 'Voltar'}
+      accessibilityLabel={backAccessibilityLabel ?? (backLabel ? `Voltar para ${backLabel}` : 'Voltar')}
     >
       <Feather name={backIcon === 'x' ? 'x' : 'chevron-left'} size={backIcon === 'x' ? 24 : 28} color={theme.primary} style={backIcon === 'x' ? { marginHorizontal: 10 } : undefined} />
       {backLabel ? (

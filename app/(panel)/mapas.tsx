@@ -20,7 +20,7 @@ import type { ValidCoordinates } from '../../utils/coordinateUtils';
 import { TAB_BAR_HEIGHT } from '../../components/ui/TabBar';
 import { tcDark } from '../../constants/tokens';
 import { safeBack } from '../../utils/navigationUtils';
-import { normalizarNivelRisco as normalizeNivel, resolverApresentacaoRisco } from '../../utils/riscoUtils';
+import { normalizarNivelRisco as normalizeNivel, resolverApresentacaoRisco, formatarPontuacaoRisco } from '../../utils/riscoUtils';
 import { matchesInspectionForm } from '../../utils/inspectionFormFilter';
 import { Button, EmptyState, IconTile, LoadingState, OptionSheet, RiskBadge } from '../../components/ui';
 import { FieldThemeProvider } from '../../context/FieldThemeProvider';
@@ -972,7 +972,7 @@ function MapasContent() {
 
       {/* Popup do marcador selecionado */}
       {selectedMarker && (
-        <View style={[styles.markerPopup, { backgroundColor: theme.surfaceHighlight, bottom: bottomNavH + 8 }]}>
+        <View style={[styles.markerPopup, { backgroundColor: theme.surface, bottom: bottomNavH + 8 }]}>
           <View style={[styles.popupHandle, { backgroundColor: theme.border }]} />
           <View style={styles.popupHead}>
             {/* A árvore (CBMMG) tem rótulo próprio, sem código R1–R4. */}
@@ -981,7 +981,7 @@ function MapasContent() {
             )}
             <Text style={[styles.popupTag, { color: theme.text }]}>{getMarkerRiscoLabel(selectedMarker)}</Text>
             {selectedMarker.pontuacaoTotal != null && (
-              <Text style={[TextStyles.footnote, TabularNums, { color: theme.textSecondary }]}>{selectedMarker.pontuacaoTotal} pts</Text>
+              <Text style={[TextStyles.footnote, TabularNums, { color: theme.textSecondary }]}>{formatarPontuacaoRisco(selectedMarker.pontuacaoTotal)} pts</Text>
             )}
             <TouchableOpacity
               onPress={() => setSelectedMarker(null)}
@@ -1093,7 +1093,7 @@ const styles = StyleSheet.create({
   popupHead:      { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 6 },
   popupTag:       { flexShrink: 1, ...TextStyles.subhead, fontWeight: '600' },
   popupClose:     { marginLeft: 'auto', width: 44, height: 44, alignItems: 'center', justifyContent: 'center', marginRight: -10, marginTop: -8 },
-  popupEndereco:  { ...TextStyles.headline, marginBottom: 4 },
+  popupEndereco:  { ...TextStyles.title3, marginBottom: 4 },
   popupAgente:    { ...TextStyles.footnote, marginBottom: 10 },
   popupActions:   { flexDirection: 'row', gap: 8 },
   popupBtn:       { flex: 1, paddingHorizontal: 8 },

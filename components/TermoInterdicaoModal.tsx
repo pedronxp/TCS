@@ -59,12 +59,13 @@ export function TermoInterdicaoModal({
         title="Termo de Interdição"
         subtitle={protocolo}
         backLabel="Cancelar"
+        backAccessibilityLabel="Cancelar"
         onBack={onClose}
         style={{ paddingTop: insets.top + Spacing[2], minHeight: insets.top + 56 }}
       />
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
       {riscoCodigo || riscoLabel || endereco ? (
-        <View style={styles.faixa}>
+        <View style={[styles.faixa, riscoCodigo ? { backgroundColor: (theme as any)[`risco${riscoCodigo}Light`], borderRadius: 14, padding: Spacing[3] } : null]}>
           {riscoCodigo ? <RiskBadge code={riscoCodigo} size={44} /> : null}
           <View style={{ flex: 1 }}>
             {riscoLabel ? <Text style={[TextStyles.headline, { color: theme.text }]}>{riscoLabel}</Text> : null}
@@ -117,9 +118,9 @@ export function TermoInterdicaoModal({
         <FormField variant="settings" valueAlign="start" label="Bairro" placeholder="Bairro" value={form.bairro} onChangeText={t => onField('bairro', t)} />
         <FormField variant="settings" valueAlign="start" label="Cidade" placeholder="Município" value={form.cidade} onChangeText={t => onField('cidade', t)} />
       </InsetGroup>
-      <InsetGroup header="No documento" footer={exigirCpf ? 'Entram no PDF os dados do notificado e do imóvel, o protocolo e a assinatura do agente. O CPF segue a configuração do município.' : 'Entram no PDF os dados do notificado e do imóvel, o protocolo e a assinatura do agente.'}>
-        <View style={styles.pdfRow}><Text style={[TextStyles.body, { color: theme.text }]}>Termo de Interdição</Text></View>
-      </InsetGroup>
+      <Text style={[TextStyles.footnote, { color: theme.textSecondary, marginHorizontal: Spacing[4] }]}>
+        {exigirCpf ? 'Entram no PDF os dados do notificado e do imóvel, o protocolo e a assinatura do agente. O CPF segue a configuração do município.' : 'Entram no PDF os dados do notificado e do imóvel, o protocolo e a assinatura do agente.'}
+      </Text>
       </ScrollView>
       <View style={[styles.footer, { backgroundColor: theme.background, borderTopColor: theme.border, paddingBottom: Math.max(insets.bottom, Spacing[4]) }]}>
         <Button label="Gerar termo" onPress={onConfirm} fullWidth size="lg" />

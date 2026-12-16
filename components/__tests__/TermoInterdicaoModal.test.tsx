@@ -70,7 +70,7 @@ describe('Termo de Interdição (uma cópia só)', () => {
     expect(screen.getByText(/Protocolo pendente de sincronização/)).toBeTruthy();
     fireEvent.press(screen.getByLabelText('Gerar termo'));
     expect(props.onConfirm).toHaveBeenCalledTimes(1);
-    fireEvent.press(screen.getByLabelText('Voltar para Cancelar'));
+    fireEvent.press(screen.getByLabelText('Cancelar'));
     expect(props.onClose).toHaveBeenCalledTimes(1);
   });
 });
