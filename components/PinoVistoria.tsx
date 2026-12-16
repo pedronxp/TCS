@@ -1,6 +1,6 @@
 /** Pinos do mapa, desenhados a partir de constants/simbolosVistoria.json. */
 import React, { useEffect, useState } from 'react';
-import { View } from 'react-native';
+import { Text, View } from 'react-native';
 import { Marker } from 'react-native-maps';
 import Svg, { Ellipse, G, Path } from 'react-native-svg';
 import simbolos from '../constants/simbolosVistoria.json';
@@ -50,6 +50,25 @@ export function PinoVistoria({ tipo, cor, corSimbolo, selecionado = false }: {
           <Tracos tipo={tipo} cor={corSimbolo} />
         </G>
       </Svg>
+    </View>
+  );
+}
+
+const GRUPO = simbolos._grupo;
+
+/** Círculo sem ponta, com a quantidade: cor do maior risco do grupo. */
+export function PinoGrupo({ quantidade, cor, corTexto }: { quantidade: number; cor: string; corTexto: string }) {
+  const escala = GRUPO.escala_por_quantidade.find(f => f.ate === null || quantidade <= f.ate)?.escala ?? 1;
+  const lado = 50 * escala;
+  return (
+    <View style={{ width: Math.max(lado, 44), height: Math.max(lado, 44), alignItems: 'center', justifyContent: 'center' }}>
+      <Svg width={lado} height={lado} viewBox={GRUPO.viewBox} style={{ position: 'absolute' }}>
+        <Path d={GRUPO.halo.d} fill={cor} opacity={GRUPO.halo.opacidade} />
+        <Path d={GRUPO.corpo.d} fill={cor} stroke="#FFFFFF" strokeWidth={GRUPO.contorno.largura} />
+      </Svg>
+      <Text allowFontScaling={false} style={{ color: corTexto, fontSize: GRUPO.texto.tamanho * escala, fontWeight: '700' }}>
+        {quantidade > 99 ? '99+' : quantidade}
+      </Text>
     </View>
   );
 }

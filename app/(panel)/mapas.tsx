@@ -24,7 +24,9 @@ import { safeBack } from '../../utils/navigationUtils';
 import { normalizarNivelRisco as normalizeNivel, resolverApresentacaoRisco, formatarPontuacaoRisco, FORMULARIO_AVALIACAO_ARVORE_CBMMG_V1 } from '../../utils/riscoUtils';
 import type { TipoVistoria } from '../../utils/tipoVistoria';
 import { resolverCodigosDeFormulario, tipoDoCodigo, TITULO_TIPO } from '../../utils/tipoVistoria';
-import { PinoVistoria, Simbolo, MarcadorMapa, ANCORA_PINO, DESLOCAMENTO_PINO } from '../../components/PinoVistoria';
+import { agruparPontos } from '../../utils/agruparPontos';
+import type { Grupo } from '../../utils/agruparPontos';
+import { PinoVistoria, PinoGrupo, Simbolo, MarcadorMapa, ANCORA_PINO, DESLOCAMENTO_PINO } from '../../components/PinoVistoria';
 import { vistoriaClassificadaPeloVistoriador } from '../../utils/formulariosAssets';
 import { Button, EmptyState, IconTile, LoadingState, OptionSheet, RiskBadge } from '../../components/ui';
 import { FieldThemeProvider } from '../../context/FieldThemeProvider';
@@ -128,6 +130,11 @@ function getMarkerRiscoLabel(marker: VistoriaMarker): string {
   }).label;
 }
 
+function maiorNivel(itens: VistoriaMarker[]): string {
+  const niveis = itens.map(i => normalizeNivel(i.nivelRisco));
+  return (['r4', 'r3', 'r2'] as const).find(n => niveis.includes(n)) ?? 'r1';
+}
+
 /** Cor do símbolo sobre o risco: escura só no amarelo (R2). */
 function getCorSimbolo(nivel: string, theme: TCSTheme): string {
   return normalizeNivel(nivel) === 'r2' ? theme.riscoR2On : '#FFFFFF';
@@ -171,6 +178,8 @@ function MapasContent() {
   const [showHeatmap, setShowHeatmap]   = useState(false);
   const [selectedMarker, setSelectedMarker] = useState<VistoriaMarker | null>(null);
   const [selectedAgendamento, setSelectedAgendamento] = useState<AgendamentoMarker | null>(null);
+  const [zoom, setZoom] = useState({ lat: 30, lng: 30 });
+  const [mesmoLugar, setMesmoLugar] = useState<VistoriaMarker[] | null>(null);
   const [userLocation, setUserLocation] = useState<{ lat: number; lng: number } | null>(null);
   const [mapVisible, setMapVisible] = useState(true);
 
@@ -494,6 +503,21 @@ function MapasContent() {
   const alternarTipo = (tipo: TipoVistoria) =>
     setTipos(atuais => atuais.includes(tipo) ? atuais.filter(t => t !== tipo) : [...atuais, tipo]);
 
+  const abrirGrupo = (grupo: Grupo<VistoriaMarker>) => {
+    setSelectedAgendamento(null);
+    setSelectedMarker(null);
+    if (grupo.mesmoLugar) { setMesmoLugar(grupo.itens); return; }
+    const lats = grupo.itens.map(i => i.lat);
+    const lngs = grupo.itens.map(i => i.lng);
+    const [norte, sul, leste, oeste] = [Math.max(...lats), Math.min(...lats), Math.max(...lngs), Math.min(...lngs)];
+    mapRef.current?.animateToRegion({
+      latitude: (norte + sul) / 2,
+      longitude: (leste + oeste) / 2,
+      latitudeDelta: Math.max((norte - sul) * 1.8, 0.001),
+      longitudeDelta: Math.max((leste - oeste) * 1.8, 0.001),
+    }, 500);
+  };
+
   const currentStyleConfig = MAP_STYLES.find(s => s.key === mapStyle)!;
   const initialRegion = userLocation
     ? { latitude: userLocation.lat, longitude: userLocation.lng, latitudeDelta: 0.05, longitudeDelta: 0.05 }
@@ -562,9 +586,27 @@ function MapasContent() {
             if (!mountedRef.current) return;
             if (!normalizeCoordinatePair(region?.latitude, region?.longitude)) return;
             currentRegionRef.current = region;
+            // Só reagrupa quando o zoom muda de fato, não a cada arrasto.
+            const { latitudeDelta: lat, longitudeDelta: lng } = region;
+            if (lat > 0 && lng > 0) setZoom(z => (Math.abs(lat - z.lat) > z.lat * 0.2 ? { lat, lng } : z));
           }}
         >
-          {shouldRenderPins && filteredMarkers.map(m => {
+          {shouldRenderPins && agruparPontos(filteredMarkers, zoom.lat, zoom.lng).map(grupo => {
+            const m = grupo.itens[0];
+            if (grupo.itens.length > 1) {
+              const nivel = maiorNivel(grupo.itens);
+              return (
+                <MarcadorMapa
+                  key={`grupo-${m.id}-${grupo.itens.length}-${nivel}`}
+                  coordinate={{ latitude: grupo.lat, longitude: grupo.lng }}
+                  anchor={{ x: 0.5, y: 0.5 }}
+                  onPress={() => abrirGrupo(grupo)}
+                  accessibilityLabel={`${grupo.itens.length} vistorias`}
+                >
+                  <PinoGrupo quantidade={grupo.itens.length} cor={getRiscoColor(nivel, theme)} corTexto={getCorSimbolo(nivel, theme)} />
+                </MarcadorMapa>
+              );
+            }
             const selecionado = selectedMarker?.id === m.id;
             return (
               <MarcadorMapa
@@ -868,6 +910,20 @@ function MapasContent() {
           </View>
         </View>
       )}
+
+      {/* Várias vistorias na mesma coordenada */}
+      <OptionSheet
+        visible={mesmoLugar !== null}
+        title={`${mesmoLugar?.length ?? 0} neste local`}
+        options={(mesmoLugar ?? []).map(m => ({
+          key: m.id,
+          title: TITULO_TIPO(tipoDoCodigo(m.formularioId)),
+          subtitle: [m.dataVistoria ? new Date(m.dataVistoria).toLocaleDateString('pt-BR') : null, m.protocolo, m.endereco].filter(Boolean).join(' · '),
+          meta: getRiscoShortLabel(m.nivelRisco),
+        }))}
+        onSelect={id => { setSelectedMarker(mesmoLugar?.find(m => m.id === id) ?? null); setMesmoLugar(null); }}
+        onDismiss={() => setMesmoLugar(null)}
+      />
 
       {/* Estilo do mapa */}
       <OptionSheet
