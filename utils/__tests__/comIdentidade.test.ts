@@ -7,9 +7,7 @@ jest.mock('../../services/DocumentIdentityService', () => ({ getDocumentIdentity
 const dados = { id: 'v1', formularioId: 'vistoria_geral_v1' } as LaudoData;
 
 it('busca a identidade pela vistoria só para a Vistoria Geral', async () => {
-  const pronto = await comIdentidade(dados);
-  expect(pronto.identidade).toEqual({ motto: 'Frase fictícia' });
-  expect(typeof pronto.rodapeNoTexto).toBe('boolean');
+  expect((await comIdentidade(dados)).identidade).toEqual({ motto: 'Frase fictícia' });
   expect(getDocumentIdentity).toHaveBeenCalledWith('v1');
   const outro = { ...dados, formularioId: 'vistoria_deslizamento_v3' };
   expect(await comIdentidade(outro)).toBe(outro);

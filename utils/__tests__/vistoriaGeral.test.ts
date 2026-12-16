@@ -186,15 +186,11 @@ describe('PDF da vistoria geral', () => {
     expect(bloco(nenhum, 'vistoriador')).toContain('Agente Exemplo');
   });
 
-  it('protocolo e página em todas as folhas; onde o motor não numera, o protocolo fecha o texto', async () => {
-    const dados = { ...base, protocolo: 'TCS-XXX-2026-000001', respostasJson: respostas() };
-    const comRodape = await buildLaudoHtml(dados);
-    expect(comRodape).toContain('counter(page) " de " counter(pages)');
-    expect(comRodape).toMatch(/@bottom-left \{ content: "Protocolo TCS-XXX-2026-000001"/);
-    expect(corpo(comRodape)).not.toContain('class="fecho"');
-    const semRodape = await buildLaudoHtml({ ...dados, rodapeNoTexto: true });
-    expect(semRodape).not.toContain('counter(page)');
-    expect(corpo(semRodape)).toContain('<div class="fecho">Protocolo TCS-XXX-2026-000001</div>');
+  it('protocolo e página no rodapé das folhas, e o protocolo também fecha o texto', async () => {
+    const html = await buildLaudoHtml({ ...base, protocolo: 'TCS-XXX-2026-000001', respostasJson: respostas() });
+    expect(html).toContain('counter(page) " de " counter(pages)');
+    expect(html).toMatch(/@bottom-left \{ content: "Protocolo TCS-XXX-2026-000001"/);
+    expect(corpo(html)).toContain('<div class="fecho">Protocolo TCS-XXX-2026-000001</div>');
   });
 
   it('local sem endereço mostra a referência, sem rua inventada', async () => {
