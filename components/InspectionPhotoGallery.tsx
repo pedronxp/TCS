@@ -92,7 +92,7 @@ export function InspectionPhotoGallery({ photos, totalCount = photos.length, bus
   const [opened, setOpened] = useState<string | null>(null);
   const dotColor = (photo: InspectionPhotoItem) => photo.error ? theme.error : photo.status === 'synced' ? theme.success : photo.status === 'local' ? theme.warning : null;
   return <View style={styles.gallery}>
-    <Text style={[styles.count, { color: theme.textSecondary }]}>{totalCount} de {MAX_INSPECTION_PHOTOS} fotos · toque para visualizar</Text>
+    <Text style={[styles.count, { color: theme.textSecondary }]}>Toque numa foto para ampliar</Text>
     <View style={styles.grid}>
       {photos.map((photo, index) => {
         const dot = dotColor(photo);
