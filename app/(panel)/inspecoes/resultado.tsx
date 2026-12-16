@@ -851,7 +851,7 @@ export default function ResultadoScreen() {
         Alert.alert('Responsabilidade técnica', 'A emissão de termo exige o responsável técnico. Sua conta não pode assinar em nome do autor desta vistoria.');
         return;
       }
-      Alert.alert('Preparar relatório preliminar', 'Você pode preparar o relatório e coletar a ciência desta versão. A assinatura técnica do autor não será substituída pela sua.', [
+      Alert.alert('Preparar relatório preliminar', 'Só quem fez a vistoria emite o documento final. Este sai marcado como PRELIMINAR, e você pode coletar a ciência desta versão. A assinatura técnica do autor não é substituída pela sua.', [
         { text: 'Cancelar', style: 'cancel' },
         { text: 'Preparar', onPress: () => { void executarAcaoDocumento(action, []); } },
       ]);
@@ -860,6 +860,11 @@ export default function ResultadoScreen() {
     // Reimprimir ou reenviar o documento existente não exige assinar de novo.
     if (((action === 'print' || action === 'share') && temPdfExistente()) || agentSignature.length > 0 || agentSignatureImage) {
       void executarAcaoDocumento(action, agentSignature);
+      return;
+    }
+    // Sem nome no perfil o traço não entra em nenhum bloco de assinatura.
+    if (!isolatedMode && !activeProfile?.name?.trim()) {
+      Alert.alert('Complete seu nome no perfil para assinar', 'A vistoria e o rascunho continuam salvos. Depois de preencher o nome, volte e emita o documento.');
       return;
     }
     setPendingGenerationAction(action);
