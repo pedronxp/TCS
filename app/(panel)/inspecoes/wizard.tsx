@@ -900,7 +900,7 @@ function WizardAvaliacaoConteudo() {
         actionTone="success"
         actionLabel="Rascunho salvo neste aparelho"
         onAction={() => Alert.alert('Salvo automaticamente', 'As respostas ficam guardadas neste aparelho a cada resposta. Se sair, você pode continuar depois.')}
-        style={{ paddingTop: insets.top + Spacing[2], minHeight: insets.top + 72 }}
+        style={{ paddingTop: insets.top + Spacing[2], minHeight: insets.top + 56 }}
       />
 
       <View style={styles.progressDock}>

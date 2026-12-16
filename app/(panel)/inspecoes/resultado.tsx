@@ -1189,7 +1189,7 @@ export default function ResultadoScreen() {
         subtitle={protocolDisplay(vistoria?.protocolo).isOfficial ? protocolDisplay(vistoria?.protocolo).value : undefined}
         backLabel="Vistorias"
         onBack={() => safeBack(formalTrainingMode ? '/(panel)/treinamento' : '/(panel)/inspecoes')}
-        style={{ paddingTop: insets.top + Spacing[2], minHeight: insets.top + 72 }}
+        style={{ paddingTop: insets.top + Spacing[2], minHeight: insets.top + 56 }}
       />
 
       <ScrollView contentContainerStyle={[styles.scrollContent, { paddingBottom: bottomPad }]}>

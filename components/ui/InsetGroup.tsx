@@ -70,7 +70,7 @@ export function InsetRow({
         {subtitle ? <Text style={[styles.subtitle, { color: theme.textSecondary }]} numberOfLines={3}>{subtitle}</Text> : null}
       </View>
       {value ? <Text style={[styles.value, TabularNums, { color: theme.textSecondary }]} numberOfLines={1}>{value}</Text> : null}
-      {trailing}
+      {trailing ? <View style={styles.trailing}>{trailing}</View> : null}
       {showChevron ? <Feather name="chevron-right" size={20} color={theme.textTertiary} /> : null}
     </>
   );
@@ -107,6 +107,8 @@ const styles = StyleSheet.create({
   group: { borderRadius: SpacingAlias.radiusLg, overflow: 'hidden' },
   sep: { height: StyleSheet.hairlineWidth },
   footer: { ...TextStyles.footnote, marginHorizontal: 16, marginTop: 6 },
+  // O selo (Badge) se alinha ao topo sozinho; o contêiner o centra na vertical, mesmo com subtítulo.
+  trailing: { alignSelf: 'center' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 10 },
   copy: { flex: 1, minWidth: 0 },
   title: { ...TextStyles.body },

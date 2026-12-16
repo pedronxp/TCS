@@ -428,7 +428,7 @@ export default function LaudoScreen() {
         actionIcon="download"
         actionLabel="Gerar PDF"
         onAction={gerando ? undefined : gerarPDF}
-        style={{ paddingTop: insets.top + Spacing[2], minHeight: insets.top + 72 }}
+        style={{ paddingTop: insets.top + Spacing[2], minHeight: insets.top + 56 }}
       />
 
       <ScrollView contentContainerStyle={styles.scroll}>

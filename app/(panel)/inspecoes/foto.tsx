@@ -489,7 +489,7 @@ function FotoConteudo() {
           actionLabel: 'Adicionar foto',
           onAction: mostrarOpcoes,
         } : {})}
-        style={{ paddingTop: insets.top + Spacing[2], minHeight: insets.top + 72 }}
+        style={{ paddingTop: insets.top + Spacing[2], minHeight: insets.top + 56 }}
       />
 
       <ScrollView contentContainerStyle={styles.scrollContent}>
@@ -530,6 +530,8 @@ function FotoConteudo() {
 
         {missingRemoteItems().map(item => <StateBanner key={item.id} variant="warning" title={`Foto ${item.position + 1} pendente de outro aparelho`} description="Esta evidência faz parte da vistoria, mas o arquivo ainda não foi enviado pelo aparelho de origem. Alterar uma foto disponível não remove esta pendência." />)}
 
+        <Text accessibilityRole="header" style={[TextStyles.footnote, { color: theme.textSecondary, textTransform: 'uppercase', marginLeft: Spacing[4], marginBottom: -Spacing[2] }]}>{`Fotos da vistoria · ${totalPhotos()} de ${MAX_FOTOS}`}</Text>
+        <View style={[styles.galeriaCard, { backgroundColor: theme.surface }]}>
         <InspectionPhotoGallery
           totalCount={totalPhotos()}
           photos={fotos.map(foto => ({
@@ -546,19 +548,20 @@ function FotoConteudo() {
           onReplace={localId => void tirarFoto(localId)}
           onRetry={localId => void tentarNovamente(localId)}
         />
+        </View>
 
         <View style={styles.legenda}>
           <View style={styles.legendaItem}>
             <View style={[styles.legendaDot, { backgroundColor: theme.success }]} />
-            <Text style={[styles.legendaText, { color: theme.textSecondary }]}>Sincronizado</Text>
+            <Text style={[styles.legendaText, { color: theme.textSecondary }]}>Sincronizada</Text>
           </View>
           <View style={styles.legendaItem}>
             <View style={[styles.legendaDot, { backgroundColor: theme.warning }]} />
-            <Text style={[styles.legendaText, { color: theme.textSecondary }]}>Só neste aparelho</Text>
+            <Text style={[styles.legendaText, { color: theme.textSecondary }]}>Neste aparelho</Text>
           </View>
           <View style={styles.legendaItem}>
             <View style={[styles.legendaDot, { backgroundColor: theme.error }]} />
-            <Text style={[styles.legendaText, { color: theme.textSecondary }]}>Erro</Text>
+            <Text style={[styles.legendaText, { color: theme.textSecondary }]}>Erro no envio</Text>
           </View>
         </View>
       </ScrollView>
@@ -590,6 +593,7 @@ export default function FotoScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
+  galeriaCard: { borderRadius: 12, padding: Spacing[3] },
   scrollContent: { padding: Spacing[4], paddingTop: Spacing[2], paddingBottom: Spacing[8], gap: Spacing[4] },
   legenda: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing[4], justifyContent: 'center' },
   legendaItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },

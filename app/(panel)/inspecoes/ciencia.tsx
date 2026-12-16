@@ -358,7 +358,7 @@ export default function ElectronicAcknowledgementScreen() {
         subtitle={`Versão ${document.documentVersion} · ${DOCUMENT_LABELS[document.documentType]}`}
         backLabel="Voltar"
         onBack={() => safeBack(`/(panel)/inspecoes/${document.vistoriaId}`)}
-        style={{ paddingTop: insets.top + Spacing[2], minHeight: insets.top + 72 }}
+        style={{ paddingTop: insets.top + Spacing[2], minHeight: insets.top + 56 }}
       />
 
       <ScrollView

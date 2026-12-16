@@ -343,7 +343,7 @@ export default function SelecaoFormularioScreen() {
         backLabel="Local"
         onBack={voltar}
         onClose={() => router.replace('/(panel)/inspecoes')}
-        style={{ paddingTop: insets.top + Spacing[2], minHeight: insets.top + 72 }}
+        style={{ paddingTop: insets.top + Spacing[2], minHeight: insets.top + 56 }}
       />
 
       <ScrollView contentContainerStyle={styles.scroll}>

@@ -92,7 +92,6 @@ export function InspectionPhotoGallery({ photos, totalCount = photos.length, bus
   const [opened, setOpened] = useState<string | null>(null);
   const dotColor = (photo: InspectionPhotoItem) => photo.error ? theme.error : photo.status === 'synced' ? theme.success : photo.status === 'local' ? theme.warning : null;
   return <View style={styles.gallery}>
-    <Text style={[styles.count, { color: theme.textSecondary }]}>Toque numa foto para ampliar</Text>
     <View style={styles.grid}>
       {photos.map((photo, index) => {
         const dot = dotColor(photo);
@@ -119,8 +118,8 @@ export function InspectionPhotoGallery({ photos, totalCount = photos.length, bus
         <Text style={[styles.addText, { color: theme.primaryText }]}>{photos.length ? `Foto ${photos.length + 1}` : 'Tirar foto'}</Text>
       </TouchableOpacity> : null}
     </View>
-    {photos.some(photo => photo.detail) ? <View style={styles.details}>
-      {photos.map((photo, index) => photo.detail ? <Text key={photo.id} style={[styles.detail, { color: theme.textSecondary }]}>Foto {index + 1}: {photo.detail}</Text> : null)}
+    {photos.some(photo => photo.error) ? <View style={styles.details}>
+      {photos.map((photo, index) => photo.error ? <Text key={photo.id} style={[styles.detail, { color: theme.errorText }]}>Foto {index + 1}: erro no envio</Text> : null)}
     </View> : null}
     <InspectionPhotoViewer key={opened ?? 'closed'} uri={opened} onClose={() => setOpened(null)} />
   </View>;

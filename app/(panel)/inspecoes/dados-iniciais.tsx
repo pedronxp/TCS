@@ -266,7 +266,7 @@ export default function DadosIniciaisScreen() {
         subtitle="Nova vistoria"
         onBack={() => safeBack(backFallback)}
         onClose={() => setSairAberto(true)}
-        style={{ paddingTop: insets.top + Spacing[2], minHeight: insets.top + 72 }}
+        style={{ paddingTop: insets.top + Spacing[2], minHeight: insets.top + 56 }}
       />
 
       <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">

@@ -157,6 +157,10 @@ const InspecaoCard = React.memo(({ item, theme, onDeleteLocal, onMenu, trainingM
           <View style={styles.devolvidaBox}>
             {devolvida.revisor ? <Text style={[styles.devolvidaAutor, { color: theme.errorText }]} numberOfLines={1}>{devolvida.revisor} · controle de qualidade</Text> : null}
             {devolvida.parecer ? <Text style={[styles.municipality, { color: theme.text }]} numberOfLines={3}>{devolvida.parecer}</Text> : null}
+            <Pressable onPress={openInspection} accessibilityRole="button" style={[styles.devolvidaBtn, { backgroundColor: theme.errorLight }]}>
+              <Text style={[TextStyles.subhead, { color: theme.errorText, fontWeight: '600' }]}>Ver devolução</Text>
+              <Feather name="chevron-right" size={16} color={theme.errorText} />
+            </Pressable>
           </View>
         ) : null}
 
@@ -704,14 +708,14 @@ const styles = StyleSheet.create({
   listHeader: { gap: Spacing[4], marginBottom: Spacing[2] },
   group: { marginHorizontal: 0 },
   searchBox: {
-    minHeight: ComponentSize.input,
+    minHeight: 38,
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing[2],
     borderRadius: SpacingAlias.radiusMd,
     paddingHorizontal: Spacing[3],
   },
-  searchInput: { flex: 1, minHeight: ComponentSize.input, fontSize: FontSize.md },
+  searchInput: { flex: 1, minHeight: 38, fontSize: FontSize.md },
   resultsLabel: { ...TextStyles.footnote, marginLeft: Spacing[4] },
   sectionHeader: { ...TextStyles.footnote, textTransform: 'uppercase', marginLeft: Spacing[4], marginTop: Spacing[4], marginBottom: 6 },
   rowMenu: { width: 44, height: 44, marginRight: -12, marginTop: -6, alignItems: 'center', justifyContent: 'center' },
@@ -729,6 +733,7 @@ const styles = StyleSheet.create({
   address: { ...TextStyles.headline },
   municipality: { ...TextStyles.subhead },
   metadataRow: { flexDirection: 'row', marginTop: Spacing[1] },
+  devolvidaBtn: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 14, paddingVertical: 8, borderRadius: 18, marginTop: 6 },
   devolvidaBox: { marginTop: 6, gap: 2 },
   devolvidaAutor: { ...TextStyles.footnote, fontWeight: '600' },
   statusRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing[2], marginTop: Spacing[1] },
