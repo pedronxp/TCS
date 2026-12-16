@@ -14,7 +14,8 @@ import {
 import { Feather } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useFocusEffect } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
+import { destinoDoAviso, ehAvisoDeCobranca, type DestinoAviso, type InboxRow } from '../../../utils/inboxAvisos';
 import { useTheme } from '../../../context/ThemeContext';
 import { useAuth } from '../../../context/AuthContext';
 import { useConnectivity } from '../../../context/ConnectivityContext';
@@ -59,19 +60,13 @@ interface CampanhaInbox {
   severidade: Severidade;
   criado_em: string;
   lido: boolean;
+  /** Para onde o toque leva, quando o aviso traz o id (vistoria devolvida, resposta do suporte). */
+  destino?: DestinoAviso | null;
 }
 
 interface InboxRpcResult {
   unread_count?: number;
-  items?: Array<{
-    id?: string;
-    module_key?: string;
-    severity?: string;
-    title?: string;
-    body?: string;
-    created_at?: string;
-    read_at?: string | null;
-  }>;
+  items?: InboxRow[];
 }
 
 const SEVERIDADE_LABEL: Record<Severidade, string> = {
@@ -318,6 +313,7 @@ export default function AvisosScreen() {
     const result = data as InboxRpcResult | null;
     const pendentes = new Set(await carregarLeiturasCampanhasPendentes());
     return (result?.items ?? [])
+      .filter((item) => !ehAvisoDeCobranca(item))
       .map((item) => ({
         id: String(item.id ?? ''),
         titulo: String(item.title ?? ''),
@@ -329,6 +325,7 @@ export default function AvisosScreen() {
             : 'informacao') as Severidade,
         criado_em: String(item.created_at ?? ''),
         lido: Boolean(item.read_at) || pendentes.has(String(item.id ?? '')),
+        destino: destinoDoAviso(item),
       }))
       .filter((item) => item.id && item.titulo && item.conteudo);
   }, [carregarLeiturasCampanhasPendentes, workspaceKind]);
@@ -425,7 +422,12 @@ export default function AvisosScreen() {
     }, [carregar, carregarCache, isOnlineReal, noticesEnabled, organizationId, subscriptionLoading]),
   );
 
-  const naoLidos = comunicados.filter((item) => !item.lido).length;
+  // "Não lidos" e o selo da aba contam o mesmo que a tela mostra: comunicados + avisos do sistema.
+  const naoLidos = comunicados.filter((item) => !item.lido).length + campanhas.filter((item) => !item.lido).length;
+  const sistemaVisiveis = (filtroLidos === 'nao_lidos' ? campanhas.filter((item) => !item.lido) : campanhas)
+    .slice()
+    .sort((x, y) => y.criado_em.localeCompare(x.criado_em));
+  const temItens = comunicados.length > 0 || campanhas.length > 0;
   const visiveis = (filtroLidos === 'nao_lidos' ? comunicados.filter((item) => !item.lido) : comunicados)
     .slice()
     .sort((x, y) => (y.publicado_em ?? y.criado_em ?? '').localeCompare(x.publicado_em ?? x.criado_em ?? ''));
@@ -433,9 +435,39 @@ export default function AvisosScreen() {
   const podeAtivarPush = !carregando && Boolean(organizationId) && noticesEnabled && !hasPermission && pushSupported;
 
   // Mesmo registro de leitura de "abrir", aplicado a todos os não lidos.
+  async function registrarLeituraSistema(id: string) {
+    if (!isOnlineReal) { await enfileirarLeituraCampanha(id).catch(() => null); return; }
+    try {
+      const { error: leituraError } = await supabase.rpc('mark_inbox_message_read', { p_event_id: id, p_workspace_kind: workspaceKind });
+      if (leituraError) throw leituraError;
+    } catch (excecao) {
+      logger.warn('notifications', 'Falha ao registrar leitura do aviso do sistema', excecao);
+      await enfileirarLeituraCampanha(id).catch(() => null);
+    }
+  }
+
+  async function abrirSistema(aviso: CampanhaInbox) {
+    if (aviso.destino?.tipo === 'vistoria') router.push(`/(panel)/inspecoes/${aviso.destino.id}`);
+    else if (aviso.destino?.tipo === 'chamado') router.push({ pathname: '/(panel)/suporte/[id]', params: { id: aviso.destino.id } });
+    else setSelecionado(aviso);
+    if (aviso.lido) return;
+    const atualizadas = campanhas.map((item) => (item.id === aviso.id ? { ...item, lido: true } : item));
+    setCampanhas(atualizadas);
+    await persistirCampanhas(atualizadas);
+    await atualizarBadge(comunicados.filter((item) => !item.lido).length + atualizadas.filter((item) => !item.lido).length).catch(() => null);
+    await registrarLeituraSistema(aviso.id);
+  }
+
   async function marcarTodosComoLidos() {
+    const pendentesSistema = campanhas.filter((item) => !item.lido);
+    if (pendentesSistema.length) {
+      const lidas = campanhas.map((item) => ({ ...item, lido: true }));
+      setCampanhas(lidas);
+      await persistirCampanhas(lidas);
+      for (const aviso of pendentesSistema) await registrarLeituraSistema(aviso.id);
+    }
     const pendentes = comunicados.filter((item) => !item.lido);
-    if (!pendentes.length) return;
+    if (!pendentes.length) { await atualizarBadge(0).catch(() => null); return; }
     const atualizados = comunicados.map((item) => ({ ...item, lido: true }));
     setComunicados(atualizados);
     await persistirComunicados(atualizados);
@@ -460,7 +492,7 @@ export default function AvisosScreen() {
     ));
     setComunicados(atualizados);
     await persistirComunicados(atualizados);
-    await atualizarBadge(atualizados.filter((item) => !item.lido).length).catch(() => null);
+    await atualizarBadge(atualizados.filter((item) => !item.lido).length + campanhas.filter((item) => !item.lido).length).catch(() => null);
     if (!isOnlineReal) {
       await enfileirarLeitura(comunicado.id).catch(() => null);
       return;
@@ -597,7 +629,7 @@ export default function AvisosScreen() {
             onAction={isOnlineReal ? () => void carregar(true) : undefined}
           />
         )}
-        {!carregando && !erro && !organizationId && (
+        {!carregando && !erro && !organizationId && campanhas.length === 0 && (
           <EmptyState
             icon={internalProfile ? 'briefcase' : 'user'}
             title={internalProfile
@@ -619,14 +651,14 @@ export default function AvisosScreen() {
             description="A organização pode administrar os módulos disponíveis exclusivamente pelo painel web."
           />
         )}
-        {!carregando && !erro && organizationId && noticesEnabled && comunicados.length === 0 && (
+        {!carregando && !erro && organizationId && noticesEnabled && !temItens && (
           <EmptyState
             icon="bell-off"
             title="Nenhum aviso publicado"
             description="Quando a prefeitura publicar um comunicado, ele aparece aqui."
           />
         )}
-        {!carregando && !erro && comunicados.length > 0 ? (
+        {!carregando && !erro && temItens ? (
           <Segmented<'todos' | 'nao_lidos'>
             accessibilityLabel="Filtrar avisos"
             value={filtroLidos}
@@ -635,8 +667,8 @@ export default function AvisosScreen() {
             style={styles.segmented}
           />
         ) : null}
-        {!carregando && !erro && comunicados.length > 0 && filtroLidos === 'nao_lidos' && naoLidos === 0 ? (
-          <EmptyState icon="check-circle" title="Tudo lido" description="Você está em dia com os comunicados." />
+        {!carregando && !erro && temItens && filtroLidos === 'nao_lidos' && naoLidos === 0 ? (
+          <EmptyState icon="check-circle" title="Tudo lido" description="Você está em dia com os avisos." />
         ) : null}
         {!carregando && !erro && visiveis.length > 0 ? (
           <InsetGroup
@@ -684,6 +716,42 @@ export default function AvisosScreen() {
                 </Pressable>
               );
             })}
+          </InsetGroup>
+        ) : null}
+        {!carregando && sistemaVisiveis.length > 0 ? (
+          <InsetGroup
+            header={`Do sistema · ${sistemaVisiveis.length}`}
+            footer="Revisão de qualidade, suporte e outros avisos da sua conta. Toque para abrir a vistoria ou o chamado."
+            separatorInset={40}
+            style={styles.group}
+          >
+            {sistemaVisiveis.map((aviso) => (
+              <Pressable
+                key={aviso.id}
+                onPress={() => void abrirSistema(aviso)}
+                accessibilityRole="button"
+                accessibilityLabel={[aviso.lido ? null : 'Não lido', aviso.titulo, dataRelativa(aviso.criado_em)].filter(Boolean).join(', ')}
+                accessibilityHint={aviso.destino?.tipo === 'vistoria' ? 'Abre a vistoria' : aviso.destino?.tipo === 'chamado' ? 'Abre o chamado' : 'Abre o aviso'}
+                style={({ pressed }) => [styles.aviso, pressed && { backgroundColor: theme.sunken }]}
+              >
+                <View style={styles.dotCol}>
+                  {!aviso.lido ? <View style={[styles.naoLido, { backgroundColor: theme.primary }]} /> : null}
+                </View>
+                <View style={styles.avisoCorpo}>
+                  <View style={styles.avisoTopo}>
+                    <Badge
+                      label={aviso.destino?.tipo === 'vistoria' ? 'Vistoria' : aviso.destino?.tipo === 'chamado' ? 'Suporte' : SEVERIDADE_LABEL[aviso.severidade]}
+                      variant={SEVERIDADE_BADGE[aviso.severidade]}
+                      size="sm"
+                    />
+                    <Text style={[TextStyles.subhead, styles.avisoData, { color: theme.textSecondary }]}>{dataRelativa(aviso.criado_em)}</Text>
+                  </View>
+                  <Text style={[TextStyles.body, styles.avisoTitulo, { color: theme.text }]} numberOfLines={2}>{aviso.titulo}</Text>
+                  <Text style={[TextStyles.subhead, { color: theme.textSecondary }]} numberOfLines={2}>{aviso.conteudo}</Text>
+                </View>
+                {aviso.destino ? <Feather name="chevron-right" size={18} color={theme.textTertiary} style={styles.chevron} /> : null}
+              </Pressable>
+            ))}
           </InsetGroup>
         ) : null}
       </ScrollView>
@@ -777,6 +845,7 @@ const styles = StyleSheet.create({
   avisoTopo: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   avisoData: { marginLeft: 'auto' },
   avisoTitulo: { fontWeight: '600' },
+  chevron: { alignSelf: 'center', marginLeft: 8 },
   avisoMeta: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 2 },
   card: { gap: Spacing[2] },
   safeArea: { flex: 1 },

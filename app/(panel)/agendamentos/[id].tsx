@@ -17,7 +17,7 @@ import {
   deleteAgendamentoWithTombstone,
 } from '../../../utils/database';
 import { AgendamentoLocal } from '../../../types/agendamento';
-import { AppHeader, Badge, Button, EmptyState, IconTile, InsetGroup, InsetRow, LoadingState, StateBanner } from '../../../components/ui';
+import { ActionMenu, AppHeader, Badge, Button, EmptyState, IconTile, InsetGroup, InsetRow, LoadingState, StateBanner } from '../../../components/ui';
 import { Spacing } from '../../../constants/Spacing';
 import { TextStyles } from '../../../constants/Typography';
 import { tcTile } from '../../../constants/tokens';
@@ -49,6 +49,7 @@ export default function AgendamentoDetalheScreen() {
 
   const [agendamento, setAgendamento] = useState<AgendamentoLocal | null>(null);
   const [loading, setLoading] = useState(true);
+  const [menuAberto, setMenuAberto] = useState(false);
   const [actionLoading, setActionLoading] = useState(false);
 
   const canAct = profile?.role === 'supervisor' || profile?.role === 'admin' || ['master_admin', 'owner'].includes(profile?.role || '');
@@ -212,6 +213,8 @@ export default function AgendamentoDetalheScreen() {
   const hora = quando.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
   const temGps = agendamento.lat != null && agendamento.lng != null;
   const criadoEm = agendamento.criado_em ? new Date(agendamento.criado_em) : null;
+  const podeIniciar = profile?.role === 'agent' && agendamento.agente_uid === profile.uid && isPendente;
+
   const avatar = (nome: string | undefined, cor: string) => (
     <View style={[styles.avatar, { backgroundColor: cor }]}>
       <Text style={styles.avatarText} maxFontSizeMultiplier={1.2}>{iniciais(nome)}</Text>
@@ -225,6 +228,7 @@ export default function AgendamentoDetalheScreen() {
         subtitle={`${quando.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })} · ${hora}`}
         onBack={() => router.back()}
         backLabel="Agenda"
+        {...(canAct ? { actionIcon: 'more-horizontal' as const, actionLabel: 'Mais ações da tarefa', onAction: () => setMenuAberto(true) } : {})}
         style={{ paddingTop: insets.top }}
       />
 
@@ -297,40 +301,6 @@ export default function AgendamentoDetalheScreen() {
           </InsetGroup>
         ) : null}
 
-        {/* Ações do supervisor: cancelar e excluir em vermelho; concluir é o botão principal. */}
-        {canAct ? (
-          <InsetGroup style={styles.group}>
-            {isPendente ? (
-              <InsetRow title="Cancelar tarefa" tone="danger" chevron={false} disabled={actionLoading} onPress={() => executarAcao('cancelado')} />
-            ) : null}
-            <InsetRow title="Excluir agendamento" tone="danger" chevron={false} disabled={actionLoading} onPress={excluirAgendamento} />
-          </InsetGroup>
-        ) : null}
-
-        {canAct && isPendente ? (
-          <Button label="Concluir tarefa" onPress={() => executarAcao('concluido')} loading={actionLoading} fullWidth style={styles.cta} />
-        ) : null}
-
-        {/* Iniciar Vistoria — para o agente atribuído */}
-        {profile?.role === 'agent' && agendamento.agente_uid === profile.uid && isPendente && (
-          <Button
-            label="Iniciar vistoria"
-            onPress={() => router.push({
-              pathname: '/(panel)/inspecoes/dados-iniciais',
-              params: {
-                agendamentoId: agendamento.id,
-                ruaPreenchida: agendamento.endereco ?? '',
-                latPreenchida: agendamento.lat?.toString() ?? '',
-                lngPreenchida: agendamento.lng?.toString() ?? '',
-                municipioPreenchido: agendamento.municipio ?? '',
-              },
-            })}
-            iconLeft={<Feather name="clipboard" size={18} color={theme.onPrimary} />}
-            fullWidth
-            style={styles.cta}
-          />
-        )}
-
         {/* Status final */}
         {!isPendente && (
           <View style={styles.banner}><StateBanner
@@ -340,6 +310,44 @@ export default function AgendamentoDetalheScreen() {
           /></View>
         )}
       </ScrollView>
+
+      {/* Ação principal fixa no rodapé, como na prancha. Quem pode agir não muda. */}
+      {(canAct && isPendente) || podeIniciar ? (
+        <View style={[styles.rodape, { paddingBottom: Math.max(insets.bottom, 12), borderTopColor: theme.divider, backgroundColor: theme.background }]}>
+          {canAct && isPendente ? (
+            <Button label="Concluir tarefa" onPress={() => executarAcao('concluido')} loading={actionLoading} fullWidth size="lg" />
+          ) : null}
+          {podeIniciar ? (
+            <Button
+              label="Iniciar vistoria"
+              variant={canAct && isPendente ? 'secondary' : 'primary'}
+              onPress={() => router.push({
+                pathname: '/(panel)/inspecoes/dados-iniciais',
+                params: {
+                  agendamentoId: agendamento.id,
+                  ruaPreenchida: agendamento.endereco ?? '',
+                  latPreenchida: agendamento.lat?.toString() ?? '',
+                  lngPreenchida: agendamento.lng?.toString() ?? '',
+                  municipioPreenchido: agendamento.municipio ?? '',
+                },
+              })}
+              iconLeft={<Feather name="clipboard" size={18} color={canAct && isPendente ? theme.primary : theme.onPrimary} />}
+              fullWidth
+              size="lg"
+            />
+          ) : null}
+        </View>
+      ) : null}
+
+      <ActionMenu
+        visible={menuAberto}
+        title={agendamento.titulo}
+        onDismiss={() => setMenuAberto(false)}
+        actions={[
+          ...(isPendente ? [{ key: 'cancelar', label: 'Cancelar tarefa', icon: 'x-circle' as const, destructive: true, disabled: actionLoading, onPress: () => { setMenuAberto(false); executarAcao('cancelado'); } }] : []),
+          { key: 'excluir', label: 'Excluir agendamento', icon: 'trash-2' as const, destructive: true, disabled: actionLoading, onPress: () => { setMenuAberto(false); excluirAgendamento(); } },
+        ]}
+      />
     </View>
   );
 }
@@ -365,5 +373,5 @@ const styles = StyleSheet.create({
   avatar: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
   avatarText: { ...TextStyles.subhead, fontWeight: '600', color: '#FFFFFF' },
   notes: { paddingHorizontal: 16, paddingVertical: 12 },
-  cta: { marginHorizontal: 16 },
+  rodape: { paddingHorizontal: 16, paddingTop: 12, gap: 10, borderTopWidth: StyleSheet.hairlineWidth },
 });

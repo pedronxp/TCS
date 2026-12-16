@@ -349,7 +349,7 @@ function CommercialMetric({ label, value, theme }: { label: string; value: strin
 
 const styles = StyleSheet.create({
   usageCard: { flexGrow: 1, flexBasis: '46%', minWidth: 144 },
-  group: { marginHorizontal: -20 }, // grupo inset a 16 pt da borda, como nas outras telas
+  group: { marginHorizontal: -4 }, // conteúdo tem padding 20: grupo fica a 16 pt da borda
   offCard: { flexDirection: 'row', alignItems: 'flex-start', gap: 14, padding: 16 },
   offCopy: { flex: 1, gap: 4 },
   offTitle: { ...TextStyles.title3, fontWeight: '600' },
