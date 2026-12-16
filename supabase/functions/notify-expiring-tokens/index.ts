@@ -1,10 +1,11 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { isServiceRoleRequest } from '../_shared/serviceCaller.ts';
 
 const EXPO_PUSH_URL = 'https://exp.host/--/api/v2/push/send';
 
 Deno.serve(async (request) => {
   // Só o agendamento (pg_cron, com a chave de serviço do Vault) pode disparar.
-  if (request.headers.get('Authorization') !== `Bearer ${Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')}`) {
+  if (!isServiceRoleRequest(request.headers.get('Authorization'), Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '')) {
     return new Response(JSON.stringify({ error: 'unauthorized' }), { status: 401 });
   }
   const supabase = createClient(

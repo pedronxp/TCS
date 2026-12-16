@@ -1,4 +1,5 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.100.0';
+import { isServiceRoleRequest } from '../_shared/serviceCaller.ts';
 
 const url = Deno.env.get('SUPABASE_URL')!;
 const anonKey = Deno.env.get('SUPABASE_ANON_KEY')!;
@@ -24,7 +25,7 @@ function isExpoEndpoint(endpoint: string) {
 
 async function canDispatch(request: Request) {
   const authorization = request.headers.get('Authorization');
-  if (authorization === `Bearer ${serviceRoleKey}`) return true;
+  if (isServiceRoleRequest(authorization, serviceRoleKey)) return true;
   if (!authorization) return false;
   const caller = createClient(url, anonKey, {
     auth: { persistSession: false, autoRefreshToken: false },
