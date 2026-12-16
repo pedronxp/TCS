@@ -177,11 +177,27 @@ export async function resolveNextDocumentVersion(
   return local;
 }
 
+/** Sem internet, ou se a consulta demorar, não afirma nada. */
+async function isSupersededOnServer(documentId: string): Promise<boolean> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    const query = Promise.resolve(supabase.from('generated_documents').select('status').eq('id', documentId).limit(1));
+    const timeout = new Promise<null>(resolve => { timer = setTimeout(() => resolve(null), REMOTE_VERSION_TIMEOUT_MS); });
+    const result = await Promise.race([query, timeout]);
+    return Boolean(result && !result.error && (result.data as Array<{ status?: string }> | null)?.[0]?.status === 'superseded');
+  } catch {
+    return false;
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
 export async function prepareGeneratedDocument<TPayload extends object>(
   input: PrepareGeneratedDocumentInput<TPayload>
 ): Promise<LocalGeneratedDocument> {
   // Brasão ou cabeçalho diferente é outro documento; sem identidade o hash segue como sempre foi.
-  const identidade = identidadeUsada(input.vistoriaId);
+  // O termo não usa o cabeçalho, mesmo quando o relatório da mesma vistoria usou.
+  const identidade = input.documentType === 'interdiction_term' ? undefined : identidadeUsada(input.vistoriaId);
   const payload = stripSignedUrlTokens(input.payload);
   const snapshot = createDocumentSnapshot(
     input.documentType,
