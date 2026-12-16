@@ -75,6 +75,8 @@ export default function AdminDashboardScreen() {
   }, [profile?.municipio]);
   const [layout, setLayout] = useState<LayoutItem[]>(DEFAULT_LAYOUTS.admin);
   const [pedidosPendentes, setPedidosPendentes] = useState(0);
+  // Página de 100 cheia: pode haver mais pedidos além dos lidos.
+  const [pedidosMais, setPedidosMais] = useState(false);
   const [atualizadoEm, setAtualizadoEm] = useState<string | null>(null);
 
   const carregar = async (showRefresh = false) => {
@@ -124,9 +126,10 @@ export default function AdminDashboardScreen() {
       }
       // Pedidos de acesso: mesma leitura da tela Acessos da equipe. Falha só esconde a linha.
       const { data: pessoas, error: pessoasErro } = await supabase.rpc('list_operational_users', {
-        p_role: null, p_municipio: null, p_include_unapproved: true, p_offset: 0, p_limit: 100,
+        p_role: null, p_municipio: null, p_include_unapproved: true, p_offset: 0, p_limit: LIMITE_PESSOAS,
       });
       setPedidosPendentes(!pessoasErro && Array.isArray(pessoas) ? pessoas.filter((u: any) => !u.isApproved).length : 0);
+      setPedidosMais(!pessoasErro && Array.isArray(pessoas) && pessoas.length === LIMITE_PESSOAS);
       setAtualizadoEm(new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }));
     } catch (e) {
       logger.error('system', 'Erro admin dashboard', { erro: String(e) });
@@ -195,7 +198,7 @@ export default function AdminDashboardScreen() {
       <InsetRow
         key="pedidos"
         leading={<IconTile icon="user-plus" color="orange" />}
-        title={`${pedidosPendentes} ${pedidosPendentes === 1 ? 'pedido de acesso' : 'pedidos de acesso'}`}
+        title={`${pedidosPendentes}${pedidosMais ? '+' : ''} ${pedidosPendentes === 1 && !pedidosMais ? 'pedido de acesso' : 'pedidos de acesso'}`}
         subtitle="Aguardando sua aprovação"
         onPress={() => router.push('/(panel)/admin/usuarios')}
       />
@@ -421,6 +424,7 @@ export default function AdminDashboardScreen() {
 }
 
 const META_MENSAL = 10;
+const LIMITE_PESSOAS = 100;
 const AVATAR_CORES: TcTileColor[] = ['indigo', 'teal', 'pink', 'brown', 'graphite', 'blue', 'green', 'orange'];
 const COR_NIVEL = (theme: TCSTheme): Record<RiskCode, string> => ({ R4: theme.riscoR4, R3: theme.riscoR3, R2: theme.riscoR2, R1: theme.riscoR1 });
 
