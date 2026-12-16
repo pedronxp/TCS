@@ -235,7 +235,7 @@ export default function InternalDashboardScreen() {
                   key={`${metric.key}-${index}`}
                   value={metric.value.toLocaleString('pt-BR')}
                   label={metric.label}
-                  tone="primary"
+                  tone="neutral"
                   style={styles.metricCard}
                 />
               ))}
