@@ -832,9 +832,11 @@ function MapasContent() {
                   accessibilityState={{ selected }}
                 >
                   <View style={styles.chipInner}>
-                    {FILTER_CODES[f.key].map(code => <RiskBadge key={code} code={code} size={20} />)}
+                    {FILTER_CODES[f.key].length === 1 ? (
+                      <View style={[styles.chipDot, { backgroundColor: theme[`risco${FILTER_CODES[f.key][0]}` as 'riscoR1'] }]} />
+                    ) : null}
                     <Text style={[styles.chipText, { color: selected ? theme.onPrimary : theme.text }]}>
-                      {f.label} <Text style={[TabularNums, { opacity: 0.8 }]}>{contagemChips[f.key]}</Text>
+                      {FILTER_CODES[f.key].length === 1 ? FILTER_CODES[f.key][0] : 'Todos'} <Text style={[TabularNums, { opacity: 0.8 }]}>{contagemChips[f.key]}</Text>
                     </Text>
                   </View>
                 </TouchableOpacity>
@@ -889,9 +891,9 @@ function MapasContent() {
       </View>
 
       {/* FABs direita */}
-      <View style={[styles.fabGroup, { bottom: bottomNavH + 12 }]}>
+      <View style={[styles.fabGroup, { top: filtersTop + 56, backgroundColor: theme.surface }]}>
         <TouchableOpacity
-          style={[styles.fab, { backgroundColor: theme.surfaceHighlight }]}
+          style={styles.fab}
           onPress={goToUserLocation}
           accessibilityRole="button"
           accessibilityLabel="Ir para minha localização"
@@ -900,17 +902,17 @@ function MapasContent() {
         </TouchableOpacity>
         {(filteredMarkers.length > 0 || agendamentos.length > 0) && (
           <TouchableOpacity
-            style={[styles.fab, { backgroundColor: theme.surfaceHighlight }]}
+            style={styles.fab}
             onPress={() => fitToMarkers()}
             accessibilityRole="button"
             accessibilityLabel="Enquadrar todos os pontos"
           >
-            <Feather name="maximize-2" size={20} color={theme.textSecondary} />
+            <Feather name="maximize-2" size={20} color={theme.primary} />
           </TouchableOpacity>
         )}
         {Platform.OS === 'android' && (
           <TouchableOpacity
-            style={[styles.fab, { backgroundColor: showHeatmap ? theme.primary : theme.surfaceHighlight }]}
+            style={[styles.fab, showHeatmap && { backgroundColor: theme.primary }]}
             onPress={() => setShowHeatmap(h => !h)}
             accessibilityRole="button"
             accessibilityLabel="Mapa de calor"
@@ -920,7 +922,7 @@ function MapasContent() {
           </TouchableOpacity>
         )}
         <TouchableOpacity
-          style={[styles.fab, { backgroundColor: theme.surfaceHighlight }]}
+          style={styles.fab}
           onPress={() => setShowStyleModal(true)}
           accessibilityRole="button"
           accessibilityLabel="Estilo do mapa"
@@ -1075,16 +1077,12 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   chipInner: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  chipDot: { width: 10, height: 10, borderRadius: 5 },
   chipText: { ...TextStyles.footnote, fontWeight: '600' },
   filterDivider: { width: 1, height: 22, alignSelf: 'center', marginHorizontal: 4 },
 
-  fabGroup: { position: 'absolute', right: 16, bottom: 80 },
-  fab: {
-    width: 44, height: 44, borderRadius: 12,
-    justifyContent: 'center', alignItems: 'center',
-    borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(128,128,128,0.35)',
-    marginBottom: 8,
-  },
+  fabGroup: { position: 'absolute', right: 16, borderRadius: 12, overflow: 'hidden', shadowColor: '#000', shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.15, shadowRadius: 4, elevation: 3 },
+  fab: { width: 44, height: 44, justifyContent: 'center', alignItems: 'center' },
 
   markerPopup: {
     position: 'absolute', bottom: 32, left: 16, right: 16,
