@@ -187,7 +187,7 @@ export default function ContractRequestsScreen() {
 
         <View style={styles.metricsRow}>
           <MetricCard value={abertas} label="Em aberto" tone="warning" style={styles.metricCard} />
-          <MetricCard value={aprovadas} label="Ativadas" tone="success" style={styles.metricCard} />
+          <MetricCard value={aprovadas} label="Ativadas" tone="neutral" style={styles.metricCard} />
           <MetricCard value={encerradas} label="Encerradas" tone="neutral" style={styles.metricCard} />
         </View>
 
