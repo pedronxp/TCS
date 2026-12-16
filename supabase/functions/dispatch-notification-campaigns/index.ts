@@ -25,7 +25,7 @@ function isExpoEndpoint(endpoint: string) {
 
 async function canDispatch(request: Request) {
   const authorization = request.headers.get('Authorization');
-  if (isServiceRoleRequest(authorization, serviceRoleKey)) return true;
+  if (await isServiceRoleRequest(authorization, serviceRoleKey, url)) return true;
   if (!authorization) return false;
   const caller = createClient(url, anonKey, {
     auth: { persistSession: false, autoRefreshToken: false },

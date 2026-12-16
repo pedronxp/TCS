@@ -5,7 +5,7 @@ const EXPO_PUSH_URL = 'https://exp.host/--/api/v2/push/send';
 
 Deno.serve(async (request) => {
   // Só o agendamento (pg_cron, com a chave de serviço do Vault) pode disparar.
-  if (!isServiceRoleRequest(request.headers.get('Authorization'), Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '')) {
+  if (!(await isServiceRoleRequest(request.headers.get('Authorization'), Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '', Deno.env.get('SUPABASE_URL') ?? ''))) {
     return new Response(JSON.stringify({ error: 'unauthorized' }), { status: 401 });
   }
   const supabase = createClient(

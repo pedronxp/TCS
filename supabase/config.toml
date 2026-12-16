@@ -76,7 +76,7 @@ verify_jwt = false
 [analytics]
 enabled = false
 
-# Chamadas pelo agendamento: a função confia no papel do JWT, então o gateway tem de conferir a assinatura.
+# Chamadas pelo agendamento. A função confere a assinatura por conta própria; o gateway é a segunda barreira.
 [functions.dispatch-notification-campaigns]
 verify_jwt = true
 
