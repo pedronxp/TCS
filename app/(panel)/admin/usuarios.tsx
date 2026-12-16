@@ -22,7 +22,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 const ROLE_LABELS: Record<string, string> = {
   agent: 'Agente', supervisor: 'Supervisor',
-  admin: 'Admin', master_admin: 'Master',
+  admin: 'Administrador', master_admin: 'Master',
 };
 
 const PAGE_SIZE = 20;
@@ -289,6 +289,7 @@ export default function UsuariosScreen() {
                 trailing={toggling === u.uid
                   ? <ActivityIndicator size="small" color={theme.primary} />
                   : !u.isApproved ? <Badge label="Pendente" variant="warning" size="sm" /> : undefined}
+                subtitleLines={1}
                 onPress={() => setSheetUser(u)}
                 accessibilityHint="Abre o acesso desta pessoa"
               />
@@ -316,10 +317,12 @@ export default function UsuariosScreen() {
         {sheetUser ? (
           <>
             <View style={styles.heroi}>
-              <Avatar nome={sheetUser.name} cor="indigo" grande />
+              <Avatar nome={sheetUser.name} cor={AVATAR_CORES[Math.max(filtrados.findIndex(u => u.uid === sheetUser.uid), 0) % AVATAR_CORES.length]} grande />
               <Text style={[TextStyles.title2, styles.centro, { color: theme.text }]}>{sheetUser.name || 'Pessoa sem nome'}</Text>
               {sheetUser.email ? <Text style={[TextStyles.subhead, styles.centro, { color: theme.textSecondary }]}>{sheetUser.email}</Text> : null}
-              <Badge label={sheetUser.isApproved ? 'Ativo' : 'Pendente'} variant={sheetUser.isApproved ? 'success' : 'warning'} size="sm" />
+              <View style={styles.centroBadge}>
+                <Badge label={sheetUser.isApproved ? 'Ativo' : 'Pendente'} variant={sheetUser.isApproved ? 'success' : 'warning'} size="sm" />
+              </View>
             </View>
             <InsetGroup header="Perfil">
               <InsetRow title="Perfil" value={papel(sheetUser.role)} chevron={false} />
@@ -434,4 +437,5 @@ const styles = StyleSheet.create({
   rodape: { marginHorizontal: 36 },
   heroi: { alignItems: 'center', gap: 6, paddingHorizontal: 24, paddingVertical: 8 },
   centro: { textAlign: 'center' },
+  centroBadge: { alignItems: 'center', marginTop: 4 },
 });
