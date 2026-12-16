@@ -37,7 +37,7 @@ import {
   getPerguntaIdFromObservacaoCondicionalRiscoKey,
 } from '../../../utils/formulariosAssets';
 import { safeBack } from '../../../utils/navigationUtils';
-import { AppHeader, Button, EmptyState, FormField, IconTile, InsetGroup, InsetRow, RiskBadge, StateBanner, type RiskCode } from '../../../components/ui';
+import { AppHeader, Badge, Button, EmptyState, FormField, FormSheet, IconTile, InsetGroup, InsetRow, RiskBadge, StateBanner, type RiskCode } from '../../../components/ui';
 import { SpacingAlias } from '../../../constants/Spacing';
 import { TabularNums, TextStyles } from '../../../constants/Typography';
 import { protocolDisplay } from '../../../utils/protocoloDisplay';
@@ -153,66 +153,6 @@ function fmtData(iso: string | null | undefined) {
   });
 }
 
-// ─── Componente campo editável ─────────────────────────────────────────────────
-interface EditableFieldProps {
-  label: string;
-  value: string;
-  placeholder?: string;
-  multiline?: boolean;
-  onSave: (v: string) => void;
-  theme: any;
-}
-
-function EditableField({ label, value, placeholder, multiline = true, onSave, theme }: EditableFieldProps) {
-  const [editing, setEditing] = useState(false);
-  const [text, setText] = useState(value);
-
-  const handleSave = () => { onSave(text); setEditing(false); };
-
-  return (
-    <View style={ef.wrapper}>
-      <View style={ef.labelRow}>
-        <Text style={[ef.label, { color: theme.textSecondary }]}>{label.toUpperCase()}</Text>
-        {!editing && (
-          <TouchableOpacity accessibilityRole="button" onPress={() => { setText(value); setEditing(true); }} style={ef.editBtn}>
-            <Feather name="edit-2" size={14} color={theme.primaryText} />
-            <Text style={[ef.editText, { color: theme.primaryText }]}>Editar</Text>
-          </TouchableOpacity>
-        )}
-      </View>
-      {editing ? (
-        <View>
-          <TextInput
-            style={[ef.input, { backgroundColor: theme.background, borderColor: theme.primary, color: theme.text, minHeight: multiline ? 90 : 44 }]}
-            value={text} onChangeText={setText} multiline={multiline}
-            placeholder={placeholder} placeholderTextColor={theme.textSecondary}
-            textAlignVertical="top" autoFocus
-          />
-          <View style={ef.actionRow}>
-            <Button label="Cancelar" variant="ghost" size="sm" onPress={() => setEditing(false)} />
-            <Button label="Salvar" size="sm" onPress={handleSave} iconLeft={<Feather name="check" size={14} color={theme.onPrimary} />} />
-          </View>
-        </View>
-      ) : (
-        <Text style={[ef.content, { color: value ? theme.text : theme.textSecondary, fontStyle: value ? 'normal' : 'italic' }]}>
-          {value || (placeholder || 'Toque em Editar para preencher...')}
-        </Text>
-      )}
-    </View>
-  );
-}
-
-const ef = StyleSheet.create({
-  wrapper: { gap: 4 },
-  labelRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12 },
-  label: { ...TextStyles.footnote, flex: 1 },
-  editBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 4, minHeight: 44, minWidth: 64 },
-  editText: { ...TextStyles.subhead },
-  input: { borderRadius: SpacingAlias.radiusMd, borderWidth: 1.5, padding: 12, fontSize: 15, lineHeight: 22 },
-  actionRow: { flexDirection: 'row', gap: 10, marginTop: 8, justifyContent: 'flex-end' },
-  content: { fontSize: 15, lineHeight: 22 },
-});
-
 // ─── Tela principal ───────────────────────────────────────────────────────────
 export default function RelatorioScreen() {
   const { theme } = useTheme();
@@ -255,6 +195,10 @@ export default function RelatorioScreen() {
   const totalRespondidas = useMemo(() => grupos.reduce((acc, g) => acc + g.itens.length, 0), [grupos]);
 
   const [showTermoModal, setShowTermoModal] = useState(false);
+  type CampoEditavel = 'condutaRecomendada' | 'observacoesTecnicas' | 'agenteNome' | 'cargo';
+  const [edicao, setEdicao] = useState<{ campo: CampoEditavel; titulo: string; texto: string; multiline: boolean; dica: string } | null>(null);
+  const abrirEdicao = (campo: CampoEditavel, titulo: string, multiline: boolean, dica: string) =>
+    setEdicao({ campo, titulo, texto: String(draft?.[campo] ?? ''), multiline, dica });
   const terms = useDocumentTerms();
   const exigirCpf = terms.interdiction_term.requireCpf;
   const [cpfErro, setCpfErro] = useState<string>();
@@ -651,6 +595,9 @@ export default function RelatorioScreen() {
           subtitle={`${protocolDisplay(draft.protocolo).value} · ${label}`}
           backLabel="Vistoria"
           onBack={() => safeBack(isTrainingReport ? '/(panel)/treinamento' : '/(panel)/inspecoes')}
+          actionIcon={terms.inspection_report.enabled ? 'share-2' : undefined}
+          actionLabel="Compartilhar relatório"
+          onAction={terms.inspection_report.enabled && !gerando ? exportarPDF : undefined}
         />
       </View>
 
@@ -694,7 +641,7 @@ export default function RelatorioScreen() {
           <InfoItem label="Endereço"   value={draft.endereco}    theme={theme} />
           <InfoItem label="Município"  value={draft.municipio}   theme={theme} />
           <InfoItem label="Solicitante" value={draft.responsavelNome || (draft.respostas || {})['Responsável'] || (draft.respostas || {})['Nome do Responsável'] || ''} theme={theme} />
-          <InfoItem label="Data / Hora" value={fmtData(draft.dataVistoria)} theme={theme} />
+          <InfoItem label="Data / Hora" value={(draft.dataVistoria ? fmtData(draft.dataVistoria) : '')} theme={theme} />
           <InfoItem label="Agente"     value={draft.agenteNome}  theme={theme} />
           <InfoItem label="Formulário" value={formularioLabel} theme={theme} />
         </InsetGroup>
@@ -735,71 +682,64 @@ export default function RelatorioScreen() {
           </Text>
         )}
 
-        {/* Textos editáveis pelo agente */}
-        <InsetGroup header="Conteúdo editável">
-          <View style={s.cell}>
-            <EditableField
-              label="Conduta Recomendada"
-              value={draft.condutaRecomendada}
-              placeholder="Descreva a conduta recomendada..."
-              onSave={v => updateField('condutaRecomendada', v)}
-              theme={theme}
-            />
-          </View>
-          <View style={s.cell}>
-            <EditableField
-              label="Observações Técnicas (opcional)"
-              value={draft.observacoesTecnicas}
-              placeholder="Condições climáticas, acesso, particularidades do local..."
-              onSave={v => updateField('observacoesTecnicas', v)}
-              theme={theme}
-            />
-          </View>
+        {/* Textos editáveis pelo agente: linhas com lápis que abrem a folha de edição */}
+        <InsetGroup header="Conteúdo editável" separatorInset={16}>
+          <InsetRow
+            title="Conduta recomendada"
+            subtitle={draft.condutaRecomendada || 'Toque para preencher'}
+            trailing={<Feather name="edit-2" size={16} color={theme.primaryText} />}
+            chevron={false}
+            onPress={() => abrirEdicao('condutaRecomendada', 'Conduta recomendada', true, 'Descreva a conduta recomendada...')}
+          />
+          <InsetRow
+            title="Observações técnicas (opcional)"
+            subtitle={draft.observacoesTecnicas || 'Toque para preencher'}
+            trailing={<Feather name="edit-2" size={16} color={theme.primaryText} />}
+            chevron={false}
+            onPress={() => abrirEdicao('observacoesTecnicas', 'Observações técnicas', true, 'Condições climáticas, acesso, particularidades do local...')}
+          />
         </InsetGroup>
 
-        {/* Assinatura — editável */}
         <InsetGroup header="Assinatura">
-          <View style={s.cell}>
-            <View style={[s.assinaturaLinha, { borderColor: theme.textSecondary }]} />
-            <EditableField
-              label="Nome do Técnico"
-              value={draft.agenteNome}
-              multiline={false}
-              onSave={v => updateField('agenteNome', v)}
-              theme={theme}
-            />
-          </View>
-          <View style={s.cell}>
-            <EditableField
-              label="Cargo / Função"
-              value={draft.cargo}
-              multiline={false}
-              placeholder="Ex: Agente de Defesa Civil"
-              onSave={v => updateField('cargo', v)}
-              theme={theme}
-            />
-          </View>
+          <InsetRow
+            title="Nome do técnico"
+            subtitle={draft.agenteNome || 'Toque para preencher'}
+            trailing={<Feather name="edit-2" size={16} color={theme.primaryText} />}
+            chevron={false}
+            onPress={() => abrirEdicao('agenteNome', 'Nome do técnico', false, '')}
+          />
+          <InsetRow
+            title="Cargo / função"
+            subtitle={draft.cargo || 'Ex: Agente de Defesa Civil'}
+            trailing={<Feather name="edit-2" size={16} color={theme.primaryText} />}
+            chevron={false}
+            onPress={() => abrirEdicao('cargo', 'Cargo / função', false, 'Ex: Agente de Defesa Civil')}
+          />
         </InsetGroup>
 
-        {/* Banners de rastreamento de documentos */}
-        {!isTrainingReport && docTracking.relatorio_gerado_em && (
-          <View style={s.inset}>
-            <StateBanner
-              variant="success"
-              title="Relatório já gerado"
-              description={`${fmtData(docTracking.relatorio_gerado_em)} · arquivo no seu dispositivo`}
-            />
-          </View>
-        )}
-        {!isTrainingReport && docTracking.termo_gerado_em && (
-          <View style={s.inset}>
-            <StateBanner
-              variant="warning"
-              title="Termo de Interdição já gerado"
-              description={`${fmtData(docTracking.termo_gerado_em)} · arquivo no seu dispositivo`}
-            />
-          </View>
-        )}
+        {/* Documentos já gerados para esta vistoria */}
+        {!isTrainingReport && (docTracking.relatorio_gerado_em || docTracking.termo_gerado_em) ? (
+          <InsetGroup header="Documentos gerados" separatorInset={58}>
+            {docTracking.relatorio_gerado_em ? (
+              <InsetRow
+                title="Relatório já gerado"
+                subtitle={`${fmtData(docTracking.relatorio_gerado_em)} · arquivo no seu dispositivo`}
+                leading={<IconTile icon="file-text" color="green" />}
+                trailing={<Badge label="Gerado" variant="success" size="sm" />}
+                chevron={false}
+              />
+            ) : null}
+            {docTracking.termo_gerado_em ? (
+              <InsetRow
+                title="Termo de Interdição já gerado"
+                subtitle={`${fmtData(docTracking.termo_gerado_em)} · arquivo no seu dispositivo`}
+                leading={<IconTile icon="alert-octagon" color="red" />}
+                trailing={<Badge label="Gerado" variant="warning" size="sm" />}
+                chevron={false}
+              />
+            ) : null}
+          </InsetGroup>
+        ) : null}
 
         {/* ── Exportação: o botão principal fica fixo no rodapé; as demais ações, em lista ── */}
         <InsetGroup header="Exportar relatório" style={s.exportGroup}>
@@ -850,6 +790,25 @@ export default function RelatorioScreen() {
         </View>
       ) : null}
 
+      <FormSheet
+        visible={edicao !== null}
+        title={edicao?.titulo ?? ''}
+        onCancel={() => setEdicao(null)}
+        onSubmit={() => { if (edicao) updateField(edicao.campo, edicao.texto); setEdicao(null); }}
+      >
+        {edicao ? (
+          <FormField
+            label={edicao.titulo}
+            value={edicao.texto}
+            onChangeText={texto => setEdicao(atual => (atual ? { ...atual, texto } : atual))}
+            placeholder={edicao.dica || undefined}
+            multiline={edicao.multiline}
+            autoFocus
+            inputStyle={edicao.multiline ? { minHeight: 120 } : undefined}
+          />
+        ) : null}
+      </FormSheet>
+
       <TermoInterdicaoModal
         visible={showTermoModal}
         form={termoForm}
@@ -869,10 +828,11 @@ export default function RelatorioScreen() {
 
 // ─── InfoItem ──────────────────────────────────────────────────────────────────
 function InfoItem({ label, value, theme }: { label: string; value: string; theme: any }) {
+  if (!value || !String(value).trim()) return null;
   return (
     <View style={s.cell}>
       <Text style={[s.infoLabel, { color: theme.textSecondary }]}>{label}</Text>
-      <Text style={[s.infoValue, { color: theme.text }]}>{value || '—'}</Text>
+      <Text style={[s.infoValue, { color: theme.text }]}>{value}</Text>
     </View>
   );
 }
