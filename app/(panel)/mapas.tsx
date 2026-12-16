@@ -22,9 +22,9 @@ import { TAB_BAR_HEIGHT } from '../../components/ui/TabBar';
 import { tcDark } from '../../constants/tokens';
 import { safeBack } from '../../utils/navigationUtils';
 import { normalizarNivelRisco as normalizeNivel, resolverApresentacaoRisco, formatarPontuacaoRisco, FORMULARIO_AVALIACAO_ARVORE_CBMMG_V1 } from '../../utils/riscoUtils';
-import { matchesInspectionForm } from '../../utils/inspectionFormFilter';
+import type { TipoVistoria } from '../../utils/tipoVistoria';
 import { resolverCodigosDeFormulario, tipoDoCodigo, TITULO_TIPO } from '../../utils/tipoVistoria';
-import { PinoVistoria, MarcadorMapa, ANCORA_PINO, DESLOCAMENTO_PINO } from '../../components/PinoVistoria';
+import { PinoVistoria, Simbolo, MarcadorMapa, ANCORA_PINO, DESLOCAMENTO_PINO } from '../../components/PinoVistoria';
 import { vistoriaClassificadaPeloVistoriador } from '../../utils/formulariosAssets';
 import { Button, EmptyState, IconTile, LoadingState, OptionSheet, RiskBadge } from '../../components/ui';
 import { FieldThemeProvider } from '../../context/FieldThemeProvider';
@@ -103,13 +103,6 @@ const FILTER_CODES: Record<FilterKey, ('R1' | 'R2' | 'R3' | 'R4')[]> = {
   baixo: ['R1'],
 };
 
-const FORMULARIO_LABELS: Record<string, string> = {
-  inspecao_bueiro_drenagem_v1: 'Bueiro',
-  risco_incendio_vegetacao_v1: 'Vegetação',
-  risco_inundacao_v1: 'Alagamento',
-  avaliacao_arvore_cbmmg_v1: 'Árvores',
-};
-
 function getRiscoColor(nivel: string, theme: TCSTheme): string {
   const n = normalizeNivel(nivel);
   if (n === 'r4') return theme.riscoR4;
@@ -170,7 +163,7 @@ function MapasContent() {
   const [markers, setMarkers]           = useState<VistoriaMarker[]>([]);
   const [agendamentos, setAgendamentos] = useState<AgendamentoMarker[]>([]);
   const [filter, setFilter]             = useState<FilterKey>('todos');
-  const [formularioFilter, setFormularioFilter] = useState('todos');
+  const [tipos, setTipos] = useState<TipoVistoria[]>([]); // vazio = todos
   const [busca, setBusca] = useState('');
   const [filtroPeriodo, setFiltroPeriodo] = useState<FilterPeriodo>('todos');
   const [mapStyle, setMapStyle]         = useState<MapStyle>('padrao');
@@ -472,33 +465,34 @@ function MapasContent() {
 
   // Busca só no que já está carregado: endereço e agente.
   const termoBusca = busca.trim().toLowerCase();
-  const filteredMarkers = markers.filter(m => {
-    if (termoBusca && !`${m.endereco} ${m.agenteNome}`.toLowerCase().includes(termoBusca)) return false;
-    if (!matchesInspectionForm(m.formularioId, formularioFilter)) return false;
+  const noPeriodo = (m: VistoriaMarker) => filtroPeriodo === 'todos' || !m.dataVistoria
+    || new Date(m.dataVistoria) >= new Date(Date.now() - (filtroPeriodo === '7d' ? 7 : 30) * 86400000);
+  const noTipo = (m: VistoriaMarker) => !tipos.length || tipos.includes(tipoDoCodigo(m.formularioId));
+  const noRisco = (m: VistoriaMarker) => {
     const n = normalizeNivel(m.nivelRisco);
-    if (filter === 'muito_alto' && n !== 'r4') return false;
-    if (filter === 'alto' && n !== 'r3') return false;
-    if (filter === 'medio' && n !== 'r2') return false;
-    if (filter === 'baixo' && n !== 'r1') return false;
-    if (filtroPeriodo !== 'todos' && m.dataVistoria) {
-      const dias = filtroPeriodo === '7d' ? 7 : 30;
-      if (new Date(m.dataVistoria) < new Date(Date.now() - dias * 86400000)) return false;
-    }
-    return true;
-  });
+    return filter === 'todos' || n === ({ muito_alto: 'r4', alto: 'r3', medio: 'r2', baixo: 'r1' } as const)[filter];
+  };
+  const filteredMarkers = markers.filter(m =>
+    (!termoBusca || `${m.endereco} ${m.agenteNome}`.toLowerCase().includes(termoBusca))
+    && noTipo(m) && noRisco(m) && noPeriodo(m));
 
-  // Contagem por nível nos chips: respeita formulário e período, não o próprio filtro de risco.
+  // Cada contagem respeita os outros filtros, não o próprio.
   const contagemChips = markers.reduce<Record<FilterKey, number>>((acc, m) => {
-    if (!matchesInspectionForm(m.formularioId, formularioFilter)) return acc;
-    if (filtroPeriodo !== 'todos' && m.dataVistoria) {
-      const dias = filtroPeriodo === '7d' ? 7 : 30;
-      if (new Date(m.dataVistoria) < new Date(Date.now() - dias * 86400000)) return acc;
-    }
+    if (!noTipo(m) || !noPeriodo(m)) return acc;
     const n = normalizeNivel(m.nivelRisco);
     acc.todos += 1;
     if (n === 'r4') acc.muito_alto += 1; else if (n === 'r3') acc.alto += 1; else if (n === 'r2') acc.medio += 1; else if (n === 'r1') acc.baixo += 1;
     return acc;
   }, { todos: 0, muito_alto: 0, alto: 0, medio: 0, baixo: 0 });
+  const contagemTipos = markers.reduce<Partial<Record<TipoVistoria, number>>>((acc, m) => {
+    const tipo = tipoDoCodigo(m.formularioId);
+    acc[tipo] = (acc[tipo] ?? 0) + (noRisco(m) && noPeriodo(m) ? 1 : 0);
+    return acc;
+  }, {});
+  const filtrando = tipos.length > 0 || filter !== 'todos' || filtroPeriodo !== 'todos' || !!termoBusca;
+  const limparFiltros = () => { setTipos([]); setFilter('todos'); setFiltroPeriodo('todos'); setBusca(''); };
+  const alternarTipo = (tipo: TipoVistoria) =>
+    setTipos(atuais => atuais.includes(tipo) ? atuais.filter(t => t !== tipo) : [...atuais, tipo]);
 
   const currentStyleConfig = MAP_STYLES.find(s => s.key === mapStyle)!;
   const initialRegion = userLocation
@@ -702,34 +696,48 @@ function MapasContent() {
               </TouchableOpacity>
             ))}
 
-            <View style={[styles.filterDivider, { backgroundColor: theme.border }]} />
-            <TouchableOpacity
-              style={[styles.chip, formularioFilter === 'todos' ? { backgroundColor: theme.primary } : { backgroundColor: 'transparent' }]}
-              onPress={() => setFormularioFilter('todos')}
-              accessibilityRole="button"
-              accessibilityState={{ selected: formularioFilter === 'todos' }}
-            >
-              <Text style={[styles.chipText, { color: formularioFilter === 'todos' ? theme.onPrimary : theme.text }]}>Todos os formulários</Text>
-            </TouchableOpacity>
-            {Array.from(new Set(markers.map(marker => marker.formularioId).filter((id): id is string => Boolean(id)))).map(id => (
-              <TouchableOpacity
-                key={id}
-                style={[styles.chip, formularioFilter === id ? { backgroundColor: theme.primary } : { backgroundColor: 'transparent' }]}
-                onPress={() => setFormularioFilter(id)}
-                accessibilityRole="button"
-                accessibilityState={{ selected: formularioFilter === id }}
-              >
-                <Text style={[styles.chipText, { color: formularioFilter === id ? theme.onPrimary : theme.text }]}>
-                  {FORMULARIO_LABELS[id] ?? 'Outros'}
-                </Text>
-              </TouchableOpacity>
-            ))}
           </ScrollView>
         </View>
+        {/* Tipos, com o mesmo símbolo do pino: vale como legenda. A cor do pino é o risco. */}
+        <View style={styles.filterRail}>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filtersContent}>
+            {filtrando && (
+              <TouchableOpacity style={[styles.chip, { backgroundColor: theme.surface }]} onPress={limparFiltros} accessibilityRole="button">
+                <Text style={[styles.chipText, { color: theme.primaryText }]}>Limpar filtros</Text>
+              </TouchableOpacity>
+            )}
+            {(Object.keys(contagemTipos) as TipoVistoria[]).map(tipo => {
+              const selected = tipos.includes(tipo);
+              const cor = selected ? theme.onPrimary : theme.text;
+              return (
+                <TouchableOpacity
+                  key={tipo}
+                  style={[styles.chip, { backgroundColor: selected ? theme.primary : theme.surface }]}
+                  onPress={() => alternarTipo(tipo)}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${TITULO_TIPO(tipo)}: ${contagemTipos[tipo]}`}
+                  accessibilityState={{ selected }}
+                >
+                  <View style={styles.chipInner}>
+                    <Simbolo tipo={tipo} cor={cor} tamanho={16} />
+                    <Text style={[styles.chipText, { color: cor }]}>
+                      {TITULO_TIPO(tipo)} <Text style={[TabularNums, { opacity: 0.8 }]}>{contagemTipos[tipo]}</Text>
+                    </Text>
+                  </View>
+                </TouchableOpacity>
+              );
+            })}
+          </ScrollView>
+        </View>
+        {markers.length > 0 && filteredMarkers.length === 0 && (
+          <View style={[styles.semResultado, { backgroundColor: theme.surface }]}>
+            <Text style={[TextStyles.footnote, { color: theme.text }]}>Nenhuma vistoria corresponde aos filtros.</Text>
+          </View>
+        )}
       </View>
 
       {/* FABs direita */}
-      <View style={[styles.fabGroup, { top: filtersTop + 56, backgroundColor: theme.surface }]}>
+      <View style={[styles.fabGroup, { top: filtersTop + 112, backgroundColor: theme.surface }]}>
         <TouchableOpacity
           style={styles.fab}
           onPress={goToUserLocation}
@@ -901,8 +909,10 @@ const styles = StyleSheet.create({
   searchField: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44 },
   searchInput: { flex: 1, minHeight: 40, fontSize: 16, padding: 0 },
 
+  semResultado: { alignSelf: 'center', borderRadius: 12, paddingHorizontal: 12, paddingVertical: 8, marginTop: 8 },
+
   filtersOverlay: { position: 'absolute', top: 118, left: 0, right: 0, paddingHorizontal: 12 },
-  filterRail: {},
+  filterRail: { marginBottom: 8 },
   filtersContent: {
     alignItems: 'center',
     gap: 8,
