@@ -4,6 +4,7 @@ import {
   Linking,
   Alert,
   KeyboardAvoidingView,
+  Modal,
   Platform,
   ScrollView,
   Share,
@@ -127,6 +128,7 @@ export default function ElectronicAcknowledgementScreen() {
   const [remoteHistory, setRemoteHistory] = useState<RemoteAcknowledgementHistoryEvent[]>([]);
   const [correctionReason, setCorrectionReason] = useState('');
   const [sharingRemoteLink, setSharingRemoteLink] = useState(false);
+  const [previaAberta, setPreviaAberta] = useState(false);
   const readRequest = useRef(0);
   const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const recipientNameRef = useRef<React.ComponentRef<typeof TextInput>>(null);
@@ -384,24 +386,14 @@ export default function ElectronicAcknowledgementScreen() {
           />
         )}
 
-        <InsetGroup header="Documento apresentado" footer="Confira a versão antes de registrar a ciência" style={styles.group}>
+        <InsetGroup header="Documento apresentado" footer="Confira a versão antes de registrar a ciência" separatorInset={58} style={styles.group}>
           <InsetRow
             leading={<IconTile icon="file-text" />}
             title={DOCUMENT_LABELS[document.documentType]}
-            subtitle={`Versão ${document.documentVersion}`}
+            subtitle={`Versão ${document.documentVersion} · toque para ver a prévia`}
+            onPress={() => setPreviaAberta(true)}
+            accessibilityHint="Abre a prévia do documento apresentado"
           />
-        </InsetGroup>
-        {isPreliminaryInspectionDocument(document.contentSnapshot) ? (
-          <StateBanner
-            variant="warning"
-            title="Ciência de versão preliminar"
-            description="Apresente esta versão ao morador. Esta coleta se refere somente ao conteúdo atual; uma nova versão final exige sua própria ciência."
-          />
-        ) : null}
-        <View style={[styles.preview, { borderColor: theme.border }]}>
-          <WebView originWhitelist={['*']} source={{ html: document.previewHtml }} scrollEnabled nestedScrollEnabled />
-        </View>
-        <InsetGroup separatorInset={58} style={styles.group}>
           {!document.pdfLocalUri && document.remotePath ? (
             <InsetRow
               leading={<IconTile icon="external-link" />}
@@ -418,17 +410,13 @@ export default function ElectronicAcknowledgementScreen() {
             onPress={checkIntegrity}
           />
         </InsetGroup>
-        {!event && !document.trainingMode && terms.acknowledgement_receipt.enabled && (
-          <Button
-            label="Enviar link para ciência"
-            variant="secondary"
-            onPress={shareRemoteLink}
-            loading={sharingRemoteLink}
-            disabled={!isOnlineReal}
-            iconLeft={<Feather name="link" size={17} color={theme.primaryDark} />}
-            fullWidth
+        {isPreliminaryInspectionDocument(document.contentSnapshot) ? (
+          <StateBanner
+            variant="warning"
+            title="Ciência de versão preliminar"
+            description="Apresente esta versão ao morador. Esta coleta se refere somente ao conteúdo atual; uma nova versão final exige sua própria ciência."
           />
-        )}
+        ) : null}
 
         {event ? (
           <View style={styles.block}>
@@ -547,6 +535,8 @@ export default function ElectronicAcknowledgementScreen() {
                   variant="settings"
                   label="Nome"
                   accessibilityLabel="Nome do destinatário"
+                  valueAlign="start"
+                  quietPlaceholder
                   required
                   value={recipientName}
                   error={recipientNameError}
@@ -563,6 +553,8 @@ export default function ElectronicAcknowledgementScreen() {
                   variant="settings"
                   label="Relação"
                   accessibilityLabel="Relação com o atendimento"
+                  valueAlign="start"
+                  quietPlaceholder
                   required
                   value={relationship}
                   error={relationshipError}
@@ -622,9 +614,33 @@ export default function ElectronicAcknowledgementScreen() {
               />
             )}
 
+            {!document.trainingMode ? (
+              <InsetGroup footer="Para o morador registrar a ciência à distância." style={styles.group}>
+                <InsetRow
+                  leading={<IconTile icon="link" />}
+                  title={sharingRemoteLink ? 'Gerando link…' : 'Enviar link para ciência'}
+                  tone="action"
+                  onPress={shareRemoteLink}
+                  disabled={!isOnlineReal || sharingRemoteLink}
+                />
+              </InsetGroup>
+            ) : null}
+
           </>
         )}
       </ScrollView>
+
+      <Modal visible={previaAberta} animationType="slide" onRequestClose={() => setPreviaAberta(false)}>
+        <View style={[styles.container, { backgroundColor: theme.background, paddingTop: insets.top }]}>
+          <AppHeader
+            title="Prévia do documento"
+            subtitle={`Versão ${document.documentVersion} · ${DOCUMENT_LABELS[document.documentType]}`}
+            backLabel="Fechar"
+            onBack={() => setPreviaAberta(false)}
+          />
+          <WebView originWhitelist={['*']} source={{ html: document.previewHtml }} style={{ flex: 1, backgroundColor: '#FFF' }} />
+        </View>
+      </Modal>
 
       {!event && terms.acknowledgement_receipt.enabled ? (
         <View style={[styles.footer, { backgroundColor: theme.background, borderTopColor: theme.border, paddingBottom: Math.max(insets.bottom, Spacing[4]) }]}>
