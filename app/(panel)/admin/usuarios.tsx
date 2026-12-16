@@ -1,7 +1,7 @@
 import React, { useCallback, useState } from 'react';
 import {
-  View, Text, StyleSheet, TouchableOpacity, ScrollView,
-  ActivityIndicator, Alert, Modal, TextInput
+  View, Text, StyleSheet, Pressable, ScrollView,
+  ActivityIndicator, Alert, TextInput
 } from 'react-native';
 import { validarSenha } from '../../../utils/passwordValidation';
 import { Feather } from '@expo/vector-icons';
@@ -14,7 +14,9 @@ import { registrarAuditoria } from '../../../utils/auditLogger';
 import { LoadingState } from '../../../components/ui/LoadingState';
 import { EmptyState } from '../../../components/ui/EmptyState';
 import { ErrorState } from '../../../components/ui/ErrorState';
-import { AppHeader, Badge, Button, ConfirmSheet, FormField, IconTile, InsetGroup, InsetRow, MetricCard, Segmented, StateBanner } from '../../../components/ui';
+import { AppHeader, Badge, Button, ConfirmSheet, FormField, FormSheet, IconTile, InsetGroup, InsetRow, Segmented } from '../../../components/ui';
+import { HitSlop } from '../../../constants/Spacing';
+import { tcTile, type TcTileColor } from '../../../constants/tokens';
 import { TextStyles } from '../../../constants/Typography';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -39,6 +41,7 @@ export default function UsuariosScreen() {
   const [busca, setBusca] = useState('');
   const [toggling, setToggling] = useState<string | null>(null);
   const [accessUser, setAccessUser] = useState<any>(null);
+  const [sheetUser, setSheetUser] = useState<any>(null);
   
   // States para redefinição de senha
   const [passModalVisible, setPassModalVisible] = useState(false);
@@ -158,19 +161,30 @@ export default function UsuariosScreen() {
     }
   };
 
+  const papel = (role: string) => ROLE_LABELS[role] || role;
   const filtrados = users.filter(u => {
     const matchFiltro =
       filtro === 'todos' ||
       (filtro === 'ativos' && u.isApproved) ||
       (filtro === 'pendentes' && !u.isApproved);
-    const matchBusca = !busca ||
-      u.name?.toLowerCase().includes(busca.toLowerCase()) ||
-      u.email?.toLowerCase().includes(busca.toLowerCase()) ||
-      u.municipio?.toLowerCase().includes(busca.toLowerCase());
+    const termo = busca.trim().toLowerCase();
+    const matchBusca = !termo ||
+      u.name?.toLowerCase().includes(termo) ||
+      u.email?.toLowerCase().includes(termo) ||
+      u.municipio?.toLowerCase().includes(termo) ||
+      papel(u.role).toLowerCase().includes(termo);
     return matchFiltro && matchBusca;
   });
   const ativosTotal = users.filter(u => u.isApproved).length;
   const pendentesTotal = users.length - ativosTotal;
+  const cidade = profile?.municipio ? profile.municipio.replace(/\s*\([A-Z]{2}\)$/, '') : null;
+
+  // Uma folha de cada vez: a do acesso fecha antes de abrir a confirmação ou a senha (Modal sobre Modal não abre no iPhone).
+  const depoisDaFolha = (acao: () => void) => { setSheetUser(null); setTimeout(acao, 350); };
+  const convite = () => {
+    if (profile?.role === 'owner') router.push('/(panel)/admin/tokens');
+    else Alert.alert('Disponível no painel web', 'Convites de acesso abrem no celular só para o proprietário da conta. Use o painel web.');
+  };
 
   if (loading) {
     return (
@@ -194,55 +208,39 @@ export default function UsuariosScreen() {
     );
   }
 
+  const cabecalhoGrupo = filtro === 'ativos' ? 'Pessoas ativas' : filtro === 'pendentes' ? 'Pedidos pendentes' : 'Todas as pessoas';
+
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>
-      <View style={{ paddingTop: insets.top }}>
+      <ScrollView contentContainerStyle={[styles.scrollContent, { paddingTop: insets.top }]} keyboardShouldPersistTaps="handled">
         <AppHeader
           title="Acessos da equipe"
-          subtitle={`${filtrados.length} de ${users.length} pessoas`}
+          subtitle={[`${ativosTotal} ${ativosTotal === 1 ? 'ativo' : 'ativos'}`, `${pendentesTotal} ${pendentesTotal === 1 ? 'pendente' : 'pendentes'}`, cidade].filter(Boolean).join(' · ')}
+          large
           onBack={() => router.back()}
+          backLabel="Início"
+          actionIcon="plus"
+          actionLabel="Convidar pessoa"
+          onAction={convite}
         />
-      </View>
-
-      <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
-        <View style={[styles.padded, styles.metricsRow]}>
-          <MetricCard value={ativosTotal} label="Acessos ativos" tone="success" style={styles.metric} />
-          <MetricCard value={pendentesTotal} label="Aguardando análise" tone="warning" style={styles.metric} />
-        </View>
-
-        {pendentesTotal > 0 ? (
-          <View style={styles.padded}>
-            <StateBanner
-              title={`${pendentesTotal} ${pendentesTotal === 1 ? 'acesso pendente' : 'acessos pendentes'}`}
-              description="Confirme o perfil e o município antes de liberar cada conta."
-              variant="warning"
-              actionLabel="Ver"
-              onAction={() => setFiltro('pendentes')}
-            />
-          </View>
-        ) : null}
 
         <View style={[styles.padded, styles.controls]}>
-          <View style={[styles.searchInput, { backgroundColor: theme.surface, borderColor: theme.border }]}>
-            <Feather name="search" size={18} color={theme.textSecondary} />
+          <View style={[styles.searchInput, { backgroundColor: theme.sunken }]}>
+            <Feather name="search" size={17} color={theme.textSecondary} />
             <TextInput
-              style={[styles.searchText, { color: theme.text }]}
+              style={[TextStyles.body, styles.searchText, { color: theme.text }]}
               value={busca}
               onChangeText={setBusca}
-              placeholder="Buscar por nome, email ou cidade..."
+              placeholder="Nome, e-mail ou perfil"
               placeholderTextColor={theme.textSecondary}
               autoCorrect={false}
               autoCapitalize="none"
+              accessibilityLabel="Buscar pessoas"
             />
             {busca.length > 0 && (
-              <TouchableOpacity
-                onPress={() => setBusca('')}
-                style={styles.clearBtn}
-                accessibilityRole="button"
-                accessibilityLabel="Limpar busca"
-              >
-                <Feather name="x-circle" size={18} color={theme.textSecondary} />
-              </TouchableOpacity>
+              <Pressable onPress={() => setBusca('')} style={styles.clearBtn} hitSlop={HitSlop} accessibilityRole="button" accessibilityLabel="Limpar busca">
+                <Feather name="x-circle" size={17} color={theme.textSecondary} />
+              </Pressable>
             )}
           </View>
 
@@ -251,131 +249,143 @@ export default function UsuariosScreen() {
             options={[
               { value: 'todos', label: 'Todos' },
               { value: 'ativos', label: 'Ativos' },
-              { value: 'pendentes', label: 'Pendentes' },
+              { value: 'pendentes', label: pendentesTotal > 0 ? `Pendentes · ${pendentesTotal}` : 'Pendentes' },
             ]}
             value={filtro}
             onChange={setFiltro}
-            style={styles.segmented}
           />
         </View>
+
+        {pendentesTotal > 0 && filtro !== 'pendentes' ? (
+          <InsetGroup>
+            <InsetRow
+              leading={<IconTile icon="user-plus" color="orange" />}
+              title={`${pendentesTotal} ${pendentesTotal === 1 ? 'pedido de acesso' : 'pedidos de acesso'}`}
+              subtitle="Confirme perfil e município antes de liberar."
+              onPress={() => setFiltro('pendentes')}
+            />
+          </InsetGroup>
+        ) : null}
+
         {filtrados.length === 0 ? (
           <EmptyState
             icon="users"
-            title="Nenhum usuário"
-            description="Não foram encontrados usuários com os filtros selecionados."
+            title="Nenhuma pessoa"
+            description="Ninguém corresponde à busca ou ao filtro escolhido."
+            actionLabel={busca || filtro !== 'todos' ? 'Mostrar todos' : undefined}
+            onAction={busca || filtro !== 'todos' ? () => { setBusca(''); setFiltro('todos'); } : undefined}
           />
         ) : (
-          <>
-            {filtrados.map(u => {
-              const roleVariant = u.role === 'agent' ? 'agente' : u.role;
-              return (
-                <InsetGroup key={u.uid}>
-                  <InsetRow
-                    title={u.name ?? ''}
-                    subtitle={u.email}
-                    leading={<IconTile icon={u.isApproved ? 'user-check' : 'user-plus'} color={u.isApproved ? 'blue' : 'orange'} size={44} />}
-                  />
-                  <View style={styles.badgeRow}>
-                    <Badge label={ROLE_LABELS[u.role] || u.role} variant={roleVariant} size="sm" />
-                    {u.municipio ? (
-                      <Badge label={u.municipio} variant="neutral" size="sm" />
-                    ) : null}
-                    <Badge
-                      label={u.isApproved ? 'Acesso liberado' : 'Aguardando aprovação'}
-                      variant={u.isApproved ? 'success' : 'warning'}
-                      size="sm"
-                    />
-                  </View>
-                  <InsetRow
-                    title={u.isApproved ? 'Bloquear acesso' : 'Aprovar acesso'}
-                    tone={u.isApproved ? 'danger' : 'action'}
-                    disabled={toggling === u.uid}
-                    onPress={() => toggleAprovacao(u)}
-                    trailing={toggling === u.uid ? <ActivityIndicator size="small" color={theme.primary} /> : null}
-                  />
-                  {profile?.role === 'master_admin' && (
-                    <InsetRow
-                      title="Redefinir Senha"
-                      tone="action"
-                      onPress={() => handleOpenPasswordModal(u)}
-                      trailing={<Feather name="key" size={18} color={theme.primary} />}
-                    />
-                  )}
-                </InsetGroup>
-              );
-            })}
-            {hasMore && (
-              <Button
-                label="Carregar mais usuários"
-                variant="secondary"
-                loading={loadingMore}
-                disabled={loadingMore}
-                onPress={() => loadUsers(true)}
-                style={styles.padded}
+          <InsetGroup
+            header={`${cabecalhoGrupo} · ${filtrados.length}`}
+            separatorInset={68}
+          >
+            {filtrados.map((u, index) => (
+              <InsetRow
+                key={u.uid}
+                leading={<Avatar nome={u.name} cor={AVATAR_CORES[index % AVATAR_CORES.length]} />}
+                title={u.name || u.email || 'Pessoa sem nome'}
+                subtitle={[papel(u.role), u.isApproved ? u.email : pediuEm(u.createdAt)].filter(Boolean).join(' · ')}
+                trailing={toggling === u.uid
+                  ? <ActivityIndicator size="small" color={theme.primary} />
+                  : !u.isApproved ? <Badge label="Pendente" variant="warning" size="sm" /> : undefined}
+                onPress={() => setSheetUser(u)}
+                accessibilityHint="Abre o acesso desta pessoa"
               />
-            )}
-          </>
+            ))}
+            {hasMore ? (
+              <InsetRow title={loadingMore ? 'Carregando…' : 'Carregar mais pessoas'} tone="action" chevron={false} disabled={loadingMore} onPress={() => loadUsers(true)} />
+            ) : null}
+          </InsetGroup>
         )}
+        <Text style={[TextStyles.footnote, styles.rodape, { color: theme.textSecondary }]}>
+          {'Novas pessoas entram por '}
+          <Text style={{ color: theme.primaryText }} onPress={convite} accessibilityRole="link">convite de acesso</Text>
+          {'.'}
+        </Text>
       </ScrollView>
 
-      {/* Modal Redefinir Senha */}
-      <Modal
-        visible={passModalVisible}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setPassModalVisible(false)}
+      {/* Acesso de uma pessoa: perfil, aprovar ou desativar, e senha (só o Master), como antes. */}
+      <FormSheet
+        visible={Boolean(sheetUser)}
+        title="Acesso"
+        onCancel={() => setSheetUser(null)}
+        onSubmit={() => setSheetUser(null)}
+        submitLabel="OK"
       >
-        <View style={[styles.modalOverlay, { backgroundColor: theme.overlay }]}>
-          <View style={[styles.modalContent, { backgroundColor: theme.background, borderColor: theme.border }]}>
-            <View style={styles.modalHeader}>
-              <IconTile icon="key" color="gray" size={64} style={styles.modalIcon} />
-              <Text accessibilityRole="header" style={[styles.modalTitle, { color: theme.text }]}>Redefinir Senha</Text>
-              <Text style={[styles.modalDesc, { color: theme.textSecondary }]}>
-                Defina uma nova senha para o acesso de <Text style={{fontWeight: '700'}}>{passUser?.name}</Text>
-              </Text>
+        {sheetUser ? (
+          <>
+            <View style={styles.heroi}>
+              <Avatar nome={sheetUser.name} cor="indigo" grande />
+              <Text style={[TextStyles.title2, styles.centro, { color: theme.text }]}>{sheetUser.name || 'Pessoa sem nome'}</Text>
+              {sheetUser.email ? <Text style={[TextStyles.subhead, styles.centro, { color: theme.textSecondary }]}>{sheetUser.email}</Text> : null}
+              <Badge label={sheetUser.isApproved ? 'Ativo' : 'Pendente'} variant={sheetUser.isApproved ? 'success' : 'warning'} size="sm" />
             </View>
+            <InsetGroup header="Perfil">
+              <InsetRow title="Perfil" value={papel(sheetUser.role)} chevron={false} />
+              {sheetUser.municipio ? <InsetRow title="Município" value={sheetUser.municipio} chevron={false} /> : null}
+              {!sheetUser.isApproved && sheetUser.createdAt ? <InsetRow title="Pedido" value={pediuEm(sheetUser.createdAt)?.replace(/^pediu /, '')} chevron={false} /> : null}
+            </InsetGroup>
+            {sheetUser.isApproved ? (
+              <InsetGroup footer="A pessoa deixa de entrar no TCS. As vistorias que ela fez continuam no histórico.">
+                <InsetRow title="Desativar acesso" tone="danger" chevron={false} disabled={toggling === sheetUser.uid} onPress={() => { const u = sheetUser; depoisDaFolha(() => toggleAprovacao(u)); }} />
+              </InsetGroup>
+            ) : (
+              <View style={styles.padded}>
+                <Button label="Aprovar acesso" onPress={() => { const u = sheetUser; depoisDaFolha(() => toggleAprovacao(u)); }} disabled={toggling === sheetUser.uid} />
+              </View>
+            )}
+            {profile?.role === 'master_admin' ? (
+              <InsetGroup>
+                <InsetRow title="Redefinir senha" tone="action" chevron={false} trailing={<Feather name="key" size={18} color={theme.primaryText} />} onPress={() => { const u = sheetUser; depoisDaFolha(() => handleOpenPasswordModal(u)); }} />
+              </InsetGroup>
+            ) : (
+              <Text style={[TextStyles.footnote, styles.rodape, { color: theme.textSecondary }]}>A redefinição de senha fica com o Master.</Text>
+            )}
+          </>
+        ) : null}
+      </FormSheet>
 
-            <FormField
-              label="Nova senha"
-              required
-              value={newPassword}
-              onChangeText={setNewPassword}
-              placeholder="Digite a nova senha"
-              helperText="Use ao menos 8 caracteres, com letras e números."
-              secureTextEntry
-              autoCapitalize="none"
-              autoFocus
-            />
-
-            <View style={styles.modalActions}>
-              <Button
-                label="Cancelar"
-                variant="ghost"
-                onPress={() => setPassModalVisible(false)}
-                disabled={changingPass}
-                style={styles.modalBtn}
-              />
-              <Button
-                label="Salvar senha"
-                variant="primary"
-                onPress={handleChangePassword}
-                disabled={changingPass}
-                loading={changingPass}
-                style={styles.modalBtn}
-              />
-            </View>
-          </View>
+      {/* Redefinir senha (só o Master), com a mesma validação e o mesmo RPC de antes. */}
+      <FormSheet
+        visible={passModalVisible}
+        title="Redefinir senha"
+        onCancel={() => { if (!changingPass) setPassModalVisible(false); }}
+        onSubmit={() => void handleChangePassword()}
+        submitLabel="Salvar"
+        submitDisabled={changingPass || !newPassword}
+        submitting={changingPass}
+      >
+        <View style={styles.heroi}>
+          <IconTile icon="key" color="gray" size={56} />
+          <Text style={[TextStyles.subhead, styles.centro, { color: theme.textSecondary }]}>
+            Defina uma nova senha para o acesso de <Text style={{ fontWeight: '700', color: theme.text }}>{passUser?.name}</Text>
+          </Text>
         </View>
-      </Modal>
+        <InsetGroup footer="Use ao menos 8 caracteres, com letras e números.">
+          <FormField
+            variant="settings"
+            label="Nova senha"
+            value={newPassword}
+            onChangeText={setNewPassword}
+            placeholder="Obrigatória"
+            secureTextEntry
+            autoCapitalize="none"
+            autoFocus
+            inputStyle={{ textAlign: 'left' }}
+          />
+        </InsetGroup>
+      </FormSheet>
+
       <ConfirmSheet
         visible={Boolean(accessUser)}
-        title={accessUser?.isApproved ? 'Bloquear acesso?' : 'Aprovar acesso?'}
+        title={accessUser?.isApproved ? 'Desativar acesso?' : 'Aprovar acesso?'}
         description={accessUser?.isApproved
           ? `${accessUser?.name} deixará de acessar os módulos do TCS.`
           : `${accessUser?.name} terá acesso como ${ROLE_LABELS[accessUser?.role] ?? accessUser?.role} em ${accessUser?.municipio ?? 'seu município'}.`}
         onDismiss={() => setAccessUser(null)}
         actions={[
-          { label: accessUser?.isApproved ? 'Bloquear acesso' : 'Aprovar acesso', variant: accessUser?.isApproved ? 'danger' : 'primary', onPress: confirmToggleAprovacao },
+          { label: accessUser?.isApproved ? 'Desativar acesso' : 'Aprovar acesso', variant: accessUser?.isApproved ? 'danger' : 'primary', onPress: confirmToggleAprovacao },
           { label: 'Cancelar', variant: 'ghost', onPress: () => setAccessUser(null) },
         ]}
       />
@@ -383,29 +393,45 @@ export default function UsuariosScreen() {
   );
 }
 
+const AVATAR_CORES: TcTileColor[] = ['indigo', 'graphite', 'teal', 'purple', 'blue', 'green', 'pink', 'orange', 'brown'];
+
+function iniciais(nome?: string | null): string {
+  const partes = (nome ?? '').trim().split(/\s+/).filter(Boolean);
+  if (!partes.length) return '?';
+  return ((partes[0][0] ?? '') + (partes.length > 1 ? partes[partes.length - 1][0] : '')).toLocaleUpperCase('pt-BR');
+}
+
+/** "pediu há 2 h", "pediu ontem" ou "pediu 09/12", a partir do createdAt da conta. */
+function pediuEm(iso?: string | null): string | null {
+  if (!iso) return null;
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return null;
+  const agora = Date.now();
+  const horas = Math.floor((agora - d.getTime()) / 3600000);
+  const hoje = new Date(); hoje.setHours(0, 0, 0, 0);
+  if (d.getTime() >= hoje.getTime()) return horas < 1 ? 'pediu agora' : `pediu há ${horas} h`;
+  if (d.getTime() >= hoje.getTime() - 86400000) return 'pediu ontem';
+  return `pediu ${d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })}`;
+}
+
+function Avatar({ nome, cor, grande }: { nome?: string | null; cor: TcTileColor; grande?: boolean }) {
+  const tamanho = grande ? 72 : 40;
+  return (
+    <View style={{ width: tamanho, height: tamanho, borderRadius: tamanho / 2, backgroundColor: tcTile[cor], alignItems: 'center', justifyContent: 'center' }}>
+      <Text style={[grande ? TextStyles.title2 : TextStyles.subhead, { fontWeight: '700', color: '#FFFFFF' }]}>{iniciais(nome)}</Text>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   container: { flex: 1 },
   padded: { marginHorizontal: 16 },
-  metricsRow: { flexDirection: 'row', gap: 12 },
-  metric: { flex: 1 },
   controls: { gap: 12 },
-  searchInput: {
-    flexDirection: 'row', alignItems: 'center', gap: 10,
-    borderRadius: 12, borderWidth: 1, paddingLeft: 14, minHeight: 48,
-  },
-  searchText: { flex: 1, fontSize: 17 },
-  clearBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  segmented: { minHeight: 48 },
-  scrollContent: { paddingTop: 16, paddingBottom: 80, gap: 18 },
-  badgeRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingHorizontal: 16, paddingVertical: 10 },
-
-  // Modal
-  modalOverlay: { flex: 1, justifyContent: 'center', alignItems: 'center' },
-  modalContent: { width: '85%', maxWidth: 400, borderRadius: 24, borderWidth: 1, padding: 24, elevation: 4 },
-  modalHeader: { alignItems: 'center', marginBottom: 20 },
-  modalIcon: { marginBottom: 16 },
-  modalTitle: { ...TextStyles.title3, marginBottom: 6 },
-  modalDesc: { ...TextStyles.subhead, textAlign: 'center', paddingHorizontal: 10 },
-  modalActions: { flexDirection: 'row', gap: 12, marginTop: 24 },
-  modalBtn: { flex: 1 },
+  searchInput: { flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: 10, paddingLeft: 10, minHeight: 36 },
+  searchText: { flex: 1, paddingVertical: 7 },
+  clearBtn: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center' },
+  scrollContent: { paddingBottom: 80, gap: 20 },
+  rodape: { marginHorizontal: 36 },
+  heroi: { alignItems: 'center', gap: 6, paddingHorizontal: 24, paddingVertical: 8 },
+  centro: { textAlign: 'center' },
 });
