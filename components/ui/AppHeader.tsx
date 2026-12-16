@@ -99,7 +99,7 @@ export function AppHeader({
   if (showLarge) {
     return (
       <View style={[styles.largeContainer, style]}>
-        {onBack || trailing ? (
+        {onBack ? (
           <View style={styles.bar}>
             <View style={styles.side}>{back}</View>
             <View style={[styles.side, styles.sideEnd]}>{trailing}</View>

@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Text, StyleSheet, Animated, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Feather } from '@expo/vector-icons';
+import { usePathname } from 'expo-router';
 import { useConnectivity } from '../context/ConnectivityContext';
 import { useTheme } from '../context/ThemeContext';
 
@@ -13,6 +14,9 @@ export function ConnectivityBanner() {
   // isConnected = NetInfo (instantâneo), sem delay de HTTP check
   const { isConnected } = useConnectivity();
   const insets = useSafeAreaInsets();
+  // O Início já mostra "Sem conexão" e a fila de envio; a pílula repetiria a mensagem.
+  const pathname = usePathname();
+  const noInicio = pathname === '/dashboard' || pathname === '/(panel)/dashboard';
 
   // Posição acima da barra de navegação
   const bottomOffset = insets.bottom + 72;
@@ -63,6 +67,7 @@ export function ConnectivityBanner() {
   if (bannerState === 'hidden') return null;
 
   const isOffline = bannerState === 'offline';
+  if (isOffline && noInicio) return null;
 
   const tint = isOffline ? theme.warningText : theme.successText;
 
