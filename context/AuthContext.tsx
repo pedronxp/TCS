@@ -10,6 +10,7 @@ import {
   type InternalMobileRole,
   type InternalStaffProfilePayload,
 } from '../services/AppProfileService';
+import { refreshOwnDocumentIdentity } from '../services/DocumentIdentityService';
 
 export interface UserProfile {
   uid: string;
@@ -46,6 +47,8 @@ const AuthContext = createContext<AuthContextData>({
 const PROFILE_CACHE_KEY = (uid: string) => `@profile_cache_${uid}`;
 
 async function saveProfileToCache(profile: UserProfile): Promise<void> {
+  // Ao entrar, o aparelho já guarda o cabeçalho dos documentos da organização.
+  void refreshOwnDocumentIdentity();
   try {
     await AsyncStorage.setItem(PROFILE_CACHE_KEY(profile.uid), JSON.stringify(profile));
     await AsyncStorage.setItem('@sync_user_name', profile.name);

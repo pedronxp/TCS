@@ -1,3 +1,4 @@
+import { refreshOwnDocumentIdentity } from './DocumentIdentityService';
 import { File } from 'expo-file-system';
 import { AppState, AppStateStatus } from 'react-native';
 import * as TaskManager from 'expo-task-manager';
@@ -179,6 +180,8 @@ export async function syncPendentes(isRetry = false): Promise<{ sucesso: number;
       logger.info('sync', 'Sem sessão autenticada — filas locais preservadas');
       return { sucesso: 0, falha: 0 };
     }
+    // Cópia do cabeçalho da organização, para o PDF de vistoria ainda não enviada.
+    void refreshOwnDocumentIdentity();
     const pendentes = getVistoriasNaoSincronizadas().filter(vistoria => vistoria.agente_uid === actorUid).map(vistoria => {
       // The calculoRisco migration was previously missing in the remote schema.
       // Release records exhausted by that specific historical schema error.

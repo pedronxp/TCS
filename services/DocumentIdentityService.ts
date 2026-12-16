@@ -16,11 +16,11 @@ export async function getDocumentIdentity(vistoriaId: string): Promise<DocumentI
       p_inspection_id: vistoriaId,
       p_known_version: cached?.version ?? null,
     }));
-    if (error || !data) return cached?.identity ?? undefined;
+    if (error || !data) return known ? cached?.identity ?? undefined : await ownIdentityFor(vistoriaId);
 
     const result = data as Payload;
-    // Vistoria ainda não enviada (ou sem acesso): não dá para saber a organização.
-    if (!result.found || !result.version) return cached?.identity ?? undefined;
+    // Vistoria ainda não enviada: o servidor não sabe de quem ela é.
+    if (!result.found || !result.version) return known ? cached?.identity ?? undefined : await ownIdentityFor(vistoriaId);
     if (result.unchanged && cached) {
       await write(inspectionKey, result.version);
       return cached.identity ?? undefined;
@@ -31,13 +31,70 @@ export async function getDocumentIdentity(vistoriaId: string): Promise<DocumentI
     await write(inspectionKey, result.version);
     return identity;
   } catch {
-    return cached?.identity ?? undefined;
+    return known ? cached?.identity ?? undefined : await ownIdentityFor(vistoriaId);
   }
+}
+
+/**
+ * Guarda no aparelho o cabeçalho da organização de quem está conectado, ao entrar
+ * e ao sincronizar. A cópia é por conta: outra pessoa no mesmo aparelho não a usa.
+ */
+export async function refreshOwnDocumentIdentity(): Promise<void> {
+  try {
+    const uid = await sessionUid();
+    if (!uid) return;
+    const { data, error } = await withTimeout(supabase.rpc('get_organization_document_identity', {}));
+    if (error) {
+      // Sem organização (agente individual): esquece a anterior. Falha de rede mantém.
+      if (/organization_not_found|document_identity_forbidden/.test(error.message ?? '')) {
+        await AsyncStorage.removeItem(userKey(uid));
+      }
+      return;
+    }
+    const own = data as OwnPayload | null;
+    if (!own?.organization_id) return;
+    const identity = toIdentity({ ...own, crest: own.use_municipal_crest ? own.crest : null });
+    await write(organizationKey(own.organization_id), { version: `${own.organization_id}:${own.version ?? 0}`, identity: identity ?? null });
+    await write(userKey(uid), own.organization_id);
+  } catch {
+    // Sem internet: fica a cópia que já havia.
+  }
+}
+
+/** Só para vistoria deste aparelho, ainda não enviada e feita pela conta conectada. */
+async function ownIdentityFor(vistoriaId: string): Promise<DocumentIdentity | undefined> {
+  try {
+    const uid = await sessionUid();
+    // Carregado só aqui: o banco local não entra em quem apenas importa este serviço.
+    const { getVistoriaById } = require('../utils/database') as typeof import('../utils/database');
+    const local = uid ? getVistoriaById(vistoriaId) : null;
+    if (!uid || !local || local.sincronizado === 1 || local.agente_uid !== uid) return undefined;
+    const organizationId = await read<string>(userKey(uid));
+    if (!organizationId) return undefined;
+    return (await read<Stored>(organizationKey(organizationId)))?.identity ?? undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+async function sessionUid(): Promise<string | null> {
+  const { data } = await supabase.auth.getSession();
+  return data.session?.user.id ?? null;
 }
 
 interface Stored {
   version: string;
   identity: DocumentIdentity | null;
+}
+
+interface OwnPayload {
+  organization_id?: string;
+  version?: number;
+  use_municipal_crest?: boolean;
+  crest?: string | null;
+  title?: string | null;
+  motto?: string | null;
+  agency_line?: string | null;
 }
 
 interface Payload {
@@ -49,6 +106,7 @@ interface Payload {
 
 // A versão é "organização:número": o brasão é guardado uma vez por organização.
 const organizationKey = (version: string) => `identidade-doc:v1:org:${version.split(':')[0]}`;
+const userKey = (uid: string) => `identidade-doc:v1:conta:${uid}`;
 
 function toIdentity(value: Payload['identity']): DocumentIdentity | undefined {
   if (!value) return undefined;

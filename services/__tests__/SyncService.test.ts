@@ -10,6 +10,8 @@
 
 // ─── Mocks globais (declarados antes de qualquer import) ──────────────────────
 
+// Coberto em services/__tests__/DocumentIdentityService.test.ts.
+jest.mock('../DocumentIdentityService', () => ({ refreshOwnDocumentIdentity: jest.fn(), getDocumentIdentity: jest.fn() }));
 jest.mock('@react-native-async-storage/async-storage', () => ({
   getItem: jest.fn().mockResolvedValue(null),
   setItem: jest.fn().mockResolvedValue(undefined),

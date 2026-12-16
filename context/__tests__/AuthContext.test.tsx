@@ -11,6 +11,8 @@ const mockListener: { current?: (event: string, session: unknown) => void } = {}
 const mockCache = new Map<string, string>();
 const mockStored = new Map<string, string>();
 
+// Coberto em services/__tests__/DocumentIdentityService.test.ts.
+jest.mock('../../services/DocumentIdentityService', () => ({ refreshOwnDocumentIdentity: jest.fn(), getDocumentIdentity: jest.fn() }));
 jest.mock('@react-native-async-storage/async-storage', () => ({
   getItem: async (key: string) => mockCache.get(key) ?? null,
   setItem: async (key: string, value: string) => { mockCache.set(key, value); },

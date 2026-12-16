@@ -1,11 +1,18 @@
-import { getDocumentIdentity } from '../DocumentIdentityService';
+import { getDocumentIdentity, refreshOwnDocumentIdentity } from '../DocumentIdentityService';
 
 const mockRpc = jest.fn();
 const mockStore = new Map<string, string>();
-jest.mock('../../utils/supabase', () => ({ supabase: { rpc: (...args: unknown[]) => mockRpc(...args) } }));
+let mockUid: string | null = 'ana';
+const mockLocal = new Map<string, { agente_uid: string; sincronizado: number }>();
+jest.mock('../../utils/supabase', () => ({ supabase: {
+  rpc: (...args: unknown[]) => mockRpc(...args),
+  auth: { getSession: async () => ({ data: { session: mockUid ? { user: { id: mockUid } } : null } }) },
+} }));
+jest.mock('../../utils/database', () => ({ getVistoriaById: (id: string) => mockLocal.get(id) ?? null }));
 jest.mock('@react-native-async-storage/async-storage', () => ({
   getItem: jest.fn(async (key: string) => mockStore.get(key) ?? null),
   setItem: jest.fn(async (key: string, value: string) => { mockStore.set(key, value); }),
+  removeItem: jest.fn(async (key: string) => { mockStore.delete(key); }),
 }));
 
 const full = {
@@ -15,7 +22,7 @@ const full = {
 };
 const expected = { crestDataUri: 'data:image/webp;base64,QUJD', title: 'Defesa Civil de Cidade Exemplo', agencyLine: 'COMPDEC' };
 
-beforeEach(() => { mockRpc.mockReset(); mockStore.clear(); });
+beforeEach(() => { mockRpc.mockReset(); mockStore.clear(); mockLocal.clear(); mockUid = 'ana'; });
 
 it('monta a identidade e a usa sem internet depois', async () => {
   mockRpc.mockResolvedValueOnce({ data: full, error: null });
@@ -50,4 +57,61 @@ it('não trava o PDF quando o servidor não responde', async () => {
   await jest.advanceTimersByTimeAsync(7000);
   await expect(pending).resolves.toBeUndefined();
   jest.useRealTimers();
+});
+
+describe('vistoria ainda não enviada, sem internet', () => {
+  const own = (organization_id: string, title: string) => ({
+    data: { organization_id, version: 1, use_municipal_crest: false, crest: 'QUJD', title }, error: null,
+  });
+  const offline = () => mockRpc.mockRejectedValue(new Error('Network request failed'));
+  const enter = async (uid: string, response: unknown) => {
+    mockUid = uid;
+    mockRpc.mockResolvedValueOnce(response);
+    await refreshOwnDocumentIdentity();
+  };
+
+  it('usa o cabeçalho guardado da organização do agente, sem o brasão desligado', async () => {
+    await enter('ana', own('org-a', 'Defesa Civil A'));
+    mockLocal.set('nova', { agente_uid: 'ana', sincronizado: 0 });
+    offline();
+    expect(await getDocumentIdentity('nova')).toEqual({ title: 'Defesa Civil A' });
+  });
+
+  it('aparelho compartilhado: cada conta só vê a própria organização', async () => {
+    await enter('ana', own('org-a', 'Defesa Civil A'));
+    await enter('bia', own('org-b', 'Defesa Civil B'));
+    mockLocal.set('da-ana', { agente_uid: 'ana', sincronizado: 0 });
+    mockLocal.set('da-bia', { agente_uid: 'bia', sincronizado: 0 });
+    offline();
+    expect(await getDocumentIdentity('da-bia')).toEqual({ title: 'Defesa Civil B' });
+    // Bia conectada, vistoria da Ana: padrão do sistema, nunca o cabeçalho de outra conta.
+    expect(await getDocumentIdentity('da-ana')).toBeUndefined();
+    mockUid = 'ana';
+    expect(await getDocumentIdentity('da-ana')).toEqual({ title: 'Defesa Civil A' });
+    mockUid = null;
+    expect(await getDocumentIdentity('da-ana')).toBeUndefined();
+  });
+
+  it('agente individual, ou quem saiu da organização, fica com o padrão', async () => {
+    await enter('ana', own('org-a', 'Defesa Civil A'));
+    await enter('ana', { data: null, error: { message: 'organization_not_found' } });
+    await enter('caio', { data: null, error: { message: 'organization_not_found' } });
+    mockLocal.set('dele', { agente_uid: 'caio', sincronizado: 0 });
+    mockLocal.set('dela', { agente_uid: 'ana', sincronizado: 0 });
+    offline();
+    expect(await getDocumentIdentity('dele')).toBeUndefined();
+    mockUid = 'ana';
+    expect(await getDocumentIdentity('dela')).toBeUndefined();
+  });
+
+  it('falha de rede mantém a cópia; vistoria já enviada não recebe a da conta', async () => {
+    await enter('ana', own('org-a', 'Defesa Civil A'));
+    await enter('ana', { data: null, error: { message: 'Network request failed' } });
+    mockLocal.set('nova', { agente_uid: 'ana', sincronizado: 0 });
+    mockLocal.set('antiga', { agente_uid: 'ana', sincronizado: 1 });
+    offline();
+    expect(await getDocumentIdentity('nova')).toEqual({ title: 'Defesa Civil A' });
+    expect(await getDocumentIdentity('antiga')).toBeUndefined();
+    expect(await getDocumentIdentity('de-outro-aparelho')).toBeUndefined();
+  });
 });
