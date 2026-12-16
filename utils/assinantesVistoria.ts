@@ -1,7 +1,8 @@
 /**
- * Blocos de assinatura da Vistoria Geral. O traço do usuário só entra no bloco
- * da função que ele escolheu, com o nome do perfil dele; nunca sob o nome
- * digitado de outra pessoa. Quem não assinou fica com a linha em branco.
+ * Blocos de assinatura da Vistoria Geral: engenheiro e coordenador, com o nome
+ * digitado. O traço do usuário só entra no bloco da função que ele escolheu, com
+ * o nome do perfil dele; se não for nenhum dos dois, sai num bloco próprio, como
+ * nas outras vistorias. Nunca sob o nome digitado de outra pessoa.
  */
 export type FuncaoAssinante = 'vistoriador' | 'engenheiro' | 'coordenador';
 
@@ -19,6 +20,8 @@ export interface BlocoAssinatura {
 }
 
 const limpo = (valor: unknown) => String(valor ?? '').replace(/\s+/g, ' ').trim();
+/** O mesmo cargo padrão do bloco de assinatura das outras vistorias. */
+const CARGO_PADRAO = 'Vistoriador de Proteção e Defesa Civil';
 const comparavel = (valor: string) => limpo(valor).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
 /** Nome digitado para a função que é de outra pessoa (aviso antes de assinar). */
@@ -31,12 +34,24 @@ export function nomeDigitadoDeOutraPessoa(
   return digitado && comparavel(digitado) !== comparavel(assinanteNome) ? digitado : '';
 }
 
+/** CREA que acompanha quem assina como engenheiro. */
+export function creaDoAssinante(
+  respostas: Record<string, unknown>,
+  assinanteNome: string,
+  informado?: string,
+): string {
+  if (informado !== undefined) return limpo(informado);
+  return nomeDigitadoDeOutraPessoa(respostas, 'engenheiro', assinanteNome) ? '' : limpo(respostas.vg_engenheiro_crea);
+}
+
 export function blocosDeAssinatura(params: {
   respostas: Record<string, unknown>;
   municipio?: string;
   atendente?: string;
   cargo?: string;
   assinanteNome?: string;
+  /** CREA conferido por quem assina como engenheiro; ausente usa o digitado na vistoria. */
+  assinanteCrea?: string;
   funcao?: FuncaoAssinante;
   temTraco: boolean;
 }): BlocoAssinatura[] {
@@ -54,24 +69,24 @@ export function blocosDeAssinatura(params: {
     let linhas: string[];
     if (funcao === 'engenheiro') {
       // O CREA digitado é da pessoa digitada: não acompanha outro nome.
-      const crea = assinado && nomeDigitadoDeOutraPessoa(params.respostas, funcao, assinante)
-        ? ''
+      const crea = assinado
+        ? creaDoAssinante(params.respostas, assinante, params.assinanteCrea)
         : limpo(params.respostas.vg_engenheiro_crea);
       linhas = ['Engenheiro Civil', crea && (/^crea/i.test(crea) ? crea : `CREA ${crea}`)];
     } else if (funcao === 'coordenador') {
       linhas = ['Coordenador da Defesa Civil', municipio];
     } else {
-      linhas = [limpo(params.cargo) || 'Vistoriador', municipio];
+      linhas = [limpo(params.cargo) || CARGO_PADRAO];
     }
     blocos.push({ funcao, nome, linhas: linhas.filter(Boolean), assinado });
   }
 
-  // Sem ninguém nomeado, sobra a linha do atendente para assinar no papel.
+  // Sem nomes e sem traço, sobra a linha do atendente para assinar no papel, como nas outras vistorias.
   if (!blocos.length && limpo(params.atendente)) {
     blocos.push({
       funcao: 'vistoriador',
       nome: limpo(params.atendente),
-      linhas: [limpo(params.cargo) || 'Vistoriador', municipio].filter(Boolean),
+      linhas: [limpo(params.cargo) || CARGO_PADRAO],
       assinado: false,
     });
   }

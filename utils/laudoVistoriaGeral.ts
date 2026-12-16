@@ -33,6 +33,11 @@ export interface VistoriaGeralPdfParams {
   solicitante?: string;
   /** Endereço ou, sem rua, a referência do local. */
   local?: string;
+  /** "Endereço", ou "Local" quando é só a referência. */
+  rotuloLocal?: string;
+  assinanteCrea?: string;
+  /** Motor de impressão sem rodapé por página (iOS): o protocolo fecha o texto. */
+  rodapeNoTexto?: boolean;
   latitude?: number | null;
   longitude?: number | null;
   cargo?: string;
@@ -52,11 +57,14 @@ const preenchido = (valor: unknown) => {
   return texto === '-' || texto === '—' ? '' : texto;
 };
 
+/** Até umas seis linhas o parágrafo não se divide entre páginas. */
+const PARAGRAFO_INTEIRO = 500;
+
 const paragrafos = (texto: string) => texto
   .split(/\r?\n/)
   .map(linha => linha.trim())
   .filter(Boolean)
-  .map(linha => `<p class="paragrafo">${escapeHtml(linha)}</p>`)
+  .map(linha => `<p class="paragrafo${linha.length <= PARAGRAFO_INTEIRO ? ' inteiro' : ''}">${escapeHtml(linha)}</p>`)
   .join('');
 
 export function buildVistoriaGeralHtml(params: VistoriaGeralPdfParams): string {
@@ -88,6 +96,13 @@ export function buildVistoriaGeralHtml(params: VistoriaGeralPdfParams): string {
     .map(([id, texto]) => marca(marcadas.has(id), id === 'outros' && marcadas.has(id) && outros ? `${texto}: ${outros}` : texto))
     .join('');
 
+  // Texto de rodapé dentro de CSS: sem aspas, barras ou marcação.
+  const protocoloCss = params.protocoloRotulo.replace(/["\\<>\r\n]/g, ' ');
+  const rodape = params.rodapeNoTexto ? '' : `@page {
+    @bottom-left { content: "${protocoloCss}"; font: 8pt "Times New Roman", serif; color: #555555; }
+    @bottom-right { content: "Página " counter(page) " de " counter(pages); font: 8pt "Times New Roman", serif; color: #555555; }
+  }`;
+
   const parecer = paragrafos([preenchido(params.respostas.vg_parecer), preenchido(params.observacoes)].join('\n'));
   const baseLegal = preenchido(params.baseLegal);
 
@@ -97,6 +112,7 @@ export function buildVistoriaGeralHtml(params: VistoriaGeralPdfParams): string {
     atendente: params.atendente,
     cargo: params.cargo,
     assinanteNome: params.assinanteNome,
+    assinanteCrea: params.assinanteCrea,
     funcao: params.assinanteFuncao,
     temTraco: Boolean(params.assinaturaHtml),
   });
@@ -113,6 +129,7 @@ export function buildVistoriaGeralHtml(params: VistoriaGeralPdfParams): string {
 <style>
   ${buildPdfBaseCss()}
   @page { size: A4 portrait; margin: 13.5mm 18mm 20mm; }
+  ${rodape}
   body { color: #111111; font-family: "Times New Roman", Times, serif; font-size: 11.5pt; }
   .cabecalho { position: relative; min-height: 80px; text-align: center; padding: 4px 90px 0; margin-bottom: 22px; }
   .cabecalho img { position: absolute; left: 0; top: 0; width: 74px; height: 80px; object-fit: contain; }
@@ -128,7 +145,9 @@ export function buildVistoriaGeralHtml(params: VistoriaGeralPdfParams): string {
   .avulsas { display: flex; flex-wrap: wrap; gap: 4px 20px; padding-top: 2px; }
   .avulsas span { overflow-wrap: anywhere; }
   .marcada { font-weight: 700; }
-  .paragrafo { margin: 0 0 8px; line-height: 1.55; text-align: justify; text-indent: 3em; overflow-wrap: anywhere; orphans: 2; widows: 2; }
+  .paragrafo { margin: 0 0 8px; line-height: 1.55; text-align: justify; text-indent: 3em; overflow-wrap: anywhere; orphans: 3; widows: 3; }
+  .inteiro { break-inside: avoid; page-break-inside: avoid; }
+  .fecho { margin-top: 18px; text-align: right; font-size: 8pt; color: #555555; }
   .base-legal { font-size: 9.5pt; }
   .assinaturas { display: flex; justify-content: center; gap: 28px; margin-top: 26px; break-inside: avoid; page-break-inside: avoid; }
   .assinatura { flex: 1; max-width: 330px; min-width: 0; text-align: center; }
@@ -155,7 +174,7 @@ export function buildVistoriaGeralHtml(params: VistoriaGeralPdfParams): string {
     <div>
       ${campo('Atendente', preenchido(params.atendente))}
       ${campo('Solicitante', preenchido(params.solicitante))}
-      ${campo('Local', preenchido(params.local))}
+      ${campo(params.rotuloLocal || 'Endereço', preenchido(params.local))}
       ${campo('Coordenadas geográficas', coordenadas)}
     </div>
     ${campo('Data', preenchido(params.data).replace(/[,\s]+\d{2}:\d{2}.*$/, ''))}
@@ -166,12 +185,7 @@ export function buildVistoriaGeralHtml(params: VistoriaGeralPdfParams): string {
   ${baseLegal ? `<p class="base-legal pdf-preserve-lines">${escapeHtml(baseLegal)}</p>` : ''}
   <div class="assinaturas">${assinaturas}</div>
   ${params.fotosHtml ? `<div class="fotos">${params.fotosHtml}</div>` : ''}
-  <div class="pdf-page-footer">
-    <div class="pdf-page-footer-row">
-      <span></span>
-      <span>${escapeHtml(params.protocoloRotulo)}</span>
-    </div>
-  </div>
+  ${params.rodapeNoTexto ? `<div class="fecho">${escapeHtml(params.protocoloRotulo)}</div>` : ''}
 </body>
 </html>`;
 }

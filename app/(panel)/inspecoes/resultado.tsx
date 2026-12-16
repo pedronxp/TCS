@@ -192,6 +192,7 @@ export default function ResultadoScreen() {
   const [showAgentSignatureModal, setShowAgentSignatureModal] = useState(false);
   const [funcaoAssinante, setFuncaoAssinante] = useState<FuncaoAssinante>('vistoriador');
   const [assinando, setAssinando] = useState(false);
+  const [creaAssinante, setCreaAssinante] = useState<string | undefined>(undefined);
   const [pendingGenerationAction, setPendingGenerationAction] = useState<'generate' | 'print' | 'share' | 'term' | null>(null);
 
   // Novo fluxo (set/2026): estado da QE, sheets de opções e modelo de relatório
@@ -522,6 +523,7 @@ export default function ResultadoScreen() {
       longitude: vistoria?.longitude ?? null,
       assinanteNome: policy.canSignAsAuthor ? activeProfile?.name : undefined,
       assinanteFuncao: policy.canSignAsAuthor ? funcaoAssinante : undefined,
+      assinanteCrea: funcaoAssinante === 'engenheiro' ? creaAssinante : undefined,
       cargo: draftAtual?.cargo || undefined,
       condutaRecomendada: draftAtual?.condutaRecomendada || undefined,
       observacoesTecnicas: draftAtual?.observacoesTecnicas || undefined,
@@ -1556,6 +1558,8 @@ export default function ResultadoScreen() {
                     onChange={setFuncaoAssinante}
                     assinanteNome={activeProfile?.name || ''}
                     respostasJson={vistoria?.respostasJson}
+                    crea={creaAssinante}
+                    onCreaChange={setCreaAssinante}
                   />
                 )}
                 {agentSignatureImage ? (

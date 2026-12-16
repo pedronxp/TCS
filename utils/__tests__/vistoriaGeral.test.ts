@@ -100,10 +100,9 @@ describe('PDF da vistoria geral', () => {
     const texto = corpo(html);
     for (const trecho of [
       'Defesa Civil de Cidade Exemplo', 'Atendente:</strong> Agente Exemplo', 'Solicitante:</strong> Solicitante Exemplo',
-      'Rua das Flores Fictícias, 100 - Bairro Modelo', '-10.00000 e -50.00000', 'Data:</strong>',
+      'Endereço:</strong> Rua das Flores Fictícias, 100 - Bairro Modelo', '-10.00000 e -50.00000', 'Data:</strong>',
       '( X ) Ameaça de escorregamento de:', '( X ) Pedra', '( X ) Inundação', '( X ) Outros: Queda de poste',
-      '<p class="paragrafo">Primeiro parágrafo &lt;b&gt;.</p>', '<p class="paragrafo">Segundo parágrafo.</p>',
-      'TCS-XXX-2026-000001',
+      '<p class="paragrafo inteiro">Primeiro parágrafo &lt;b&gt;.</p>', '<p class="paragrafo inteiro">Segundo parágrafo.</p>',
     ]) expect(texto).toContain(trecho);
     expect(texto.match(/\( X \)/g)).toHaveLength(4);
     expect(texto.match(/class="(opcao|marcada)"/g)).toHaveLength(20);
@@ -126,7 +125,7 @@ describe('PDF da vistoria geral', () => {
   it('não corta um parecer longo', async () => {
     const longo = Array.from({ length: 200 }, (_, i) => `Parágrafo ${i + 1} ${'x'.repeat(80)}`).join('\n');
     const html = await buildLaudoHtml({ ...base, respostasJson: respostas({ vg_parecer: longo }) });
-    expect(html.match(/<p class="paragrafo">/g)).toHaveLength(200);
+    expect(html.match(/<p class="paragrafo( inteiro)?">/g)).toHaveLength(200);
     expect(html).toContain('Parágrafo 200 ');
   });
 
@@ -135,40 +134,67 @@ describe('PDF da vistoria geral', () => {
     ...base, respostasJson: respostas(nomes), agentSignatureStrokes: traco, assinanteFuncao, assinanteNome,
   });
 
-  it('o traço sai só no bloco da função escolhida, com o nome do perfil', async () => {
+  const funcoes = (html: string) => [...corpo(html).matchAll(/data-funcao="(\w+)"/g)].map(item => item[1]);
+
+  it.each(['engenheiro', 'coordenador'] as const)('quem assina como %s: só os dois blocos, traço só no dele', async funcao => {
+    const html = await assinado(funcao);
+    expect(funcoes(html)).toEqual(['engenheiro', 'coordenador']);
+    expect(bloco(html, funcao)).toContain('<path');
+    expect(bloco(html, funcao)).toContain('Agente Exemplo');
+    expect(corpo(html).match(/<path/g)).toHaveLength(1);
+  });
+
+  it('quem não é nenhum dos dois assina num bloco próprio, com o cargo das outras vistorias', async () => {
     const html = await assinado('vistoriador');
+    expect(funcoes(html)).toEqual(['vistoriador', 'engenheiro', 'coordenador']);
     expect(bloco(html, 'vistoriador')).toContain('<path');
-    expect(bloco(html, 'vistoriador')).toContain('Agente Exemplo');
-    expect(bloco(html, 'engenheiro')).not.toContain('<path');
+    expect(bloco(html, 'vistoriador')).toContain('Vistoriador de Proteção e Defesa Civil');
+    expect(corpo(html).match(/<path/g)).toHaveLength(1);
     expect(bloco(html, 'engenheiro')).toContain('CREA UF-000000');
-    expect(bloco(html, 'coordenador')).not.toContain('<path');
   });
 
   it('nunca assina sob o nome digitado de outra pessoa, nem leva o CREA dela', async () => {
     const html = await assinado('engenheiro');
-    expect(bloco(html, 'engenheiro')).toContain('<path');
-    expect(bloco(html, 'engenheiro')).toContain('Agente Exemplo');
     expect(corpo(html)).not.toMatch(/Engenheira Fictícia|UF-000000/);
-    expect(bloco(html, 'vistoriador')).toBe('');
-    expect(bloco(html, 'coordenador')).not.toContain('<path');
   });
 
-  it('o mesmo nome (sem acento ou caixa) mantém o CREA', async () => {
-    const html = await assinado('engenheiro', 'engenheira ficticia');
-    expect(bloco(html, 'engenheiro')).toContain('CREA UF-000000');
+  it('o CREA de quem assina sai: o digitado na vistoria ou o informado na hora', async () => {
+    expect(bloco(await assinado('engenheiro', 'engenheira ficticia'), 'engenheiro')).toContain('CREA UF-000000');
+    const semNome = await buildLaudoHtml({
+      ...base, respostasJson: respostas({ vg_engenheiro_crea: 'UF-111111' }),
+      agentSignatureStrokes: traco, assinanteFuncao: 'engenheiro', assinanteNome: 'Agente Exemplo',
+    });
+    expect(bloco(semNome, 'engenheiro')).toContain('CREA UF-111111');
+    const informado = await buildLaudoHtml({
+      ...base, respostasJson: respostas(nomes), agentSignatureStrokes: traco,
+      assinanteFuncao: 'engenheiro', assinanteNome: 'Agente Exemplo', assinanteCrea: 'UF-222222',
+    });
+    expect(bloco(informado, 'engenheiro')).toContain('CREA UF-222222');
   });
 
-  it('sem função ou sem nome de quem assina, todas as linhas ficam em branco', async () => {
+  it('sem função ou sem nome de quem assina, as linhas digitadas ficam em branco', async () => {
     const html = await buildLaudoHtml({ ...base, respostasJson: respostas(nomes), agentSignatureStrokes: traco });
     expect(corpo(html)).not.toContain('<path');
-    expect(corpo(html).match(/class="assinatura"/g)).toHaveLength(2);
+    expect(funcoes(html)).toEqual(['engenheiro', 'coordenador']);
   });
 
-  it('sem ninguém nomeado, fica a linha do atendente; função sem nome não aparece', async () => {
-    const html = await buildLaudoHtml({ ...base, respostasJson: respostas() });
-    expect(corpo(html).match(/class="assinatura"/g)).toHaveLength(1);
-    expect(bloco(html, 'vistoriador')).toContain('Agente Exemplo');
-    expect(corpo(html)).not.toMatch(/Engenheiro|Coordenador/);
+  it('com um nome só, um bloco; sem nenhum, a linha do atendente', async () => {
+    const um = await buildLaudoHtml({ ...base, respostasJson: respostas({ vg_coordenador_nome: 'Coordenador Fictício' }) });
+    expect(funcoes(um)).toEqual(['coordenador']);
+    const nenhum = await buildLaudoHtml({ ...base, respostasJson: respostas() });
+    expect(funcoes(nenhum)).toEqual(['vistoriador']);
+    expect(bloco(nenhum, 'vistoriador')).toContain('Agente Exemplo');
+  });
+
+  it('protocolo e página em todas as folhas; onde o motor não numera, o protocolo fecha o texto', async () => {
+    const dados = { ...base, protocolo: 'TCS-XXX-2026-000001', respostasJson: respostas() };
+    const comRodape = await buildLaudoHtml(dados);
+    expect(comRodape).toContain('counter(page) " de " counter(pages)');
+    expect(comRodape).toMatch(/@bottom-left \{ content: "Protocolo TCS-XXX-2026-000001"/);
+    expect(corpo(comRodape)).not.toContain('class="fecho"');
+    const semRodape = await buildLaudoHtml({ ...dados, rodapeNoTexto: true });
+    expect(semRodape).not.toContain('counter(page)');
+    expect(corpo(semRodape)).toContain('<div class="fecho">Protocolo TCS-XXX-2026-000001</div>');
   });
 
   it('local sem endereço mostra a referência, sem rua inventada', async () => {

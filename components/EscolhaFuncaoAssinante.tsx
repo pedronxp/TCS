@@ -1,15 +1,18 @@
 import React from 'react';
-import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { useTheme } from '../context/ThemeContext';
 import { TextStyles } from '../constants/Typography';
-import { FUNCOES_ASSINANTE, FuncaoAssinante, nomeDigitadoDeOutraPessoa } from '../utils/assinantesVistoria';
+import { creaDoAssinante, FUNCOES_ASSINANTE, FuncaoAssinante, nomeDigitadoDeOutraPessoa } from '../utils/assinantesVistoria';
 
 /** "Você assina como": decide em qual bloco do documento o traço do usuário sai. */
-export function EscolhaFuncaoAssinante({ funcao, onChange, assinanteNome, respostasJson }: {
+export function EscolhaFuncaoAssinante({ funcao, onChange, assinanteNome, respostasJson, crea, onCreaChange }: {
   funcao: FuncaoAssinante;
   onChange: (funcao: FuncaoAssinante) => void;
   assinanteNome: string;
   respostasJson?: string | null;
+  /** Indefinido enquanto vale o CREA digitado na vistoria. */
+  crea?: string;
+  onCreaChange: (crea: string) => void;
 }) {
   const { theme } = useTheme();
   let respostas: Record<string, unknown> = {};
@@ -39,8 +42,21 @@ export function EscolhaFuncaoAssinante({ funcao, onChange, assinanteNome, respos
       <Text style={[styles.aviso, { color: theme.textSecondary }]}>
         {outraPessoa
           ? `O bloco sai com o seu nome (${assinanteNome}). "${outraPessoa}", digitado na vistoria, não será usado.`
-          : `Sua assinatura sai só neste bloco, com o nome ${assinanteNome}.`}
+          : funcao === 'vistoriador'
+            ? `Sua assinatura sai num bloco próprio, com o nome ${assinanteNome} e o seu cargo.`
+            : `Sua assinatura sai só neste bloco, com o nome ${assinanteNome}.`}
       </Text>
+      {funcao === 'engenheiro' && (
+        <TextInput
+          accessibilityLabel="CREA de quem assina"
+          placeholder="CREA (opcional)"
+          placeholderTextColor={theme.textSecondary}
+          value={creaDoAssinante(respostas, assinanteNome, crea)}
+          onChangeText={onCreaChange}
+          maxLength={40}
+          style={[styles.campo, { borderColor: theme.border, color: theme.text, backgroundColor: theme.background }]}
+        />
+      )}
     </View>
   );
 }
@@ -52,4 +68,5 @@ const styles = StyleSheet.create({
   opcao: { minHeight: 44, borderWidth: 1.5, borderRadius: 12, paddingHorizontal: 14, justifyContent: 'center' },
   texto: { ...TextStyles.subhead, fontWeight: '600' },
   aviso: { ...TextStyles.footnote },
+  campo: { ...TextStyles.body, minHeight: 44, borderWidth: 1, borderRadius: 12, paddingHorizontal: 12 },
 });
