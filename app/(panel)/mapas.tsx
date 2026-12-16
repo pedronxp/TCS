@@ -13,7 +13,7 @@ import { useTheme } from '../../context/ThemeContext';
 import { useConnectivity } from '../../context/ConnectivityContext';
 import { useAuth } from '../../context/AuthContext';
 import { supabase } from '../../utils/supabase';
-import { getVistoriasByAgente, getVistoriasByMunicipio, getAllVistorias, getAllAgendamentos, getAgendamentosByMunicipio, getAgendamentosByAgente } from '../../utils/database';
+import { getVistoriasByAgente, getVistoriasByMunicipio, getAllVistorias, getVistoriasNaoSincronizadas, getAllAgendamentos, getAgendamentosByMunicipio, getAgendamentosByAgente } from '../../utils/database';
 import { logger } from '../../utils/logger';
 import { tracarRota } from '../../utils/routingUtils';
 import { hasValidCoordinates, normalizeCoordinatePair } from '../../utils/coordinateUtils';
@@ -34,6 +34,9 @@ import { FieldThemeProvider } from '../../context/FieldThemeProvider';
 import { TabularNums, TextStyles } from '../../constants/Typography';
 import { TCSTheme } from '../../constants/Colors';
 import { descreverEndereco, referenciaDoLocal } from '../../utils/localVistoria';
+
+const PAGINA_PONTOS = 500;
+const LIMITE_PONTOS = 10_000;
 
 interface VistoriaMarker {
   id: string;
@@ -181,6 +184,7 @@ function MapasContent() {
   const [selectedAgendamento, setSelectedAgendamento] = useState<AgendamentoMarker | null>(null);
   const [zoom, setZoom] = useState({ lat: 30, lng: 30 });
   const [mesmoLugar, setMesmoLugar] = useState<VistoriaMarker[] | null>(null);
+  const [cortado, setCortado] = useState(false);
   const [userLocation, setUserLocation] = useState<{ lat: number; lng: number } | null>(null);
   const [mapVisible, setMapVisible] = useState(true);
 
@@ -270,6 +274,34 @@ function MapasContent() {
     };
   }, [clearMapTimers]));
 
+  /** Envios pendentes dentro do que este perfil enxerga. */
+  const naoEnviadas = (): any[] => {
+    if (!profile) return [];
+    const todas = getVistoriasNaoSincronizadas() as any[];
+    if (['master_admin', 'owner'].includes(profile.role)) return todas;
+    const admin = ['admin', 'supervisor'].includes(profile.role);
+    return todas.filter(v => v.agente_uid === profile.uid || (admin && v.municipio === profile.municipio));
+  };
+
+  const marcadoresDoAparelho = async (locais: any[], online: boolean): Promise<VistoriaMarker[]> => {
+    const codigos = await resolverCodigosDeFormulario(locais.map(v => v.formulario_id), online);
+    return locais
+      .filter(v => hasValidCoordinates(v.latitude, v.longitude))
+      .map(v => ({
+        id: v.id,
+        lat: Number(v.latitude),
+        lng: Number(v.longitude),
+        nivelRisco: v.nivel_risco || 'r1',
+        endereco: descreverEndereco(v.endereco_rua, v.endereco_numero, v.endereco_bairro, referenciaDoLocal(v.respostas_json)),
+        agenteNome: v.agente_nome || '—',
+        dataVistoria: v.data_vistoria,
+        pontuacaoTotal: v.pontuacao_total,
+        formularioId: codigos[v.formulario_id] ?? v.formulario_id,
+        calculoRisco: v.calculo_json,
+        protocolo: v.protocolo,
+      }));
+  };
+
   const loadMarkers = async () => {
     if (!profile) {
       setMarkers([]);
@@ -285,22 +317,32 @@ function MapasContent() {
       const isAdmin = ['admin', 'master_admin', 'owner', 'supervisor'].includes(profile.role);
 
       if (isOnlineReal) {
-        let query = supabase
-          .from('vistorias')
-          .select('id, latitude, longitude, nivelRisco, endereco, agenteNome, dataVistoria, pontuacaoTotal, formularioId, calculoRisco, protocolo')
-          .not('latitude', 'is', null)
-          .not('longitude', 'is', null);
+        const montar = () => {
+          let query = supabase
+            .from('vistorias')
+            .select('id, latitude, longitude, nivelRisco, endereco, agenteNome, dataVistoria, pontuacaoTotal, formularioId, calculoRisco, protocolo')
+            .not('latitude', 'is', null)
+            .not('longitude', 'is', null)
+            .order('dataVistoria', { ascending: false })
+            .order('id', { ascending: false });
+          if (!isAdmin) {
+            query = query.eq('agenteUid', profile.uid);
+          } else if (profile.municipio && !['master_admin', 'owner'].includes(profile.role)) {
+            query = query.eq('municipio', profile.municipio);
+          }
+          return query;
+        };
 
-        if (!isAdmin) {
-          query = query.eq('agenteUid', profile.uid);
-        } else if (profile.municipio && !['master_admin', 'owner'].includes(profile.role)) {
-          query = query.eq('municipio', profile.municipio);
+        const data: any[] = [];
+        let haMais = false;
+        for (let inicio = 0; inicio < LIMITE_PONTOS; inicio += PAGINA_PONTOS) {
+          const { data: pagina, error } = await montar().range(inicio, inicio + PAGINA_PONTOS - 1);
+          if (error) throw error;
+          data.push(...(pagina ?? []));
+          haMais = (pagina?.length ?? 0) === PAGINA_PONTOS;
+          if (!haMais) break;
         }
-
-        const { data, error } = await query.limit(500);
-        if (error) {
-          throw error;
-        }
+        setCortado(haMais);
 
         if (data) {
           const codigos = await resolverCodigosDeFormulario(data.map((v: any) => v.formularioId), true);
@@ -320,6 +362,10 @@ function MapasContent() {
               calculoRisco: v.calculoRisco,
               protocolo: v.protocolo,
             }));
+          // O que só existe neste aparelho também aparece, sem repetir o que veio do servidor.
+          const noServidor = new Set(data.map((v: any) => v.id));
+          const aparelho = (await marcadoresDoAparelho(naoEnviadas().filter(v => !noServidor.has(v.id)), true));
+          loaded.push(...aparelho);
           setMarkers(loaded);
 
           // Carregar agendamentos pendentes com coordenadas
@@ -399,29 +445,17 @@ function MapasContent() {
 
       // Offline: SQLite
       // A excluída no Console sai também daqui, pela última resposta do servidor.
-      const locais = await hideDeletedInspections(['master_admin', 'owner'].includes(profile.role)
+      const locais: any[] = await hideDeletedInspections(['master_admin', 'owner'].includes(profile.role)
         ? getAllVistorias()
         : isAdmin
           ? getVistoriasByMunicipio(profile.municipio)
           : getVistoriasByAgente(profile.uid) as any[]);
-      const codigos = await resolverCodigosDeFormulario(locais.map((v: any) => v.formulario_id), false);
+      // As listas acima têm limite; a não enviada nunca fica de fora.
+      const listadas = new Set(locais.map(v => v.id));
+      const offlineMarkers = await marcadoresDoAparelho([...locais, ...naoEnviadas().filter(v => !listadas.has(v.id))], false);
       if (!mountedRef.current) return;
-      const offlineMarkers: VistoriaMarker[] = locais
-        .filter((v: any) => hasValidCoordinates(v.latitude, v.longitude))
-        .map((v: any) => ({
-          id: v.id,
-          lat: Number(v.latitude),
-          lng: Number(v.longitude),
-          nivelRisco: v.nivel_risco || 'r1',
-          endereco: descreverEndereco(v.endereco_rua, v.endereco_numero, v.endereco_bairro, referenciaDoLocal(v.respostas_json)),
-          agenteNome: v.agente_nome || '—',
-          dataVistoria: v.data_vistoria,
-          pontuacaoTotal: v.pontuacao_total,
-          formularioId: codigos[v.formulario_id] ?? v.formulario_id,
-          calculoRisco: v.calculo_json,
-          protocolo: v.protocolo,
-        }));
       setMarkers(offlineMarkers);
+      setCortado(false);
 
       // Agendamentos offline (SQLite) — master_admin vê tudo; status pendente apenas
       const agendLocais = ['master_admin', 'owner'].includes(profile.role)
@@ -771,6 +805,11 @@ function MapasContent() {
             })}
           </ScrollView>
         </View>
+        {cortado && (
+          <View style={[styles.semResultado, { backgroundColor: theme.surface }]}>
+            <Text style={[TextStyles.footnote, { color: theme.text }]}>Mostrando as {LIMITE_PONTOS} mais recentes. Há mais vistorias.</Text>
+          </View>
+        )}
         {markers.length > 0 && filteredMarkers.length === 0 && (
           <View style={[styles.semResultado, { backgroundColor: theme.surface }]}>
             <Text style={[TextStyles.footnote, { color: theme.text }]}>Nenhuma vistoria corresponde aos filtros.</Text>
