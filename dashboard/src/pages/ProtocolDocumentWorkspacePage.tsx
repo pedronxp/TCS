@@ -4,6 +4,7 @@ import { ArrowLeft, Download, ExternalLink, Eye, FileCheck2, Image, PenLine, Pri
 import { Link, useParams } from 'react-router-dom';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/Alert';
 import { AsyncBoundary } from '@/components/states/AsyncBoundary';
+import { BlockError } from '@/components/domain/QueryBlock';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
@@ -17,6 +18,7 @@ import { inspectionMediaLabel, parseInspectionMediaStatus } from '@/lib/inspecti
 import { buildAcknowledgementUrl } from '@/lib/documentAcknowledgementLinks';
 import { MODELO_DESATIVADO, useDocumentTerms } from '@/hooks/useDocumentTerms';
 import { cpfValido } from '../../../utils/cpf';
+import { vistoriaClassificadaPeloVistoriador } from '../../../utils/formulariosAssets';
 import { BASE_LEGAL_PADRAO, buildLaudoHtml, buildTermoInterdicaoHtml, type LaudoData } from '../../../utils/laudoPdfBuilder';
 import type { SignatureStroke } from '../../../types/documentAcknowledgement';
 import { useSignatureCanvas } from '@/hooks/useSignatureCanvas';
@@ -61,6 +63,18 @@ export function ProtocolDocumentWorkspacePage({ kind }: { kind: WorkspaceKind })
 function DocumentWorkspace({ kind, inspection, onUpdated }: { kind: WorkspaceKind; inspection: Inspection; onUpdated: () => void }) {
   const { user } = useAuth();
   const { rules, loading: loadingRules } = useDocumentTerms();
+  // Sem acesso a dados sensíveis o resumo do risco não vem; sem ele não dá para reconhecer o modelo do servidor.
+  const snapshotLookup = useQuery({
+    queryKey: ['protocol-document-model', inspection.id],
+    enabled: kind === 'relatorio' && !inspection.canViewSensitive,
+    queryFn: async () => {
+      const { data, error } = await supabase.from('vistorias').select('calculoRisco').eq('id', inspection.id).maybeSingle();
+      if (error) throw error;
+      return (data as { calculoRisco?: unknown } | null)?.calculoRisco ?? null;
+    },
+  });
+  // A função do servidor ainda não sabe montar a Vistoria Geral: esse PDF sai pelo aplicativo.
+  const reportFromAppOnly = vistoriaClassificadaPeloVistoriador(inspection.formId, inspection.riskSnapshot ?? snapshotLookup.data);
   const ownTechnicalInspection = Boolean(user?.id && user.id === inspection.agentUid);
   const media = parseInspectionMediaStatus(inspection.mediaStatus, inspection.photoCount);
   const mediaWaiverReason = inspection.mediaStatus && typeof inspection.mediaStatus === 'object' && typeof (inspection.mediaStatus as { waiver_reason?: unknown }).waiver_reason === 'string' ? (inspection.mediaStatus as { waiver_reason: string }).waiver_reason : null;
@@ -226,9 +240,51 @@ function DocumentWorkspace({ kind, inspection, onUpdated }: { kind: WorkspaceKin
 
   if (kind === 'laudo') return <DocumentCard title="Laudo técnico oficial" available={available} description="Documento oficial gerado pela vistoria. Os links são temporários e preservam o acesso sensível."><div className="flex flex-wrap gap-2"><Button disabled={!available || loading} onClick={() => void viewResource('view')}><Eye />{loading ? 'Autorizando…' : 'Ver laudo'}</Button><Button disabled={!available || loading} variant="outline" onClick={() => void viewResource('download')}><Download />Baixar PDF</Button></div>{resources[0] && <a className="mt-4 inline-flex text-sm font-medium text-primary underline" href={resources[0].url} target="_blank" rel="noopener noreferrer"><ExternalLink className="mr-1 h-4 w-4" />Abrir link autorizado</a>}{message && <Message text={message} />}</DocumentCard>;
   if (kind === 'fotos') return <DocumentCard title="Evidências fotográficas" available={available} description="Fotos acessadas por links temporários; elas não ficam públicas no Console."><InspectionMediaPanel inspectionId={inspection.id} mediaStatus={inspection.mediaStatus} photoPaths={inspection.photoPaths} onUpdated={onUpdated} /><Button className="mt-4" disabled={!available || loading} onClick={() => void viewResource()}><Image />{loading ? 'Abrindo…' : 'Visualizar fotos'}</Button>{resources.length > 0 && <div className="mt-5 grid gap-3 sm:grid-cols-2">{resources.map((item, index) => <a key={item.url} href={item.url} target="_blank" rel="noopener noreferrer" className="overflow-hidden rounded-xl border bg-muted"><img src={item.url} alt={`Foto registrada ${index + 1}`} className="h-60 w-full object-cover" /><span className="flex items-center gap-2 p-3 text-sm font-medium">Foto {index + 1}<ExternalLink className="h-4 w-4" /></span></a>)}</div>}{message && <Message text={message} />}</DocumentCard>;
+  if (kind === 'relatorio' && snapshotLookup.isLoading) return <p className="text-sm text-muted-foreground" role="status">Carregando documento…</p>;
+  if (kind === 'relatorio' && snapshotLookup.isError) return <BlockError message="Não foi possível identificar o modelo desta vistoria." onRetry={() => void snapshotLookup.refetch()} busy={snapshotLookup.isFetching} />;
+  if (kind === 'relatorio' && reportFromAppOnly) return <AppIssuedReport inspection={inspection} />;
   if (kind === 'relatorio') return <><DocumentCard title="Gerar e editar relatório" available={available} description="Revise e edite os campos antes de imprimir ou salvar o relatório em PDF. A edição é aplicada somente à emissão atual."><div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,.9fr)]"><div className="space-y-2"><Label htmlFor="report-notes">Observações técnicas do vistoriador</Label><Textarea id="report-notes" rows={8} value={reportNotes} onChange={(event) => setReportNotes(event.target.value)} placeholder="Registre observações que devem constar nesta emissão…" /><p className="text-xs leading-5 text-muted-foreground">Os dados-base da vistoria permanecem imutáveis. Para alterar respostas da vistoria, utilize o fluxo operacional de correção.</p></div><DocumentFacts inspection={inspection} /></div><div className="mt-5 space-y-2"><Label htmlFor="base-legal">Base Legal</Label><Textarea id="base-legal" rows={4} value={baseLegal} onChange={(event) => setBaseLegal(event.target.value)} /><p className="text-xs leading-5 text-muted-foreground">Texto pré-preenchido com a base legal padrão do relatório. Edite apenas se houver norma específica para esta emissão.</p></div><div className="mt-5 grid gap-4 sm:grid-cols-2"><Field label="Solicitante ou responsável" value={requesterName} onChange={setRequesterName} /><div className="text-sm"><p className="font-medium">Autor técnico da vistoria</p><p className="mt-2 text-muted-foreground">{inspection.agentName ?? "Não informado"}</p></div><Field label="Cargo / função" value={techRole} onChange={setTechRole} /></div><div className="mt-5 flex flex-wrap items-center gap-3 rounded-xl border bg-muted/30 p-4"><PenLine className="h-4 w-4 text-primary" /><p className="flex-1 text-sm"><span className="font-semibold">{signature.length ? `Assinatura capturada (${signature.length} traço${signature.length > 1 ? 's' : ''})` : 'Documento sem assinatura'}</span><span className="text-muted-foreground"> — a versão final exige assinatura técnica; a preliminar pode ser preparada sem ela.</span></p>{signature.length > 0 && <Button variant="outline" onClick={() => setSignature([])}>Limpar assinatura</Button>}</div><div className="mt-5 rounded-xl border p-4 text-sm"><p>{inspectionMediaLabel(media)}</p><p className="mt-2 text-muted-foreground">A versão preliminar permite continuar o atendimento com pendências explícitas. O proprietário não assina como o autor técnico da vistoria.</p><label className="mt-3 block font-medium" htmlFor="issuance-status">Tipo de emissão</label><select id="issuance-status" className="mt-2 w-full min-w-0 max-w-full rounded-lg border bg-background p-2" value={issuance} onChange={e => setIssuance(e.target.value as 'preliminary' | 'final')}><option value="preliminary">Versão preliminar</option><option value="final" disabled={!ownTechnicalInspection || (!media.complete && !mediaWaiverReason)}>Final — responsável técnico e evidências completas</option></select></div>{rules.report ? <Button className="mt-5" disabled={loading || loadingRules} onClick={() => requestPrint('relatorio')}><Printer />Gerar e preservar versão PDF</Button> : <Message text={MODELO_DESATIVADO} />}{latestDocument && <div className="mt-4 space-y-3 rounded-xl border p-4 text-sm"><p>Versão {latestDocument.version} · {latestDocument.issuance === 'final' ? 'Final' : 'Preliminar'}</p><div className="flex flex-wrap gap-2"><Button asChild variant="outline"><a href={latestDocument.url} target="_blank" rel="noopener noreferrer">Abrir PDF preservado</a></Button>{scienceUrl ? <Button asChild><a href={scienceUrl} target="_blank" rel="noopener noreferrer">Abrir coleta com morador</a></Button> : rules.receipt && <Button disabled={loading} onClick={() => void prepareScience()}>Coletar ciência desta versão</Button>}</div></div>}{message && <Message text={message} />}</DocumentCard>{signatureGateModal}</>;
   const mayGenerateTerm = ['r3', 'r4'].includes((inspection.risk ?? '').toLowerCase());
   return <><DocumentCard title="Gerar Termo de Interdição" available={available || mayGenerateTerm} description={!rules.term ? MODELO_DESATIVADO : mayGenerateTerm ? 'Preencha os dados do notificado e gere o termo no padrão operacional.' : 'O Termo de Interdição só pode ser emitido para vistorias classificadas como R3 ou R4.'}>{mayGenerateTerm && rules.term && <><div className="grid gap-4 sm:grid-cols-2"><Field label="Nome do notificado" value={term.name} onChange={(name) => setTerm({ ...term, name })} />{rules.requireCpf && <Field label="CPF" value={term.cpf} onChange={(cpf) => setTerm({ ...term, cpf })} />}<Field label="Rua" value={term.street} onChange={(street) => setTerm({ ...term, street })} /><Field label="Número" value={term.number} onChange={(number) => setTerm({ ...term, number })} /><Field label="Complemento" value={term.complement} onChange={(complement) => setTerm({ ...term, complement })} /><Field label="Bairro" value={term.district} onChange={(district) => setTerm({ ...term, district })} /><Field label="Cidade" value={term.city} onChange={(city) => setTerm({ ...term, city })} /><Field label="Telefone" value={term.phone} onChange={(phone) => setTerm({ ...term, phone })} /></div><div className="mt-5 flex flex-wrap items-center gap-3 rounded-xl border bg-muted/30 p-4"><PenLine className="h-4 w-4 text-primary" /><p className="flex-1 text-sm"><span className="font-semibold">{signature.length ? `Assinatura capturada (${signature.length} traço${signature.length > 1 ? 's' : ''})` : 'Documento sem assinatura'}</span><span className="text-muted-foreground"> — a assinatura do agente é solicitada antes da emissão.</span></p>{signature.length > 0 && <Button variant="outline" onClick={() => setSignature([])}>Limpar assinatura</Button>}</div><Button className="mt-5" disabled={!inspection.canViewSensitive || loadingRules} onClick={() => requestPrint('termo')}><Printer />Gerar Termo / salvar PDF</Button></>}{message && <Message text={message} />}</DocumentCard>{signatureGateModal}</>;
+}
+
+/** Só abre o que o aplicativo já emitiu; o Console não gera PDF para este modelo. */
+function AppIssuedReport({ inspection }: { inspection: Inspection }) {
+  const [message, setMessage] = useState<string | null>(null);
+  const issued = useQuery({
+    queryKey: ['protocol-document-issued', inspection.id],
+    queryFn: async () => {
+      const { data, error } = await supabase.from('generated_documents')
+        .select('id, document_version, status, storage_path')
+        .eq('vistoria_id', inspection.id)
+        .in('document_type', ['report', 'technical_report'])
+        .eq('training_mode', false)
+        .order('document_version', { ascending: false });
+      if (error) throw error;
+      return (data ?? []) as { id: string; document_version: number; status: string; storage_path: string }[];
+    },
+  });
+  const open = async (path: string) => {
+    setMessage(null);
+    // A aba abre no clique; depois do await o navegador a bloquearia.
+    const popup = window.open('', '_blank');
+    if (popup) popup.opener = null;
+    const { data, error } = await supabase.storage.from('document-evidence').createSignedUrl(path, 300);
+    if (popup && data?.signedUrl && !error) { popup.location.href = data.signedUrl; return; }
+    popup?.close();
+    setMessage(popup ? 'Não foi possível abrir o PDF. Verifique o acesso e tente novamente.' : 'O navegador bloqueou a nova janela. Libere pop-ups para abrir o PDF.');
+  };
+  const versions = issued.data ?? [];
+  return <DocumentCard title="Relatório de vistoria" available={versions.length > 0 || inspection.documents.report || inspection.documents.laudo} description="Gere este documento pelo aplicativo.">
+    {issued.isError && <BlockError message="Não foi possível carregar os documentos emitidos." onRetry={() => void issued.refetch()} busy={issued.isFetching} />}
+    {issued.isSuccess && !versions.length && <p className="text-sm text-muted-foreground">O aplicativo ainda não enviou nenhuma versão deste relatório.</p>}
+    <ul className="space-y-2">{versions.map((item) => <li key={item.id} className="flex flex-wrap items-center justify-between gap-2 text-sm">
+      <span>Versão {item.document_version}{item.status === 'superseded' ? ' · substituída' : ''}</span>
+      <Button variant="outline" onClick={() => void open(item.storage_path)}><ExternalLink />Abrir PDF</Button>
+    </li>)}</ul>
+    {inspection.documents.laudo && <Button asChild className="mt-4" variant="outline"><Link to={`/app/protocolos/${inspection.id}/laudo`}>Abrir o laudo emitido</Link></Button>}
+    {message && <Message text={message} />}
+  </DocumentCard>;
 }
 
 function DocumentCard({ title, available, description, children }: { title: string; available: boolean; description: string; children: ReactNode }) { return <Card><CardHeader><div className="flex flex-wrap items-center justify-between gap-3"><CardTitle className="flex items-center gap-2"><FileCheck2 className="h-5 w-5 text-primary" />{title}</CardTitle><Badge variant={available ? 'success' : 'secondary'}>{available ? 'Disponível' : 'Não gerado'}</Badge></div><p className="text-sm leading-6 text-muted-foreground">{description}</p></CardHeader><CardContent>{children}</CardContent></Card>; }

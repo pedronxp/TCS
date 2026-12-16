@@ -7,8 +7,11 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ProtocolDocumentWorkspacePage } from './ProtocolDocumentWorkspacePage';
 
-const mocks = vi.hoisted(() => ({ rpc: vi.fn(), invoke: vi.fn(), upload: vi.fn() }));
-vi.mock('@/lib/supabase', () => ({ supabase: { rpc: mocks.rpc, functions: { invoke: mocks.invoke }, storage: { from: () => ({ uploadToSignedUrl: mocks.upload }) } } }));
+const mocks = vi.hoisted(() => ({ rpc: vi.fn(), invoke: vi.fn(), upload: vi.fn(), sign: vi.fn(), issued: [] as unknown[] }));
+vi.mock('@/lib/supabase', () => {
+  const query = { select: () => query, eq: () => query, in: () => query, order: async () => ({ data: mocks.issued, error: null }) };
+  return { supabase: { rpc: mocks.rpc, from: () => query, functions: { invoke: mocks.invoke }, storage: { from: () => ({ uploadToSignedUrl: mocks.upload, createSignedUrl: mocks.sign }) } } };
+});
 vi.mock('@/contexts/AuthContext', () => ({ useAuth: () => ({ user: { id: 'owner' } }) }));
 vi.mock('../../../utils/laudoPdfBuilder', () => ({ BASE_LEGAL_PADRAO: 'Base legal', buildLaudoHtml: vi.fn(), buildTermoInterdicaoHtml: vi.fn() }));
 
@@ -38,6 +41,24 @@ describe('owner inspection web workflow', () => {
     mocks.upload.mockResolvedValue({ error: null });
   });
   afterEach(cleanup);
+  it('Vistoria Geral: o Console não gera o PDF, só abre o que o aplicativo emitiu', async () => {
+    const base = mocks.rpc.getMockImplementation()!;
+    mocks.rpc.mockImplementation(async (name: string) => name === 'get_internal_protocol_inspection'
+      ? { data: { ...detail, form_id: 'uuid-do-servidor', risk_snapshot: { formularioSystemCode: 'vistoria_geral_v1' } }, error: null }
+      : base(name));
+    mocks.issued = [{ id: 'doc-1', document_version: 1, status: 'available', storage_path: 'pedro/inspection-1/doc.pdf' }];
+    mocks.sign.mockResolvedValue({ data: { signedUrl: 'https://example.test/app.pdf' }, error: null });
+    const popup = { opener: null, location: { href: '' }, close: vi.fn() };
+    const open = vi.spyOn(window, 'open').mockReturnValue(popup as unknown as Window);
+    setup('relatorio');
+    expect(await screen.findByText('Gere este documento pelo aplicativo.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Gerar e preservar/i })).not.toBeInTheDocument();
+    await userEvent.click(await screen.findByRole('button', { name: 'Abrir PDF' }));
+    await waitFor(() => expect(popup.location.href).toBe('https://example.test/app.pdf'));
+    expect(mocks.sign).toHaveBeenCalledWith('pedro/inspection-1/doc.pdf', 300);
+    expect(mocks.invoke).not.toHaveBeenCalled();
+    open.mockRestore();
+  });
   it('owner preserves a preliminary version and starts science without signing as Pedro', async () => {
     setup('relatorio');
     await userEvent.click(await screen.findByRole('button', { name: /Gerar e preservar versão PDF/i }));
