@@ -81,9 +81,13 @@ it('"Você assina como" troca a função e avisa quando o nome digitado é de ou
   expect(onChange).toHaveBeenCalledWith('engenheiro');
   tela.rerender(<EscolhaFuncaoAssinante {...props} funcao="engenheiro" />);
   expect(screen.getByText(/"Engenheira Fictícia".*não será usado/)).toBeTruthy();
-  // O CREA digitado na vistoria vem preenchido para conferência.
+  expect(screen.getByText(/Digite o seu CREA abaixo/)).toBeTruthy();
+  // O CREA da vistoria só vem preenchido para a própria pessoa digitada nela.
+  tela.rerender(<EscolhaFuncaoAssinante {...props} assinanteNome="Engenheira Fictícia" funcao="engenheiro" />);
+  expect(screen.getByLabelText('CREA de quem assina').props.value).toBe('UF-000000');
+  tela.rerender(<EscolhaFuncaoAssinante {...props} funcao="engenheiro" />);
   const campo = screen.getByLabelText('CREA de quem assina');
-  expect(campo.props.value).toBe('UF-000000');
+  expect(campo.props.value).toBe('');
   fireEvent.changeText(campo, 'UF-333333');
   expect(props.onCreaChange).toHaveBeenCalledWith('UF-333333');
 });
