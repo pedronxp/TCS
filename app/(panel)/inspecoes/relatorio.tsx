@@ -38,7 +38,7 @@ import {
 } from '../../../utils/formulariosAssets';
 import { safeBack } from '../../../utils/navigationUtils';
 import { AppHeader, Badge, Button, EmptyState, FormField, FormSheet, IconTile, InsetGroup, InsetRow, RiskBadge, StateBanner, type RiskCode } from '../../../components/ui';
-import { SpacingAlias } from '../../../constants/Spacing';
+import { Spacing, SpacingAlias } from '../../../constants/Spacing';
 import { TabularNums, TextStyles } from '../../../constants/Typography';
 import { protocolDisplay } from '../../../utils/protocoloDisplay';
 import { TermoInterdicaoModal } from '../../../components/TermoInterdicaoModal';
@@ -336,7 +336,7 @@ export default function RelatorioScreen() {
   const isAvaliacaoArvore = draft.formularioId === 'avaliacao_arvore_cbmmg_v1';
   const formularioLabel = isAvaliacaoArvore
     ? 'Avaliação de Árvore de Risco - CBMMG'
-    : draft.formularioId;
+    : String((ASSETS as Record<string, any>)[draft.formularioId]?.titulo ?? '');
   const proto = parseProtocolo(draft.protocolo);
   // Risco oficial usa o selo do kit; a árvore (CBMMG) mantém o próprio rótulo, sem R1–R4.
   const codigoRisco = isAvaliacaoArvore
@@ -589,7 +589,7 @@ export default function RelatorioScreen() {
       style={[s.container, { backgroundColor: theme.background }]}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
-      <View style={{ paddingTop: insets.top }}>
+      <View>
         <AppHeader
           title="Relatório técnico"
           subtitle={`${protocolDisplay(draft.protocolo).value} · ${label}`}
@@ -598,34 +598,27 @@ export default function RelatorioScreen() {
           actionIcon={terms.inspection_report.enabled ? 'share-2' : undefined}
           actionLabel="Compartilhar relatório"
           onAction={terms.inspection_report.enabled && !gerando ? exportarPDF : undefined}
+          style={{ paddingTop: insets.top + Spacing[2], minHeight: insets.top + 56 }}
         />
       </View>
 
       <ScrollView contentContainerStyle={[s.scroll, telaCompacta && s.scrollCompacto]} keyboardShouldPersistTaps="handled">
 
         {/* ── Identificação e risco ─────────────────────────────────────── */}
-        <View style={[s.hero, { backgroundColor: theme.surface }]}>
-          <View style={s.brandRow}>
-            <Image source={require('../../../assets/brand/tcs-mark-v5.webp')} style={s.logo} resizeMode="contain" />
-            <View style={s.flex}>
-              <Text style={[s.brandName, { color: theme.text }]}>Defesa Civil</Text>
-              <Text style={[s.brandSub, { color: theme.textSecondary }]}>RELATÓRIO DE RISCO</Text>
-            </View>
-          </View>
+        <View style={s.hero}>
           <View style={s.riskRow}>
             {codigoRisco && <RiskBadge code={codigoRisco} size={56} />}
             <View style={s.flex}>
               <Text style={[s.riskCaption, { color: theme.textSecondary }]}>{isAvaliacaoArvore ? 'RESULTADO CBMMG' : 'NÍVEL DE RISCO'}</Text>
               <Text style={[s.riskLabel, { color: theme.text }]}>{label}</Text>
-              <Text style={[s.riskPoints, { color: theme.textSecondary }]}>{formatarPontuacaoRisco(draft.pontuacaoTotal)} pontos acumulados</Text>
+              {totalRespondidas > 0 ? (
+                <Text style={[s.riskPoints, { color: theme.textSecondary }]}>
+                  {`${totalRespondidas} ${totalRespondidas === 1 ? 'pergunta' : 'perguntas'}${grupos.length > 0 ? ` · ${grupos.length} ${grupos.length === 1 ? 'etapa' : 'etapas'}` : ''}`}
+                </Text>
+              ) : null}
             </View>
+            <Text style={[s.riskScore, TabularNums, { color: theme.text }]}>{formatarPontuacaoRisco(draft.pontuacaoTotal)}<Text style={s.riskScoreUnit}> pontos</Text></Text>
           </View>
-          <Text style={[s.coverageText, { color: theme.textSecondary }]}>
-            <Text style={[s.strong, { color: theme.text }]}>{totalRespondidas}</Text>
-            {telaCompacta ? ' perguntas · ' : ' perguntas respondidas · '}
-            <Text style={[s.strong, { color: theme.text }]}>{grupos.length}</Text>
-            {telaCompacta ? ' etapas' : ' elementos avaliados'}
-          </Text>
         </View>
 
         <InsetGroup header={proto ? 'Protocolo oficial' : 'Protocolo'}>
@@ -683,7 +676,7 @@ export default function RelatorioScreen() {
         )}
 
         {/* Textos editáveis pelo agente: linhas com lápis que abrem a folha de edição */}
-        <InsetGroup header="Conteúdo editável" separatorInset={16}>
+        <InsetGroup header="Conteúdo editável" footer="O que você edita aqui entra no PDF do relatório, inclusive nome e cargo na assinatura." separatorInset={16}>
           <InsetRow
             title="Conduta recomendada"
             subtitle={draft.condutaRecomendada || 'Toque para preencher'}
@@ -698,9 +691,6 @@ export default function RelatorioScreen() {
             chevron={false}
             onPress={() => abrirEdicao('observacoesTecnicas', 'Observações técnicas', true, 'Condições climáticas, acesso, particularidades do local...')}
           />
-        </InsetGroup>
-
-        <InsetGroup header="Assinatura">
           <InsetRow
             title="Nome do técnico"
             subtitle={draft.agenteNome || 'Toque para preencher'}
@@ -830,7 +820,7 @@ export default function RelatorioScreen() {
 function InfoItem({ label, value, theme }: { label: string; value: string; theme: any }) {
   if (!value || !String(value).trim()) return null;
   return (
-    <View style={s.cell}>
+    <View style={s.infoRow}>
       <Text style={[s.infoLabel, { color: theme.textSecondary }]}>{label}</Text>
       <Text style={[s.infoValue, { color: theme.text }]}>{value}</Text>
     </View>
@@ -848,7 +838,9 @@ const s = StyleSheet.create({
   cell: { paddingHorizontal: 16, paddingVertical: 10, gap: 2 },
 
   // Identificação e risco
-  hero: { marginHorizontal: 16, borderRadius: SpacingAlias.radiusLg, padding: 16, gap: 14 },
+  hero: { marginHorizontal: 16, gap: 14 },
+  riskScore: { ...TextStyles.title1 },
+  riskScoreUnit: { ...TextStyles.footnote },
   brandRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   logo: { width: 40, height: 40, borderRadius: 9 },
   brandName: { ...TextStyles.headline },
@@ -860,8 +852,9 @@ const s = StyleSheet.create({
   coverageText: { ...TextStyles.footnote },
   strong: { fontWeight: '700' },
 
-  infoLabel: { ...TextStyles.footnote },
-  infoValue: { ...TextStyles.body },
+  infoRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, paddingHorizontal: 16, paddingVertical: 11 },
+  infoLabel: { ...TextStyles.body, width: 104 },
+  infoValue: { ...TextStyles.body, flex: 1, textAlign: 'right' },
 
   // Item de resposta
   itemRow: { flexDirection: 'row', alignItems: 'flex-start', paddingHorizontal: 16, paddingVertical: 12, gap: 10 },
