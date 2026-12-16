@@ -47,14 +47,21 @@ const estrutura: Cena = (n) => (t) => {
 
 /* ── Q3 Alvenaria / vedação: parede em elevação com janela ── */
 const alvenaria: Cena = (n) => (t) => {
-  const parede = n === 3 ? 'M20 88V16H100L106 26L110 34L118 44L126 50L140 56V88Z' : 'M20 16H140V88H20Z';
-  let s = t.solo(88) + t.area(parede, 'm') + t.liso('M64 36H96V58H64Z', K.fundo, 'vista') + t.area('M60 32H100V36H60Z', 'c', 'vista');
-  if (n === 1) s += t.trinca(64, 58, 55, 70, 0, 3) + t.rotulo(30, 76, 'fissura', 'start', K.acc);
-  if (n === 2) s += t.trinca(96, 32, 114, 16, 2.2, 4) + t.trinca(64, 58, 46, 88, 2.6, 5) + t.rotulo(122, 74, 'trincas', 'middle', K.acc);
+  // parede de 20 a 124: a faixa da direita fica livre para os rótulos
+  const JANELA = t.liso('M56 36H88V58H56Z', K.fundo, 'vista') + t.area('M52 32H92V36H52Z', 'c', 'vista');
   if (n === 3) {
-    s += t.tracejado('M100 16H140V56') + t.destaque('M100 16L106 26L110 34L118 44L126 50L140 56')
-      + t.area('M114 88l2 -5 8 2 -2 3Z', 'm', 'aux') + t.area('M128 88l1 -6 8 1 -1 5Z', 'm', 'aux') + t.area('M141 88l3 -4 7 3 -2 1Z', 'm', 'aux')
-      + t.trinca(64, 58, 44, 88, 3, 5) + t.rotulo(128, 26, 'colapso parcial', 'middle', K.acc);
+    // ainda em pé: trinca escalonada aberta separa o trecho da direita, que já desaprumou para fora
+    const P = 'L100 26L98 36L104 48L102 60L108 72L106 88';
+    return t.solo(88) + t.area(`M20 88V16H96${P}Z`, 'm') + JANELA
+      + `<g transform="rotate(4 124 88)">${t.area('M96 16H124V88H106L108 72L102 60L104 48L98 36L100 26Z', 'm')}</g>`
+      + t.destaque(`M96 16${P}`) + t.trinca(56, 58, 40, 88, 2.6, 5) + t.tracejado('M124 14V88')
+      + t.seta(134, 36, 146, 42, K.acc, 'acc') + t.rotulo(158, 10, 'risco de queda', 'end', K.acc) + t.chamada('M134 12L128 22');
+  }
+  let s = t.solo(88) + t.area('M20 16H124V88H20Z', 'm') + JANELA;
+  if (n === 1) s += t.trinca(88, 58, 97, 70, 0, 3) + t.rotulo(130, 70, 'fissura', 'start', K.acc) + t.chamada('M128 68L95 65');
+  if (n === 2) {
+    s += t.trinca(88, 32, 106, 16, 2.2, 4) + t.trinca(56, 58, 38, 88, 2.6, 5)
+      + t.rotulo(130, 44, 'trincas', 'start', K.acc) + t.chamada('M128 42L98 24');
   }
   return s;
 };
@@ -115,7 +122,7 @@ const escada: Cena = (n) => (t) => {
   }
   if (n === 3) {
     s += t.trinca(80, 63, 83, 47, 3.6, 3) + t.tracejado('M80 62.4L124 36')
-      + t.seta(98, 66, 98, 80, K.acc, 'acc') + t.rotulo(132, 84, 'ruptura da laje', 'middle', K.acc);
+      + t.seta(98, 66, 98, 80, K.acc, 'acc') + t.rotulo(128, 60, 'laje rompida', 'middle', K.acc);
   }
   return s;
 };

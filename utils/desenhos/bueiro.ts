@@ -151,7 +151,7 @@ const q9 = (e: E): Corpo => (t) => {
   }
   return t.area(`M${XE} 24H60V96H${XD}${S}`, 's') + t.liso(`M60 72H${XD}V96H60Z`, K.agua, null) + t.linha(`M60 72H${XD}`, 'vista', K.aguaL)
     + t.abertura('M44 24L46 36L48 24Z') + t.destaque('M60 24V96') + t.cotaV(70, 24, 96, K.acc) + t.seta(100, 82, 130, 82, K.aguaL, 'acc')
-    + t.rotulo(118, 40, 'queda, correnteza, colapso', 'middle', K.acc);
+    + t.rotulo(112, 40, 'queda e correnteza', 'middle', K.acc);
 };
 
 const quatro = (prefixo: string, nomes: string[], cena: (e: E) => Corpo) =>
