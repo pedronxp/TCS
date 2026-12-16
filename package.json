@@ -97,6 +97,7 @@
       "/node_modules/",
       "/dashboard/",
       "/bot-whatsapp/",
+      "<rootDir>/tmp/",
       "/.claude/worktrees/",
       "/\\.claude/"
     ],
