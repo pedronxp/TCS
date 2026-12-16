@@ -332,8 +332,7 @@ export default function UsuariosScreen() {
         visible={Boolean(sheetUser)}
         title="Acesso"
         onCancel={() => setSheetUser(null)}
-        onSubmit={() => setSheetUser(null)}
-        submitLabel="OK"
+        cancelLabel="Fechar"
       >
         {sheetUser ? (
           <>
