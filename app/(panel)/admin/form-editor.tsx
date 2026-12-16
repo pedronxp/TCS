@@ -1,7 +1,7 @@
 import React, { useCallback, useState } from 'react';
 import {
-  View, Text, StyleSheet, TouchableOpacity, ScrollView,
-  Alert, RefreshControl
+  View, Text, StyleSheet, ScrollView,
+  Alert, RefreshControl, Pressable
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { router, useFocusEffect } from 'expo-router';
@@ -13,7 +13,8 @@ import { registrarAuditoria } from '../../../utils/auditLogger';
 import { LoadingState } from '../../../components/ui/LoadingState';
 import { ErrorState } from '../../../components/ui/ErrorState';
 import { EmptyState } from '../../../components/ui/EmptyState';
-import { AppHeader, Badge, Button, FormField, IconTile, InsetGroup, MetricCard, StateBanner } from '../../../components/ui';
+import { ActionMenu, AppHeader, Badge, ConfirmSheet, FormField, FormSheet, IconTile, InsetGroup, MetricCard } from '../../../components/ui';
+import { Spacing } from '../../../constants/Spacing';
 import { TextStyles } from '../../../constants/Typography';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useBottomTabPadding } from '../../../utils/useBottomTabPadding';
@@ -32,6 +33,8 @@ export default function FormEditorScreen() {
   const [showCreate, setShowCreate] = useState(false);
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
+  const [menuForm, setMenuForm] = useState<any | null>(null);
+  const [confirmar, setConfirmar] = useState<{ tipo: 'publicar' | 'duplicar' | 'excluir'; form: any } | null>(null);
   const publicados = formularios.filter(f => f.status === 'publicado').length;
   const rascunhos = formularios.length - publicados;
 
@@ -93,90 +96,79 @@ export default function FormEditorScreen() {
     }
   };
 
-  const toggleStatus = async (form: any) => {
-    const novoStatus = form.status === 'publicado' ? 'rascunho' : 'publicado';
-    const novoAtivo = novoStatus === 'publicado';
-    Alert.alert(
-      novoAtivo ? 'Publicar formulário?' : 'Despublicar formulário?',
-      novoAtivo
-        ? 'O formulário ficará disponível para uso nas vistorias.'
-        : 'O formulário deixará de aparecer para os agentes.',
-      [
-        { text: 'Cancelar', style: 'cancel' },
-        {
-          text: novoAtivo ? 'Publicar' : 'Despublicar', onPress: async () => {
-            try {
-              const { error } = await supabase.rpc('set_operational_form_publication', {
-                p_id: form.id,
-                p_publicado: novoAtivo,
-              });
-              if (error) throw error;
-              registrarAuditoria({
-                acao: novoAtivo ? 'formulario_publicado' : 'formulario_despublicado',
-                adminUid: profile?.uid ?? '',
-                adminNome: profile?.name ?? '',
-                municipio: profile?.municipio ?? '',
+  const executarStatus = async (form: any) => {
+    const novoAtivo = form.status !== 'publicado';
+    try {
+      const { error } = await supabase.rpc('set_operational_form_publication', {
+        p_id: form.id,
+        p_publicado: novoAtivo,
+      });
+      if (error) throw error;
+      registrarAuditoria({
+        acao: novoAtivo ? 'formulario_publicado' : 'formulario_despublicado',
+        adminUid: profile?.uid ?? '',
+        adminNome: profile?.name ?? '',
+        municipio: profile?.municipio ?? '',
         organizationId: profile?.organizationId ?? null,
-                alvoId: form.id,
-                alvoNome: form.titulo,
-              });
-              carregar();
-            } catch (e) {
-              Alert.alert('Erro', 'Não foi possível atualizar o status.');
-            }
-          }
-        }
-      ]
-    );
+        alvoId: form.id,
+        alvoNome: form.titulo,
+      });
+      carregar();
+    } catch (e) {
+      Alert.alert('Erro', 'Não foi possível atualizar o status.');
+    }
   };
 
-  const duplicar = async (form: any) => {
-    Alert.alert(
-      'Duplicar formulário?',
-      `Criar uma cópia de "${form.titulo}" como rascunho?`,
-      [
-        { text: 'Cancelar', style: 'cancel' },
-        {
-          text: 'Duplicar', onPress: async () => {
-            try {
-              const { error } = await supabase.rpc('duplicate_operational_form', { p_id: form.id });
-              if (error) throw error;
-              carregar();
-              Alert.alert('Duplicado!', 'Cópia criada como rascunho.');
-            } catch (e: any) {
-              Alert.alert('Erro', 'Não foi possível duplicar. Tente novamente.');
-            }
-          }
-        }
-      ]
-    );
+  const executarDuplicar = async (form: any) => {
+    try {
+      const { error } = await supabase.rpc('duplicate_operational_form', { p_id: form.id });
+      if (error) throw error;
+      carregar();
+      Alert.alert('Duplicado!', 'Cópia criada como rascunho.');
+    } catch (e: any) {
+      Alert.alert('Erro', 'Não foi possível duplicar. Tente novamente.');
+    }
   };
 
-  const excluir = (form: any) => {
-    Alert.alert('Excluir formulário?', `"${form.titulo}" será permanentemente removido.`, [
-      { text: 'Cancelar', style: 'cancel' },
-      {
-        text: 'Excluir', style: 'destructive', onPress: async () => {
-          try {
-            const { error } = await supabase.rpc('delete_operational_form', { p_id: form.id });
-            if (error) throw error;
-            registrarAuditoria({
-              acao: 'formulario_excluido',
-              adminUid: profile?.uid ?? '',
-              adminNome: profile?.name ?? '',
-              municipio: profile?.municipio ?? '',
+  const executarExcluir = async (form: any) => {
+    try {
+      const { error } = await supabase.rpc('delete_operational_form', { p_id: form.id });
+      if (error) throw error;
+      registrarAuditoria({
+        acao: 'formulario_excluido',
+        adminUid: profile?.uid ?? '',
+        adminNome: profile?.name ?? '',
+        municipio: profile?.municipio ?? '',
         organizationId: profile?.organizationId ?? null,
-              alvoId: form.id,
-              alvoNome: form.titulo,
-            });
-            carregar();
-          } catch (e) {
-            Alert.alert('Erro', 'Não foi possível excluir.');
-          }
-        }
-      }
-    ]);
+        alvoId: form.id,
+        alvoNome: form.titulo,
+      });
+      carregar();
+    } catch (e) {
+      Alert.alert('Erro', 'Não foi possível excluir.');
+    }
   };
+
+  const dataCurta = (iso?: string) => iso ? new Date(iso).toLocaleDateString('pt-BR') : null;
+
+  const confirmacao = (() => {
+    if (!confirmar) return null;
+    const { tipo, form } = confirmar;
+    const publicando = form.status !== 'publicado';
+    if (tipo === 'publicar') return {
+      title: publicando ? 'Publicar formulário?' : 'Despublicar formulário?',
+      description: publicando ? 'O formulário ficará disponível para uso nas vistorias.' : 'O formulário deixará de aparecer para os agentes.',
+      label: publicando ? 'Publicar' : 'Despublicar', danger: false, run: () => executarStatus(form),
+    };
+    if (tipo === 'duplicar') return {
+      title: 'Duplicar formulário?', description: `Criar uma cópia de "${form.titulo}" como rascunho?`,
+      label: 'Duplicar', danger: false, run: () => executarDuplicar(form),
+    };
+    return {
+      title: 'Excluir formulário?', description: `"${form.titulo}" será permanentemente removido.`,
+      label: 'Excluir', danger: true, run: () => executarExcluir(form),
+    };
+  })();
 
   if (loading) {
     return <LoadingState message="Carregando formulários..." />;
@@ -188,121 +180,109 @@ export default function FormEditorScreen() {
 
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>
-      <View style={{ paddingTop: insets.top }}>
-        <AppHeader
-          title="Modelos de vistoria"
-          subtitle={`${formularios.length} ${formularios.length === 1 ? 'formulário' : 'formulários'}`}
-          onBack={() => router.back()}
-          actionIcon={showCreate ? 'x' : 'plus'}
-          actionLabel={showCreate ? 'Fechar criação' : 'Novo formulário'}
-          onAction={() => setShowCreate(!showCreate)}
-        />
-      </View>
+      <AppHeader
+        title="Modelos de vistoria"
+        subtitle={`${formularios.length} ${formularios.length === 1 ? 'modelo' : 'modelos'}${profile?.municipio ? ` · ${profile.municipio}` : ''}`}
+        backLabel="Mais"
+        onBack={() => router.back()}
+        actionIcon="plus"
+        actionLabel="Novo modelo"
+        onAction={() => setShowCreate(true)}
+        large
+        style={{ paddingTop: insets.top + Spacing[2] }}
+      />
 
-      {showCreate && (
-        <View style={[styles.createPanel, { backgroundColor: theme.surface, borderBottomColor: theme.border }]}>
-          <Text style={[styles.createTitle, { color: theme.text }]}>Criar modelo</Text>
-          <Text style={[styles.createDescription, { color: theme.textSecondary }]}>O novo modelo começa como rascunho e só ficará disponível após a publicação.</Text>
-          <FormField
-            label="Título"
-            required
-            value={novoTitulo}
-            onChangeText={setNovoTitulo}
-            placeholder="Ex.: Avaliação de edificação"
-          />
-          <FormField
-            label="Descrição"
-            value={novaDescricao}
-            onChangeText={setNovaDescricao}
-            placeholder="Explique quando este modelo deve ser usado"
-            helperText="Opcional, mas ajuda o agente a escolher corretamente."
-          />
-          <Button
-            label="Criar Formulário"
-            iconLeft={<Feather name="check" size={18} color={theme.onPrimary} />}
-            variant="primary"
-            loading={salvando}
-            onPress={criarFormulario}
-            style={{ marginTop: 4 }}
-          />
-        </View>
-      )}
+      <FormSheet
+        visible={showCreate}
+        title="Novo modelo"
+        submitLabel="Criar"
+        submitDisabled={!novoTitulo.trim()}
+        submitting={salvando}
+        onCancel={() => setShowCreate(false)}
+        onSubmit={criarFormulario}
+        footer="O novo modelo começa como rascunho e só fica disponível após a publicação."
+      >
+        <FormField label="Título" required value={novoTitulo} onChangeText={setNovoTitulo} placeholder="Ex.: Avaliação de edificação" />
+        <FormField label="Descrição" value={novaDescricao} onChangeText={setNovaDescricao} placeholder="Explique quando este modelo deve ser usado" helperText="Opcional, mas ajuda o agente a escolher corretamente." />
+      </FormSheet>
 
       <ScrollView
         contentContainerStyle={[styles.scroll, { paddingBottom: bottomPad }]}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => carregar(true)} tintColor={theme.primary} />}
       >
         <View style={[styles.padded, styles.metricsRow]}>
-          <MetricCard value={publicados} label="Publicados" tone="success" style={styles.metric} />
-          <MetricCard value={rascunhos} label="Em preparação" tone="warning" style={styles.metric} />
-        </View>
-        <View style={styles.padded}>
-          <StateBanner
-            title="Publicação controlada"
-            description="Formulários em rascunho não aparecem para os agentes. Revise perguntas e pesos antes de publicar."
-            variant="info"
-          />
+          <MetricCard value={publicados} label="Publicados · em uso" tone="success" style={styles.metric} />
+          <MetricCard value={rascunhos} label="Em preparação · rascunhos" tone="warning" style={styles.metric} />
         </View>
         {formularios.length === 0 ? (
           <EmptyState
             icon="edit"
-            title="Nenhum formulário"
-            description="Crie o primeiro formulário preenchendo o painel acima."
-            actionLabel={!showCreate ? "Novo Formulário" : undefined}
-            onAction={!showCreate ? () => setShowCreate(true) : undefined}
+            title="Nenhum modelo"
+            description="Crie o primeiro modelo de vistoria. Ele começa como rascunho."
+            actionLabel="Novo modelo"
+            onAction={() => setShowCreate(true)}
           />
         ) : (
-          formularios.map(f => {
-            const isPublicado = f.status === 'publicado';
-            return (
-              <InsetGroup key={f.id}>
-                <View style={styles.cardTop}>
-                  <IconTile icon={isPublicado ? 'clipboard' : 'edit-3'} color={isPublicado ? 'green' : 'blue'} size={44} />
+          <InsetGroup footer="Rascunhos não aparecem para os agentes. Revise perguntas e pesos antes de publicar.">
+            {formularios.map(f => {
+              const isPublicado = f.status === 'publicado';
+              const atualizado = dataCurta(f.atualizadoEm);
+              return (
+                <Pressable
+                  key={f.id}
+                  style={({ pressed }) => [styles.cardTop, pressed && { backgroundColor: theme.sunken }]}
+                  onPress={() => router.push(`/(panel)/admin/editor-perguntas?id=${f.id}&titulo=${encodeURIComponent(f.titulo)}`)}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${f.titulo}, versão ${f.versao}, ${isPublicado ? 'publicado' : 'rascunho'}`}
+                  accessibilityHint="Abre o editor de perguntas"
+                >
+                  <IconTile icon={isPublicado ? 'clipboard' : 'edit-3'} color="orange" size={44} />
                   <View style={styles.cardCopy}>
-                    <Text style={[styles.cardTitle, { color: theme.text }]}>{f.titulo}</Text>
-                    {f.descricao ? <Text style={[styles.cardDesc, { color: theme.textSecondary }]}>{f.descricao}</Text> : null}
-                    <Text style={[styles.cardMeta, { color: theme.textSecondary }]}>Versão {f.versao}</Text>
+                    <Text style={[styles.cardTitle, { color: theme.text }]} numberOfLines={1}>{f.titulo}</Text>
+                    {f.descricao ? <Text style={[styles.cardDesc, { color: theme.textSecondary }]} numberOfLines={2}>{f.descricao}</Text> : null}
+                    <Text style={[styles.cardMeta, { color: theme.textSecondary }]}>Versão {f.versao}{atualizado ? ` · atualizado ${atualizado}` : ''}</Text>
                   </View>
-                  <Badge label={isPublicado ? 'Publicado' : 'Rascunho'} variant={isPublicado ? 'success' : 'neutral'} size="sm" />
-                </View>
-                <View style={styles.cardActions}>
-                  <TouchableOpacity
-                    style={styles.action}
-                    onPress={() => router.push(`/(panel)/admin/editor-perguntas?id=${f.id}&titulo=${encodeURIComponent(f.titulo)}`)}
-                    accessibilityRole="button"
-                  >
-                    <Feather name="edit-2" size={16} color={theme.primary} />
-                    <Text style={[styles.actionText, { color: theme.primaryText }]}>Editar</Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity style={styles.action} onPress={() => duplicar(f)} accessibilityRole="button">
-                    <Feather name="copy" size={16} color={theme.textSecondary} />
-                    <Text style={[styles.actionText, { color: theme.textSecondary }]}>Duplicar</Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity style={styles.action} onPress={() => toggleStatus(f)} accessibilityRole="button">
-                    <Feather name={isPublicado ? 'eye-off' : 'eye'} size={16} color={isPublicado ? theme.warningText : theme.successText} />
-                    <Text style={[styles.actionText, { color: isPublicado ? theme.warningText : theme.successText }]}>
-                      {isPublicado ? 'Despublicar' : 'Publicar'}
-                    </Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity style={styles.action} onPress={() => excluir(f)} accessibilityRole="button">
-                    <Feather name="trash-2" size={16} color={theme.errorText} />
-                    <Text style={[styles.actionText, { color: theme.errorText }]}>Excluir</Text>
-                  </TouchableOpacity>
-                </View>
-              </InsetGroup>
-            );
-          })
+                  <View style={styles.cardSide}>
+                    <Badge label={isPublicado ? 'Publicado' : 'Rascunho'} variant={isPublicado ? 'success' : 'neutral'} size="sm" />
+                    <Pressable onPress={() => setMenuForm(f)} hitSlop={10} accessibilityRole="button" accessibilityLabel={`Mais ações de ${f.titulo}`}>
+                      <Feather name="more-horizontal" size={22} color={theme.textSecondary} />
+                    </Pressable>
+                  </View>
+                </Pressable>
+              );
+            })}
+          </InsetGroup>
         )}
       </ScrollView>
+
+      <ActionMenu
+        visible={!!menuForm}
+        title={menuForm?.titulo}
+        onDismiss={() => setMenuForm(null)}
+        actions={menuForm ? [
+          { key: 'editar', label: 'Editar perguntas', icon: 'edit-2', onPress: () => { const f = menuForm; setMenuForm(null); router.push(`/(panel)/admin/editor-perguntas?id=${f.id}&titulo=${encodeURIComponent(f.titulo)}`); } },
+          { key: 'duplicar', label: 'Duplicar', icon: 'copy', onPress: () => { setConfirmar({ tipo: 'duplicar', form: menuForm }); setMenuForm(null); } },
+          { key: 'status', label: menuForm.status === 'publicado' ? 'Despublicar' : 'Publicar', icon: menuForm.status === 'publicado' ? 'eye-off' : 'eye', onPress: () => { setConfirmar({ tipo: 'publicar', form: menuForm }); setMenuForm(null); } },
+          { key: 'excluir', label: 'Excluir', icon: 'trash-2', destructive: true, onPress: () => { setConfirmar({ tipo: 'excluir', form: menuForm }); setMenuForm(null); } },
+        ] : []}
+      />
+
+      <ConfirmSheet
+        visible={!!confirmacao}
+        title={confirmacao?.title ?? ''}
+        description={confirmacao?.description}
+        onDismiss={() => setConfirmar(null)}
+        actions={confirmacao ? [
+          { label: confirmacao.label, variant: confirmacao.danger ? 'danger' : 'primary', onPress: () => { const run = confirmacao.run; setConfirmar(null); void run(); } },
+          { label: 'Cancelar', variant: 'ghost', onPress: () => setConfirmar(null) },
+        ] : []}
+      />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  createPanel: { padding: 16, borderBottomWidth: StyleSheet.hairlineWidth, gap: 14 },
-  createTitle: { ...TextStyles.title3 },
-  createDescription: { ...TextStyles.footnote, marginTop: -8 },
   scroll: { paddingTop: 16, paddingBottom: 60, gap: 18 },
   padded: { marginHorizontal: 16 },
   metricsRow: { flexDirection: 'row', gap: 12 },
@@ -312,10 +292,5 @@ const styles = StyleSheet.create({
   cardTitle: { ...TextStyles.headline, marginBottom: 2 },
   cardDesc: { ...TextStyles.subhead, marginBottom: 4 },
   cardMeta: { ...TextStyles.footnote },
-  cardActions: { flexDirection: 'row', flexWrap: 'wrap' },
-  action: {
-    width: '50%', minHeight: 46, flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
-    gap: 8, padding: 12,
-  },
-  actionText: { ...TextStyles.subhead, fontWeight: '600' },
+  cardSide: { alignItems: 'flex-end', justifyContent: 'space-between', alignSelf: 'stretch', gap: 10 },
 });
