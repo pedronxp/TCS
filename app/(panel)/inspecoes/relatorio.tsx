@@ -18,6 +18,7 @@ import {
 } from '../../../utils/riscoUtils';
 import { parseProtocolo } from '../../../utils/uuid';
 import { buildTermoInterdicaoHtml, buildLaudoHtml, LaudoData } from '../../../utils/laudoPdfBuilder';
+import { comIdentidade } from '../../../utils/comIdentidade';
 import { useDocumentTerms } from '../../../context/DocumentTermsContext';
 import { dadosDoNotificado, erroDoCpf, MODELO_DESATIVADO } from '../../../utils/documentTerms';
 import { buildShareMessage } from '../../../utils/shareUtils';
@@ -403,7 +404,7 @@ export default function RelatorioScreen() {
         bairro: (draft.respostas || {})['Bairro'],
         modoTreinamento: isTrainingReport,
       };
-      const html = await buildLaudoHtml(dados);
+      const html = await buildLaudoHtml(await comIdentidade(dados));
       const { uri } = await Print.printToFileAsync({ html, base64: false });
       const acknowledgementDocument = await prepararCiencia('report', dados, html, uri);
       if (acknowledgementDocument.cancelled) return;
@@ -580,7 +581,7 @@ export default function RelatorioScreen() {
         modoTreinamento: isTrainingReport,
       };
 
-      const html = await buildLaudoHtml(dados);
+      const html = await buildLaudoHtml(await comIdentidade(dados));
       const { uri } = await Print.printToFileAsync({ html, base64: false });
       const acknowledgementDocument = await prepararCiencia('report', dados, html, uri);
       if (acknowledgementDocument.cancelled) return;

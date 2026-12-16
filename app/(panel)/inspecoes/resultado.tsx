@@ -19,6 +19,7 @@ import { getOfficialVistoriaById, getTrainingVistoriaById, queueLaudoUpload, upd
 import { forceSyncAll, syncPendentes } from '../../../services/SyncService';
 import { getSignedUrl } from '../../../services/StorageService';
 import { buildLaudoHtml, buildTermoInterdicaoHtml, LaudoData, LaudoLayout, LAUDO_LAYOUTS, TermoInterdicaoData } from '../../../utils/laudoPdfBuilder';
+import { comIdentidade } from '../../../utils/comIdentidade';
 import { useDocumentTerms } from '../../../context/DocumentTermsContext';
 import { dadosDoNotificado, erroDoCpf, MODELO_DESATIVADO } from '../../../utils/documentTerms';
 import { formatarPontuacaoRisco, normalizarNivelRisco, parseCalculoRiscoSnapshot, resolverApresentacaoRisco } from '../../../utils/riscoUtils';
@@ -661,7 +662,7 @@ export default function ResultadoScreen() {
     if (!(await podeEmitir())) return null;
     setGerando(true);
     const dados = buildDados(agentSignatureStrokes);
-    const html = await buildLaudoHtml(dados);
+    const html = await buildLaudoHtml(await comIdentidade(dados));
     const { uri } = await Print.printToFileAsync({ html, base64: false });
     const emitido = await prepararCiencia('report', dados, html, uri);
     if (emitido.cancelled) return null;

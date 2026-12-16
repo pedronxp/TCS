@@ -14,6 +14,7 @@ import { supabase } from '../../../utils/supabase';
 import { logger } from '../../../utils/logger';
 import { municipalInspectionFilter } from '../../../utils/inspectionScope';
 import { buildLaudoHtml, buildTermoInterdicaoHtml, LaudoData } from '../../../utils/laudoPdfBuilder';
+import { comIdentidade } from '../../../utils/comIdentidade';
 import { useDocumentTerms } from '../../../context/DocumentTermsContext';
 import { dadosDoNotificado, erroDoCpf, MODELO_DESATIVADO } from '../../../utils/documentTerms';
 import { formatarPontuacaoRisco, parseCalculoRiscoSnapshot, resolverApresentacaoRisco } from '../../../utils/riscoUtils';
@@ -284,7 +285,7 @@ export default function LaudoScreen() {
           ? vistoria.fotosUrls
           : null,
       };
-      const html = await buildLaudoHtml(dados);
+      const html = await buildLaudoHtml(await comIdentidade(dados));
       const { uri } = await Print.printToFileAsync({ html, base64: false });
       const acknowledgementDocument = await prepararCiencia('technical_report', dados, html, uri);
       if (acknowledgementDocument.cancelled) return;
