@@ -1,0 +1,119 @@
+{
+  "_formato": {
+    "viewBox": "0 0 24 24",
+    "traco": { "largura": 2, "pontas": "round", "juncoes": "round" },
+    "fill": "true: preenchido com a cor do símbolo, sem traço; false: só traço, sem preenchimento",
+    "cor": "não vem no arquivo; o símbolo usa a cor de contraste do pino"
+  },
+  "vistoria_deslizamento": {
+    "titulo": "Deslizamento",
+    "paths": [
+      { "d": "M2 21h20", "fill": false },
+      { "d": "M3 21L10 5l3.5 6", "fill": false },
+      { "d": "M17.5 18a2.5 2.5 0 1 0 0-5a2.5 2.5 0 1 0 0 5Z", "fill": true },
+      { "d": "M14 12.5a1.8 1.8 0 1 0 0-3.6a1.8 1.8 0 1 0 0 3.6Z", "fill": true }
+    ]
+  },
+  "risco_estrutural_novo": {
+    "titulo": "Estrutural",
+    "paths": [
+      { "d": "M2 21h20", "fill": false },
+      { "d": "M5 21V3h14v18", "fill": false },
+      { "d": "M13 3l-3 5 4 4-3 4 1 5", "fill": false }
+    ]
+  },
+  "avaliacao_arvore_cbmmg": {
+    "titulo": "Árvore",
+    "paths": [
+      { "d": "M12 15.5a6.5 6.5 0 1 0 0-13a6.5 6.5 0 1 0 0 13Z", "fill": false },
+      { "d": "M12 22V10", "fill": false },
+      { "d": "M12 13l-3-3", "fill": false },
+      { "d": "M7 22h10", "fill": false }
+    ]
+  },
+  "risco_inundacao": {
+    "titulo": "Inundação",
+    "paths": [
+      { "d": "M4 10l8-7 8 7", "fill": false },
+      { "d": "M6.5 8.5V13M17.5 8.5V13", "fill": false },
+      { "d": "M2 16.5c2.5-2 5-2 7.5 0s5 2 7.5 0 3.5-1.5 5 0", "fill": false },
+      { "d": "M2 21c2.5-2 5-2 7.5 0s5 2 7.5 0 3.5-1.5 5 0", "fill": false }
+    ]
+  },
+  "risco_incendio_vegetacao": {
+    "titulo": "Incêndio",
+    "paths": [
+      { "d": "M12 1.5c.6 3.5 3.2 5.3 4.8 7.6A7 7 0 0 1 12 21a7 7 0 0 1-5.7-11.1c.3 2 1.3 3.2 2.7 3.7-.6-3.9 1-8.7 3-12.1Z", "fill": true },
+      { "d": "M2 22.5h20", "fill": false }
+    ]
+  },
+  "inspecao_ponte_passarela": {
+    "titulo": "Ponte",
+    "paths": [
+      { "d": "M2 8h20", "fill": false },
+      { "d": "M4 8v13M20 8v13", "fill": false },
+      { "d": "M4 19a8 8 0 0 1 16 0", "fill": false },
+      { "d": "M8 8v4.5M12 8v3M16 8v4.5", "fill": false }
+    ]
+  },
+  "inspecao_bueiro_drenagem": {
+    "titulo": "Bueiro",
+    "paths": [
+      { "d": "M2 6h20", "fill": false },
+      { "d": "M12 21a6 6 0 1 0 0-12a6 6 0 1 0 0 12Z", "fill": false },
+      { "d": "M7.4 17h9.2a5 5 0 0 1-9.2 0Z", "fill": true }
+    ]
+  },
+  "vistoria_geral": {
+    "titulo": "Vistoria geral",
+    "paths": [
+      { "d": "M8 4H5v18h14V4h-3", "fill": false },
+      { "d": "M8 2h8v4H8Z", "fill": false },
+      { "d": "M8.5 14l2.5 2.5 4.5-5", "fill": false }
+    ]
+  },
+  "agendamento": {
+    "titulo": "Agendamento",
+    "paths": [
+      { "d": "M3 5h18v16H3Z", "fill": false },
+      { "d": "M3 10h18", "fill": false },
+      { "d": "M8 2.5v5M16 2.5v5", "fill": false },
+      { "d": "M8 14h3v3H8Z", "fill": true }
+    ]
+  },
+  "generico": {
+    "titulo": "Ocorrência",
+    "paths": [
+      { "d": "M12 19a7 7 0 1 0 0-14a7 7 0 1 0 0 14Z", "fill": false },
+      { "d": "M12 14.5a2.5 2.5 0 1 0 0-5a2.5 2.5 0 1 0 0 5Z", "fill": true }
+    ]
+  },
+  "_pino": {
+    "viewBox": "0 0 32 42",
+    "ancora": { "x": 16, "y": 40, "obs": "ponta do pino = coordenada do ponto" },
+    "corpo": { "d": "M16 40C14 33.5 9.5 29.5 5.6 24.6A13.5 13.5 0 1 1 26.4 24.6C22.5 29.5 18 33.5 16 40Z", "papel": "cor do risco" },
+    "contorno": { "largura": 1.5, "papel": "branco, por fora do corpo (separa do mapa claro, escuro e satélite)" },
+    "sombra": { "cx": 16, "cy": 40.5, "rx": 4.5, "ry": 1.5, "opacidade": 0.3, "papel": "preto" },
+    "simbolo": { "x": 9, "y": 8, "tamanho": 14, "papel": "cor de contraste do risco" },
+    "selecionado": {
+      "escala": 1.3,
+      "origem": { "x": 16, "y": 40 },
+      "anel": { "d": "M16 1A14 14 0 1 1 16 29A14 14 0 1 1 16 1Z", "papel": "branco, traço 2.5, por dentro do corpo", "largura": 2.5 },
+      "obs": "maior e com anel branco interno: a diferença é de forma e tamanho, não só de cor"
+    }
+  },
+  "_grupo": {
+    "viewBox": "0 0 40 40",
+    "ancora": { "x": 20, "y": 20, "obs": "centro do círculo = centro do agrupamento" },
+    "halo": { "d": "M20 1a19 19 0 1 1 0 38a19 19 0 1 1 0-38Z", "papel": "cor do maior risco do grupo", "opacidade": 0.3 },
+    "corpo": { "d": "M20 5a15 15 0 1 1 0 30a15 15 0 1 1 0-30Z", "papel": "cor do maior risco do grupo" },
+    "contorno": { "largura": 1.5, "papel": "branco" },
+    "texto": { "x": 20, "y": 20, "tamanho": 14, "peso": 700, "alinhamento": "centro", "papel": "cor de contraste do risco", "maximo": "99+" },
+    "escala_por_quantidade": [
+      { "ate": 9, "escala": 0.85 },
+      { "ate": 99, "escala": 1 },
+      { "ate": null, "escala": 1.15 }
+    ],
+    "obs": "círculo sem ponta, com número: forma diferente do pino"
+  }
+}
