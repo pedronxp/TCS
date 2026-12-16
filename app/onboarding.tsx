@@ -54,7 +54,7 @@ export default function OnboardingScreen() {
         {/* Topo azul com a encosta, as casas e os marcadores R1–R4 (mesmo desenho da abertura). */}
         <View style={[styles.topo, { height: TOPO_ALTURA + insets.top }]}>
           <OpeningHeroBackdrop />
-          <OpeningHillside />
+          <OpeningHillside maxHeight={TOPO_ALTURA + insets.top} />
         </View>
         <View style={styles.content}>
         <View style={styles.copy}>

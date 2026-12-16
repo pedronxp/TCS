@@ -68,7 +68,7 @@ export default function WelcomeScreen() {
 
         <View style={styles.hero}>
           <View style={styles.markTile}>
-            <TCSMark size={76} />
+            <TCSMark size={68} />
           </View>
           <Text allowFontScaling={false} style={styles.wordmark} accessibilityRole="header">TCS</Text>
           <Text style={styles.product}>Relatório de Risco{'\n'}para a Defesa Civil</Text>
@@ -130,8 +130,8 @@ const styles = StyleSheet.create({
   topRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: Spacing[5], minHeight: 32 },
   connection: { flexDirection: 'row', alignItems: 'center', gap: Spacing[1] + 2 },
   topText: { ...TextStyles.footnote, color: ON_HERO_SOFT },
-  hero: { alignItems: 'center', paddingHorizontal: Spacing[5], paddingTop: Spacing[6], gap: Spacing[3] },
-  markTile: { width: 108, height: 108, borderRadius: 26, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center', overflow: 'hidden', marginBottom: Spacing[3] },
+  hero: { alignItems: 'center', paddingHorizontal: Spacing[5], paddingTop: Spacing[3], paddingBottom: Spacing[2], gap: Spacing[3] },
+  markTile: { width: 96, height: 96, borderRadius: 24, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center', overflow: 'hidden', marginBottom: Spacing[1] },
   wordmark: { fontSize: 44, lineHeight: 48, fontWeight: FontWeight.extrabold, letterSpacing: -1.5, color: ON_HERO },
   product: { ...TextStyles.title3, fontWeight: FontWeight.semibold, color: 'rgba(255,255,255,0.88)', textAlign: 'center' },
   riskBar: { flexDirection: 'row', gap: 4, marginTop: Spacing[1] },

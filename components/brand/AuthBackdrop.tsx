@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import Svg, { Circle, Defs, G, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 import { tcRisk } from '../../constants/tokens';
 
@@ -92,7 +92,7 @@ export function OpeningHeroBackdrop() {
             <Stop offset="0" stopColor="#1257C2" />
             <Stop offset="0.42" stopColor="#0B3A86" />
             <Stop offset="0.78" stopColor="#08245A" />
-            <Stop offset="1" stopColor="#061A40" />
+            <Stop offset="1" stopColor="#08245A" />
           </LinearGradient>
         </Defs>
         <Rect x="0" y="0" width="100%" height="100%" fill="url(#openingSky)" />
@@ -114,14 +114,25 @@ const PINS: Array<{ x: number; y: number; color: string }> = [
   { x: 128, y: 112, color: tcRisk.r3.fill },
   { x: 176, y: 92, color: tcRisk.r2.fill },
   { x: 232, y: 76, color: tcRisk.r4.fill },
-  { x: 300, y: 66, color: tcRisk.r1.fill },
+  { x: 282, y: 64, color: tcRisk.r1.fill },
 ];
 
-/** Encosta com casas e marcadores R1–R4 na base da abertura. */
-export function OpeningHillside() {
+/** Topo com folga acima do pino mais alto; a base encosta nos botões. */
+const HILL_TOP = 48;
+const HILL_HEIGHT = 182;
+const HILL_MAX_HEIGHT = 280;
+
+/**
+ * Encosta com casas e marcadores R1–R4 na base da abertura. A altura acompanha a largura: com
+ * altura fixa, aparelho mais largo que 390 pt cortava o telhado e o pino de cima. Passando de
+ * `maxHeight` (tablet, topo da apresentação) o corte fica na base, que é lisa.
+ */
+export function OpeningHillside({ maxHeight = HILL_MAX_HEIGHT }: { maxHeight?: number }) {
+  const { width } = useWindowDimensions();
+  const height = Math.min(Math.round((width * HILL_HEIGHT) / 390), maxHeight);
   return (
     <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" pointerEvents="none">
-      <Svg width="100%" height={176} viewBox="0 54 390 176" preserveAspectRatio="xMidYMax slice">
+      <Svg width="100%" height={height} viewBox={`0 ${HILL_TOP} 390 ${HILL_HEIGHT}`} preserveAspectRatio="xMidYMin slice">
         <Path d="M0 230 L0 190 C60 170 110 150 170 120 C230 90 290 70 390 58 L390 230Z" fill="#164FA6" fillOpacity={0.55} />
         <Path d="M0 230 L0 206 C80 196 150 176 220 150 C290 124 340 118 390 112 L390 230Z" fill="#0E3F8C" />
         {HOUSES.map((house) => (
@@ -134,7 +145,7 @@ export function OpeningHillside() {
         {PINS.map((pin) => (
           <Circle key={`${pin.x}`} cx={pin.x} cy={pin.y} r={6} fill={pin.color} stroke="#FFFFFF" strokeWidth={2} />
         ))}
-        <Path d="M0 230 L0 218 C120 214 240 200 390 176 L390 230Z" fill="#0A2D66" />
+        <Path d="M0 230 L0 218 C120 214 240 200 390 176 L390 230Z" fill="#08245A" />
       </Svg>
     </View>
   );
