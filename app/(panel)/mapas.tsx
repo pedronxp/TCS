@@ -482,13 +482,12 @@ function MapasContent() {
     const n = normalizeNivel(m.nivelRisco);
     return filter === 'todos' || n === ({ muito_alto: 'r4', alto: 'r3', medio: 'r2', baixo: 'r1' } as const)[filter];
   };
-  const filteredMarkers = markers.filter(m =>
-    (!termoBusca || `${m.endereco} ${m.agenteNome}`.toLowerCase().includes(termoBusca))
-    && noTipo(m) && noRisco(m) && noPeriodo(m));
+  const naBusca = (m: VistoriaMarker) => !termoBusca || `${m.endereco} ${m.agenteNome}`.toLowerCase().includes(termoBusca);
+  const filteredMarkers = markers.filter(m => naBusca(m) && noTipo(m) && noRisco(m) && noPeriodo(m));
 
   // Cada contagem respeita os outros filtros, não o próprio.
   const contagemChips = markers.reduce<Record<FilterKey, number>>((acc, m) => {
-    if (!noTipo(m) || !noPeriodo(m)) return acc;
+    if (!naBusca(m) || !noTipo(m) || !noPeriodo(m)) return acc;
     const n = normalizeNivel(m.nivelRisco);
     acc.todos += 1;
     if (n === 'r4') acc.muito_alto += 1; else if (n === 'r3') acc.alto += 1; else if (n === 'r2') acc.medio += 1; else if (n === 'r1') acc.baixo += 1;
@@ -496,7 +495,7 @@ function MapasContent() {
   }, { todos: 0, muito_alto: 0, alto: 0, medio: 0, baixo: 0 });
   const contagemTipos = markers.reduce<Partial<Record<TipoVistoria, number>>>((acc, m) => {
     const tipo = tipoDoCodigo(m.formularioId);
-    acc[tipo] = (acc[tipo] ?? 0) + (noRisco(m) && noPeriodo(m) ? 1 : 0);
+    acc[tipo] = (acc[tipo] ?? 0) + (naBusca(m) && noRisco(m) && noPeriodo(m) ? 1 : 0);
     return acc;
   }, {});
   const filtrando = tipos.length > 0 || filter !== 'todos' || filtroPeriodo !== 'todos' || !!termoBusca;
