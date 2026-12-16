@@ -223,11 +223,15 @@ export const EST_FORM_CORPOS: Record<string, Corpo> = {
   inex_est_fundacao: (t) => t.solo(50) + t.area('M66 4H78V50H66Z', 'm') + t.comoFantasma().area('M64 50H80V60H78V78H90V86H54V78H66V60H64Z', 'c'),
   inex_est_estrutura: inexistente(estrutura, 86),
   inex_est_alvenaria: inexistente(alvenaria, 88),
-  inex_est_cobertura: inexistente(cobertura, 90),
-  inex_est_piso: inexistente(piso, 70),
+  inex_est_cobertura: (t) => t.solo(90) + t.area('M30 44H36V90H30Z', 'm') + t.area('M124 44H130V90H124Z', 'm')
+    + t.comoFantasma().linha('M20 47L80 13L140 47M36 44H124M80 17V44'),
+  inex_est_piso: (t) => t.solo(70) + t.area('M10 20H16V70H10Z', 'm') + t.area('M144 20H150V70H144Z', 'm')
+    + t.comoFantasma().area('M16 62H144V70H16Z', 'c'),
   inex_est_escada: inexistente(escada, 88),
   inex_est_muro_arrimo: inexistente(arrimo, 82),
-  inex_est_fachada: inexistente(fachada, 88),
-  inex_est_drenagem: inexistente(drenagem, 84),
-  inex_est_talude: inexistente(talude, 80),
+  inex_est_fachada: (t) => t.solo(88) + t.area('M96 4H108V88H96Z', 'm') + t.comoFantasma().area('M108 4H111V88H108Z', 'c'),
+  inex_est_drenagem: (t) => t.solo(84) + t.area('M20 30H26V84H20Z', 'm') + t.area('M100 30H106V84H100Z', 'm')
+    + t.liso('M14 32L60 8L118 34L116 36L60 12L16 34Z', TELHA, 'corte')
+    + t.comoFantasma().linha('M114 34V39H122V34M117.5 39H120.5V80H117.5ZM122 84H134V92H122Z'),
+  inex_est_talude: (t) => t.solo(80) + t.casa(8, 80, 30, 22) + t.comoFantasma().linha('M60 80L110 26H200'),
 };
