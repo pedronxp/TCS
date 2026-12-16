@@ -11,7 +11,8 @@ export interface FormSheetProps {
   title: string;
   /** Fecha sem salvar (botão Cancelar, voltar do Android, toque na área escura). */
   onCancel: () => void;
-  onSubmit: () => void;
+  /** Sem `onSubmit` a folha é só de leitura: a barra mostra um único botão à direita, com o texto de `cancelLabel` (ex.: "Fechar"). */
+  onSubmit?: () => void;
   submitLabel?: string;
   cancelLabel?: string;
   /** Mantém o botão de confirmar desligado até o formulário ser válido. */
@@ -61,32 +62,45 @@ export function FormSheet({
         >
           <View style={[styles.handle, { backgroundColor: theme.border }]} />
           <View style={styles.bar}>
-            <Pressable
-              onPress={onCancel}
-              disabled={submitting}
-              style={styles.barButton}
-              accessibilityRole="button"
-              accessibilityLabel={cancelLabel}
-              accessibilityState={{ disabled: submitting }}
-            >
-              <Text style={[TextStyles.body, { color: theme.primaryText, opacity: submitting ? 0.5 : 1 }]} maxFontSizeMultiplier={FontScale.control}>{cancelLabel}</Text>
-            </Pressable>
-            <Text style={[TextStyles.headline, styles.title, { color: theme.text }]} accessibilityRole="header" numberOfLines={1}>{title}</Text>
-            <Pressable
-              onPress={() => { if (!blocked) onSubmit(); }}
-              disabled={blocked}
-              style={[styles.barButton, styles.barButtonEnd]}
-              accessibilityRole="button"
-              accessibilityLabel={submitLabel}
-              accessibilityState={{ disabled: blocked, busy: submitting }}
-            >
-              <Text
-                style={[TextStyles.headline, { color: blocked ? theme.textTertiary : theme.primaryText }]}
-                maxFontSizeMultiplier={FontScale.control}
+            {onSubmit ? (
+              <Pressable
+                onPress={onCancel}
+                disabled={submitting}
+                style={styles.barButton}
+                accessibilityRole="button"
+                accessibilityLabel={cancelLabel}
+                accessibilityState={{ disabled: submitting }}
               >
-                {submitting ? '…' : submitLabel}
-              </Text>
-            </Pressable>
+                <Text style={[TextStyles.body, { color: theme.primaryText, opacity: submitting ? 0.5 : 1 }]} maxFontSizeMultiplier={FontScale.control}>{cancelLabel}</Text>
+              </Pressable>
+            ) : <View style={styles.barButton} />}
+            <Text style={[TextStyles.headline, styles.title, { color: theme.text }]} accessibilityRole="header" numberOfLines={1}>{title}</Text>
+            {onSubmit ? (
+              <Pressable
+                onPress={() => { if (!blocked) onSubmit(); }}
+                disabled={blocked}
+                style={[styles.barButton, styles.barButtonEnd]}
+                accessibilityRole="button"
+                accessibilityLabel={submitLabel}
+                accessibilityState={{ disabled: blocked, busy: submitting }}
+              >
+                <Text
+                  style={[TextStyles.headline, { color: blocked ? theme.textTertiary : theme.primaryText }]}
+                  maxFontSizeMultiplier={FontScale.control}
+                >
+                  {submitting ? '…' : submitLabel}
+                </Text>
+              </Pressable>
+            ) : (
+              <Pressable
+                onPress={onCancel}
+                style={[styles.barButton, styles.barButtonEnd]}
+                accessibilityRole="button"
+                accessibilityLabel={cancelLabel}
+              >
+                <Text style={[TextStyles.headline, { color: theme.primaryText }]} maxFontSizeMultiplier={FontScale.control}>{cancelLabel}</Text>
+              </Pressable>
+            )}
           </View>
           <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content} bounces={false}>
             {children}
