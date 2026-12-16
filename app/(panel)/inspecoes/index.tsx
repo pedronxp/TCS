@@ -240,7 +240,7 @@ export default function InspecoesListScreen() {
             ).values()).sort((a, b) => String(b.data_vistoria).localeCompare(String(a.data_vistoria)))
           : getVistoriasByAgente(perfil.uid);
 
-      setVistorias(locais);
+      setVistorias(isolatedMode ? locais : await hideDeletedInspections(locais, { semConsultar: true }));
 
       const pendentes = locais.filter(v => v.sincronizado === 0).length;
       setPendentesCount(pendentes);

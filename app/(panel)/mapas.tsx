@@ -23,6 +23,7 @@ import { tcDark } from '../../constants/tokens';
 import { safeBack } from '../../utils/navigationUtils';
 import { normalizarNivelRisco as normalizeNivel, resolverApresentacaoRisco, formatarPontuacaoRisco } from '../../utils/riscoUtils';
 import type { TipoVistoria } from '../../utils/tipoVistoria';
+import { hideDeletedInspections } from '../../services/DeletedInspections';
 import { resolverCodigosDeFormulario, tipoDoCodigo, codigoParaRisco, TIPO_ARVORE, TITULO_TIPO } from '../../utils/tipoVistoria';
 import { agruparPontos } from '../../utils/agruparPontos';
 import type { Grupo } from '../../utils/agruparPontos';
@@ -397,12 +398,12 @@ function MapasContent() {
       }
 
       // Offline: SQLite
-      const locais = ['master_admin', 'owner'].includes(profile.role)
+      // A excluída no Console sai também daqui, pela última resposta do servidor.
+      const locais = await hideDeletedInspections(['master_admin', 'owner'].includes(profile.role)
         ? getAllVistorias()
         : isAdmin
           ? getVistoriasByMunicipio(profile.municipio)
-          : getVistoriasByAgente(profile.uid);
-
+          : getVistoriasByAgente(profile.uid) as any[]);
       const codigos = await resolverCodigosDeFormulario(locais.map((v: any) => v.formulario_id), false);
       if (!mountedRef.current) return;
       const offlineMarkers: VistoriaMarker[] = locais
