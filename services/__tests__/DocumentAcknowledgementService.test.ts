@@ -222,6 +222,29 @@ describe('DocumentAcknowledgementService', () => {
     expect(databaseMock.getNextDocumentVersion).not.toHaveBeenCalled();
   });
 
+  it('brasão diferente muda o hash; sem identidade própria o hash é o de sempre', async () => {
+    const { registrarIdentidadeUsada } = require('../../utils/identidadeUsada');
+    databaseMock.findReusableGeneratedDocument.mockReturnValue(document);
+    // Aqui o hash precisa depender do conteúdo; no resto do arquivo ele é fixo.
+    const { hashCanonical } = require('../../utils/documentIntegrity');
+    hashCanonical.mockImplementation(async (value: unknown) => JSON.stringify(value));
+    const hashCom = async (identidade?: object) => {
+      registrarIdentidadeUsada(document.vistoriaId, identidade);
+      await prepareGeneratedDocument({
+        vistoriaId: document.vistoriaId, documentType: 'report', templateVersion: 'report-v1',
+        payload: {}, pdfUri: 'file:///a.pdf', previewHtml: '<p/>', createdBy: document.createdBy,
+      });
+      return databaseMock.findReusableGeneratedDocument.mock.calls.at(-1)![2] as string;
+    };
+    const semIdentidade = await hashCom();
+    const comBrasao = await hashCom({ crestDataUri: 'data:image/webp;base64,QUJD' });
+    const outroBrasao = await hashCom({ crestDataUri: 'data:image/webp;base64,WFla' });
+
+    expect(new Set([semIdentidade, comBrasao, outroBrasao]).size).toBe(3);
+    expect(await hashCom()).toBe(semIdentidade);
+    hashCanonical.mockResolvedValue('a'.repeat(64));
+  });
+
   it('does not release a final local PDF before authoritative registration succeeds', async () => {
     mockRpc.mockResolvedValue({ data: null, error: new Error('media_revision_conflict') });
     await expect(prepareGeneratedDocument({

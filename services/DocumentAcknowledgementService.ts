@@ -46,6 +46,7 @@ import {
   syncPreparedDocumentBatch,
 } from './DocumentReleaseWorkflow';
 import { isDeletedInspection } from './DeletedInspections';
+import { identidadeUsada } from '../utils/identidadeUsada';
 import {
   CreateAcknowledgementInput,
   DocumentContentSnapshot,
@@ -179,12 +180,15 @@ export async function resolveNextDocumentVersion(
 export async function prepareGeneratedDocument<TPayload extends object>(
   input: PrepareGeneratedDocumentInput<TPayload>
 ): Promise<LocalGeneratedDocument> {
+  // Brasão ou cabeçalho diferente é outro documento; sem identidade o hash segue como sempre foi.
+  const identidade = identidadeUsada(input.vistoriaId);
+  const payload = stripSignedUrlTokens(input.payload);
   const snapshot = createDocumentSnapshot(
     input.documentType,
     input.templateVersion,
     input.vistoriaId,
     Boolean(input.trainingMode),
-    stripSignedUrlTokens(input.payload)
+    identidade ? { ...payload, resumoIdentidade: await hashCanonical(identidade) } : payload
   );
   const contentSnapshot = canonicalize(snapshot);
   const contentHash = await hashCanonical(snapshot);
