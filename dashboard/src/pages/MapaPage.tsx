@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useRef, useState, useCallback } from 'react';
 import * as maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
-import { Layers, MapPin, Calendar, RotateCcw, Loader2, Search, X, Navigation } from 'lucide-react';
+import { Layers, MapPin, Calendar, RotateCcw, Loader2, Search, X, Navigation, Download } from 'lucide-react';
 import { useMapaDados, type PinVistoria, type PinAgendamento } from '@/hooks/useMapaDados';
 import { cn } from '@/lib/utils';
 import { riskLabel } from '@/lib/riskLevels';
+import { coordenadaValida, gerarKml } from '@/lib/kml';
 
 // ─── Constantes ───────────────────────────────────────────────────────────────
 
@@ -291,6 +292,29 @@ export function MapaPage() {
   const totalAgendados = agendamentosFiltrados.length;
   const isLoading = vistorias.isLoading || agendamentos.isLoading;
 
+  const agendamentosExportados = mostrarAgendamentos ? agendamentosFiltrados : [];
+  const totalExportavel = vistoriasFiltradas.filter((v) => coordenadaValida(v.lat, v.lng)).length;
+  const agendaExportavel = agendamentosExportados.filter((a) => coordenadaValida(a.lat, a.lng)).length;
+  const semCoordenada = vistoriasFiltradas.length + agendamentosExportados.length - totalExportavel - agendaExportavel;
+  // Com carga incompleta o arquivo sairia faltando registros sem aviso.
+  const exportacaoIndisponivel = isLoading || vistorias.isError || (mostrarAgendamentos && agendamentos.isError)
+    || totalExportavel + agendaExportavel === 0;
+
+  const exportarKml = () => {
+    const { kml } = gerarKml({
+      vistorias: vistoriasFiltradas.map((v) => ({ ...v, nivelRisco: v.riscoClassificado ? v.nivelRisco : null })),
+      agendamentos: mostrarAgendamentos
+        ? agendamentosFiltrados.map((a) => ({ lat: a.lat, lng: a.lng, endereco: a.endereco, municipio: a.municipio, agenteNome: a.agente_nome, dataAgendada: a.data_agendada }))
+        : undefined,
+    });
+    const url = URL.createObjectURL(new Blob([kml], { type: 'application/vnd.google-earth.kml+xml;charset=utf-8' }));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `tcs-vistorias-${new Date().toISOString().slice(0, 10)}.kml`;
+    link.click();
+    URL.revokeObjectURL(url);
+  };
+
   return (
     <div className="flex flex-col gap-4">
       {/* Cabeçalho */}
@@ -350,6 +374,18 @@ export function MapaPage() {
         <label><span className="sr-only">Data final</span><input type="date" value={filtroFim} onChange={(event) => setFiltroFim(event.target.value)} className="h-10 w-full rounded-lg border border-border bg-background px-3 text-sm" /></label>
         <button type="button" disabled={!filtrosAtivos} onClick={() => { setFiltroTexto(''); setFiltroRisco('all'); setFiltroResponsavel('all'); setFiltroInicio(''); setFiltroFim(''); }} className="inline-flex h-10 items-center justify-center gap-2 rounded-lg px-3 text-sm font-medium text-muted-foreground hover:bg-secondary disabled:opacity-40"><X className="h-4 w-4" />Limpar</button>
       </section>
+
+      <div className="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-3">
+        <button type="button" onClick={exportarKml} disabled={exportacaoIndisponivel}
+          className="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-lg border border-border bg-card px-4 text-sm font-medium hover:bg-secondary disabled:opacity-50">
+          <Download className="h-4 w-4" />
+          Exportar para Google Earth ({totalExportavel} {totalExportavel === 1 ? 'vistoria' : 'vistorias'}{agendaExportavel > 0 ? ` e ${agendaExportavel} ${agendaExportavel === 1 ? 'agendamento' : 'agendamentos'}` : ''})
+        </button>
+        <p className="text-xs text-muted-foreground">
+          O arquivo .kml segue os filtros acima. No Google Earth na web, use Importar arquivo KML; no computador, basta abrir o arquivo.
+          {semCoordenada > 0 ? <strong className="block text-foreground">{semCoordenada} {semCoordenada === 1 ? 'registro fica' : 'registros ficam'} de fora por coordenada inválida.</strong> : null}
+        </p>
+      </div>
 
       {/* Corpo: mapa + painel — coluna no mobile, linha no desktop */}
       <div className="flex flex-col lg:flex-row gap-4">
