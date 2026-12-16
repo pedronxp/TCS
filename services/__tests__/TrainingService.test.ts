@@ -64,6 +64,7 @@ describe('TrainingService helpers', () => {
       'risco_estrutural_novo_v2',
       'avaliacao_arvore_cbmmg_v1',
       'inspecao_ponte_passarela_v1',
+      'vistoria_geral_v1',
     ]);
   });
 
