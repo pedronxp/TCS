@@ -64,7 +64,7 @@ export function useSignatureCanvas(
     const observer = new ResizeObserver(draw);
     if (canvasRef.current) observer.observe(canvasRef.current);
     return () => observer.disconnect();
-  }, [canvasRef, draw, strokes]);
+  }); // a cada render: a área pode ser remontada com a mesma assinatura
   useEffect(() => cancelFrame, []);
 
   const finish = (event: PointerEvent<HTMLCanvasElement>) => {
