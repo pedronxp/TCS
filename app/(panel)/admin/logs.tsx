@@ -1,6 +1,6 @@
 import React, { useCallback, useState } from 'react';
 import {
-  View, Text, StyleSheet, TouchableOpacity, FlatList,
+  View, Text, StyleSheet, TouchableOpacity, ScrollView,
   RefreshControl, LayoutAnimation, Platform, UIManager,
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
@@ -13,9 +13,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useBottomTabPadding } from '../../../utils/useBottomTabPadding';
 import { normalizarNivelRisco, riscoLabel } from '../../../utils/riscoUtils';
 import {
-  AppHeader, EmptyState, IconTile, InsetGroup, InsetRow, LoadingState, MetricCard, OptionSheet, Segmented,
+  AppHeader, Badge, EmptyState, InsetGroup, InsetRow, LoadingState, MetricCard, OptionSheet, Segmented,
 } from '../../../components/ui';
-import type { TcTileColor } from '../../../constants/tokens';
 import { TabularNums, TextStyles } from '../../../constants/Typography';
 
 if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) {
@@ -40,8 +39,8 @@ const AUDIT_ACTION_LABELS: Record<string, { label: string; tone: AuditTone; icon
   login:                   { label: 'Login',      tone: 'primary', icon: 'log-in',        desc: 'Login realizado' },
 };
 
-const TONE_TILE: Record<AuditTone, TcTileColor> = {
-  primary: 'blue', success: 'green', warning: 'orange', danger: 'red', muted: 'gray',
+const TONE_BADGE: Record<AuditTone, 'info' | 'success' | 'warning' | 'error' | 'neutral'> = {
+  primary: 'info', success: 'success', warning: 'warning', danger: 'error', muted: 'neutral',
 };
 
 /** Nível gravado no evento: mostra o rótulo oficial; valores de outra metodologia ficam como estão. */
@@ -127,7 +126,7 @@ export default function AdminLogsScreen() {
 
   // KPIs dinâmicos
   const kpis = [
-    { label: 'Total', value: filtrados.length, tone: 'primary' as const, detail: 'registros filtrados' },
+    { label: 'Filtrados', value: filtrados.length, tone: 'primary' as const, detail: 'registros no filtro' },
     { label: 'Hoje', value: auditLogs.filter(l => new Date(l.criado_em).toDateString() === new Date().toDateString()).length, tone: 'primary' as const, detail: 'eventos recentes' },
     { label: 'Alertas', value: auditLogs.filter(l => ['usuario_bloqueado', 'sync_falha', 'formulario_excluido', 'token_revogado'].includes(l.acao)).length, tone: 'danger' as const, detail: 'pedem atenção' },
     { label: 'Atores', value: new Set(auditLogs.map(l => l.ator_uid).filter(Boolean)).size, tone: 'success' as const, detail: 'atores identificados' },
@@ -138,89 +137,86 @@ export default function AdminLogsScreen() {
 
   const rotuloAcao = (acao: string) => acao === 'todas' ? 'Todas' : AUDIT_ACTION_LABELS[acao]?.label ?? acao;
 
-  const renderAudit = ({ item }: { item: any }) => {
+  const rotuloDia = (iso: string) => {
+    const d = new Date(iso);
+    const hoje = new Date();
+    const ontem = new Date(hoje.getTime() - 86400000);
+    const dm = d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
+    if (d.toDateString() === hoje.toDateString()) return `Hoje · ${dm}`;
+    if (d.toDateString() === ontem.toDateString()) return `Ontem · ${dm}`;
+    return `${d.toLocaleDateString('pt-BR', { weekday: 'short' }).replace('.', '')} · ${dm}`;
+  };
+
+  const dias: { chave: string; rotulo: string; itens: any[] }[] = [];
+  for (const log of filtrados) {
+    if (!log.criado_em) continue;
+    const chave = new Date(log.criado_em).toDateString();
+    let dia = dias.find(d => d.chave === chave);
+    if (!dia) { dia = { chave, rotulo: rotuloDia(log.criado_em), itens: [] }; dias.push(dia); }
+    dia.itens.push(log);
+  }
+
+  const renderAudit = (item: any) => {
     const cfg = AUDIT_ACTION_LABELS[item.acao] ?? { label: item.acao, tone: 'primary' as const, icon: 'activity', desc: '' };
     const isExpanded = expandedId === String(item.id);
 
-    const detalhes: { icon: React.ComponentProps<typeof Feather>['name']; rotulo: string; valor: string }[] = [];
-    if (item.detalhes?.municipio) detalhes.push({ icon: 'map-pin', rotulo: 'Município:', valor: item.detalhes.municipio });
-    if (item.detalhes?.protocolo) detalhes.push({ icon: 'file-text', rotulo: 'Protocolo:', valor: item.detalhes.protocolo });
-    if (item.detalhes?.nivel_risco) detalhes.push({ icon: 'alert-triangle', rotulo: 'Nível de Risco:', valor: textoNivelRisco(item.detalhes.nivel_risco) });
-    if (item.detalhes?.ip) detalhes.push({ icon: 'wifi', rotulo: 'IP:', valor: item.detalhes.ip });
+    const detalhes: { rotulo: string; valor: string }[] = [];
+    if (item.detalhes?.municipio) detalhes.push({ rotulo: 'Município', valor: item.detalhes.municipio });
+    if (item.detalhes?.protocolo) detalhes.push({ rotulo: 'Protocolo', valor: item.detalhes.protocolo });
+    if (item.detalhes?.nivel_risco) detalhes.push({ rotulo: 'Nível de risco', valor: textoNivelRisco(item.detalhes.nivel_risco) });
+    if (item.detalhes?.ip) detalhes.push({ rotulo: 'IP', valor: item.detalhes.ip });
+    const hora = new Date(item.criado_em).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
 
     return (
-      <TouchableOpacity
-        activeOpacity={0.8}
-        onPress={() => toggleExpand(String(item.id))}
-        accessibilityRole="button"
-        accessibilityState={{ expanded: isExpanded }}
-        style={[styles.auditCard, { backgroundColor: theme.surface }]}
-      >
-        {/* Header */}
-        <View style={styles.auditHeader}>
-          <IconTile icon={cfg.icon as any} color={TONE_TILE[cfg.tone]} />
-          <View style={{ flex: 1 }}>
+      <View key={String(item.id)}>
+        <TouchableOpacity
+          activeOpacity={0.8}
+          onPress={() => toggleExpand(String(item.id))}
+          accessibilityRole="button"
+          accessibilityState={{ expanded: isExpanded }}
+          style={styles.auditRow}
+        >
+          <Text style={[styles.hora, TabularNums, { color: theme.textSecondary }]}>{hora}</Text>
+          <View style={{ flex: 1, gap: 3 }}>
             <View style={styles.auditTitleRow}>
-              <Text style={[styles.auditTitle, { color: theme.text }]}>{cfg.label}</Text>
-              <Text style={[styles.dateText, { color: theme.textSecondary }]}>
-                {tempoRelativo(item.criado_em)}
-              </Text>
+              <Badge label={cfg.label} variant={TONE_BADGE[cfg.tone]} size="sm" showDot />
+              <Text style={[styles.dateText, { color: theme.textSecondary }]}>{tempoRelativo(item.criado_em)}</Text>
             </View>
-            {cfg.desc ? (
-              <Text style={[styles.auditDesc, { color: theme.textSecondary }]}>{cfg.desc}</Text>
+            {cfg.desc ? <Text style={[styles.auditDesc, { color: theme.text }]}>{cfg.desc}</Text> : null}
+            {item.ator_nome ? (
+              <Text style={[styles.actorTarget, { color: theme.textSecondary }]} numberOfLines={1}>
+                {item.ator_nome}{item.alvo_tipo ? ` → ${item.alvo_tipo}` : ''}
+              </Text>
             ) : null}
           </View>
-          <Feather
-            name={isExpanded ? 'chevron-up' : 'chevron-down'}
-            size={18}
-            color={theme.textTertiary}
-          />
-        </View>
-
-        {/* Actor Row */}
-        <View style={[styles.actorRow, { borderTopColor: theme.divider }]}>
-          <View style={{ flex: 1 }}>
-            <Text style={[styles.actorName, { color: theme.text }]}>{item.ator_nome || '—'}</Text>
-            {item.alvo_tipo && (
-              <Text style={[styles.actorTarget, { color: theme.textSecondary }]} numberOfLines={1}>
-                → {item.alvo_tipo}
-              </Text>
-            )}
-          </View>
-          <Text style={[styles.dateDetail, TabularNums, { color: theme.textSecondary }]}>
-            {formatarDataHora(item.criado_em)}
-          </Text>
-        </View>
-
-        {/* Expanded Details */}
-        {isExpanded && (
-          <View style={[styles.expandedSection, { borderTopColor: theme.divider }]}>
-            <Text style={[styles.expandedTitle, { color: theme.textSecondary }]}>DETALHES DO EVENTO</Text>
+          <Feather name={isExpanded ? 'chevron-up' : 'chevron-right'} size={18} color={theme.textTertiary} />
+        </TouchableOpacity>
+        {isExpanded && detalhes.length > 0 ? (
+          <View style={styles.expandedSection}>
             {detalhes.map(d => (
               <View key={d.rotulo} style={styles.detailRow}>
-                <Feather name={d.icon} size={13} color={theme.textSecondary} />
                 <Text style={[styles.detailLabel, { color: theme.textSecondary }]}>{d.rotulo}</Text>
-                <Text style={[styles.detailValue, { color: theme.text }]} numberOfLines={d.icon === 'hash' ? 1 : undefined}>{d.valor}</Text>
+                <Text style={[styles.detailValue, { color: theme.text }]}>{d.valor}</Text>
               </View>
             ))}
           </View>
-        )}
-      </TouchableOpacity>
+        ) : null}
+      </View>
     );
   };
 
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>
-      <View style={{ paddingTop: insets.top }}>
-        <AppHeader
-          title="Auditoria municipal"
-          subtitle={`${profile?.municipio || 'Geral'} · ${filtrados.length} registro${filtrados.length !== 1 ? 's' : ''}`}
-          onBack={() => router.back()}
-          actionIcon="refresh-cw"
-          actionLabel="Atualizar auditoria"
-          onAction={() => loadAuditLogs(true)}
-        />
-      </View>
+      <AppHeader
+        title="Auditoria"
+        subtitle={`${profile?.municipio || 'Geral'} · ${filtrados.length} registro${filtrados.length !== 1 ? 's' : ''}`}
+        backLabel="Mais"
+        onBack={() => router.back()}
+        actionIcon="refresh-cw"
+        actionLabel="Atualizar auditoria"
+        onAction={() => loadAuditLogs(true)}
+        style={{ paddingTop: insets.top + 8 }}
+      />
 
       {/* KPIs */}
       <View style={styles.kpiGrid}>
@@ -242,26 +238,24 @@ export default function AdminLogsScreen() {
       {loading ? (
         <LoadingState message="Carregando auditoria..." />
       ) : (
-        <FlatList
-          data={filtrados}
-          keyExtractor={item => String(item.id)}
-          renderItem={renderAudit}
+        <ScrollView
           contentContainerStyle={[styles.listContent, { paddingBottom: bottomPad }]}
-          refreshControl={
-            <RefreshControl
-              refreshing={refreshing}
-              onRefresh={() => loadAuditLogs(true)}
-              tintColor={theme.primary}
-            />
-          }
-          ListEmptyComponent={
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => loadAuditLogs(true)} tintColor={theme.primary} />}
+        >
+          {dias.length === 0 ? (
             <EmptyState
               icon="shield"
               title="Sem registros"
               description="Ações administrativas da sua cidade aparecerão aqui automaticamente."
+              actionLabel={filtroAcao !== 'todas' || filtroPeriodo !== 'todos' ? 'Mostrar tudo' : undefined}
+              onAction={() => { setFiltroAcao('todas'); setFiltroPeriodo('todos'); }}
             />
-          }
-        />
+          ) : dias.map(dia => (
+            <InsetGroup key={dia.chave} header={`${dia.rotulo} · ${dia.itens.length}`} style={styles.diaGrupo}>
+              {dia.itens.map(renderAudit)}
+            </InsetGroup>
+          ))}
+        </ScrollView>
       )}
 
       <OptionSheet
@@ -291,7 +285,10 @@ const styles = StyleSheet.create({
   padded: { paddingHorizontal: 16 },
   segmented: { minHeight: 48 },
 
-  listContent: { padding: 16, paddingBottom: 100, gap: 10 },
+  listContent: { paddingVertical: 8, gap: 12 },
+  diaGrupo: {},
+  auditRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, paddingHorizontal: 16, paddingVertical: 12 },
+  hora: { ...TextStyles.footnote, width: 40, marginTop: 3, fontFamily: Platform.select({ ios: 'Menlo', default: 'monospace' }) },
 
   // Cards
   auditCard: { borderRadius: 12, padding: 16 },
@@ -311,9 +308,9 @@ const styles = StyleSheet.create({
   dateDetail: { ...TextStyles.footnote },
 
   // Expanded
-  expandedSection: { borderTopWidth: StyleSheet.hairlineWidth, marginTop: 10, paddingTop: 10 },
+  expandedSection: { paddingHorizontal: 68, paddingBottom: 12, gap: 6 },
   expandedTitle: { ...TextStyles.footnote, marginBottom: 8 },
-  detailRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 6 },
-  detailLabel: { ...TextStyles.footnote },
+  detailRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
+  detailLabel: { ...TextStyles.footnote, width: 90 },
   detailValue: { ...TextStyles.footnote, flex: 1 },
 });
