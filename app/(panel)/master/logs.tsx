@@ -17,6 +17,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useBottomTabPadding } from '../../../utils/useBottomTabPadding';
 import { TCSTheme } from '../../../constants/Colors';
 import { AppHeader, Badge, EmptyState, LoadingState, Segmented } from '../../../components/ui';
+import { contarPorPapel, PAPEIS_AUDITORIA, passaNoPapel, type PapelAuditoria } from '../../../utils/auditoriaPapeis';
 import { SpacingAlias } from '../../../constants/Spacing';
 import { TabularNums, TextStyles } from '../../../constants/Typography';
 
@@ -36,7 +37,7 @@ interface AuditLogRow {
   criado_em: string;
 }
 
-type RoleFiltro = 'todos' | 'admin' | 'agente' | 'supervisor' | 'master_admin';
+type RoleFiltro = PapelAuditoria;
 type FiltroPeriodo = 'todos' | 'hoje' | '7d' | '30d';
 
 type ActionVariant = 'success' | 'info' | 'warning' | 'error' | 'neutral';
@@ -131,7 +132,7 @@ export default function MasterLogsScreen() {
 
   const filtrados = logs.filter(l => {
     if (!filterByPeriodo(l)) return false;
-    if (filtroRole !== 'todos' && l.ator_role !== filtroRole) return false;
+    if (!passaNoPapel(l, filtroRole)) return false;
     return true;
   });
 
@@ -140,7 +141,6 @@ export default function MasterLogsScreen() {
     setExpandedId(prev => prev === id ? null : id);
   };
 
-  const countByRole = (role: string) => logs.filter(l => l.ator_role === role).length;
 
   const exportarCSV = async () => {
     if (filtrados.length === 0) {
@@ -175,9 +175,7 @@ export default function MasterLogsScreen() {
 
   const papeis: { value: RoleFiltro; label: string }[] = [
     { value: 'todos', label: `Todos ${logs.length}` },
-    { value: 'admin', label: `Admin ${countByRole('admin')}` },
-    { value: 'agente', label: `Agente ${countByRole('agente')}` },
-    { value: 'supervisor', label: `Superv. ${countByRole('supervisor')}` },
+    ...PAPEIS_AUDITORIA.map(p => ({ value: p.value, label: `${p.rotulo} ${contarPorPapel(logs, p.value)}` })),
   ];
 
   const cabecalho = (

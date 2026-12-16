@@ -409,7 +409,7 @@ export function OwnerAdministration({ initialSection = 'home' }: { initialSectio
       </InsetGroup>) : null}
 
       {!loading && !error && section === 'staff' ? <>
-        <View style={styles.heroi}>
+        <View style={[styles.heroi, styles.heroiTopo]}>
           <IconTile icon="user" color="orange" size={56} />
           <Text accessibilityRole="header" style={[TextStyles.title2, { color: theme.text }]}>Equipe TCS</Text>
           <Text style={muted}>{`${rows.length} ${rows.length === 1 ? 'membro' : 'membros'}${staffSuspensos ? ` · ${staffSuspensos} ${staffSuspensos === 1 ? 'suspenso' : 'suspensos'}` : ''}`}</Text>
@@ -592,6 +592,7 @@ const styles = StyleSheet.create({
   codigo: { paddingHorizontal: 16, paddingVertical: 12, gap: 6 },
   textoAcao: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 4 },
   heroi: { alignItems: 'center', gap: 6, paddingHorizontal: 24, paddingVertical: 8 },
+  heroiTopo: { paddingTop: 0 },
   centro: { textAlign: 'center' },
   dentro: { paddingHorizontal: 12, paddingVertical: 10 },
   esq: { textAlign: 'left' },

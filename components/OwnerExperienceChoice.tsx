@@ -33,8 +33,8 @@ export function OwnerExperienceChoice() {
     try { await choose(next); }
     catch { Alert.alert('Modo não salvo', 'Confira a conexão e tente novamente. Sua escolha anterior foi preservada.'); }
   };
-  const marca = (sim: boolean, destaque = false) => sim
-    ? <Feather name="check" size={18} color={destaque ? theme.primaryText : theme.successText} />
+  const marca = (sim: boolean) => sim
+    ? <Feather name="check" size={18} color={theme.successText} />
     : <Text style={[TextStyles.body, { color: theme.textTertiary }]}>—</Text>;
 
   return <View style={styles.content}>
@@ -83,7 +83,7 @@ export function OwnerExperienceChoice() {
           <View key={recurso.titulo} style={styles.tabela} accessible accessibilityLabel={`${recurso.titulo}: ${recurso.acompanhar ? 'nos dois modos' : 'só em administrar e operar'}`}>
             <Text style={[TextStyles.body, styles.flex, styles.celula, { color: theme.text }]}>{recurso.titulo}</Text>
             <View style={styles.coluna}>{marca(recurso.acompanhar)}</View>
-            <View style={[styles.coluna, styles.operar, { backgroundColor: theme.primarySubtle }]}>{marca(true, true)}</View>
+            <View style={[styles.coluna, styles.operar, { backgroundColor: theme.primarySubtle }]}>{marca(true)}</View>
           </View>
         ))}
       </InsetGroup>
