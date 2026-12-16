@@ -1,5 +1,9 @@
 -- Cadastra no catálogo o modelo nativo "Vistoria Geral da Defesa Civil" (assets/formularios/vistoria_geral_v1.json).
 -- Mesmo padrão de 20260821220000_seed_system_forms.sql; só insere, e não repete se o código já existir.
+--
+-- ATENÇÃO: aplicar SOMENTE depois de o APK novo estar distribuído, e com o ok do Pedro.
+-- O insert publica o modelo e avisa agentes e supervisores (trigger_formulario_publicado), e o
+-- app antigo não conhece multiplaSelecao: mostraria as ocorrências com escolha única e pontos.
 
 WITH source_forms(codigo, titulo, descricao, payload) AS (
 VALUES

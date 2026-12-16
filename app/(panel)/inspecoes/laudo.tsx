@@ -58,7 +58,10 @@ function resolverItensVistoriados(
       : (respostasJson || {});
   } catch { return []; }
 
-  const form = FORM_JSONS[formularioId];
+  // Formulários publicados no servidor usam UUID; o código de sistema vem no
+  // snapshot do cálculo e permite reencontrar o modelo nativo equivalente.
+  const form = FORM_JSONS[formularioId]
+    || (calculo?.formularioSystemCode ? FORM_JSONS[calculo.formularioSystemCode] : undefined);
   if (!form) {
     if (calculo?.itens?.length) {
       const grupos = new Map<string, { grupo: string; itens: { pergunta: string; resposta: string; pesoRisco: number; observacao?: string }[] }>();
