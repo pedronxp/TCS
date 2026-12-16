@@ -38,7 +38,7 @@ import { canReviewInspectionQuality, fetchInspectionQuality } from '../../../ser
 import { resolveInspectionDocumentPolicy } from '../../../services/InspectionDocumentPolicy';
 import { canReadCachedInspection, loadInspectionEvidence } from '../../../services/InspectionEvidenceService';
 import { InspectionPhotoViewer } from '../../../components/InspectionPhotoGallery';
-import { DocumentPublicationError, resolveDocumentRelease } from '../../../services/DocumentReleaseWorkflow';
+import { DocumentPublicationError, documentBlockedMessage, resolveDocumentRelease } from '../../../services/DocumentReleaseWorkflow';
 import { DOCUMENT_TEMPLATE_VERSIONS, GeneratedDocumentType, isAcknowledgementEnabled, SignatureStroke } from '../../../types/documentAcknowledgement';
 import { listAcknowledgementHistory } from '../../../utils/documentAcknowledgementDatabase';
 import { SignaturePad } from '../../../components/SignaturePad';
@@ -142,6 +142,7 @@ function statusCienciaLabel(status: string): string {
     unable_to_sign: 'impossibilidade registrada',
     superseded: 'versão substituída',
     sync_failed: 'falha de sincronização',
+    document_blocked: 'documento bloqueado · ciência preservada',
   };
   return map[status] ?? status;
 }
@@ -1108,6 +1109,7 @@ export default function ResultadoScreen() {
     if (cienciaStatus === 'unable_to_sign') return { icon: 'check-circle', detail: 'Impossibilidade registrada', tone: 'done' };
     if (cienciaStatus === 'pending_sync') return { icon: 'upload-cloud', detail: 'Coletada — aguardando sincronização', tone: 'pending' };
     if (cienciaStatus === 'sync_failed') return { icon: 'alert-circle', detail: 'Falha na sincronização — toque para revisar', tone: 'warning' };
+    if (cienciaStatus === 'document_blocked') return { icon: 'alert-circle', detail: activeReportAcknowledgement.document.syncBlockCode ? documentBlockedMessage(activeReportAcknowledgement.document.syncBlockCode) : 'Documento bloqueado — a ciência está preservada no aparelho', tone: 'warning' };
     return { icon: 'circle', detail: 'Pendente — colete com o morador', tone: 'pending' };
   })();
 

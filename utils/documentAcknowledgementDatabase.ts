@@ -23,6 +23,7 @@ interface DocumentRow {
   training_mode: number;
   status: LocalGeneratedDocument['status'];
   supersedes_id: string | null;
+  sync_block_code?: string | null;
 }
 
 interface EventRow {
@@ -72,6 +73,7 @@ function mapDocument(row: DocumentRow): LocalGeneratedDocument {
     trainingMode: row.training_mode === 1,
     status: row.status,
     supersedesId: row.supersedes_id,
+    syncBlockCode: (row.sync_block_code ?? null) as LocalGeneratedDocument['syncBlockCode'],
   };
 }
 
@@ -175,6 +177,7 @@ export function findReusableGeneratedDocument(
         AND document_type = ?
         AND content_hash = ?
         AND status <> 'superseded'
+        AND sync_block_code IS NULL
       ORDER BY document_version DESC LIMIT 1`,
     [vistoriaId, documentType, contentHash]
   );
@@ -200,7 +203,7 @@ export function listGeneratedDocuments(vistoriaId: string): LocalGeneratedDocume
 export function listPendingGeneratedDocuments(): LocalGeneratedDocument[] {
   return ensureDocumentAcknowledgementSchema().getAllSync<DocumentRow>(
     `SELECT * FROM generated_documents_local
-      WHERE status = 'pending_upload' AND training_mode = 0
+      WHERE status = 'pending_upload' AND training_mode = 0 AND sync_block_code IS NULL
       ORDER BY created_at_device ASC`,
   ).map(mapDocument);
 }
@@ -213,6 +216,14 @@ export function updateGeneratedDocumentRemote(
   ensureDocumentAcknowledgementSchema().runSync(
     `UPDATE generated_documents_local SET remote_path = ?, status = ? WHERE id = ?`,
     [remotePath, status, id]
+  );
+}
+
+/** Tira o documento da fila de envio sem apagar PDF nem registro. */
+export function markGeneratedDocumentBlocked(id: string, code: NonNullable<LocalGeneratedDocument['syncBlockCode']>): void {
+  ensureDocumentAcknowledgementSchema().runSync(
+    `UPDATE generated_documents_local SET sync_block_code = ? WHERE id = ?`,
+    [code, id]
   );
 }
 
@@ -287,7 +298,8 @@ export function listAcknowledgementHistory(vistoriaId: string): Array<{
   return listGeneratedDocuments(vistoriaId).map(document => {
     const event = listAcknowledgementEventsForDocument(document.id)[0] ?? null;
     let historyStatus: AcknowledgementHistoryStatus = 'not_collected';
-    if (event?.syncStatus === 'superseded') historyStatus = 'superseded';
+    if (event && document.syncBlockCode && event.syncStatus !== 'confirmed' && event.syncStatus !== 'superseded') historyStatus = 'document_blocked';
+    else if (event?.syncStatus === 'superseded') historyStatus = 'superseded';
     else if (event?.syncStatus === 'failed') historyStatus = 'sync_failed';
     else if (event && event.syncStatus !== 'confirmed') historyStatus = 'pending_sync';
     else if (event?.outcome === 'acknowledged') historyStatus = 'confirmed';
@@ -301,6 +313,7 @@ export function listPendingAcknowledgementEvents(limit = 20): LocalAcknowledgeme
   return ensureDocumentAcknowledgementSchema().getAllSync<EventRow>(
     `SELECT * FROM document_ack_events_local
       WHERE sync_status IN ('pending','failed') AND attempts < 8 AND training_mode = 0
+        AND document_id NOT IN (SELECT id FROM generated_documents_local WHERE sync_block_code IS NOT NULL)
       ORDER BY occurred_at_device ASC LIMIT ?`,
     [limit]
   ).map(mapEvent);

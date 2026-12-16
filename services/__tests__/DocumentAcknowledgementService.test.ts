@@ -62,6 +62,7 @@ jest.mock('../../utils/documentAcknowledgementDatabase', () => ({
   listGeneratedDocuments: jest.fn().mockReturnValue([]),
   listPendingAcknowledgementEvents: jest.fn(),
   listPendingGeneratedDocuments: jest.fn(),
+  markGeneratedDocumentBlocked: jest.fn(),
   markAcknowledgementConfirmed: jest.fn(),
   markAcknowledgementFailed: jest.fn(),
   markAcknowledgementSuperseded: jest.fn(),
@@ -328,7 +329,7 @@ describe('DocumentAcknowledgementService', () => {
       },
       error: null,
     });
-    await expect(syncPendingDocumentAcknowledgements()).resolves.toEqual({ success: 1, failed: 0 });
+    await expect(syncPendingDocumentAcknowledgements()).resolves.toEqual({ success: 1, failed: 0, blocked: 0 });
     expect(mockRpc).toHaveBeenCalledWith('finalize_document_acknowledgement', expect.objectContaining({
       p_payload: expect.objectContaining({ client_event_id: pendingEvent.clientEventId }),
     }));
@@ -345,7 +346,7 @@ describe('DocumentAcknowledgementService', () => {
     databaseMock.listPendingGeneratedDocuments.mockReturnValue([document]);
     mockRpc.mockResolvedValue({ data: { document_id: document.id, status: 'available' }, error: null });
 
-    await expect(syncPreparedGeneratedDocuments()).resolves.toEqual({ success: 1, failed: 0 });
+    await expect(syncPreparedGeneratedDocuments()).resolves.toEqual({ success: 1, failed: 0, blocked: 0 });
     expect(mockRpc).toHaveBeenCalledWith('register_generated_document', expect.objectContaining({
       p_payload: expect.objectContaining({ document_id: document.id }),
     }));
@@ -371,7 +372,7 @@ describe('DocumentAcknowledgementService', () => {
       error: null,
     });
 
-    await expect(syncPendingDocumentAcknowledgements()).resolves.toEqual({ success: 1, failed: 0 });
+    await expect(syncPendingDocumentAcknowledgements()).resolves.toEqual({ success: 1, failed: 0, blocked: 0 });
     expect(storageMock.uploadDocumentEvidenceFile).not.toHaveBeenCalled();
     expect(mockRpc).toHaveBeenCalledWith('finalize_document_acknowledgement', expect.objectContaining({
       p_payload: expect.objectContaining({ client_event_id: pendingEvent.clientEventId }),
@@ -399,7 +400,7 @@ describe('DocumentAcknowledgementService', () => {
       error: null,
     });
 
-    await expect(syncPendingDocumentAcknowledgements()).resolves.toEqual({ success: 1, failed: 0 });
+    await expect(syncPendingDocumentAcknowledgements()).resolves.toEqual({ success: 1, failed: 0, blocked: 0 });
 
     expect(storageMock.uploadDocumentSignatureEvidence).not.toHaveBeenCalled();
     expect(mockRpc).toHaveBeenCalledWith('finalize_document_acknowledgement', expect.objectContaining({
@@ -413,7 +414,7 @@ describe('DocumentAcknowledgementService', () => {
     databaseMock.listPendingAcknowledgementEvents.mockReturnValue([pendingEvent]);
     mockRpc.mockResolvedValue({ data: null, error: { code: 'P0002', message: 'inspection_not_found' } });
 
-    await expect(syncPendingDocumentAcknowledgements()).resolves.toEqual({ success: 0, failed: 1 });
+    await expect(syncPendingDocumentAcknowledgements()).resolves.toEqual({ success: 0, failed: 1, blocked: 0 });
 
     expect(databaseMock.markAcknowledgementFailed).toHaveBeenCalledWith(pendingEvent.id, 'inspection_not_synced');
   });
@@ -422,7 +423,7 @@ describe('DocumentAcknowledgementService', () => {
     databaseMock.listPendingAcknowledgementEvents.mockReturnValue([pendingEvent]);
     mockRpc.mockResolvedValue({ data: null, error: { code: '23505', message: 'document_already_acknowledged' } });
 
-    await expect(syncPendingDocumentAcknowledgements()).resolves.toEqual({ success: 0, failed: 0 });
+    await expect(syncPendingDocumentAcknowledgements()).resolves.toEqual({ success: 0, failed: 0, blocked: 0 });
 
     expect(databaseMock.markAcknowledgementSuperseded).toHaveBeenCalledWith(pendingEvent.id);
     expect(databaseMock.markAcknowledgementFailed).not.toHaveBeenCalled();
@@ -459,7 +460,7 @@ describe('DocumentAcknowledgementService', () => {
   it('preserva falha de autorização para tratamento controlado', async () => {
     databaseMock.listPendingAcknowledgementEvents.mockReturnValue([pendingEvent]);
     mockRpc.mockResolvedValue({ data: null, error: { code: '42501', message: 'document_scope_denied' } });
-    await expect(syncPendingDocumentAcknowledgements()).resolves.toEqual({ success: 0, failed: 1 });
+    await expect(syncPendingDocumentAcknowledgements()).resolves.toEqual({ success: 0, failed: 1, blocked: 0 });
     expect(databaseMock.markAcknowledgementFailed).toHaveBeenCalledWith(pendingEvent.id, 'authorization_denied');
   });
 
@@ -498,5 +499,164 @@ describe('DocumentAcknowledgementService', () => {
     databaseMock.listAcknowledgementEventsForDocument.mockReturnValueOnce([{ syncStatus: 'pending' } as any]);
     await expect(createAcknowledgementEvent(coleta as any)).rejects.toThrow('já tem um resultado');
     expect(databaseMock.saveAcknowledgementEvent).not.toHaveBeenCalled();
+  });
+  describe('erros definitivos de publicação e versão', () => {
+    const { supabase } = require('../../utils/supabase');
+    const chain = (result: unknown) => {
+      const c: any = {};
+      ['select', 'eq', 'order', 'limit', 'or'].forEach(method => { c[method] = () => c; });
+      c.then = (resolve: any, reject: any) => Promise.resolve(result).then(resolve, reject);
+      return c;
+    };
+    const rpcError = (code: string, message: string) => mockRpc.mockResolvedValue({ data: null, error: { code, message } });
+
+    beforeEach(() => {
+      mockRpc.mockReset();
+      supabase.from.mockReset();
+      databaseMock.listPendingGeneratedDocuments.mockReturnValue([document]);
+    });
+
+    it('42501 de responsável técnico bloqueia o documento, tira da fila e não conta como falha', async () => {
+      rpcError('42501', 'technical_responsibility_required');
+      await expect(syncPreparedGeneratedDocuments()).resolves.toEqual({ success: 0, failed: 0, blocked: 1 });
+      expect(databaseMock.markGeneratedDocumentBlocked).toHaveBeenCalledWith(document.id, 'technical_responsibility_required');
+      expect(databaseMock.updateGeneratedDocumentRemote).not.toHaveBeenCalledWith(document.id, expect.anything(), 'available');
+    });
+
+    it('23505 de outro documento na mesma versão bloqueia como versão repetida', async () => {
+      rpcError('23505', 'duplicate key value violates unique constraint generated_documents_vistoria_id_document_type_document_version_key');
+      supabase.from.mockReturnValue(chain({ data: [{ id: 'outro', pdf_hash: 'f'.repeat(64), storage_path: 'outro.pdf' }], error: null }));
+      await expect(syncPreparedGeneratedDocuments()).resolves.toEqual({ success: 0, failed: 0, blocked: 1 });
+      expect(databaseMock.markGeneratedDocumentBlocked).toHaveBeenCalledWith(document.id, 'version_conflict');
+    });
+
+    it('23505 em que o registro remoto é o mesmo documento marca como enviado', async () => {
+      rpcError('23505', 'duplicate key');
+      supabase.from.mockReturnValue(chain({ data: [{ id: 'outro-id', pdf_hash: document.pdfHash, storage_path: 'remoto/doc.pdf' }], error: null }));
+      await expect(syncPreparedGeneratedDocuments()).resolves.toEqual({ success: 1, failed: 0, blocked: 0 });
+      expect(databaseMock.updateGeneratedDocumentRemote).toHaveBeenLastCalledWith(document.id, 'remoto/doc.pdf', 'available');
+      expect(databaseMock.markGeneratedDocumentBlocked).not.toHaveBeenCalled();
+    });
+
+    it('23505 com o mesmo id remoto também conta como enviado', async () => {
+      rpcError('23505', 'duplicate key');
+      supabase.from.mockReturnValue(chain({ data: [{ id: document.id, pdf_hash: 'x', storage_path: null }], error: null }));
+      await expect(syncPreparedGeneratedDocuments()).resolves.toEqual({ success: 1, failed: 0, blocked: 0 });
+    });
+
+    it('23505 sem conseguir consultar o servidor continua com nova tentativa', async () => {
+      rpcError('23505', 'duplicate key');
+      supabase.from.mockReturnValue(chain({ data: null, error: { message: 'fetch failed' } }));
+      await expect(syncPreparedGeneratedDocuments()).resolves.toEqual({ success: 0, failed: 1, blocked: 0 });
+      expect(databaseMock.markGeneratedDocumentBlocked).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['rede', { message: 'Network request failed' }],
+      ['5xx', { code: '503', message: 'Service Unavailable' }],
+      ['sessão expirada', { code: 'PGRST301', message: 'JWT expired' }],
+      ['42501 sem responsável técnico', { code: '42501', message: 'permission denied for table' }],
+    ])('erro de %s continua com nova tentativa', async (_nome, error) => {
+      mockRpc.mockResolvedValue({ data: null, error });
+      await expect(syncPreparedGeneratedDocuments()).resolves.toEqual({ success: 0, failed: 1, blocked: 0 });
+      expect(databaseMock.markGeneratedDocumentBlocked).not.toHaveBeenCalled();
+    });
+
+    it('documento já bloqueado não é reenviado nem apagado', async () => {
+      const { publishGeneratedDocument } = require('../DocumentAcknowledgementService');
+      await expect(publishGeneratedDocument({ ...document, syncBlockCode: 'version_conflict' })).rejects.toThrow('Já existe essa versão');
+      expect(mockRpc).not.toHaveBeenCalled();
+    });
+
+    it('gera a mensagem pela causa, sem mandar verificar a conexão quando não é conexão', async () => {
+      const base = {
+        vistoriaId: document.vistoriaId, documentType: 'report' as const, templateVersion: 'v1',
+        payload: { documentStatus: 'final' }, pdfUri: 'file:///source.pdf', previewHtml: '<p/>', createdBy: document.createdBy,
+      };
+      supabase.from.mockReturnValue(chain({ data: [], error: null }));
+      rpcError('42501', 'technical_responsibility_required');
+      const tecnica = await prepareGeneratedDocument(base).catch(e => e as Error);
+      expect((tecnica as Error).message).toMatch(/responsável técnico/);
+      expect((tecnica as Error).message).not.toMatch(/conexão/);
+
+      rpcError('23505', 'duplicate key');
+      supabase.from.mockReturnValue(chain({ data: [{ id: 'outro', pdf_hash: 'f'.repeat(64), storage_path: 'o.pdf' }], error: null }));
+      const versao = await prepareGeneratedDocument({ ...base, payload: { documentStatus: 'final', n: 2 } }).catch(e => e as Error);
+      expect((versao as Error).message).toMatch(/Já existe essa versão/);
+      expect((versao as Error).message).toMatch(/outra versão/);
+
+      mockRpc.mockResolvedValue({ data: null, error: { message: 'Network request failed' } });
+      supabase.from.mockReturnValue(chain({ data: [], error: null }));
+      const rede = await prepareGeneratedDocument({ ...base, payload: { documentStatus: 'final', n: 3 } }).catch(e => e as Error);
+      expect((rede as Error).message).toMatch(/Verifique a conexão/);
+    });
+
+    describe('próxima versão', () => {
+      const { resolveNextDocumentVersion } = require('../DocumentAcknowledgementService');
+      it('usa a maior entre a remota e a local quando há internet', async () => {
+        databaseMock.getNextDocumentVersion.mockReturnValue({ version: 3, supersedesId: 'local-2' });
+        supabase.from.mockReturnValue(chain({ data: [{ id: 'remoto-5', document_version: 5 }], error: null }));
+        await expect(resolveNextDocumentVersion('v', 'report')).resolves.toEqual({ version: 6, supersedesId: 'remoto-5' });
+      });
+      it('mantém a local quando ela é maior ou igual', async () => {
+        databaseMock.getNextDocumentVersion.mockReturnValue({ version: 4, supersedesId: 'local-3' });
+        supabase.from.mockReturnValue(chain({ data: [{ id: 'remoto-3', document_version: 3 }], error: null }));
+        await expect(resolveNextDocumentVersion('v', 'report')).resolves.toEqual({ version: 4, supersedesId: 'local-3' });
+      });
+      it('sem internet segue com a versão local', async () => {
+        databaseMock.getNextDocumentVersion.mockReturnValue({ version: 2, supersedesId: 'local-1' });
+        supabase.from.mockReturnValue(chain(Promise.reject(new Error('Network request failed'))));
+        await expect(resolveNextDocumentVersion('v', 'report')).resolves.toEqual({ version: 2, supersedesId: 'local-1' });
+        supabase.from.mockReturnValue(chain({ data: null, error: { message: 'fetch failed' } }));
+        await expect(resolveNextDocumentVersion('v', 'report')).resolves.toEqual({ version: 2, supersedesId: 'local-1' });
+      });
+      it('não trava o campo quando a consulta demora', async () => {
+        jest.useFakeTimers();
+        try {
+          databaseMock.getNextDocumentVersion.mockReturnValue({ version: 2, supersedesId: 'local-1' });
+          supabase.from.mockReturnValue(chain(new Promise(() => undefined)));
+          const pending = resolveNextDocumentVersion('v', 'report');
+          await jest.advanceTimersByTimeAsync(4100);
+          await expect(pending).resolves.toEqual({ version: 2, supersedesId: 'local-1' });
+        } finally {
+          jest.useRealTimers();
+        }
+      });
+      it('treinamento não consulta o servidor', async () => {
+        databaseMock.getNextDocumentVersion.mockReturnValue({ version: 2, supersedesId: null });
+        await resolveNextDocumentVersion('v', 'report', true);
+        expect(supabase.from).not.toHaveBeenCalled();
+      });
+    });
+
+    describe('ciência ligada a documento bloqueado', () => {
+      beforeEach(() => {
+        databaseMock.listPendingAcknowledgementEvents.mockReturnValue([pendingEvent]);
+        databaseMock.getGeneratedDocument.mockReturnValue(document);
+      });
+      it('preserva a ciência, bloqueia o documento e não conta como falha de envio', async () => {
+        rpcError('42501', 'technical_responsibility_required');
+        await expect(syncPendingDocumentAcknowledgements()).resolves.toEqual({ success: 0, failed: 0, blocked: 1 });
+        expect(databaseMock.markGeneratedDocumentBlocked).toHaveBeenCalledWith(document.id, 'technical_responsibility_required');
+        expect(databaseMock.markAcknowledgementFailed).toHaveBeenCalledWith(pendingEvent.id, 'technical_responsibility_required');
+        expect(databaseMock.markAcknowledgementSuperseded).not.toHaveBeenCalled();
+      });
+      it('versão repetida de outro documento bloqueia; do mesmo documento segue como falha comum', async () => {
+        rpcError('23505', 'duplicate key');
+        supabase.from.mockReturnValue(chain({ data: [], error: null }));
+        await expect(syncPendingDocumentAcknowledgements()).resolves.toEqual({ success: 0, failed: 0, blocked: 1 });
+        expect(databaseMock.markGeneratedDocumentBlocked).toHaveBeenCalledWith(document.id, 'version_conflict');
+
+        databaseMock.markGeneratedDocumentBlocked.mockClear();
+        supabase.from.mockReturnValue(chain({ data: [{ id: document.id, pdf_hash: document.pdfHash, storage_path: 'a.pdf' }], error: null }));
+        await expect(syncPendingDocumentAcknowledgements()).resolves.toEqual({ success: 0, failed: 1, blocked: 0 });
+        expect(databaseMock.markGeneratedDocumentBlocked).not.toHaveBeenCalled();
+      });
+      it('erro de rede mantém a ciência na fila', async () => {
+        mockRpc.mockResolvedValue({ data: null, error: { message: 'Network request failed' } });
+        await expect(syncPendingDocumentAcknowledgements()).resolves.toEqual({ success: 0, failed: 1, blocked: 0 });
+        expect(databaseMock.markGeneratedDocumentBlocked).not.toHaveBeenCalled();
+      });
+    });
   });
 });

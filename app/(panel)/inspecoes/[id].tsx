@@ -10,6 +10,7 @@ import { useAuth } from '../../../context/AuthContext';
 import { useTraining } from '../../../context/TrainingContext';
 import { forceSyncAll } from '../../../services/SyncService';
 import { getSignedUrl } from '../../../services/StorageService';
+import { documentBlockedMessage } from '../../../services/DocumentReleaseWorkflow';
 import { useConnectivity } from '../../../context/ConnectivityContext';
 import { supabase } from '../../../utils/supabase';
 import { logger } from '../../../utils/logger';
@@ -308,6 +309,7 @@ export default function VistoriaDetalhesScreen() {
     unable_to_sign: 'Impossibilidade',
     superseded: 'Substituída',
     sync_failed: 'Falha de envio',
+    document_blocked: 'Documento bloqueado',
   } as Record<string, string>)[ultimaCiencia.historyStatus] ?? 'Registrada' : null;
   const revisaoRotulo = revisao ? ({ aprovada: 'Aprovada', devolvida: 'Devolvida', pendente: 'Em revisão' } as Record<string, string>)[revisao.status] ?? 'Em revisão' : null;
   const revisaoVariante = revisao?.status === 'aprovada' ? 'success' : revisao?.status === 'devolvida' ? 'error' : 'warning';
@@ -456,9 +458,11 @@ export default function VistoriaDetalhesScreen() {
                 unable_to_sign: 'Impossibilidade registrada',
                 superseded: 'Resultado já registrado no servidor',
                 sync_failed: 'Falha de sincronização',
+                document_blocked: 'Documento bloqueado · ciência preservada no aparelho',
               }[historyStatus];
               const detalhe = [
                 statusLabel,
+                document.syncBlockCode ? documentBlockedMessage(document.syncBlockCode) : null,
                 event?.protocol,
                 document.status === 'superseded' ? 'Versão substituída · histórico preservado' : null,
               ].filter(Boolean).join(' · ');

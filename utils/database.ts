@@ -60,6 +60,11 @@ function createDocumentAcknowledgementSchema(database: SQLite.SQLiteDatabase): v
       FOREIGN KEY (document_id) REFERENCES generated_documents_local(id)
     )
   `);
+  // Bloqueio definitivo de envio (migração local que preserva os dados existentes).
+  const documentColumns = database.getAllSync<{ name: string }>(`PRAGMA table_info(generated_documents_local)`);
+  if (!documentColumns.some(column => column.name === 'sync_block_code')) {
+    database.runSync(`ALTER TABLE generated_documents_local ADD COLUMN sync_block_code TEXT`);
+  }
   database.runSync(`CREATE INDEX IF NOT EXISTS idx_generated_documents_vistoria ON generated_documents_local (vistoria_id, document_type, document_version DESC)`);
   database.runSync(`CREATE INDEX IF NOT EXISTS idx_generated_documents_status ON generated_documents_local (status)`);
   database.runSync(`CREATE INDEX IF NOT EXISTS idx_document_ack_events_document ON document_ack_events_local (document_id, occurred_at_device DESC)`);

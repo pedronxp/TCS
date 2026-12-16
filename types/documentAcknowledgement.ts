@@ -2,6 +2,8 @@ export type GeneratedDocumentType = 'report' | 'technical_report' | 'interdictio
 
 export type GeneratedDocumentStatus = 'pending_upload' | 'available' | 'superseded';
 
+export type DocumentSyncBlockCode = 'technical_responsibility_required' | 'version_conflict';
+
 export type AcknowledgementOutcome =
   | 'acknowledged'
   | 'refused'
@@ -21,7 +23,8 @@ export type AcknowledgementHistoryStatus =
   | 'refused'
   | 'unable_to_sign'
   | 'superseded'
-  | 'sync_failed';
+  | 'sync_failed'
+  | 'document_blocked';
 
 export interface SignaturePoint {
   x: number;
@@ -68,6 +71,8 @@ export interface LocalGeneratedDocument {
   trainingMode: boolean;
   status: GeneratedDocumentStatus;
   supersedesId: string | null;
+  /** Causa definitiva de bloqueio do envio. O PDF e o registro local são preservados. */
+  syncBlockCode?: DocumentSyncBlockCode | null;
 }
 
 export interface LocalAcknowledgementEvent {

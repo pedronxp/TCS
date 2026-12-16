@@ -6,9 +6,49 @@ export type DocumentPreparationResult = {
 
 export type DocumentReleaseDecision = 'collect_acknowledgement' | 'share' | 'blocked';
 
+export type DocumentPublishFailure = 'technical_responsibility_required' | 'version_conflict' | 'retryable';
+
+/** Erro definitivo: o documento já foi tirado da fila de envio. PDF e registro local continuam salvos. */
+export class DocumentBlockedError extends Error {
+  readonly failure: Exclude<DocumentPublishFailure, 'retryable'>;
+  constructor(failure: Exclude<DocumentPublishFailure, 'retryable'>, cause?: unknown) {
+    super(documentBlockedMessage(failure), { cause });
+    this.name = 'DocumentBlockedError';
+    this.failure = failure;
+  }
+}
+
+/**
+ * Erros de rede, 5xx e sessão expirada seguem com nova tentativa. Só a falta de
+ * responsável técnico (42501) e a versão repetida (23505) são definitivas.
+ */
+export function classifyDocumentPublishError(error: unknown): DocumentPublishFailure {
+  if (error instanceof DocumentBlockedError) return error.failure;
+  const candidate = error as { code?: string; message?: string } | null;
+  const message = candidate?.message || '';
+  if (candidate?.code === '42501' && /technical_responsibility_required/i.test(message)) {
+    return 'technical_responsibility_required';
+  }
+  if (candidate?.code === '23505' && !isFinalOutcomeConflict(error)) return 'version_conflict';
+  return 'retryable';
+}
+
+export function documentBlockedMessage(failure: Exclude<DocumentPublishFailure, 'retryable'>): string {
+  if (failure === 'technical_responsibility_required') {
+    return 'Falta o responsável técnico para emitir este documento. O PDF continua salvo no aparelho. Depois de definir o responsável técnico, gere o documento novamente.';
+  }
+  return 'Já existe essa versão do documento no servidor. O PDF continua salvo no aparelho. Gere o documento novamente para criar outra versão.';
+}
+
 export class DocumentPublicationError extends Error {
   constructor(cause: unknown) {
-    super('O PDF foi salvo no aparelho. A publicação está pendente. Verifique a conexão e sincronize a vistoria antes de tentar liberar o documento.', { cause });
+    const failure = classifyDocumentPublishError(cause);
+    super(
+      failure === 'retryable'
+        ? 'O PDF foi salvo no aparelho. A publicação está pendente. Verifique a conexão e sincronize a vistoria antes de tentar liberar o documento.'
+        : documentBlockedMessage(failure),
+      { cause },
+    );
     this.name = 'DocumentPublicationError';
   }
 }
@@ -58,16 +98,19 @@ export function isFinalOutcomeConflict(error: unknown): boolean {
 export async function syncPreparedDocumentBatch<T>(
   documents: readonly T[],
   publish: (document: T) => Promise<void>,
-): Promise<{ success: number; failed: number }> {
+): Promise<{ success: number; failed: number; blocked: number }> {
   let success = 0;
   let failed = 0;
+  let blocked = 0;
   for (const document of documents) {
     try {
       await publish(document);
       success += 1;
-    } catch {
-      failed += 1;
+    } catch (error) {
+      // Definitivo: não é falha de envio, e não volta para a fila.
+      if (error instanceof DocumentBlockedError) blocked += 1;
+      else failed += 1;
     }
   }
-  return { success, failed };
+  return { success, failed, blocked };
 }

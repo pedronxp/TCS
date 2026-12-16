@@ -25,6 +25,7 @@ import {
   listGeneratedDocuments,
   listPendingAcknowledgementEvents,
   listPendingGeneratedDocuments,
+  markGeneratedDocumentBlocked,
   markAcknowledgementConfirmed,
   markAcknowledgementFailed,
   markAcknowledgementSuperseded,
@@ -35,7 +36,13 @@ import {
   saveGeneratedDocument,
   updateGeneratedDocumentRemote,
 } from '../utils/documentAcknowledgementDatabase';
-import { DocumentPublicationError, isFinalOutcomeConflict, syncPreparedDocumentBatch } from './DocumentReleaseWorkflow';
+import {
+  classifyDocumentPublishError,
+  DocumentBlockedError,
+  DocumentPublicationError,
+  isFinalOutcomeConflict,
+  syncPreparedDocumentBatch,
+} from './DocumentReleaseWorkflow';
 import {
   CreateAcknowledgementInput,
   DocumentContentSnapshot,
@@ -127,6 +134,45 @@ async function resolveDeviceIdHash(explicit?: string | null): Promise<string | n
   }
 }
 
+const REMOTE_VERSION_TIMEOUT_MS = 4000;
+
+/**
+ * Próxima versão = maior entre a remota e a local. Sem internet (ou se a consulta
+ * demorar), segue com a local: o documento nunca deixa de ser gerado no campo.
+ */
+export async function resolveNextDocumentVersion(
+  vistoriaId: string,
+  documentType: GeneratedDocumentType,
+  trainingMode = false,
+): Promise<{ version: number; supersedesId: string | null }> {
+  const local = getNextDocumentVersion(vistoriaId, documentType);
+  if (trainingMode) return local;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    const query = Promise.resolve(
+      supabase.from('generated_documents')
+        .select('id,document_version')
+        .eq('vistoria_id', vistoriaId)
+        .eq('document_type', documentType)
+        .eq('training_mode', false)
+        .order('document_version', { ascending: false })
+        .limit(1)
+    );
+    const timeout = new Promise<null>(resolve => { timer = setTimeout(() => resolve(null), REMOTE_VERSION_TIMEOUT_MS); });
+    const result = await Promise.race([query, timeout]);
+    if (!result || result.error) return local;
+    const remote = (result.data as Array<{ id: string; document_version: number }> | null)?.[0];
+    if (remote && Number(remote.document_version) + 1 > local.version) {
+      return { version: Number(remote.document_version) + 1, supersedesId: remote.id };
+    }
+  } catch {
+    // Sem internet: mantém a versão local.
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+  return local;
+}
+
 export async function prepareGeneratedDocument<TPayload extends object>(
   input: PrepareGeneratedDocumentInput<TPayload>
 ): Promise<LocalGeneratedDocument> {
@@ -173,7 +219,7 @@ export async function prepareGeneratedDocument<TPayload extends object>(
   await FileSystem.copyAsync({ from: input.pdfUri, to: privatePdfUri });
 
   const pdf = await sha256File(privatePdfUri);
-  const next = getNextDocumentVersion(input.vistoriaId, input.documentType);
+  const next = await resolveNextDocumentVersion(input.vistoriaId, input.documentType, Boolean(input.trainingMode));
   const document: LocalGeneratedDocument = {
     id: documentId,
     vistoriaId: input.vistoriaId,
@@ -303,6 +349,7 @@ async function ensureDocumentUploaded(document: LocalGeneratedDocument): Promise
 export async function publishGeneratedDocument(document: LocalGeneratedDocument): Promise<string> {
   if (document.trainingMode) throw new Error('training_document_cannot_be_shared');
   if (document.status === 'available' && document.remotePath) return document.remotePath;
+  if (document.syncBlockCode) throw new DocumentBlockedError(document.syncBlockCode);
   const storagePath = await ensureDocumentUploaded(document);
   const snapshot = JSON.parse(document.contentSnapshot) as DocumentContentSnapshot;
   const { error } = await supabase.rpc('register_generated_document', {
@@ -322,16 +369,56 @@ export async function publishGeneratedDocument(document: LocalGeneratedDocument)
       document_created_at_device: document.createdAtDevice,
     },
   });
-  if (error) throw error;
+  if (error) {
+    const failure = classifyDocumentPublishError(error);
+    if (failure === 'retryable') throw error;
+    if (failure === 'version_conflict') {
+      const remote = await findSameRemoteDocument(document, storagePath);
+      if (remote === 'unknown') throw error;
+      if (remote) {
+        updateGeneratedDocumentRemote(document.id, remote.storagePath, 'available');
+        return remote.storagePath;
+      }
+    }
+    markGeneratedDocumentBlocked(document.id, failure);
+    logger.warn('sync', 'Documento bloqueado: erro definitivo no envio', { documentId: document.id, causa: failure });
+    throw new DocumentBlockedError(failure, error);
+  }
   updateGeneratedDocumentRemote(document.id, storagePath, 'available');
   return storagePath;
 }
 
-export async function syncPreparedGeneratedDocuments(): Promise<{ success: number; failed: number }> {
+/**
+ * Num 23505, confere se o registro remoto é este mesmo documento (mesmo id, hash
+ * ou caminho). 'unknown' = não foi possível consultar; tente de novo depois.
+ */
+async function findSameRemoteDocument(
+  document: LocalGeneratedDocument,
+  storagePath: string,
+): Promise<{ storagePath: string } | null | 'unknown'> {
+  try {
+    const { data, error } = await supabase.from('generated_documents')
+      .select('id,pdf_hash,storage_path')
+      .eq('vistoria_id', document.vistoriaId)
+      .eq('document_type', document.documentType)
+      .or(`id.eq.${document.id},document_version.eq.${document.documentVersion}`);
+    if (error) return 'unknown';
+    const rows = (data ?? []) as Array<{ id: string; pdf_hash: string | null; storage_path: string | null }>;
+    const same = rows.find(row => row.id === document.id
+      || row.pdf_hash === document.pdfHash
+      || (row.storage_path && row.storage_path === storagePath));
+    return same ? { storagePath: same.storage_path || storagePath } : null;
+  } catch {
+    return 'unknown';
+  }
+}
+
+export async function syncPreparedGeneratedDocuments(): Promise<{ success: number; failed: number; blocked: number }> {
   return syncPreparedDocumentBatch(listPendingGeneratedDocuments(), async (document) => {
     try {
       await publishGeneratedDocument(document);
     } catch (error) {
+      if (error instanceof DocumentBlockedError) throw error;
       logger.warn('sync', 'Falha ao publicar versão documental preparada', {
         documentId: document.id,
         vistoriaId: document.vistoriaId,
@@ -374,10 +461,12 @@ async function cleanupConfirmedDocument(document: LocalGeneratedDocument, remote
   clearGeneratedDocumentLocalFile(document.id);
 }
 
-let acknowledgementSyncInFlight: Promise<{ success: number; failed: number }> | null = null;
+type AcknowledgementSyncResult = { success: number; failed: number; blocked: number };
+
+let acknowledgementSyncInFlight: Promise<AcknowledgementSyncResult> | null = null;
 
 /** Chamadas simultâneas compartilham o mesmo envio, o que torna segura a recuperação de 'syncing'. */
-export function syncPendingDocumentAcknowledgements(): Promise<{ success: number; failed: number }> {
+export function syncPendingDocumentAcknowledgements(): Promise<AcknowledgementSyncResult> {
   if (!acknowledgementSyncInFlight) {
     acknowledgementSyncInFlight = sendPendingAcknowledgements()
       .finally(() => { acknowledgementSyncInFlight = null; });
@@ -385,10 +474,11 @@ export function syncPendingDocumentAcknowledgements(): Promise<{ success: number
   return acknowledgementSyncInFlight;
 }
 
-async function sendPendingAcknowledgements(): Promise<{ success: number; failed: number }> {
+async function sendPendingAcknowledgements(): Promise<AcknowledgementSyncResult> {
   recoverInterruptedAcknowledgementSync();
   let success = 0;
   let failed = 0;
+  let blocked = 0;
   for (const event of listPendingAcknowledgementEvents()) {
     const document = getGeneratedDocument(event.documentId);
     if (!document || document.trainingMode) continue;
@@ -461,6 +551,21 @@ async function sendPendingAcknowledgements(): Promise<{ success: number; failed:
         });
         continue;
       }
+      // Documento sem como ser aceito: a ciência fica preservada no aparelho e a
+      // tela mostra a situação (não volta para a fila nem se perde em silêncio).
+      const publishFailure = classifyDocumentPublishError(error);
+      if (publishFailure !== 'retryable') {
+        // Versão repetida só é definitiva se o registro remoto não for este mesmo documento.
+        const keepRetrying = publishFailure === 'version_conflict'
+          && await findSameRemoteDocument(document, document.remotePath ?? '') !== null;
+        if (!keepRetrying) {
+          markGeneratedDocumentBlocked(document.id, publishFailure);
+          markAcknowledgementFailed(event.id, publishFailure);
+          logger.warn('sync', 'Ciência preservada: documento bloqueado', { eventId: event.id, documentId: document.id, causa: publishFailure });
+          blocked += 1;
+          continue;
+        }
+      }
       const errorCode = classifySyncError(error);
       markAcknowledgementFailed(event.id, errorCode);
       logger.warn('sync', 'Falha ao sincronizar ciência eletrônica', {
@@ -471,7 +576,7 @@ async function sendPendingAcknowledgements(): Promise<{ success: number; failed:
       failed += 1;
     }
   }
-  return { success, failed };
+  return { success, failed, blocked };
 }
 
 export async function verifyLocalDocumentIntegrity(document: LocalGeneratedDocument): Promise<boolean> {
