@@ -69,7 +69,7 @@ export function AppHeader({
       accessibilityRole="button"
       accessibilityLabel={backLabel ? `Voltar para ${backLabel}` : 'Voltar'}
     >
-      <Feather name={backIcon === 'x' ? 'x' : 'chevron-left'} size={backIcon === 'x' ? 24 : 28} color={theme.primary} />
+      <Feather name={backIcon === 'x' ? 'x' : 'chevron-left'} size={backIcon === 'x' ? 24 : 28} color={theme.primary} style={backIcon === 'x' ? { marginHorizontal: 10 } : undefined} />
       {backLabel ? (
         <Text style={[styles.backLabel, { color: theme.primary }]} numberOfLines={1} maxFontSizeMultiplier={1.3}>{backLabel}</Text>
       ) : null}
@@ -127,7 +127,7 @@ export function AppHeader({
       <View style={styles.bar}>
         <View style={styles.side}>{back}</View>
         <View style={[styles.center, backLabel ? styles.centerWithLabel : null]} pointerEvents="none">
-          <Text style={[TextStyles.headline, styles.centerTitle, { color: theme.text }]} accessibilityRole="header" numberOfLines={1}>{title}</Text>
+          <Text style={[TextStyles.headline, styles.centerTitle, { color: theme.text }]} accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{title}</Text>
           {subtitle ? <Text style={[TextStyles.footnote, styles.centerTitle, { color: theme.textSecondary }]} numberOfLines={1}>{subtitle}</Text> : null}
         </View>
         <View style={[styles.side, styles.sideEnd]}>{trailing}</View>

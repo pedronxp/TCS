@@ -914,11 +914,11 @@ function WizardAvaliacaoConteudo() {
             <View style={[styles.questionProgressFill, { backgroundColor: theme.primary, width: `${progress * 100}%` }]} />
           </View>
           <View style={styles.progressTexts}>
-            <Text style={[styles.progressLabel, { color: theme.textSecondary }]}>
+            <Text style={[styles.progressLabel, { color: theme.textSecondary, flexShrink: 0 }]}>
               {`Pergunta ${safeStep + 1} de ${totalPerguntas}`}
               {elementoAtual ? ` · elemento ${elementoAtual.atual} de ${elementoAtual.total}` : ''}
             </Text>
-            {perguntaAtual?.grupo ? <Text style={[styles.progressLabel, { color: theme.textSecondary }]} numberOfLines={1}>{perguntaAtual.grupo}</Text> : null}
+            {perguntaAtual?.grupo ? <Text style={[styles.progressLabel, { color: theme.textSecondary, flex: 1, textAlign: 'right' }]} numberOfLines={1}>{perguntaAtual.grupo}</Text> : null}
           </View>
         </View>
       </View>

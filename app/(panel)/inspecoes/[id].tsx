@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { InspectionPhotoViewer } from '../../../components/InspectionPhotoGallery';
 import { canDiscardUnsynchronizedInspection } from '../../../services/InspectionDocumentPolicy';
-import { Alert, View, Text, StyleSheet, ScrollView, Image, Pressable } from 'react-native';
+import { Alert, View, Text, StyleSheet, ScrollView, Image, Pressable, useWindowDimensions } from 'react-native';
+import { Feather } from '@expo/vector-icons';
 import { useLocalSearchParams, router, useFocusEffect } from 'expo-router';
 import { useTheme } from '../../../context/ThemeContext';
 import { useReport } from '../../../context/ReportContext';
@@ -24,8 +25,11 @@ import { tracarRota } from '../../../utils/routingUtils';
 import { hasValidCoordinates } from '../../../utils/coordinateUtils';
 import { safeBack } from '../../../utils/navigationUtils';
 import { listAcknowledgementHistory } from '../../../utils/documentAcknowledgementDatabase';
+import { ASSETS } from '../../../utils/formulariosAssets';
 import {
+  ActionMenu,
   AppHeader,
+  Button,
   EmptyState,
   IconTile,
   InsetGroup,
@@ -51,6 +55,10 @@ export default function VistoriaDetalhesScreen() {
   const [loading, setLoading] = useState(true);
   const [vistoria, setVistoria] = useState<VistoriaNormalizada | null>(null);
   const [fotoAmpliada, setFotoAmpliada] = useState<string | null>(null);
+  const [menuAberto, setMenuAberto] = useState(false);
+  const { width: larguraTela } = useWindowDimensions();
+  // Última revisão de qualidade desta vistoria (só com conexão; sem ela a linha de revisão some).
+  const [revisao, setRevisao] = useState<{ status: string; nota: number | null; revisor: string | null; respondidaEm: string | null } | null>(null);
   const [acknowledgementHistory, setAcknowledgementHistory] = useState<ReturnType<typeof listAcknowledgementHistory>>([]);
 
   useEffect(() => {
@@ -67,6 +75,25 @@ export default function VistoriaDetalhesScreen() {
       void fetchDetalhes();
     }
   }, [id]));
+
+  useEffect(() => {
+    if (!id || !isConnected) return;
+    let cancelado = false;
+    void (async () => {
+      try {
+        const { data, error } = await supabase
+          .from('revisoes_qe')
+          .select('ciclo, status, nota, revisor_nome, respondida_em')
+          .eq('vistoria_id', id as string)
+          .order('ciclo', { ascending: false })
+          .limit(1);
+        if (cancelado || error || !Array.isArray(data) || data.length === 0) return;
+        const r = data[0] as { status: string; nota?: number | null; revisor_nome?: string | null; respondida_em?: string | null };
+        setRevisao({ status: r.status, nota: r.nota ?? null, revisor: r.revisor_nome ?? null, respondidaEm: r.respondida_em ?? null });
+      } catch { /* sem a revisão, o detalhe segue como está */ }
+    })();
+    return () => { cancelado = true; };
+  }, [id, isConnected]);
 
   const populateReport = (data: any) => {
     let respostas: Record<string, string> = {};
@@ -271,32 +298,54 @@ export default function VistoriaDetalhesScreen() {
   const endereco = vistoria.endereco || `${vistoria.enderecoRua || ''}, ${vistoria.enderecoNumero || ''} — ${vistoria.enderecoBairro || ''}`;
   const hasCoords = hasValidCoordinates(vistoria.latitude, vistoria.longitude);
 
+  const pendenteSync = vistoria.status === 'Pendente Sync';
+  const ultimaCiencia = acknowledgementHistory[0];
+  const cienciaRotulo = ultimaCiencia ? ({
+    not_collected: 'Não coletada',
+    pending_sync: 'Pendente de envio',
+    confirmed: 'Confirmada',
+    refused: 'Recusada',
+    unable_to_sign: 'Impossibilidade',
+    superseded: 'Substituída',
+    sync_failed: 'Falha de envio',
+  } as Record<string, string>)[ultimaCiencia.historyStatus] ?? 'Registrada' : null;
+  const revisaoRotulo = revisao ? ({ aprovada: 'Aprovada', devolvida: 'Devolvida', pendente: 'Em revisão' } as Record<string, string>)[revisao.status] ?? 'Em revisão' : null;
+  const revisaoVariante = revisao?.status === 'aprovada' ? 'success' : revisao?.status === 'devolvida' ? 'error' : 'warning';
+  const formularioNome = (ASSETS as Record<string, { titulo?: string; versao?: number }>)[vistoria.formularioId ?? '']?.titulo;
+  const tamanhoFoto = Math.floor((larguraTela - 32 - 16) / 3);
+  const dataCurta = (iso?: string | null) => (iso ? formatarDataHora(iso) : '');
+  const bairro = vistoria.enderecoBairro ? `${vistoria.enderecoBairro}` : '';
+  const enderecoCurto = vistoria.enderecoRua ? `${vistoria.enderecoRua}, ${vistoria.enderecoNumero || 's/n'}` : endereco;
+
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>
       <AppHeader
         title={vistoria.protocolo || 'Vistoria'}
-        subtitle={vistoria.status === 'concluida' ? 'Concluída'
-          : vistoria.status === 'pendente' ? 'Registrada'
-            : vistoria.status === 'em_andamento' ? 'Em andamento'
-              : vistoria.status === 'Pendente Sync' ? 'Aguardando sincronização'
-                : 'Registrada'}
         backLabel="Vistorias"
         onBack={() => safeBack('/(panel)/inspecoes')}
-        {...(vistoria.status !== 'Pendente Sync' ? {
-          actionIcon: 'file-text' as const,
-          actionLabel: 'Abrir laudo',
-          onAction: () => router.push(`/(panel)/inspecoes/laudo?id=${id}`),
-        } : {})}
-        style={{ paddingTop: insets.top + Spacing[2], minHeight: insets.top + 72 }}
+        actionIcon="more-horizontal"
+        actionLabel="Mais ações da vistoria"
+        onAction={() => setMenuAberto(true)}
+        style={{ paddingTop: insets.top + Spacing[2], minHeight: insets.top + 56 }}
       />
 
       {/* Modal foto ampliada */}
       <InspectionPhotoViewer key={fotoAmpliada ?? 'closed'} uri={fotoAmpliada} onClose={() => setFotoAmpliada(null)} />
 
+      <ActionMenu
+        visible={menuAberto}
+        title="Mais ações"
+        onDismiss={() => setMenuAberto(false)}
+        actions={[
+          ...(!pendenteSync ? [{ key: 'laudo', label: 'Abrir laudo técnico', icon: 'file-text' as const, onPress: () => { setMenuAberto(false); router.push(`/(panel)/inspecoes/laudo?id=${id}`); } }] : []),
+          ...(pendenteSync ? [{ key: 'excluir', label: 'Excluir registro local', icon: 'trash-2' as const, destructive: true, onPress: () => { setMenuAberto(false); handleDeleteLocal(); } }] : []),
+        ]}
+      />
+
       <ScrollView contentContainerStyle={styles.scrollContent}>
-        {/* Risco em destaque: selo oficial R1–R4; formulário de árvore mostra só o resultado da metodologia própria */}
+        {/* Risco em destaque, sem cartão: selo oficial R1–R4; formulário de árvore mostra só o resultado da metodologia própria */}
         <View
-          style={[styles.nivelCard, { backgroundColor: theme.surface }]}
+          style={styles.nivelRow}
           accessible
           accessibilityLabel={`${isAvaliacaoArvore ? 'Resultado CBMMG' : 'Nível de risco'}: ${nivel}${vistoria.pontuacaoTotal != null ? `, ${formatarPontuacaoRisco(vistoria.pontuacaoTotal)} pontos` : ''}`}
         >
@@ -304,46 +353,70 @@ export default function VistoriaDetalhesScreen() {
             ? <IconTile icon="feather" color="green" size={56} />
             : <RiskBadge code={normalizarNivelRisco(riskCode).toUpperCase() as RiskCode} size={56} />}
           <View style={styles.nivelCopy}>
-            <Text style={[TextStyles.footnote, { color: theme.textSecondary }]}>{isAvaliacaoArvore ? 'Resultado CBMMG' : 'Nível de risco'}</Text>
-            <Text style={[TextStyles.title3, { color: theme.text }]} numberOfLines={2}>{nivel}</Text>
+            <Text style={[TextStyles.title2, { color: theme.text }]} numberOfLines={2}>{nivel}</Text>
+            <Text style={[TextStyles.subhead, { color: theme.textSecondary }]} numberOfLines={1}>{[enderecoCurto, bairro].filter(Boolean).join(' · ')}</Text>
+            <View style={styles.chips}>
+              <Badge
+                label={pendenteSync ? 'Aguardando sincronização' : vistoria.status === 'em_andamento' ? 'Em andamento' : vistoria.status === 'concluida' ? 'Concluída' : 'Registrada'}
+                variant={pendenteSync ? 'warning' : 'success'}
+                size="sm"
+              />
+              {formularioNome ? <Badge label={formularioNome} variant="neutral" size="sm" /> : null}
+            </View>
           </View>
           {vistoria.pontuacaoTotal != null && (
-            <Text style={[TextStyles.title2, TabularNums, { color: theme.text }]}>
-              {formatarPontuacaoRisco(vistoria.pontuacaoTotal)}
-              <Text style={[TextStyles.footnote, { color: theme.textSecondary }]}> pts</Text>
-            </Text>
+            <View style={styles.pontos}>
+              <Text style={[TextStyles.title1, TabularNums, { color: theme.text }]}>{formatarPontuacaoRisco(vistoria.pontuacaoTotal)}</Text>
+              <Text style={[TextStyles.footnote, { color: theme.textSecondary }]}>pontos</Text>
+            </View>
           )}
         </View>
 
-        <View style={styles.chips}>
-          <Badge
-            label={vistoria.status === 'Pendente Sync' ? 'Aguardando sincronização' : vistoria.status === 'em_andamento' ? 'Em andamento' : vistoria.status === 'concluida' ? 'Concluída' : 'Registrada'}
-            variant={vistoria.status === 'Pendente Sync' ? 'warning' : 'success'}
-            showDot
+        {pendenteSync && (
+          <StateBanner
+            variant="warning"
+            title={syncing ? 'Sincronizando vistoria' : isConnected ? 'Sincronização pendente' : 'Aguardando conexão'}
+            description={isConnected
+              ? 'Envie este registro ao servidor para liberar laudo e ciência eletrônica.'
+              : 'O registro permanece seguro neste aparelho e será enviado quando a conexão voltar.'}
+            actionLabel={isConnected && !syncing ? 'Sincronizar' : undefined}
+            onAction={isConnected && !syncing ? handleSyncVistoria : undefined}
           />
-        </View>
+        )}
 
-        <InsetGroup header="Dados da vistoria" separatorInset={58}>
-          <InsetRow title="Endereço" subtitle={endereco} leading={<IconTile icon="map-pin" color="red" />} />
-          <InsetRow title="Município" value={vistoria.municipio || '—'} leading={<IconTile icon="map" color="green" />} />
-          <InsetRow title="Responsável" value={vistoria.responsavelNome || '—'} leading={<IconTile icon="user" color="gray" />} />
-          <InsetRow title="Agente" value={vistoria.agenteNome || '—'} leading={<IconTile icon="shield" color="blue" />} />
-          <InsetRow title="Data da vistoria" value={formatarDataHora(vistoria.dataVistoria)} leading={<IconTile icon="calendar" color="orange" />} />
-          {hasCoords ? (
+        <InsetGroup header="Situação">
+          <InsetRow
+            title="Envio ao painel"
+            subtitle={pendenteSync ? 'Aguardando sincronização' : 'Sincronização concluída'}
+            trailing={<Badge label={pendenteSync ? 'Pendente' : 'Sincronizada'} variant={pendenteSync ? 'warning' : 'success'} size="sm" />}
+          />
+          {revisaoRotulo ? (
             <InsetRow
-              title="Coordenadas"
-              value={`${Number(vistoria.latitude).toFixed(5)}, ${Number(vistoria.longitude).toFixed(5)}`}
-              leading={<IconTile icon="crosshair" color="teal" />}
+              title="Revisão de qualidade"
+              subtitle={[revisao?.nota != null ? `Nota ${revisao.nota}/10` : null, revisao?.revisor].filter(Boolean).join(' · ') || undefined}
+              trailing={(
+                <View style={styles.situacaoFim}>
+                  <Badge label={revisaoRotulo} variant={revisaoVariante} size="sm" />
+                  {revisao?.respondidaEm ? <Text style={[TextStyles.footnote, TabularNums, { color: theme.textSecondary }]}>{dataCurta(revisao.respondidaEm)}</Text> : null}
+                </View>
+              )}
             />
           ) : null}
+          <InsetRow
+            title="Ciência do morador"
+            subtitle={ultimaCiencia?.event?.protocol ?? (ultimaCiencia ? undefined : 'Disponível após gerar o laudo')}
+            trailing={<Badge label={cienciaRotulo ?? 'Aguardando'} variant={ultimaCiencia?.historyStatus === 'confirmed' ? 'success' : ultimaCiencia ? 'warning' : 'neutral'} size="sm" />}
+          />
         </InsetGroup>
 
         {vistoria.fotosUrls && vistoria.fotosUrls.length > 0 && (
-          <View style={styles.group}>
-            <Text accessibilityRole="header" style={[styles.groupHeader, { color: theme.textSecondary }]}>
-              Fotos ({vistoria.fotosUrls.length})
-            </Text>
-            <Text style={[TextStyles.footnote, { color: theme.textSecondary, marginLeft: Spacing[4] }]}>Com carimbo de GPS e hora</Text>
+          <View>
+            <View style={styles.fotosTopo}>
+              <Text accessibilityRole="header" style={[TextStyles.title3, { color: theme.text }]}>Fotos</Text>
+              <Pressable onPress={() => router.push(`/(panel)/inspecoes/foto?id=${id}`)} accessibilityRole="button" hitSlop={8}>
+                <Text style={[TextStyles.body, { color: theme.primaryText }]}>Ver tudo</Text>
+              </Pressable>
+            </View>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.fotoRow}>
               {vistoria.fotosUrls.map((url, idx) => (
                 <Pressable
@@ -354,15 +427,23 @@ export default function VistoriaDetalhesScreen() {
                   accessibilityHint="Abre a foto ampliada"
                   style={({ pressed }) => pressed && { opacity: 0.85 }}
                 >
-                  <Image source={{ uri: url }} style={styles.fotoThumb} resizeMode="cover" />
+                  <Image source={{ uri: url }} style={[styles.fotoThumb, { width: tamanhoFoto, height: tamanhoFoto }]} resizeMode="cover" />
                 </Pressable>
               ))}
             </ScrollView>
-            <InsetGroup>
-              <InsetRow title="Ver tudo" tone="action" onPress={() => router.push(`/(panel)/inspecoes/foto?id=${id}`)} />
-            </InsetGroup>
+            <Text style={[TextStyles.footnote, styles.fotoNota, { color: theme.textSecondary }]}>Com carimbo de GPS e hora</Text>
           </View>
         )}
+
+        <InsetGroup header="Dados da vistoria">
+          <InsetRow title="Endereço" subtitle={bairro || undefined} value={enderecoCurto} />
+          <InsetRow title="Município" value={vistoria.municipio || '—'} />
+          <InsetRow title="Responsável" value={vistoria.responsavelNome || '—'} />
+          <InsetRow title="Agente" value={vistoria.agenteNome || '—'} />
+          <InsetRow title="Data" value={formatarDataHora(vistoria.dataVistoria)} />
+          {formularioNome ? <InsetRow title="Formulário" value={formularioNome} /> : null}
+          {hasCoords ? <InsetRow title="GPS" value={`${Number(vistoria.latitude).toFixed(6)}, ${Number(vistoria.longitude).toFixed(6)}`} /> : null}
+        </InsetGroup>
 
         {acknowledgementHistory.length > 0 && (
           <InsetGroup header="Ciência eletrônica por versão">
@@ -393,60 +474,47 @@ export default function VistoriaDetalhesScreen() {
           </InsetGroup>
         )}
 
-        {vistoria.status === 'Pendente Sync' && (
-          <StateBanner
-            variant="warning"
-            title={syncing ? 'Sincronizando vistoria' : isConnected ? 'Sincronização pendente' : 'Aguardando conexão'}
-            description={isConnected
-              ? 'Envie este registro ao servidor para liberar laudo e ciência eletrônica.'
-              : 'O registro permanece seguro neste aparelho e será enviado quando a conexão voltar.'}
-            actionLabel={isConnected && !syncing ? 'Sincronizar' : undefined}
-            onAction={isConnected && !syncing ? handleSyncVistoria : undefined}
-          />
-        )}
-
-        <InsetGroup header="Documentos e evidências" separatorInset={58}>
+        <InsetGroup header="Documentos e evidências">
           <InsetRow
             title="Laudo técnico"
-            subtitle={vistoria.status === 'Pendente Sync' ? 'Sincronize para gerar o documento' : 'Visualizar, exportar e coletar ciência'}
-            leading={<IconTile icon="file-text" color="indigo" />}
-            disabled={vistoria.status === 'Pendente Sync'}
+            subtitle={pendenteSync ? 'Sincronize para gerar o documento' : 'Visualizar, exportar e coletar ciência'}
+            leading={<IconTile icon="file-text" color="blue" size={32} />}
+            disabled={pendenteSync}
             onPress={() => router.push(`/(panel)/inspecoes/laudo?id=${id}`)}
           />
           <InsetRow
             title="Resultado, revisão e ciência"
-            subtitle="Conferir pendências, gerar documento e registrar ciência do morador"
-            leading={<IconTile icon="check-square" color="green" />}
+            subtitle="Pendências, documento e ciência"
+            leading={<IconTile icon="check-square" color="green" size={32} />}
             onPress={() => router.push({ pathname: '/(panel)/inspecoes/resultado', params: { id: String(id) } })}
           />
           <InsetRow
             title="Relatório personalizado"
             subtitle="Editar conteúdo técnico e exportar PDF"
-            leading={<IconTile icon="edit-3" color="blue" />}
+            leading={<IconTile icon="edit-3" color="orange" size={32} />}
             onPress={() => router.push('/(panel)/inspecoes/relatorio')}
           />
           <InsetRow
             title="Fotos e evidências"
-            subtitle="Revisar e adicionar registros fotográficos"
+            subtitle="Revisar e adicionar registros"
             value={vistoria.fotosUrls?.length ? String(vistoria.fotosUrls.length) : undefined}
-            leading={<IconTile icon="camera" color="orange" />}
+            leading={<IconTile icon="camera" color="gray" size={32} />}
             onPress={() => router.push(`/(panel)/inspecoes/foto?id=${id}`)}
           />
-          {hasCoords ? (
-            <InsetRow
-              title="Traçar rota até o local"
-              leading={<IconTile icon="navigation" color="teal" />}
-              onPress={() => tracarRota(vistoria.latitude!, vistoria.longitude!)}
-            />
-          ) : null}
         </InsetGroup>
-
-        {vistoria.status === 'Pendente Sync' && (
-          <InsetGroup footer="Remove definitivamente esta vistoria antes da sincronização.">
-            <InsetRow title="Excluir registro local" tone="danger" onPress={handleDeleteLocal} />
-          </InsetGroup>
-        )}
       </ScrollView>
+
+      {hasCoords ? (
+        <View style={[styles.rodape, { backgroundColor: theme.background, borderTopColor: theme.border, paddingBottom: Math.max(insets.bottom, Spacing[4]) }]}>
+          <Button
+            label="Traçar rota até o local"
+            size="lg"
+            fullWidth
+            iconLeft={<Feather name="compass" size={18} color={theme.onPrimary} />}
+            onPress={() => tracarRota(vistoria.latitude!, vistoria.longitude!)}
+          />
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -462,14 +530,16 @@ const documentTypeLabel = (type: string) => DOCUMENT_TYPE_LABELS[type] ?? 'Docum
 const styles = StyleSheet.create({
   container: { flex: 1 },
   scrollContent: { paddingTop: Spacing[4], paddingBottom: Spacing[8], gap: Spacing[5] },
-  nivelCard: {
-    flexDirection: 'row', alignItems: 'center', gap: 12,
-    marginHorizontal: 16, borderRadius: SpacingAlias.radiusLg, padding: Spacing[4],
-  },
+  nivelRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, paddingHorizontal: 16 },
+  pontos: { alignItems: 'flex-end' },
+  situacaoFim: { alignItems: 'flex-end', gap: 2 },
+  fotosTopo: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', paddingHorizontal: 16, marginBottom: 8 },
+  fotoNota: { marginLeft: 16, marginTop: 6 },
+  rodape: { borderTopWidth: StyleSheet.hairlineWidth, paddingHorizontal: Spacing[4], paddingTop: Spacing[3] },
   nivelCopy: { flex: 1, minWidth: 0 },
   group: { marginHorizontal: 16 },
   groupHeader: { ...TextStyles.footnote, textTransform: 'uppercase', marginLeft: 16, marginBottom: 6 },
-  fotoRow: { gap: 10 },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingHorizontal: 16 },
-  fotoThumb: { width: 110, height: 110, borderRadius: SpacingAlias.radiusLg },
+  fotoRow: { gap: 8, paddingHorizontal: 16 },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6 },
+  fotoThumb: { borderRadius: SpacingAlias.radiusMd },
 });

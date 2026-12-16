@@ -1185,8 +1185,8 @@ export default function ResultadoScreen() {
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>
       <AppHeader
-        title={protocolDisplay(vistoria?.protocolo).isOfficial ? protocolDisplay(vistoria?.protocolo).value : 'Resultado da vistoria'}
-        subtitle={protocolDisplay(vistoria?.protocolo).isOfficial ? 'Resultado da vistoria' : protocolDisplay(vistoria?.protocolo).value}
+        title="Classificação de risco"
+        subtitle={protocolDisplay(vistoria?.protocolo).isOfficial ? protocolDisplay(vistoria?.protocolo).value : undefined}
         backLabel="Vistorias"
         onBack={() => safeBack(formalTrainingMode ? '/(panel)/treinamento' : '/(panel)/inspecoes')}
         style={{ paddingTop: insets.top + Spacing[2], minHeight: insets.top + 72 }}
@@ -1194,15 +1194,17 @@ export default function ResultadoScreen() {
 
       <ScrollView contentContainerStyle={[styles.scrollContent, { paddingBottom: bottomPad }]}>
         {/* RESUMO — só o selo de risco mantém cor semântica; resto neutro */}
-        <View style={[styles.summaryCard, { backgroundColor: theme.surface }]}>
+        <View style={styles.summaryCard}>
           {codigoRisco ? (
             <View style={styles.summaryTopRow}>
               <RiskBadge code={codigoRisco} size={56} />
               <View style={styles.rowCopy}>
+                <Text style={[styles.summaryMeta, { color: theme.textSecondary }]}>Calculado pelo formulário</Text>
                 <Text style={[styles.summaryTitle, { color: theme.text }]}>{label}</Text>
-                <Text style={[styles.summaryPoints, { color: theme.textSecondary }]}>
-                  {formatarPontuacaoRisco(vistoria?.pontuacaoTotal ?? 0)} pontos
-                </Text>
+              </View>
+              <View style={styles.summaryPontos}>
+                <Text style={[TextStyles.title1, TabularNums, { color: theme.text }]}>{formatarPontuacaoRisco(vistoria?.pontuacaoTotal ?? 0)}</Text>
+                <Text style={[TextStyles.footnote, { color: theme.textSecondary }]}>pontos</Text>
               </View>
             </View>
           ) : (
@@ -1539,7 +1541,8 @@ export default function ResultadoScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   scrollContent: { paddingVertical: 16, paddingBottom: 100, gap: 20 },
-  summaryCard: { marginHorizontal: 16, padding: 16, borderRadius: SpacingAlias.radiusLg, gap: 6 },
+  summaryCard: { marginHorizontal: 16, gap: 6 },
+  summaryPontos: { alignItems: 'flex-end' },
   summaryTopRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 6 },
   summaryPoints: { ...TextStyles.subhead, ...TabularNums },
   summaryTitle: { ...TextStyles.title2 },
