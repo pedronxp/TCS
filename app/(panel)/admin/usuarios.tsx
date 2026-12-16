@@ -215,7 +215,11 @@ export default function UsuariosScreen() {
       <ScrollView contentContainerStyle={[styles.scrollContent, { paddingTop: insets.top }]} keyboardShouldPersistTaps="handled">
         <AppHeader
           title="Acessos da equipe"
-          subtitle={[`${ativosTotal} ${ativosTotal === 1 ? 'ativo' : 'ativos'}`, `${pendentesTotal} ${pendentesTotal === 1 ? 'pendente' : 'pendentes'}`, cidade].filter(Boolean).join(' · ')}
+          // Com mais páginas, os totais valeriam só para o carregado: mostra quantas pessoas vieram.
+          subtitle={(hasMore
+            ? [`${users.length} carregados`, cidade]
+            : [`${ativosTotal} ${ativosTotal === 1 ? 'ativo' : 'ativos'}`, `${pendentesTotal} ${pendentesTotal === 1 ? 'pendente' : 'pendentes'}`, cidade]
+          ).filter(Boolean).join(' · ')}
           large
           onBack={() => router.back()}
           backLabel="Início"
@@ -249,7 +253,7 @@ export default function UsuariosScreen() {
             options={[
               { value: 'todos', label: 'Todos' },
               { value: 'ativos', label: 'Ativos' },
-              { value: 'pendentes', label: pendentesTotal > 0 ? `Pendentes · ${pendentesTotal}` : 'Pendentes' },
+              { value: 'pendentes', label: pendentesTotal > 0 && !hasMore ? `Pendentes · ${pendentesTotal}` : 'Pendentes' },
             ]}
             value={filtro}
             onChange={setFiltro}
@@ -260,7 +264,7 @@ export default function UsuariosScreen() {
           <InsetGroup>
             <InsetRow
               leading={<IconTile icon="user-plus" color="orange" />}
-              title={`${pendentesTotal} ${pendentesTotal === 1 ? 'pedido de acesso' : 'pedidos de acesso'}`}
+              title={hasMore ? 'Pedidos de acesso pendentes' : `${pendentesTotal} ${pendentesTotal === 1 ? 'pedido de acesso' : 'pedidos de acesso'}`}
               subtitle="Confirme perfil e município antes de liberar."
               onPress={() => setFiltro('pendentes')}
             />
@@ -268,16 +272,33 @@ export default function UsuariosScreen() {
         ) : null}
 
         {filtrados.length === 0 ? (
-          <EmptyState
-            icon="users"
-            title="Nenhuma pessoa"
-            description="Ninguém corresponde à busca ou ao filtro escolhido."
-            actionLabel={busca || filtro !== 'todos' ? 'Mostrar todos' : undefined}
-            onAction={busca || filtro !== 'todos' ? () => { setBusca(''); setFiltro('todos'); } : undefined}
-          />
+          users.length === 0 && !busca && filtro === 'todos' ? (
+            <EmptyState
+              icon="users"
+              title="Ainda não há pessoas"
+              description="Quem entrar por convite de acesso aparece aqui."
+            />
+          ) : hasMore ? (
+            // A busca e o filtro só olham o que já foi carregado: oferece buscar no restante.
+            <EmptyState
+              icon="users"
+              title="Nenhuma pessoa encontrada"
+              description={`Ninguém entre os ${users.length} carregados corresponde à busca ou ao filtro. Carregue mais para procurar no restante.`}
+              actionLabel={loadingMore ? 'Carregando…' : 'Carregar mais'}
+              onAction={loadingMore ? undefined : () => loadUsers(true)}
+            />
+          ) : (
+            <EmptyState
+              icon="users"
+              title="Nenhuma pessoa"
+              description="Ninguém corresponde à busca ou ao filtro escolhido."
+              actionLabel="Mostrar todos"
+              onAction={() => { setBusca(''); setFiltro('todos'); }}
+            />
+          )
         ) : (
           <InsetGroup
-            header={`${cabecalhoGrupo} · ${filtrados.length}`}
+            header={hasMore ? `${cabecalhoGrupo} · ${filtrados.length} de ${users.length} carregados` : `${cabecalhoGrupo} · ${filtrados.length}`}
             separatorInset={68}
           >
             {filtrados.map((u, index) => (
