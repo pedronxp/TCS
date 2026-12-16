@@ -7,11 +7,13 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../../context/ThemeContext';
 import { supabase } from '../../../utils/supabase';
 import { useBottomTabPadding } from '../../../utils/useBottomTabPadding';
-import { AppHeader, ErrorState, FormField, LoadingState, OptionSheet, StateBanner } from '../../../components/ui';
+import { AppHeader, ErrorState, FormField, LoadingState, OptionSheet, Segmented, StateBanner } from '../../../components/ui';
+import { Spacing } from '../../../constants/Spacing';
+import { TextStyles } from '../../../constants/Typography';
 import { Button } from '../../../components/ui/Button';
 import { InsetGroup, InsetRow } from '../../../components/ui/InsetGroup';
 import { RiskBadge, type RiskCode } from '../../../components/ui/RiskBadge';
-import { riscoParaRevisao } from '../../../utils/riscoUtils';
+import { parseCalculoRiscoSnapshot, riscoParaRevisao } from '../../../utils/riscoUtils';
 
 const CHECKLIST_PADRAO = [
   'Fotos legíveis e suficientes',
@@ -74,6 +76,7 @@ export default function QeRevisarScreen() {
   const [salvando, setSalvando] = useState<'aprovar' | 'devolver' | null>(null);
   const submitting = useRef(false);
   const [notaSheetVisible, setNotaSheetVisible] = useState(false);
+  const [aba, setAba] = useState<'respostas' | 'fotos' | 'conferencia'>('conferencia');
 
   const carregar = useCallback(async () => {
     setLoading(true);
@@ -115,6 +118,7 @@ export default function QeRevisarScreen() {
   const finalizar = async (aprovado: boolean) => {
     if (!revisao || revisao.status !== 'pendente' || submitting.current) return;
     if (!aprovado && parecer.trim().length < 5) {
+      setAba('conferencia');
       Alert.alert('Parecer obrigatório', 'Ao devolver, descreva o que precisa ser corrigido.');
       return;
     }
@@ -152,6 +156,7 @@ export default function QeRevisarScreen() {
     </View>
   );
 
+  const itensResposta = (parseCalculoRiscoSnapshot(vistoria.calculoRisco)?.itens ?? []).filter(item => item.pergunta && item.resposta);
   const marcados = checklist.filter(Boolean).length;
   const tudoOk = checklist.every(Boolean);
   const risco = riscoParaRevisao({
@@ -163,26 +168,53 @@ export default function QeRevisarScreen() {
 
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>
-      <View style={{ paddingTop: insets.top }}>
-        <AppHeader
-          title="Revisar vistoria"
-          subtitle={`Ciclo ${revisao.ciclo}${vistoria.dataVistoria ? ` · ${new Date(vistoria.dataVistoria).toLocaleDateString('pt-BR')}` : ''}`}
-          backLabel="Fila"
-          onBack={() => router.replace('/(panel)/qe')}
-        />
-      </View>
+      <AppHeader
+        title="Revisão"
+        subtitle={`Ciclo ${revisao.ciclo}`}
+        backLabel="Fila"
+        onBack={() => router.replace('/(panel)/qe')}
+        style={{ paddingTop: insets.top + Spacing[2], minHeight: insets.top + 56 }}
+      />
 
       <ScrollView contentContainerStyle={[styles.content, { paddingBottom: 16 }]}>
         {revisao.status !== 'pendente' && <View style={styles.bloco}><StateBanner variant="info" title="Revisão encerrada" description={revisao.status === 'aprovada' ? 'Esta vistoria já foi aprovada. Volte à fila para revisar outra vistoria.' : 'Esta vistoria já foi devolvida para correção.'} /></View>}
-        <InsetGroup header="Resumo">
-          <InsetRow
-            leading={risco.code ? <RiskBadge code={risco.code.toUpperCase() as RiskCode} size={56} /> : undefined}
-            title={vistoria.agenteNome ?? 'Agente'}
-            subtitle={`${risco.label}\n${vistoria.endereco ?? 'Endereço não informado'}`}
-            value={vistoria.pontuacaoTotal != null ? `${vistoria.pontuacaoTotal} pts` : '—'}
-          />
+        <View style={styles.resumo}>
+          {risco.code ? <RiskBadge code={risco.code.toUpperCase() as RiskCode} size={56} /> : null}
+          <View style={{ flex: 1 }}>
+            <Text style={[TextStyles.subhead, { color: theme.textSecondary }]}>{risco.label}</Text>
+            <Text style={[TextStyles.title3, { color: theme.text }]} numberOfLines={3}>{vistoria.endereco ?? 'Endereço não informado'}</Text>
+          </View>
+        </View>
+
+        <InsetGroup>
+          <InsetRow title="Agente" value={vistoria.agenteNome ?? 'Agente'} />
+          {vistoria.dataVistoria ? <InsetRow title="Enviada" value={new Date(vistoria.dataVistoria).toLocaleDateString('pt-BR')} /> : null}
+          {vistoria.pontuacaoTotal != null ? <InsetRow title="Pontuação" value={`${vistoria.pontuacaoTotal} pts`} /> : null}
+          <InsetRow title="Ciclo" value={String(revisao.ciclo)} />
         </InsetGroup>
 
+        <View style={styles.bloco}>
+          <Segmented
+            accessibilityLabel="Seção da revisão"
+            value={aba}
+            onChange={setAba}
+            options={[
+              ...(itensResposta.length > 0 ? [{ value: 'respostas' as const, label: 'Respostas' }] : []),
+              { value: 'fotos' as const, label: 'Fotos' },
+              { value: 'conferencia' as const, label: 'Conferência' },
+            ]}
+          />
+        </View>
+
+        {aba === 'respostas' && itensResposta.length > 0 ? (
+          <InsetGroup header={`Respostas · ${itensResposta.length}`}>
+            {itensResposta.map((item, i) => (
+              <InsetRow key={i} title={item.pergunta} subtitle={item.resposta} />
+            ))}
+          </InsetGroup>
+        ) : null}
+
+        {aba === 'fotos' ? (
         <InsetGroup header={`Evidências${vistoria.fotosUrls?.length ? ` (${vistoria.fotosUrls.length})` : ''}`}>
           {vistoria.fotosUrls && vistoria.fotosUrls.length > 0 ? (
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.fotosStrip}>
@@ -197,7 +229,10 @@ export default function QeRevisarScreen() {
             ? <InsetRow title="Tentar novamente" tone="action" onPress={() => void carregar()} />
             : null}
         </InsetGroup>
+        ) : null}
 
+        {aba === 'conferencia' ? (
+          <>
         <InsetGroup header="Checklist" separatorInset={48}>
           <InsetRow title="Critérios de conferência" value={`${marcados}/${CHECKLIST_PADRAO.length}`} />
           {CHECKLIST_PADRAO.map((item, i) => (
@@ -209,14 +244,11 @@ export default function QeRevisarScreen() {
               accessibilityState={{ checked: checklist[i] }}
               accessibilityLabel={item}
             >
-              <View style={[styles.checkbox, { borderColor: checklist[i] ? theme.primary : theme.border, backgroundColor: checklist[i] ? theme.primary : 'transparent' }]}>
-                {checklist[i] ? <Feather name="check" size={13} color={theme.onPrimary} /> : null}
-              </View>
+              <Feather name={checklist[i] ? 'check-circle' : 'circle'} size={22} color={checklist[i] ? theme.primary : theme.textTertiary} />
               <Text style={[styles.checkTexto, { color: checklist[i] ? theme.text : theme.textSecondary }]}>{item}</Text>
             </TouchableOpacity>
           ))}
         </InsetGroup>
-
         <InsetGroup header="Avaliação">
           <InsetRow
             title="Nota de qualidade"
@@ -245,6 +277,8 @@ export default function QeRevisarScreen() {
           )}
 
         </View>
+          </>
+        ) : null}
       </ScrollView>
 
       {/* Ações fixas no rodapé: o botão principal fica sempre à mão, sem rolar até o fim */}
@@ -300,6 +334,7 @@ const styles = StyleSheet.create({
   container: { flex: 1 },
   content: { paddingTop: 16, gap: 20 },
   bloco: { marginHorizontal: 16, gap: 12 },
+  resumo: { flexDirection: 'row', alignItems: 'center', gap: 12, marginHorizontal: 16 },
   fotosStrip: { gap: 10, padding: 12 },
   foto: { width: 110, height: 84, borderRadius: 12 },
   semFotos: { fontSize: 13, padding: 16 },
