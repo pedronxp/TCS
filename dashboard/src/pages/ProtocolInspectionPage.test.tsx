@@ -6,6 +6,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ProtocolInspectionPage } from './ProtocolInspectionPage';
+import { settle } from '@/test/settle';
 
 globalThis.ResizeObserver = class ResizeObserver {
   observe() {}
@@ -50,7 +51,7 @@ function Where() {
 
 function renderPage() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(
+  render(
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={['/app/protocolos/insp-1']}>
         <Routes>
@@ -60,33 +61,33 @@ function renderPage() {
       </MemoryRouter>
     </QueryClientProvider>,
   );
+  return client;
 }
 
 describe('Vistoria do protocolo', () => {
   it('mantém todas as ações de evidência: Ver, Baixar, Área do laudo, Gerar ou editar e Gerar Termo', async () => {
     const user = userEvent.setup();
-    renderPage();
+    await settle(renderPage());
 
-    expect(await screen.findByRole('heading', { level: 1, name: 'PROT-2026/0412' })).toBeVisible();
+    expect(screen.getByRole('heading', { level: 1, name: 'PROT-2026/0412' })).toBeVisible();
     expect(screen.getByRole('button', { name: 'Ver' })).toBeVisible();
     expect(screen.getByRole('link', { name: 'Gerar Termo' })).toHaveAttribute('href', '/app/protocolos/insp-1/termo');
     expect(screen.getByRole('link', { name: 'Abrir relatório' })).toBeVisible();
 
     await user.click(screen.getByRole('button', { name: 'Mais ações do laudo' }));
-    expect(await screen.findByRole('menuitem', { name: 'Baixar' })).toBeVisible();
+    expect(screen.getByRole('menuitem', { name: 'Baixar' })).toBeVisible();
     expect(screen.getByRole('menuitem', { name: 'Área do laudo' })).toBeVisible();
     await user.click(screen.getByRole('menuitem', { name: 'Área do laudo' }));
-    expect(await screen.findByTestId('where')).toHaveTextContent('/app/protocolos/insp-1/laudo');
+    expect(screen.getByTestId('where')).toHaveTextContent('/app/protocolos/insp-1/laudo');
   });
 
   it('expõe Gerar ou editar no menu do relatório e protege dados pessoais sem acesso sensível', async () => {
     const user = userEvent.setup();
-    renderPage();
-    await screen.findByRole('heading', { level: 1, name: 'PROT-2026/0412' });
+    await settle(renderPage());
 
     expect(screen.getByText('Dados pessoais protegidos')).toBeVisible();
     expect(screen.queryByRole('button', { name: /justificativa/i })).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Mais ações do relatório' }));
-    expect(await screen.findByRole('menuitem', { name: 'Gerar ou editar' })).toBeVisible();
+    expect(screen.getByRole('menuitem', { name: 'Gerar ou editar' })).toBeVisible();
   });
 });

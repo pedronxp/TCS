@@ -5,6 +5,7 @@ import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TrashInspectionButton } from './TrashInspectionButton';
 import { TrashPanel } from './TrashPanel';
+import { settle } from '@/test/settle';
 
 const mocks = vi.hoisted(() => ({ rpc: vi.fn(), role: { value: 'owner' }, confirm: vi.fn() }));
 vi.mock('@/lib/supabase', () => ({ supabase: { rpc: (...args: unknown[]) => mocks.rpc(...args) } }));
@@ -17,9 +18,11 @@ const item = (extra: object = {}) => ({
 });
 let trashed: unknown[] = [];
 
-const wrap = (node: ReactNode) => render(
-  <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>{node}</QueryClientProvider>,
-);
+const wrap = (node: ReactNode) => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(<QueryClientProvider client={client}>{node}</QueryClientProvider>);
+  return client;
+};
 const fill = (reason: string, password: string) => {
   fireEvent.change(screen.getByLabelText('Justificativa'), { target: { value: reason } });
   fireEvent.change(screen.getByLabelText('Sua senha'), { target: { value: password } });
@@ -47,8 +50,9 @@ describe('Excluir vistoria', () => {
   });
 
   it('exige motivo e senha, e manda para a lixeira', async () => {
-    wrap(button());
-    await waitFor(() => expect((screen.getByRole('button', { name: /Excluir/ }) as HTMLButtonElement).disabled).toBe(false));
+    const client = wrap(button());
+    await settle(client);
+    expect((screen.getByRole('button', { name: /Excluir/ }) as HTMLButtonElement).disabled).toBe(false);
     fireEvent.click(screen.getByRole('button', { name: /Excluir/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Mover para a lixeira' }));
     expect(screen.getByText(/justificativa com pelo menos/)).toBeTruthy();
@@ -57,24 +61,28 @@ describe('Excluir vistoria', () => {
     fill('duplicada em campo', 'errada');
     mocks.confirm.mockRejectedValueOnce(new Error('Senha incorreta.'));
     fireEvent.click(screen.getByRole('button', { name: 'Mover para a lixeira' }));
-    expect(await screen.findByText('Senha incorreta.')).toBeTruthy();
+    await settle(client);
+    expect(screen.getByText('Senha incorreta.')).toBeTruthy();
     expect(calls()).not.toContain('trash_inspection');
 
     fill('duplicada em campo', 'certa');
     fireEvent.click(screen.getByRole('button', { name: 'Mover para a lixeira' }));
-    await waitFor(() => expect(mocks.rpc).toHaveBeenCalledWith('trash_inspection', { p_inspection_id: 'i1', p_reason: 'duplicada em campo' }));
+    await settle(client);
+    expect(mocks.rpc).toHaveBeenCalledWith('trash_inspection', { p_inspection_id: 'i1', p_reason: 'duplicada em campo' });
   });
 
   it('mostra a recusa de permissão do servidor sem erro cru', async () => {
     mocks.rpc.mockImplementation(async (name: string) => name === 'list_trashed_inspections'
       ? { data: [], error: null }
       : { data: null, error: { code: '42501', message: 'inspection_trash_forbidden' } });
-    wrap(button());
-    await waitFor(() => expect((screen.getByRole('button', { name: /Excluir/ }) as HTMLButtonElement).disabled).toBe(false));
+    const client = wrap(button());
+    await settle(client);
+    expect((screen.getByRole('button', { name: /Excluir/ }) as HTMLButtonElement).disabled).toBe(false);
     fireEvent.click(screen.getByRole('button', { name: /Excluir/ }));
     fill('duplicada em campo', 'certa');
     fireEvent.click(screen.getByRole('button', { name: 'Mover para a lixeira' }));
-    expect(await screen.findByText('Só o Master ou o dono podem usar a lixeira.')).toBeTruthy();
+    await settle(client);
+    expect(screen.getByText('Só o Master ou o dono podem usar a lixeira.')).toBeTruthy();
   });
 
   it('sem a função no servidor avisa e não usa a exclusão antiga', async () => {
