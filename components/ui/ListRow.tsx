@@ -45,7 +45,7 @@ export function ListRow({ title, subtitle, icon, badge, badgeVariant = 'neutral'
         <Text style={[styles.title, { color: theme.text }]} numberOfLines={1}>{title}</Text>
         {subtitle ? <Text style={[styles.subtitle, { color: theme.textSecondary }]} numberOfLines={2}>{subtitle}</Text> : null}
       </View>
-      {badge ? <Badge label={badge} variant={badgeVariant} size="sm" /> : null}
+      {badge ? <View style={styles.badge}><Badge label={badge} variant={badgeVariant} size="sm" /></View> : null}
       {onPress ? <Feather name="chevron-right" size={20} color={theme.textSecondary} /> : null}
     </Pressable>
   );
@@ -69,6 +69,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   copy: { flex: 1 },
+  // Selo centrado na vertical, mesmo com título e subtítulo (prancha).
+  badge: { alignSelf: 'center' },
   title: { fontSize: FontSize.base, fontWeight: FontWeight.semibold },
   subtitle: { marginTop: 3, fontSize: FontSize.xs, lineHeight: 16 },
 });

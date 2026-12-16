@@ -126,7 +126,7 @@ export function AppHeader({
     <View style={[styles.container, style]}>
       <View style={styles.bar}>
         <View style={styles.side}>{back}</View>
-        <View style={[styles.center, backLabel ? styles.centerWithLabel : null]} pointerEvents="none">
+        <View style={[styles.center, backLabel ? styles.centerWithLabel : null, backLabel ? { left: 64 + Math.min(backLabel.length, 14) * 6, right: 64 + Math.min(backLabel.length, 14) * 6 } : null]} pointerEvents="none">
           <Text style={[TextStyles.headline, styles.centerTitle, { color: theme.text }]} accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{title}</Text>
           {subtitle ? <Text style={[TextStyles.footnote, styles.centerTitle, { color: theme.textSecondary }]} numberOfLines={1}>{subtitle}</Text> : null}
         </View>

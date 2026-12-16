@@ -12,7 +12,8 @@ export interface MetricCardProps {
   label: string;
   detail?: string;
   /** `r1`–`r4` usam o nome e a tinta oficial de cada nível de risco (R3 é laranja, não vermelho). */
-  tone?: 'primary' | 'success' | 'warning' | 'danger' | 'r1' | 'r2' | 'r3' | 'r4' | 'indigo' | 'purple' | 'teal';
+  tone?: 'primary' | 'success' | 'warning' | 'danger' | 'r1' | 'r2' | 'r3' | 'r4' | 'indigo' | 'purple' | 'teal' | 'neutral';
+  /** `neutral`: rótulo cinza, para métrica sem significado de cor. */
   /** Ícone ao lado do rótulo (prancha: rótulo colorido com ícone). */
   icon?: FeatherName;
   /** Unidade pequena ao lado do número ("de 30", "min"). */
@@ -39,6 +40,7 @@ export function MetricCard({ value, label, detail, tone = 'primary', icon, unit,
     : tone === 'r4' ? theme.riscoR4Text
     : tone === 'indigo' || tone === 'purple' ? theme.indigoText
     : tone === 'teal' ? theme.tealText
+    : tone === 'neutral' ? theme.textSecondary
     : theme.primaryText;
 
   const body = (
