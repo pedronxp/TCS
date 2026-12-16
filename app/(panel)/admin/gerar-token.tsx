@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import {
-  View, Text, StyleSheet, TouchableOpacity, ScrollView,
+  View, Text, StyleSheet, TouchableOpacity, ScrollView, Pressable, Platform,
   ActivityIndicator, Alert, Modal, Share, TextInput
 } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
@@ -12,13 +12,14 @@ import { supabase } from '../../../utils/supabase';
 import { logger } from '../../../utils/logger';
 import { registrarAuditoria } from '../../../utils/auditLogger';
 import { notificarMasterTokenGerado, notificarMasterSolicitaTokens } from '../../../services/NotificationService';
-import { AppHeader, Button, FormField, IconTile, InsetGroup, InsetRow, Segmented, StateBanner } from '../../../components/ui';
+import { Button, FormField, IconTile, InsetGroup, InsetRow, Segmented, Switch } from '../../../components/ui';
+import { HitSlop } from '../../../constants/Spacing';
 import { TabularNums, TextStyles } from '../../../constants/Typography';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useBottomTabPadding } from '../../../utils/useBottomTabPadding';
 
 const ROLES_LIST = [
-  { key: 'agent', label: 'Agente', desc: 'Realiza vistorias em campo', icon: 'clipboard' as const },
+  { key: 'agent', label: 'Agente', desc: 'Faz vistorias em campo', icon: 'clipboard' as const },
   { key: 'supervisor', label: 'Supervisor', desc: 'Gerencia equipe e atribuições', icon: 'users' as const },
   { key: 'admin', label: 'Administrador', desc: 'Acesso total ao município', icon: 'shield' as const },
 ];
@@ -203,61 +204,60 @@ export default function GerarTokenScreen() {
   const marcaSelecao = (selecionado: boolean) => (
     selecionado ? <Feather name="check" size={20} color={theme.primary} /> : null
   );
+  const mesAtual = new Date().toLocaleDateString('pt-BR', { month: 'long' });
+  const cidadeCurta = municipio ? municipio.replace(/\s*\([A-Z]{2}\)$/, '') : '';
+  const expiraTexto = formatarExpiracao(horasSelecionadas).replace(', ', ' às ');
+  const resumo = municipio
+    ? `${selectedRole?.label} · ${cidadeCurta} · expira em ${expiraTexto} e só pode ser usado uma vez.`
+    : 'Escolha o município para ver o resumo do convite.';
 
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>
-      <View style={{ paddingTop: insets.top }}>
-        <AppHeader
-          title="Novo convite"
-          subtitle="Defina acesso, território e validade"
-          onBack={() => router.back()}
-        />
+      <View style={[styles.barra, { paddingTop: insets.top }]}>
+        <Pressable onPress={() => router.back()} hitSlop={HitSlop} style={styles.barraBotao} accessibilityRole="button" accessibilityLabel="Cancelar e voltar">
+          <Text style={[TextStyles.body, { color: theme.primaryText }]}>Cancelar</Text>
+        </Pressable>
+        <Text accessibilityRole="header" style={[TextStyles.headline, styles.barraTitulo, { color: theme.text, top: insets.top }]} pointerEvents="none">Novo convite</Text>
       </View>
 
-      <ScrollView contentContainerStyle={[styles.scrollContent, { paddingBottom: bottomPad }]}>
-        {/* Cota do mês — apenas para admin (não master) */}
+      <ScrollView contentContainerStyle={[styles.scrollContent, { paddingBottom: bottomPad }]} keyboardShouldPersistTaps="handled">
+        {/* Cota do mês, só para admin (não master). */}
         {!isMasterAdmin && (
           <InsetGroup
             footer={pertoDoLimite
-              ? (limiteAtingido ? 'Nenhum token disponível neste mês.' : 'Você está perto do limite mensal.')
+              ? (limiteAtingido ? 'Nenhum convite disponível neste mês.' : 'Você está perto do limite mensal de convites.')
               : undefined}
           >
-            <View style={styles.quotaRow}>
-              <Text style={[styles.quotaTitle, { color: limiteAtingido ? theme.errorText : theme.text }]}>
-                {limiteAtingido
-                  ? 'Limite mensal atingido'
-                  : `${usadoMes} de ${limiteTotal} convites usados este mês`}
-              </Text>
+            <View style={styles.quotaRow} accessible accessibilityLabel={`Convites em ${mesAtual}: ${usadoMes} de ${limiteTotal}`}>
+              <View style={styles.quotaTopo}>
+                <Text style={[TextStyles.body, { color: limiteAtingido ? theme.errorText : theme.text }]}>
+                  {limiteAtingido ? 'Limite mensal atingido' : `Convites em ${mesAtual}`}
+                </Text>
+                <Text style={[TextStyles.body, TabularNums, { color: theme.textSecondary }]}>{`${usadoMes} de ${limiteTotal}`}</Text>
+              </View>
               <View style={[styles.quotaProgressBg, { backgroundColor: theme.sunken }]}>
-                <View style={[styles.quotaProgressFill, {
-                  width: `${Math.min((usadoMes / limiteTotal) * 100, 100)}%`,
-                  backgroundColor: corQuota,
-                }]} />
+                <View style={[styles.quotaProgressFill, { width: `${Math.min((usadoMes / limiteTotal) * 100, 100)}%`, backgroundColor: corQuota }]} />
               </View>
             </View>
             {pertoDoLimite && (
               <InsetRow
-                title={solicitacaoEnviada ? 'Enviado' : 'Solicitar aumento'}
+                title={solicitacaoEnviada ? 'Solicitação enviada' : 'Solicitar aumento'}
                 tone="action"
+                chevron={false}
                 onPress={solicitarAumento}
                 disabled={solicitando || solicitacaoEnviada}
-                trailing={<Feather name={solicitacaoEnviada ? 'check' : 'send'} size={18} color={theme.primary} />}
+                trailing={solicitando ? <ActivityIndicator size="small" color={theme.primary} /> : solicitacaoEnviada ? <Feather name="check" size={18} color={theme.primary} /> : undefined}
               />
             )}
           </InsetGroup>
         )}
 
-        <InsetGroup
-          header="Perfil de acesso"
-          footer="Escolha o que esta pessoa poderá fazer no TCS."
-          separatorInset={58}
-        >
+        <InsetGroup header="Perfil de acesso" footer="Escolha o que esta pessoa poderá fazer no TCS.">
           {roles.map(r => (
             <InsetRow
               key={r.key}
               title={r.label}
               subtitle={r.desc}
-              leading={<IconTile icon={r.icon} color={role === r.key ? 'blue' : 'gray'} />}
               trailing={marcaSelecao(role === r.key)}
               chevron={false}
               accessibilityHint={role === r.key ? 'Selecionado' : undefined}
@@ -268,158 +268,137 @@ export default function GerarTokenScreen() {
 
         {isMasterAdmin ? (
           <View style={styles.padded}>
-            <Text accessibilityRole="header" style={[styles.groupHeader, { color: theme.textSecondary }]}>Território obrigatório</Text>
+            <Text accessibilityRole="header" style={[styles.groupHeader, { color: theme.textSecondary }]}>Território</Text>
             {loadingMunicipios ? (
               <ActivityIndicator color={theme.primary} />
             ) : (
               <View style={styles.territorio}>
-                {/* Campo de busca */}
-                <View style={[styles.searchBox, { backgroundColor: theme.surface, borderColor: municipio ? theme.primary : theme.border }]}>
-                  <Feather name="search" size={16} color={theme.textSecondary} />
+                <View style={[styles.searchBox, { backgroundColor: theme.sunken }]}>
+                  <Feather name="search" size={17} color={theme.textSecondary} />
                   <TextInput
-                    style={[styles.searchInput, { color: theme.text }]}
-                    placeholder={municipio || 'Pesquisar município...'}
+                    style={[TextStyles.body, styles.searchInput, { color: theme.text }]}
+                    placeholder={municipio || 'Buscar município'}
                     placeholderTextColor={municipio ? theme.primaryText : theme.textSecondary}
                     value={municipioSearch}
                     onChangeText={setMunicipioSearch}
                     autoCorrect={false}
+                    accessibilityLabel="Buscar município"
                   />
                   {municipioSearch.length > 0 && (
-                    <TouchableOpacity
-                      style={styles.clearBtn}
-                      onPress={() => setMunicipioSearch('')}
-                      accessibilityRole="button"
-                      accessibilityLabel="Limpar busca"
-                    >
-                      <Feather name="x" size={16} color={theme.textSecondary} />
-                    </TouchableOpacity>
+                    <Pressable style={styles.clearBtn} onPress={() => setMunicipioSearch('')} hitSlop={HitSlop} accessibilityRole="button" accessibilityLabel="Limpar busca">
+                      <Feather name="x-circle" size={17} color={theme.textSecondary} />
+                    </Pressable>
                   )}
                 </View>
-                {/* Lista filtrada */}
-                <View style={styles.municipioList}>
+                <View style={[styles.municipioLista, { backgroundColor: theme.surface }]}>
                   {municipios
                     .filter(m => m.toLowerCase().includes(municipioSearch.toLowerCase()))
-                    .map(m => (
-                      <TouchableOpacity
-                        key={m}
-                        style={[
-                          styles.municipioChip,
-                          { borderColor: municipio === m ? theme.primary : theme.border,
-                            backgroundColor: municipio === m ? theme.primarySubtle : theme.surface },
-                        ]}
-                        onPress={() => { setMunicipio(m); setMunicipioSearch(''); }}
-                        accessibilityRole="button"
-                        accessibilityState={{ selected: municipio === m }}
-                      >
-                        {municipio === m && <Feather name="check" size={14} color={theme.primary} />}
-                        <Text style={[styles.municipioText, { color: municipio === m ? theme.primaryText : theme.textSecondary }]}>
-                          {m}
-                        </Text>
-                      </TouchableOpacity>
+                    .slice(0, 8)
+                    .map((m, i) => (
+                      <React.Fragment key={m}>
+                        {i > 0 ? <View style={[styles.sep, { backgroundColor: theme.divider }]} /> : null}
+                        <InsetRow
+                          title={m}
+                          trailing={marcaSelecao(municipio === m)}
+                          chevron={false}
+                          accessibilityHint={municipio === m ? 'Selecionado' : undefined}
+                          onPress={() => { setMunicipio(m); setMunicipioSearch(''); }}
+                        />
+                      </React.Fragment>
                     ))}
                 </View>
-                {!municipio && (
-                  <StateBanner title="Selecione um município" description="Este campo é obrigatório para gerar o convite." variant="warning" />
-                )}
               </View>
             )}
-            <Text style={[styles.groupFooter, { color: theme.textSecondary }]}>O convite funcionará somente no município selecionado.</Text>
+            <Text style={[styles.groupFooter, { color: municipio ? theme.textSecondary : theme.warningText }]}>
+              {municipio ? 'O convite funciona somente no município selecionado.' : 'Escolha um município: é obrigatório para gerar o convite.'}
+            </Text>
           </View>
         ) : (
-          <InsetGroup
-            header="Território obrigatório"
-            footer="O convite funcionará somente no município selecionado."
-            separatorInset={58}
-          >
+          <InsetGroup header="Território" footer="O convite funciona somente no seu município.">
             <InsetRow
-              title={municipio || 'Nenhum município definido'}
-              leading={<IconTile icon="map-pin" color="gray" />}
+              title="Município"
+              value={municipio || 'Nenhum definido'}
+              trailing={<Feather name="lock" size={15} color={theme.textSecondary} />}
+              chevron={false}
             />
           </InsetGroup>
         )}
 
         <View style={styles.validade}>
           <View style={styles.padded}>
-            <Text accessibilityRole="header" style={[styles.groupHeader, { color: theme.textSecondary }]}>Validade do convite</Text>
+            <Text accessibilityRole="header" style={[styles.groupHeader, { color: theme.textSecondary }]}>Validade</Text>
             <Segmented
               accessibilityLabel="Validade do convite"
               options={DURACOES.filter(d => d.key !== 'custom').map(d => ({ value: d.key, label: d.label }))}
-              value={duracao}
+              value={duracao === 'custom' ? '' : duracao}
               onChange={setDuracao}
-              style={styles.segmented}
             />
           </View>
-          <InsetGroup footer="Escolha por quanto tempo o código ficará disponível.">
-            {DURACOES.filter(d => d.key === 'custom').map(d => (
-              <InsetRow
-                key={d.key}
-                title={d.label}
-                trailing={marcaSelecao(duracao === d.key)}
-                chevron={false}
-                accessibilityHint={duracao === d.key ? 'Selecionado' : undefined}
-                onPress={() => setDuracao(d.key)}
+          <InsetGroup footer={duracao === 'custom' ? undefined : resumo}>
+            <InsetRow
+              title="Data personalizada"
+              chevron={false}
+              trailing={(
+                <Switch
+                  value={duracao === 'custom'}
+                  onValueChange={v => setDuracao(v ? 'custom' : '48')}
+                  accessibilityLabel="Data personalizada"
+                />
+              )}
+            />
+            {duracao === 'custom' ? (
+              <FormField
+                variant="settings"
+                label="Data"
+                value={customData}
+                onChangeText={t => {
+                  // Formata automaticamente dd/mm/aaaa
+                  const digits = t.replace(/\D/g, '').substring(0, 8);
+                  let formatted = digits;
+                  if (digits.length > 2) formatted = digits.slice(0,2) + '/' + digits.slice(2);
+                  if (digits.length > 4) formatted = digits.slice(0,2) + '/' + digits.slice(2,4) + '/' + digits.slice(4);
+                  setCustomData(formatted);
+                  setCustomErro(null);
+                }}
+                keyboardType="numeric"
+                placeholder="dd/mm/aaaa"
+                maxLength={10}
               />
-            ))}
+            ) : null}
+            {duracao === 'custom' ? (
+              <FormField
+                variant="settings"
+                label="Hora"
+                value={customHora}
+                onChangeText={t => {
+                  const digits = t.replace(/\D/g, '').substring(0, 4);
+                  let formatted = digits;
+                  if (digits.length > 2) formatted = digits.slice(0,2) + ':' + digits.slice(2);
+                  setCustomHora(formatted);
+                  setCustomErro(null);
+                }}
+                keyboardType="numeric"
+                placeholder="hh:mm"
+                maxLength={5}
+              />
+            ) : null}
           </InsetGroup>
+          {duracao === 'custom' ? (
+            <Text style={[styles.groupFooter, styles.padded, { color: customErro ? theme.errorText : theme.textSecondary }]}>
+              {customErro ?? resumo}
+            </Text>
+          ) : null}
         </View>
 
-        {/* Campos de data/hora para duração personalizada */}
-        {duracao === 'custom' && (
-          <View style={[styles.padded, styles.customRow]}>
-            <FormField
-              label="Data"
-              required
-              containerStyle={{ flex: 1.4 }}
-              error={customErro ?? undefined}
-              value={customData}
-              onChangeText={t => {
-                // Formata automaticamente dd/mm/aaaa
-                const digits = t.replace(/\D/g, '').substring(0, 8);
-                let formatted = digits;
-                if (digits.length > 2) formatted = digits.slice(0,2) + '/' + digits.slice(2);
-                if (digits.length > 4) formatted = digits.slice(0,2) + '/' + digits.slice(2,4) + '/' + digits.slice(4);
-                setCustomData(formatted);
-                setCustomErro(null);
-              }}
-              keyboardType="numeric"
-              placeholder="dd/mm/aaaa"
-              maxLength={10}
-            />
-            <FormField
-              label="Hora"
-              required
-              containerStyle={{ flex: 1 }}
-              error={customErro ?? undefined}
-              value={customHora}
-              onChangeText={t => {
-                const digits = t.replace(/\D/g, '').substring(0, 4);
-                let formatted = digits;
-                if (digits.length > 2) formatted = digits.slice(0,2) + ':' + digits.slice(2);
-                setCustomHora(formatted);
-                setCustomErro(null);
-              }}
-              keyboardType="numeric"
-              placeholder="hh:mm"
-              maxLength={5}
-            />
-          </View>
-        )}
-
-        <View style={[styles.padded, styles.revisao]}>
-          <StateBanner
-            title="Revise antes de gerar"
-            description={`${selectedRole?.label} · ${municipio || 'Município pendente'} · ${labelDuracao}\nExpira em ${formatarExpiracao(horasSelecionadas)} e só pode ser usado uma vez.`}
-            variant={municipio ? 'info' : 'warning'}
-          />
-
+        <View style={styles.padded}>
           <Button
-            label={gerando ? 'Gerando...' : 'Gerar convite de acesso'}
+            label={gerando ? 'Gerando…' : 'Gerar convite'}
             variant="primary"
             size="lg"
             onPress={gerarToken}
             loading={gerando}
             disabled={gerando || !municipio}
-            iconLeft={!gerando ? <Feather name="key" size={20} color={theme.onPrimary} /> : undefined}
+            iconLeft={!gerando ? <Feather name="grid" size={20} color={theme.onPrimary} /> : undefined}
           />
         </View>
       </ScrollView>
@@ -471,7 +450,13 @@ export default function GerarTokenScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  scrollContent: { paddingTop: 16, paddingBottom: 60, gap: 22 },
+  scrollContent: { paddingTop: 8, paddingBottom: 60, gap: 22 },
+  barra: { minHeight: 44, justifyContent: 'center' },
+  barraBotao: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 16, alignSelf: 'flex-start' },
+  barraTitulo: { position: 'absolute', left: 100, right: 100, height: 44, lineHeight: 44, textAlign: 'center' },
+  quotaTopo: { flexDirection: 'row', justifyContent: 'space-between', gap: 8 },
+  municipioLista: { borderRadius: 12, overflow: 'hidden' },
+  sep: { height: StyleSheet.hairlineWidth, marginLeft: 16 },
   padded: { marginHorizontal: 16 },
   groupHeader: { ...TextStyles.footnote, textTransform: 'uppercase', marginLeft: 16, marginBottom: 6 },
   groupFooter: { ...TextStyles.footnote, marginHorizontal: 16, marginTop: 6 },
@@ -481,8 +466,6 @@ const styles = StyleSheet.create({
   quotaProgressFill: { height: 6, borderRadius: 3 },
   territorio: { gap: 12 },
   validade: { gap: 8 },
-  segmented: { minHeight: 48 },
-  revisao: { gap: 16 },
   modalOverlay: {
     flex: 1,
     justifyContent: 'center', alignItems: 'center', padding: 24,
@@ -498,22 +481,11 @@ const styles = StyleSheet.create({
     borderRadius: 12, borderWidth: 1, paddingHorizontal: 24, paddingVertical: 20,
     marginBottom: 12, width: '100%', justifyContent: 'center',
   },
-  tokenCode: { fontSize: 22, fontWeight: '700', letterSpacing: 3 },
+  tokenCode: { fontFamily: Platform.select({ ios: 'Menlo', android: 'monospace', default: 'monospace' }), fontSize: 22, fontWeight: '700', letterSpacing: 3 },
   tokenInfo: { ...TextStyles.footnote, marginBottom: 4, textAlign: 'center' },
   tokenExpira: { ...TextStyles.footnote, marginBottom: 28, textAlign: 'center' },
   modalActions: { width: '100%' },
-  searchBox: {
-    flexDirection: 'row', alignItems: 'center', gap: 10,
-    borderRadius: 12, borderWidth: 1, paddingLeft: 14, minHeight: 48,
-  },
-  searchInput: { flex: 1, fontSize: 17 },
-  clearBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  municipioList: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  municipioChip: {
-    flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44,
-    borderRadius: 12, borderWidth: 1,
-    paddingHorizontal: 14, paddingVertical: 8, justifyContent: 'center',
-  },
-  municipioText: { ...TextStyles.subhead },
-  customRow: { flexDirection: 'row', gap: 12 },
+  searchBox: { flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: 10, paddingLeft: 10, minHeight: 36 },
+  searchInput: { flex: 1, paddingVertical: 7 },
+  clearBtn: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center' },
 });
