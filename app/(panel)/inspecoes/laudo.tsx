@@ -25,7 +25,7 @@ import { allowPdfGeneration, issueDocument, withDocumentLock } from '../../../se
 import { syncPendentes } from '../../../services/SyncService';
 import { documentReleaseMessage, resolveDocumentRelease } from '../../../services/DocumentReleaseWorkflow';
 import { DOCUMENT_TEMPLATE_VERSIONS, GeneratedDocumentType, isAcknowledgementEnabled } from '../../../types/documentAcknowledgement';
-import {
+import { vistoriaClassificadaPeloVistoriador,
   ASSETS,
   getObservacaoCondicionalRiscoKey,
   getPerguntaIdFromObservacaoCondicionalRiscoKey,
@@ -36,6 +36,7 @@ import { AppHeader, Badge, Button, FormField, IconTile, InsetGroup, InsetRow, Lo
 import { Spacing, SpacingAlias } from '../../../constants/Spacing';
 import { TabularNums, TextStyles } from '../../../constants/Typography';
 import { useReducedMotion } from '../../../components/ui/useReducedMotion';
+import { textoDaSelecaoMultipla } from '../../../utils/respostaMultipla';
 
 // ─── Form JSONs ──────────────────────────────────────────────────────────────
 const FORM_JSONS: Record<string, any> = {
@@ -89,6 +90,7 @@ function resolverItensVistoriados(
       if (!itemCalculado && (p.tipo === 'cards' || p.tipo === 'multipla_escolha')) {
         const op = (p.opcoes || []).find((o: any) => o.id === raw);
         if (op) { respostaTexto = op.texto; pesoRisco = op.pesoRisco ?? 0; }
+        if (p.multiplaSelecao) respostaTexto = textoDaSelecaoMultipla(raw, p.opcoes || []);
       } else if (!itemCalculado && p.unidade && p.tipoEntrada === 'numero_decimal') {
         respostaTexto = `${respostaTexto} ${p.unidade}`;
       }
@@ -417,6 +419,7 @@ export default function LaudoScreen() {
   const nivel = apresentacao.label;
   const riskVariant = apresentacao.nivelCompatibilidade.toUpperCase() as RiskCode;
   const isAvaliacaoArvore = vistoria.formularioId === 'avaliacao_arvore_cbmmg_v1';
+  const doVistoriador = vistoriaClassificadaPeloVistoriador(vistoria.formularioId, vistoria.calculoRisco);
 
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>
@@ -456,10 +459,10 @@ export default function LaudoScreen() {
           <View style={styles.paperRisk}>
             <RiskBadge code={riskVariant} size={44} />
             <View style={{ flex: 1 }}>
-              <Text style={[styles.paperCaption, { color: theme.textSecondary }]}>{isAvaliacaoArvore ? 'RESULTADO CBMMG' : 'NÍVEL DE RISCO'}</Text>
+              <Text style={[styles.paperCaption, { color: theme.textSecondary }]}>{isAvaliacaoArvore ? 'RESULTADO CBMMG' : doVistoriador ? 'CLASSIFICAÇÃO DO VISTORIADOR' : 'NÍVEL DE RISCO'}</Text>
               <Text style={[styles.nivelText, { color: theme.text }]}>{nivel}</Text>
             </View>
-            <Text style={[styles.pontuacao, TabularNums, { color: theme.text }]}>{formatarPontuacaoRisco(vistoria.pontuacaoTotal ?? 0)}<Text style={styles.pontuacaoUnidade}> pontos</Text></Text>
+            {doVistoriador ? null : <Text style={[styles.pontuacao, TabularNums, { color: theme.text }]}>{formatarPontuacaoRisco(vistoria.pontuacaoTotal ?? 0)}<Text style={styles.pontuacaoUnidade}> pontos</Text></Text>}
           </View>
 
           <Text style={[styles.paperSection, { color: theme.textSecondary }]}>IDENTIFICAÇÃO</Text>
@@ -515,7 +518,7 @@ export default function LaudoScreen() {
                               <Text style={[styles.observacaoText, { color: theme.textSecondary }]}>{`Observação: ${item.observacao}`}</Text>
                             ) : null}
                           </View>
-                          {item.pesoRisco > 0 ? (
+                          {item.pesoRisco > 0 && !doVistoriador ? (
                             <Text style={[styles.itemPontos, TabularNums, { color: theme.textSecondary }]}>{`+${formatarPontuacaoRisco(item.pesoRisco)} pts`}</Text>
                           ) : null}
                         </View>

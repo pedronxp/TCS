@@ -96,6 +96,15 @@ const FORMULARIOS_BUILTIN = [
     featureCode: 'inspection_standard',
     isBuiltin: true,
   },
+  {
+    id: 'vistoria_geral_v1',
+    titulo: 'Vistoria Geral da Defesa Civil',
+    descricao: 'Relatório curto para casos que não cabem nos outros modelos.',
+    asset: require('../../../assets/formularios/vistoria_geral_v1.json'),
+    icon: 'clipboard-text-outline' as const,
+    featureCode: 'inspection_standard',
+    isBuiltin: true,
+  },
 ];
 
 interface FormularioItem {

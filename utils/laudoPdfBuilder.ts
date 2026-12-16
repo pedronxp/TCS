@@ -26,12 +26,14 @@ import {
 import {
   ASSETS,
   calcularRaioAlvoArvore,
+  classificacaoEhDoVistoriador,
   flattenPerguntas,
   getObservacaoCondicionalRiscoKey,
   getPerguntaIdFromObservacaoCondicionalRiscoKey,
   PerguntaModel,
 } from './formulariosAssets';
 import { SignatureStroke } from '../types/documentAcknowledgement';
+import { buildVistoriaGeralHtml } from './laudoVistoriaGeral';
 
 /** Texto padrão da Base Legal do relatório (editável por emissão no Console). */
 export const BASE_LEGAL_PADRAO =
@@ -643,6 +645,34 @@ export async function buildLaudoHtml(dados: LaudoData): Promise<string> {
         <div class="obs-box pdf-preserve-lines">${escapeHtml(dados.observacoesTecnicas)}</div>
       </div>`
     : '';
+
+  // Modelos com classificação do vistoriador têm documento próprio, sem pontuação.
+  if (formRef && classificacaoEhDoVistoriador(formRef)) {
+    const aviso = (conteudo: string) => `<div class="aviso">${conteudo}</div>`;
+    const fotos = dados.mediaCompleteness;
+    return buildVistoriaGeralHtml({
+      formularioId: formRef,
+      respostas: respostasObjeto,
+      nivel,
+      data,
+      protocoloRotulo,
+      municipio: dados.municipio,
+      atendente: dados.agenteNome,
+      solicitante: dados.responsavelNome,
+      endereco: dados.endereco,
+      bairro: dados.bairro,
+      cargo: dados.cargo,
+      baseLegal: dados.baseLegal?.trim() === BASE_LEGAL_PADRAO ? '' : dados.baseLegal,
+      observacoes: dados.observacoesTecnicas,
+      avisosHtml: [
+        dados.modoTreinamento ? aviso('MODO DE TESTE - documento sem validade operacional') : '',
+        dados.documentStatus === 'preliminary' ? aviso(`<strong>VERSÃO PRELIMINAR</strong><br/>Este documento não representa uma emissão técnica final.${fotos ? `<br/>${fotos.expected_count === null ? `${fotos.available_count} foto(s) disponível(is); quantidade esperada não informada.` : `${fotos.available_count} de ${fotos.expected_count} fotos disponíveis; ${fotos.pending_count ?? 0} pendente(s).`}` : ''}`) : '',
+        dados.mediaWaiverReason ? aviso(`<strong>Dispensa de evidências pendentes</strong><br/>${escapeHtml(dados.mediaWaiverReason)}`) : '',
+      ].join(''),
+      fotosHtml: imageHtml,
+      assinaturaHtml: agentSignatureMarkup(dados),
+    });
+  }
 
   const layout: LaudoLayout = LAUDO_LAYOUT_IDS.includes(dados.layout as LaudoLayout)
     ? (dados.layout as LaudoLayout)

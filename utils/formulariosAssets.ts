@@ -9,6 +9,8 @@ import formDeslizamentoV3 from '../assets/formularios/vistoria_deslizamento_v3.j
 import formDeslizamentoV2 from '../assets/formularios/vistoria_deslizamento_v2.json';
 import formEstruturalV2 from '../assets/formularios/risco_estrutural_novo_v2.json';
 import formEstruturalV1 from '../assets/formularios/risco_estrutural_novo_v1.json';
+import formVistoriaGeralV1 from '../assets/formularios/vistoria_geral_v1.json';
+import { lerSelecaoMultipla } from './respostaMultipla';
 
 export const ASSETS: Record<string, any> = {
   'inspecao_bueiro_drenagem_v1': formBueiroDrenagemV1,
@@ -20,6 +22,7 @@ export const ASSETS: Record<string, any> = {
   'vistoria_deslizamento_v2': formDeslizamentoV2,
   'risco_estrutural_novo_v2': formEstruturalV2,
   'risco_estrutural_novo_v1': formEstruturalV1,
+  'vistoria_geral_v1': formVistoriaGeralV1,
 };
 
 export interface OpcaoModel {
@@ -94,6 +97,8 @@ export interface PerguntaModel {
   imagemExemplo?: string | null;
   obrigatoria: boolean;
   auxiliarCalculo?: boolean;
+  /** Aceita mais de uma opção; a resposta guarda os ids separados por vírgula. */
+  multiplaSelecao?: boolean;
   opcoes: OpcaoModel[];
   skipSe?: SkipSe | null;
   mostrarQuando?: MostrarQuando | null;
@@ -186,6 +191,7 @@ export function flattenPerguntas(json: any): PerguntaModel[] {
         imagemExemplo: p.imagemLocal || null,
         obrigatoria: p.obrigatoria ?? true,
         auxiliarCalculo: Boolean(p.auxiliarCalculo),
+        ...(p.multiplaSelecao ? { multiplaSelecao: true } : {}),
         opcoes: (p.opcoes || []).map((o: any) => ({
           id: o.id,
           texto: o.texto,
@@ -216,7 +222,8 @@ export function perguntaEstaVisivel(pergunta: PerguntaModel, respostas: Record<s
     const resposta = respostas[pergunta.mostrarQuando.perguntaId];
     const permitidas = pergunta.mostrarQuando.respostaIds
       || (pergunta.mostrarQuando.opcaoId ? [pergunta.mostrarQuando.opcaoId] : []);
-    return permitidas.includes(resposta);
+    // Um id só continua igual; na seleção múltipla basta uma das marcas.
+    return lerSelecaoMultipla(resposta).some(id => permitidas.includes(id));
   }
 
   return true;
@@ -234,6 +241,21 @@ export function perguntaEstaVisivelPorPontuacao(pergunta: PerguntaModel, pontuac
 
 export function filtrarPerguntasPorPontuacao(perguntas: PerguntaModel[], pontuacao: number): PerguntaModel[] {
   return perguntas.filter(pergunta => perguntaEstaVisivelPorPontuacao(pergunta, pontuacao));
+}
+
+/** Modelos em que o nível de risco é escolha do vistoriador, sem pontuação exibida. */
+export function classificacaoEhDoVistoriador(formularioId?: string | null): boolean {
+  return Boolean(formularioId && ASSETS[formularioId]?.classificacaoPeloVistoriador);
+}
+
+/** Mesma regra para uma vistoria gravada; o modelo do servidor tem UUID e é achado pelo snapshot. */
+export function vistoriaClassificadaPeloVistoriador(formularioId?: string | null, calculoRisco?: unknown): boolean {
+  if (classificacaoEhDoVistoriador(formularioId)) return true;
+  let snapshot: any = calculoRisco;
+  if (typeof snapshot === 'string') {
+    try { snapshot = JSON.parse(snapshot); } catch { return false; }
+  }
+  return classificacaoEhDoVistoriador(snapshot?.formularioSystemCode || snapshot?.formularioId);
 }
 
 export function getConfiguracaoFormulario(formularioId?: string | null): ConfiguracaoFormulario | null {

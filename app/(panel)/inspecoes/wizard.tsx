@@ -50,9 +50,12 @@ import {
   opcaoRequerJustificativaTecnica,
   PerguntaModel,
   validarRespostaFormulario,
+  classificacaoEhDoVistoriador,
 } from '../../../utils/formulariosAssets';
 import { SvgXml } from 'react-native-svg';
 import { DESL_SVGS } from '../../../utils/deslizamentoSvgs';
+import { FORM_SVGS, svgDaOpcao, svgDaPergunta } from '../../../utils/formularioSvgs';
+import { alternarSelecaoMultipla, lerSelecaoMultipla } from '../../../utils/respostaMultipla';
 import { AppHeader, Button, ConfirmSheet, EmptyState, LoadingState, RiskBadge, type RiskCode } from '../../../components/ui';
 import { useReducedMotion } from '../../../components/ui/useReducedMotion';
 import { FontSize, FontWeight, TextStyles } from '../../../constants/Typography';
@@ -142,22 +145,32 @@ interface ImagemReferencia {
 }
 
 /** nv0–nv6 e opcao_sim/nao são amostras de cor, não ilustrações: ficam só no cartão da opção. */
-function imagemDaOpcao(op: PerguntaModel['opcoes'][number]): ImagemReferencia | null {
+/** Desenho da opção: svgKey do modelo e, sem ele, o mapa por código do sistema + id. */
+function desenhoDaOpcao(codigo: string, perguntaId: string, op: PerguntaModel['opcoes'][number]): string | undefined {
+  return (op.svgKey ? FORM_SVGS[op.svgKey] || DESL_SVGS[op.svgKey] : undefined)
+    || svgDaOpcao(codigo, perguntaId, op.id);
+}
+
+function imagemDaOpcao(codigo: string, perguntaId: string, op: PerguntaModel['opcoes'][number]): ImagemReferencia | null {
   const base = { chave: op.id, titulo: op.texto, descricao: op.descricao };
-  if (op.svgKey && DESL_SVGS[op.svgKey]) return { ...base, svg: DESL_SVGS[op.svgKey] };
+  const svg = desenhoDaOpcao(codigo, perguntaId, op);
+  if (svg) return { ...base, svg };
   const local = op.imagemLocal;
   if (!local || /^(nv\d|opcao_)/.test(local)) return null;
   if (FORM_IMAGES[local]) return { ...base, source: FORM_IMAGES[local] };
   return local.startsWith('http') ? { ...base, source: { uri: local } } : null;
 }
 
-function imagensDaPergunta(pergunta: PerguntaModel | undefined): ImagemReferencia[] {
+function imagensDaPergunta(codigo: string, pergunta: PerguntaModel | undefined): ImagemReferencia[] {
   if (!pergunta) return [];
   const exemplo: ImagemReferencia[] = pergunta.imagemExemplo
     ? [{ chave: 'exemplo', source: { uri: pergunta.imagemExemplo } }]
     : [];
-  const opcoes = pergunta.tipo === 'cards' || pergunta.tipo === 'multipla_escolha'
-    ? pergunta.opcoes.map(imagemDaOpcao).filter((item): item is ImagemReferencia => item !== null)
+  const desenho = svgDaPergunta(codigo, pergunta.id);
+  if (desenho) exemplo.push({ chave: 'exemplo', svg: desenho });
+  // Na seleção múltipla os desenhos ficam nos itens: não há "a" opção para destacar.
+  const opcoes = !pergunta.multiplaSelecao && (pergunta.tipo === 'cards' || pergunta.tipo === 'multipla_escolha')
+    ? pergunta.opcoes.map(op => imagemDaOpcao(codigo, pergunta.id, op)).filter((item): item is ImagemReferencia => item !== null)
     : [];
   return [...exemplo, ...opcoes];
 }
@@ -388,8 +401,9 @@ function WizardAvaliacaoConteudo() {
 
   const resposta = perguntaAtual ? respostasVisiveis[perguntaAtual.id] : undefined;
   // Opções só com texto viram lista de rádio (linhas de 64 pt); com imagem continuam em grade.
-  const opcoesSemImagem = Boolean(perguntaAtual?.opcoes?.every(op => !(op.svgKey && DESL_SVGS[op.svgKey]) && !op.imagemLocal));
+  const opcoesSemImagem = Boolean(perguntaAtual?.opcoes?.every(op => !desenhoDaOpcao(configFormularioId, perguntaAtual.id, op) && !op.imagemLocal));
   const observacaoConfig = getObservacaoCondicionalRiscoConfig(configFormularioId);
+  const classificacaoDoVistoriador = classificacaoEhDoVistoriador(configFormularioId);
   const opcaoSelecionada = perguntaAtual?.opcoes.find(op => op.id === resposta);
   const observacaoCondicionalAtiva = opcaoAcionaObservacaoCondicionalRisco(
     configFormularioId,
@@ -863,7 +877,7 @@ function WizardAvaliacaoConteudo() {
     else finalizar();
   };
 
-  const referencias = imagensDaPergunta(perguntaAtual);
+  const referencias = imagensDaPergunta(configFormularioId, perguntaAtual);
   const referenciaDestaque = referencias.find(item => item.chave === 'exemplo')
     ?? referencias.find(item => item.chave === resposta)
     ?? referencias[0];
@@ -961,24 +975,29 @@ function WizardAvaliacaoConteudo() {
 
             {/* CARDS / MULTIPLA ESCOLHA */}
             {(perguntaAtual.tipo === 'cards' || perguntaAtual.tipo === 'multipla_escolha') && (
-              <View style={[styles.optionsGrid, { backgroundColor: theme.surface }]} accessibilityRole="radiogroup" accessibilityLabel={perguntaAtual.texto}>
+              <View style={[styles.optionsGrid, { backgroundColor: theme.surface }]} accessibilityRole={perguntaAtual.multiplaSelecao ? undefined : 'radiogroup'} accessibilityLabel={perguntaAtual.texto}>
                 {perguntaAtual.opcoes.map(op => {
-                  const sel = resposta === op.id;
+                  const sel = perguntaAtual.multiplaSelecao
+                    ? lerSelecaoMultipla(resposta).includes(op.id)
+                    : resposta === op.id;
+                  const desenho = desenhoDaOpcao(configFormularioId, perguntaAtual.id, op);
                   return (
                     <TouchableOpacity
                       key={op.id}
-                      accessibilityRole="radio"
+                      accessibilityRole={perguntaAtual.multiplaSelecao ? 'checkbox' : 'radio'}
                       accessibilityState={{ checked: sel, selected: sel }}
                       accessibilityLabel={op.descricao ? `${op.texto}. ${op.descricao}` : op.texto}
                       style={[
                         styles.optionCard,
                         { backgroundColor: sel ? theme.secondary : theme.surface, borderBottomColor: theme.divider }
                       ]}
-                      onPress={() => setResposta(perguntaAtual.id, op.id)}
+                      onPress={() => setResposta(perguntaAtual.id, perguntaAtual.multiplaSelecao
+                        ? alternarSelecaoMultipla(resposta, op.id, perguntaAtual.opcoes)
+                        : op.id)}
                     >
                       {/* Imagem de referência: SVG inline (prioridade) ou PNG local/URL */}
-                      {op.svgKey && DESL_SVGS[op.svgKey]
-                        ? <SvgXml xml={DESL_SVGS[op.svgKey]} width={56} height={40} style={styles.optionSvg} />
+                      {desenho
+                        ? <SvgXml xml={desenho} width={56} height={40} style={styles.optionSvg} />
                         : op.imagemLocal && (
                           FORM_IMAGES[op.imagemLocal]
                             ? <Image source={FORM_IMAGES[op.imagemLocal]} style={styles.optionImage} resizeMode="cover" />
@@ -1098,7 +1117,7 @@ function WizardAvaliacaoConteudo() {
 
       <View style={[styles.footer, { backgroundColor: theme.background, borderTopColor: theme.border, paddingBottom: Math.max(insets.bottom, Spacing[4]) }]}>
         {/* Banner de risco em tempo real — aparece após primeira resposta */}
-        {riscoAtual && apresentacaoRiscoAtual && (
+        {riscoAtual && apresentacaoRiscoAtual && (!classificacaoDoVistoriador || riscoAtual.pontuacao > 0) && (
           <Animated.View
             style={[
               styles.riscoBanner,
@@ -1114,10 +1133,10 @@ function WizardAvaliacaoConteudo() {
               ? <RiskBadge code={codigoRisco} size={24} />
               : <Feather name={apresentacaoRiscoAtual.codigo === 'risco_iminente' || riscoAtual.nivel === 'r4' || riscoAtual.nivel === 'r3' ? 'alert-triangle' : 'shield'} size={16} color={theme[`risco${nivelBanner}Text`]} />}
             <Text style={[styles.riscoBannerLabel, { color: theme.textSecondary }]}>
-              Risco atual
+              {classificacaoDoVistoriador ? 'Classificação do vistoriador' : 'Risco atual'}
             </Text>
             <Text style={[styles.riscoBannerNivel, { color: theme.text }]}>
-              {apresentacaoRiscoAtual.label} · {riscoAtual.pontuacao.toLocaleString('pt-BR')} pontos
+              {apresentacaoRiscoAtual.label}{classificacaoDoVistoriador ? '' : ` · ${riscoAtual.pontuacao.toLocaleString('pt-BR')} pontos`}
             </Text>
           </Animated.View>
         )}

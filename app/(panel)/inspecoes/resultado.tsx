@@ -61,6 +61,7 @@ import {
 import { FontSize, TabularNums, TextStyles } from '../../../constants/Typography';
 import { Spacing, SpacingAlias } from '../../../constants/Spacing';
 import { useReducedMotion } from '../../../components/ui/useReducedMotion';
+import { vistoriaClassificadaPeloVistoriador } from '../../../utils/formulariosAssets';
 
 /** Normaliza dados de qualquer fonte (Supabase camelCase ou SQLite snake_case) */
 function normalizar(v: any): any {
@@ -1052,7 +1053,9 @@ export default function ResultadoScreen() {
     : null;
   const isAltoRisco = nivel === 'r3' || nivel === 'r4';
   // Escala R1–R4: as faixas vêm do mesmo cálculo gravado na vistoria (nunca fixas aqui). Sem elas, só os níveis.
-  const faixasCalculo = parseCalculoRiscoSnapshot(vistoria?.calculoRisco)?.limites ?? [];
+  // Classificação escolhida pelo vistoriador não tem pontuação nem faixas a exibir.
+  const doVistoriador = vistoriaClassificadaPeloVistoriador(vistoria?.formularioId || formularioIdParam, vistoria?.calculoRisco);
+  const faixasCalculo = doVistoriador ? [] : parseCalculoRiscoSnapshot(vistoria?.calculoRisco)?.limites ?? [];
   const escalaRisco = (['r1', 'r2', 'r3', 'r4'] as const).map((codigo, indice, todos) => {
     const limite = faixasCalculo.find(item => normalizarNivelRisco(item.nivel, 'r1') === codigo);
     const anterior = indice > 0 ? faixasCalculo.find(item => normalizarNivelRisco(item.nivel, 'r1') === todos[indice - 1]) : null;
@@ -1214,19 +1217,21 @@ export default function ResultadoScreen() {
             <View style={styles.summaryTopRow}>
               <RiskBadge code={codigoRisco} size={56} />
               <View style={styles.rowCopy}>
-                <Text style={[styles.summaryMeta, { color: theme.textSecondary }]}>Calculado pelo formulário</Text>
+                <Text style={[styles.summaryMeta, { color: theme.textSecondary }]}>{doVistoriador ? 'Classificação do vistoriador' : 'Calculado pelo formulário'}</Text>
                 <Text style={[styles.summaryTitle, { color: theme.text }]}>{label}</Text>
               </View>
-              <View style={styles.summaryPontos}>
-                <Text style={[TextStyles.title1, TabularNums, { color: theme.text }]}>{formatarPontuacaoRisco(vistoria?.pontuacaoTotal ?? 0)}</Text>
-                <Text style={[TextStyles.footnote, { color: theme.textSecondary }]}>pontos</Text>
-              </View>
+              {doVistoriador ? null : (
+                <View style={styles.summaryPontos}>
+                  <Text style={[TextStyles.title1, TabularNums, { color: theme.text }]}>{formatarPontuacaoRisco(vistoria?.pontuacaoTotal ?? 0)}</Text>
+                  <Text style={[TextStyles.footnote, { color: theme.textSecondary }]}>pontos</Text>
+                </View>
+              )}
             </View>
           ) : (
             <View style={styles.summaryTopRow}>
               <Badge label={label} variant={riskVariant} showDot />
               <Text style={[styles.summaryPoints, { color: theme.textSecondary }]}>
-                {formatarPontuacaoRisco(vistoria?.pontuacaoTotal ?? 0)} pontos
+                {doVistoriador ? 'Classificação do vistoriador' : `${formatarPontuacaoRisco(vistoria?.pontuacaoTotal ?? 0)} pontos`}
               </Text>
             </View>
           )}

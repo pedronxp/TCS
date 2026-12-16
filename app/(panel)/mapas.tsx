@@ -22,6 +22,7 @@ import { tcDark } from '../../constants/tokens';
 import { safeBack } from '../../utils/navigationUtils';
 import { normalizarNivelRisco as normalizeNivel, resolverApresentacaoRisco, formatarPontuacaoRisco } from '../../utils/riscoUtils';
 import { matchesInspectionForm } from '../../utils/inspectionFormFilter';
+import { vistoriaClassificadaPeloVistoriador } from '../../utils/formulariosAssets';
 import { Button, EmptyState, IconTile, LoadingState, OptionSheet, RiskBadge } from '../../components/ui';
 import { FieldThemeProvider } from '../../context/FieldThemeProvider';
 import { TabularNums, TextStyles } from '../../constants/Typography';
@@ -980,7 +981,7 @@ function MapasContent() {
               <RiskBadge code={getRiscoShortLabel(selectedMarker.nivelRisco) as 'R1' | 'R2' | 'R3' | 'R4'} size={28} />
             )}
             <Text style={[styles.popupTag, { color: theme.text }]}>{getMarkerRiscoLabel(selectedMarker)}</Text>
-            {selectedMarker.pontuacaoTotal != null && (
+            {selectedMarker.pontuacaoTotal != null && !vistoriaClassificadaPeloVistoriador(selectedMarker.formularioId, selectedMarker.calculoRisco) && (
               <Text style={[TextStyles.footnote, TabularNums, { color: theme.textSecondary }]}>{formatarPontuacaoRisco(selectedMarker.pontuacaoTotal)} pts</Text>
             )}
             <TouchableOpacity

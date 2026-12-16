@@ -14,6 +14,7 @@ import { Button } from '../../../components/ui/Button';
 import { InsetGroup, InsetRow } from '../../../components/ui/InsetGroup';
 import { RiskBadge, type RiskCode } from '../../../components/ui/RiskBadge';
 import { formatarPontuacaoRisco, parseCalculoRiscoSnapshot, riscoParaRevisao } from '../../../utils/riscoUtils';
+import { vistoriaClassificadaPeloVistoriador } from '../../../utils/formulariosAssets';
 
 const CHECKLIST_PADRAO = [
   'Fotos legíveis e suficientes',
@@ -190,7 +191,9 @@ export default function QeRevisarScreen() {
         <InsetGroup>
           <InsetRow title="Agente" value={vistoria.agenteNome ?? 'Agente'} />
           {vistoria.dataVistoria ? <InsetRow title="Data da vistoria" value={new Date(vistoria.dataVistoria).toLocaleDateString('pt-BR')} /> : null}
-          {vistoria.pontuacaoTotal != null ? <InsetRow title="Pontuação" value={`${formatarPontuacaoRisco(vistoria.pontuacaoTotal)} pts`} /> : null}
+          {vistoriaClassificadaPeloVistoriador(vistoria.formularioId, vistoria.calculoRisco)
+            ? <InsetRow title="Classificação" value="do vistoriador" />
+            : vistoria.pontuacaoTotal != null ? <InsetRow title="Pontuação" value={`${formatarPontuacaoRisco(vistoria.pontuacaoTotal)} pts`} /> : null}
           <InsetRow title="Ciclo" value={revisao.ciclo > 1 ? undefined : String(revisao.ciclo)} trailing={revisao.ciclo > 1 ? <Badge label={`${revisao.ciclo} · reenviada`} variant="warning" size="sm" /> : undefined} />
         </InsetGroup>
 

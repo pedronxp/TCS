@@ -26,7 +26,7 @@ import { tracarRota } from '../../../utils/routingUtils';
 import { hasValidCoordinates } from '../../../utils/coordinateUtils';
 import { safeBack } from '../../../utils/navigationUtils';
 import { listAcknowledgementHistory } from '../../../utils/documentAcknowledgementDatabase';
-import { ASSETS } from '../../../utils/formulariosAssets';
+import { vistoriaClassificadaPeloVistoriador, ASSETS } from '../../../utils/formulariosAssets';
 import {
   ActionMenu,
   AppHeader,
@@ -296,6 +296,7 @@ export default function VistoriaDetalhesScreen() {
   const nivel = apresentacao.label;
   const riskCode = apresentacao.nivelCompatibilidade.toLowerCase();
   const isAvaliacaoArvore = vistoria.formularioId === 'avaliacao_arvore_cbmmg_v1';
+  const doVistoriador = vistoriaClassificadaPeloVistoriador(vistoria.formularioId, vistoria.calculoRisco);
   const endereco = vistoria.endereco || `${vistoria.enderecoRua || ''}, ${vistoria.enderecoNumero || ''} — ${vistoria.enderecoBairro || ''}`;
   const hasCoords = hasValidCoordinates(vistoria.latitude, vistoria.longitude);
 
@@ -349,13 +350,14 @@ export default function VistoriaDetalhesScreen() {
         <View
           style={styles.nivelRow}
           accessible
-          accessibilityLabel={`${isAvaliacaoArvore ? 'Resultado CBMMG' : 'Nível de risco'}: ${nivel}${vistoria.pontuacaoTotal != null ? `, ${formatarPontuacaoRisco(vistoria.pontuacaoTotal)} pontos` : ''}`}
+          accessibilityLabel={`${isAvaliacaoArvore ? 'Resultado CBMMG' : 'Nível de risco'}: ${nivel}${doVistoriador ? ', classificação do vistoriador' : vistoria.pontuacaoTotal != null ? `, ${formatarPontuacaoRisco(vistoria.pontuacaoTotal)} pontos` : ''}`}
         >
           {isAvaliacaoArvore
             ? <IconTile icon="feather" color="green" size={56} />
             : <RiskBadge code={normalizarNivelRisco(riskCode).toUpperCase() as RiskCode} size={56} />}
           <View style={styles.nivelCopy}>
             <Text style={[TextStyles.title2, { color: theme.text }]} numberOfLines={2}>{nivel}</Text>
+            {doVistoriador ? <Text style={[TextStyles.footnote, { color: theme.textSecondary }]}>Classificação do vistoriador</Text> : null}
             <Text style={[TextStyles.subhead, { color: theme.textSecondary }]} numberOfLines={1}>{[enderecoCurto, bairro].filter(Boolean).join(' · ')}</Text>
             <View style={styles.chips}>
               <Badge
@@ -366,7 +368,7 @@ export default function VistoriaDetalhesScreen() {
               {formularioNome ? <Badge label={formularioNome} variant="neutral" size="sm" /> : null}
             </View>
           </View>
-          {vistoria.pontuacaoTotal != null && (
+          {vistoria.pontuacaoTotal != null && !doVistoriador && (
             <View style={styles.pontos}>
               <Text style={[TextStyles.title1, TabularNums, { color: theme.text }]}>{formatarPontuacaoRisco(vistoria.pontuacaoTotal)}</Text>
               <Text style={[TextStyles.footnote, { color: theme.textSecondary }]}>pontos</Text>

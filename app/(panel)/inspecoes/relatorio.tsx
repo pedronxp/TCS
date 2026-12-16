@@ -31,7 +31,7 @@ import { allowPdfGeneration, findPreservedDocument, issueDocument, preservedPdfU
 import { syncPendentes } from '../../../services/SyncService';
 import { documentReleaseMessage, resolveDocumentRelease } from '../../../services/DocumentReleaseWorkflow';
 import { DOCUMENT_TEMPLATE_VERSIONS, GeneratedDocumentType, isAcknowledgementEnabled } from '../../../types/documentAcknowledgement';
-import {
+import { vistoriaClassificadaPeloVistoriador,
   ASSETS,
   getObservacaoCondicionalRiscoKey,
   getPerguntaIdFromObservacaoCondicionalRiscoKey,
@@ -43,6 +43,7 @@ import { TabularNums, TextStyles } from '../../../constants/Typography';
 import { protocolDisplay } from '../../../utils/protocoloDisplay';
 import { TermoInterdicaoModal } from '../../../components/TermoInterdicaoModal';
 import { useReducedMotion } from '../../../components/ui/useReducedMotion';
+import { textoDaSelecaoMultipla } from '../../../utils/respostaMultipla';
 
 // ─── Form JSONs (require() deve ser estático no RN) ───────────────────────────
 const FORM_JSONS: Record<string, any> = {
@@ -124,6 +125,7 @@ function resolverRespostas(formularioId: string, respostas: Record<string, strin
       if (!itemCalculado && (p.tipo === 'cards' || p.tipo === 'multipla_escolha')) {
         const op = (p.opcoes || []).find((o: any) => o.id === raw);
         if (op) { respostaTexto = op.texto; pesoRisco = op.pesoRisco ?? 0; }
+        if (p.multiplaSelecao) respostaTexto = textoDaSelecaoMultipla(raw, p.opcoes || []);
       } else if (!itemCalculado && p.unidade && p.tipoEntrada === 'numero_decimal') {
         respostaTexto = `${respostaTexto} ${p.unidade}`;
       }
@@ -334,6 +336,7 @@ export default function RelatorioScreen() {
   });
   const label = apresentacao.label;
   const isAvaliacaoArvore = draft.formularioId === 'avaliacao_arvore_cbmmg_v1';
+  const doVistoriador = vistoriaClassificadaPeloVistoriador(draft.formularioId, draft.calculoRisco);
   const formularioLabel = isAvaliacaoArvore
     ? 'Avaliação de Árvore de Risco - CBMMG'
     : String((ASSETS as Record<string, any>)[draft.formularioId]?.titulo ?? '');
@@ -609,7 +612,7 @@ export default function RelatorioScreen() {
           <View style={s.riskRow}>
             {codigoRisco && <RiskBadge code={codigoRisco} size={56} />}
             <View style={s.flex}>
-              <Text style={[s.riskCaption, { color: theme.textSecondary }]}>{isAvaliacaoArvore ? 'RESULTADO CBMMG' : 'NÍVEL DE RISCO'}</Text>
+              <Text style={[s.riskCaption, { color: theme.textSecondary }]}>{isAvaliacaoArvore ? 'RESULTADO CBMMG' : doVistoriador ? 'CLASSIFICAÇÃO DO VISTORIADOR' : 'NÍVEL DE RISCO'}</Text>
               <Text style={[s.riskLabel, { color: theme.text }]}>{label}</Text>
               {totalRespondidas > 0 ? (
                 <Text style={[s.riskPoints, { color: theme.textSecondary }]}>
@@ -617,7 +620,7 @@ export default function RelatorioScreen() {
                 </Text>
               ) : null}
             </View>
-            <Text style={[s.riskScore, TabularNums, { color: theme.text }]}>{formatarPontuacaoRisco(draft.pontuacaoTotal)}<Text style={s.riskScoreUnit}> pontos</Text></Text>
+            {doVistoriador ? null : <Text style={[s.riskScore, TabularNums, { color: theme.text }]}>{formatarPontuacaoRisco(draft.pontuacaoTotal)}<Text style={s.riskScoreUnit}> pontos</Text></Text>}
           </View>
         </View>
 
@@ -647,7 +650,7 @@ export default function RelatorioScreen() {
               return (
                 <View key={item.perguntaId} style={s.itemRow}>
                   {/* Indicador de severidade */}
-                  <View style={[s.dot, { backgroundColor: tom.fill }]} />
+                  <View style={[s.dot, { backgroundColor: doVistoriador ? theme.border : tom.fill }]} />
                   <View style={s.flex}>
                     <Text style={[s.itemPergunta, { color: theme.textSecondary }]}>{item.pergunta}</Text>
                     <Text style={[s.itemResposta, { color: theme.text }]}>{item.resposta}</Text>
@@ -658,7 +661,7 @@ export default function RelatorioScreen() {
                       </View>
                     )}
                   </View>
-                  {item.pesoRisco > 0 && (
+                  {item.pesoRisco > 0 && !doVistoriador && (
                     <View style={[s.pesoBadge, { backgroundColor: tom.soft }]}>
                       <Text style={[s.pesoBadgeText, { color: tom.ink }]}>+{formatarPontuacaoRisco(item.pesoRisco)}</Text>
                     </View>

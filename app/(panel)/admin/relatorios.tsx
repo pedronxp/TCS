@@ -18,6 +18,7 @@ import {
   AppHeader, Badge, EmptyState, IconTile, InsetGroup, InsetRow, LoadingState,
   OptionSheet, RISK_LABELS, RiskBadge, RiskCode, Segmented,
 } from '../../../components/ui';
+import { vistoriaClassificadaPeloVistoriador } from '../../../utils/formulariosAssets';
 
 const PAGE_SIZE = 50;
 
@@ -46,7 +47,7 @@ const VistoriaCard = React.memo(({ item: v, theme }: CardProps) => {
   const protocolo = protocolDisplay(v.protocolo);
   const data = v.dataVistoria ? new Date(v.dataVistoria) : null;
   const dataCurta = data && !Number.isNaN(data.getTime()) ? data.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }) : '';
-  const pontos = typeof v.pontuacaoTotal === 'number' && v.pontuacaoTotal > 0 ? `${v.pontuacaoTotal} pts` : null;
+  const pontos = typeof v.pontuacaoTotal === 'number' && v.pontuacaoTotal > 0 && !vistoriaClassificadaPeloVistoriador(v.formularioId, v.calculoRisco) ? `${v.pontuacaoTotal} pts` : null;
   return (
     <Pressable
       onPress={() => router.push(`/(panel)/inspecoes/laudo?id=${v.id}`)}
