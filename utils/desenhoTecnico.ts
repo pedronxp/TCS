@@ -70,6 +70,8 @@ export interface Traco {
   nivel(x: number, y: number): string;
   /** Rótulo curto com fundo, legível sobre hachura (só detalhe). */
   rotulo(x: number, y: number, texto: string, ancora?: Ancora, cor?: string): string;
+  /** Linha de chamada de um rótulo: só no detalhe, como o rótulo. */
+  chamada(d: string, cor?: string): string;
   /** Cota vertical/horizontal com marcas oblíquas (só detalhe; na miniatura, seta dupla se pedida). */
   cotaV(x: number, y1: number, y2: number, cor?: string, naMiniatura?: boolean): string;
   cotaH(y: number, x1: number, x2: number, cor?: string, naMiniatura?: boolean): string;
@@ -130,6 +132,9 @@ function criarTraco(id: string, det: boolean, usados: Set<Mat>, fantasma = false
     nivel(x, y) {
       if (!det || fantasma) return '';
       return `<path d="M${x - 3.5} ${y - 6}H${x + 3.5}L${x} ${y}Z" fill="none" stroke="${K.aguaL}" stroke-width="0.8"/><path d="M${x - 4} ${y + 2}H${x + 4}M${x - 2.5} ${y + 4}H${x + 2.5}" stroke="${K.aguaL}" stroke-width="0.8"/>`;
+    },
+    chamada(d, cor = K.acc) {
+      return det && !fantasma ? t.linha(d, 'aux', cor) : '';
     },
     rotulo(x, y, texto, ancora = 'middle', cor = K.tinta) {
       if (!det || fantasma) return '';

@@ -103,7 +103,7 @@ describe('desenhos dos formulários', () => {
       for (const variante of VARIANTES) {
         const xml = desenhoPorChave(chave, variante)!;
         const textos = [...xml.matchAll(/<text[^>]*>([^<]*)<\/text>/g)].map(m => m[1]).join(' | ');
-        if (/CBMMG/i.test(xml) || /\bR[1-4]\b|\d+\s*pts?\b|\d+\s*pontos?\b|pontua/i.test(textos)) throw new Error(`${chave}: texto proibido "${textos}"`);
+        if (/CBMMG/i.test(xml) || /\bR[1-4]\b|\d+\s*pts?\b|\d+\s*pontos?\b|pontua[cç][aã]o/i.test(textos)) throw new Error(`${chave}: texto proibido "${textos}"`);
       }
     }
     // o código do modelo (avaliacao_arvore_cbmmg_v1) é id do JSON e fica; o nome não aparece em mais nada

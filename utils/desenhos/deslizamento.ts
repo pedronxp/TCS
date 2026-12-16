@@ -65,7 +65,7 @@ const drenagem = (estado: 'ok' | 'precaria' | 'sem'): Corpo => (t) => {
   }
   if (estado === 'ok') {
     s += t.destaque(U(6, 24) + U(54, 46) + U(108, 78))
-      + t.rotulo(80, 38, 'canaletas', 'middle', K.acc) + t.linha('M80 41L62 46', 'aux', K.acc);
+      + t.rotulo(80, 38, 'canaletas', 'middle', K.acc) + t.chamada('M80 41L62 46');
   } else if (estado === 'precaria') {
     s += t.liso('M63 46V44.2H72V46Z', K.agua, null) + t.linha('M63 44.2H72', 'aux', K.aguaL)
       + t.destaque(U(54, 46)) + t.seta(74, 49, 88, 63, K.acc, 'acc')
@@ -123,14 +123,14 @@ const trincas = (sim: boolean): Corpo => (t) =>
   + (sim
     ? t.abertura('M43 30L44.5 42L46 30Z') + t.abertura('M51 30L52.2 38L53.4 30Z')
       + t.linha('M22 15l1.5 3l-1.2 2.5l1.8 3l-1 3.5', t.det ? 'vista' : 'acc', K.acc)
-      + t.rotulo(80, 16, 'trincas de tração', 'middle', K.acc) + t.linha('M72 19L50 29', 'aux', K.acc)
+      + t.rotulo(80, 16, 'trincas de tração', 'middle', K.acc) + t.chamada('M72 19L50 29')
     : '');
 
 /* ── Q6 Degraus de abatimento ── */
 const degraus = (sim: boolean): Corpo => (t) => sim
   ? t.area(`M${XE} 28H20L21.5 35H44L45.5 42H62L110 80H${XD}${S}`, 's')
     + t.tracejado('M20 28H62') + t.destaque('M20 28L21.5 35M44 35L45.5 42')
-    + t.rotulo(98, 30, 'degraus', 'middle', K.acc) + t.linha('M90 33L47 39', 'aux', K.acc)
+    + t.rotulo(98, 30, 'degraus', 'middle', K.acc) + t.chamada('M90 33L47 39')
   : t.area(`M${XE} 28H62L110 80H${XD}${S}`, 's');
 
 /* ── Q7 Inclinação de estruturas ou árvores ── */
@@ -169,7 +169,7 @@ const escorregamento = (estado: 'nao' | 'esperado' | 'ocorrido'): Corpo => (t) =
   let s = t.area(`M${XE} 28H48L106 80H${XD}${S}`, 's') + t.casa(4, 28, 24, 18);
   if (estado === 'esperado') {
     s += t.abertura('M37 28L38.4 37L39.8 28Z') + t.tracejado('M38.4 37Q44 74 108 80', 'acc', K.acc)
-      + t.rotulo(112, 50, 'superfície provável', 'middle', K.acc);
+      + t.rotulo(158, 40, 'superfície provável', 'end', K.acc);
   }
   return s;
 };

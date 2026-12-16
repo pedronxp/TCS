@@ -10,7 +10,8 @@ const FOGO = '#F6B48F';
 /** Chama em elevação: base em (x, y), altura h. */
 export const chama = (t: Traco, x: number, y: number, h: number) => {
   const w = h * 0.42;
-  const d = `M${x - w} ${y}Q${x - w * 1.1} ${y - h * 0.55} ${x - w * 0.2} ${y - h}Q${x + w * 0.1} ${y - h * 0.55} ${x + w * 0.45} ${y - h * 0.7}Q${x + w * 1.2} ${y - h * 0.35} ${x + w} ${y}Z`;
+  const r = (v: number) => Math.round(v * 10) / 10;
+  const d = `M${r(x - w)} ${r(y)}Q${r(x - w * 1.1)} ${r(y - h * 0.55)} ${r(x - w * 0.2)} ${r(y - h)}Q${r(x + w * 0.1)} ${r(y - h * 0.55)} ${r(x + w * 0.45)} ${r(y - h * 0.7)}Q${r(x + w * 1.2)} ${r(y - h * 0.35)} ${r(x + w)} ${r(y)}Z`;
   return t.liso(d, FOGO, null) + t.destaque(d);
 };
 

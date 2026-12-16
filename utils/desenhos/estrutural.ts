@@ -18,7 +18,7 @@ const fundacao: Cena = (n) => (t) => {
       + t.seta(98, 62, 98, 82, K.acc, 'acc') + t.rotulo(103, 74, 'recalque', 'start', K.acc);
   }
   s += conjunto();
-  if (n === 1) s += t.trinca(70, 51, 73, 59, 0, 3) + t.rotulo(104, 40, 'fissura', 'start', K.acc) + t.linha('M102 41L75 54', 'aux', K.acc);
+  if (n === 1) s += t.trinca(70, 51, 73, 59, 0, 3) + t.rotulo(104, 40, 'fissura', 'start', K.acc) + t.chamada('M102 41L75 54');
   if (n === 2) {
     s += t.abertura('M70 86H91Q94 92 82 93.5Q72 92 70 86Z') + t.trinca(67.5, 12, 76, 36, 2, 4)
       + t.rotulo(98, 97, 'vazio sob a sapata', 'start', K.acc) + t.rotulo(84, 22, 'trinca', 'start', K.acc);
@@ -40,7 +40,7 @@ const estrutura: Cena = (n) => (t) => {
   if (n === 3) {
     s += t.abertura('M128 44L133 46L135 54L132 62L128 66Z')
       + t.linha('M130.5 45V65M133 47V61', 'vista', K.tinta) + t.linha('M128.5 50H134M128.5 58H133', 'aux', K.tinta)
-      + t.rotulo(88, 60, 'armadura exposta', 'middle', K.acc) + t.linha('M122 58L129 56', 'aux', K.acc);
+      + t.rotulo(88, 60, 'armadura exposta', 'middle', K.acc) + t.chamada('M122 58L129 56');
   }
   return s;
 };
