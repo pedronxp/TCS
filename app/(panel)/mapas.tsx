@@ -4,7 +4,8 @@ import {
   ScrollView, Platform, TextInput,
 } from 'react-native';
 import MapView, { Marker, Heatmap, PROVIDER_GOOGLE, PROVIDER_DEFAULT, MapType } from 'react-native-maps';
-import * as Location from 'expo-location';
+import { medirPosicao, pedirPermissaoGps } from '../../services/gpsService';
+import type { Medicao } from '../../services/gpsService';
 import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
 import { router, useFocusEffect } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -288,6 +289,7 @@ function MapasContent() {
   // Altura real da BottomNavBar + barra de navegação do sistema
   const bottomNavH = TAB_BAR_HEIGHT + insets.bottom;
   const mapRef = useRef<MapView>(null);
+  const medicaoRef = useRef<Medicao | null>(null);
   const currentRegionRef = useRef<any>(null); // região atual do mapa (atualizada pelo onRegionChangeComplete)
   const isInitialLoadRef = useRef(true);
   const mountedRef = useRef(true);
@@ -340,23 +342,24 @@ function MapasContent() {
   // Localização do usuário: apenas na abertura da tela (initialRegion só vale no mount).
   useEffect(() => {
     getUserLocation();
+    return () => medicaoRef.current?.cancelar();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const getUserLocation = async () => {
-    try {
-      const { status } = await Location.requestForegroundPermissionsAsync();
-      if (status !== 'granted') return;
-      const loc = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
-      const valid = normalizeCoordinatePair(loc.coords.latitude, loc.coords.longitude);
-      if (!valid || !mountedRef.current) return;
-      const coords = { lat: valid.latitude, lng: valid.longitude };
-      setUserLocation(coords);
-      mapRef.current?.animateToRegion({
-        latitude: coords.lat, longitude: coords.lng,
-        latitudeDelta: 0.02, longitudeDelta: 0.02,
-      }, 1000);
-    } catch { }
+    if (!(await pedirPermissaoGps()).concedida || !mountedRef.current) return;
+    let centralizado = false;
+    medicaoRef.current?.cancelar();
+    medicaoRef.current = medirPosicao({
+      // O mapa centraliza na primeira leitura e só refina o ponto depois.
+      aoMelhorar: ({ latitude, longitude }) => {
+        if (!mountedRef.current) return;
+        setUserLocation({ lat: latitude, lng: longitude });
+        if (centralizado) return;
+        centralizado = true;
+        mapRef.current?.animateToRegion({ latitude, longitude, latitudeDelta: 0.02, longitudeDelta: 0.02 }, 1000);
+      },
+    });
   };
 
   const goToUserLocation = () => {

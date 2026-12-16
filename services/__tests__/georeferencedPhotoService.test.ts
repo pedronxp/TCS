@@ -15,7 +15,7 @@ jest.mock('expo-image-picker', () => ({
 jest.mock('expo-location', () => ({
   Accuracy: { High: 4, Balanced: 3 },
   requestForegroundPermissionsAsync: jest.fn(async () => ({ status: 'granted' })),
-  getCurrentPositionAsync: jest.fn(),
+  watchPositionAsync: jest.fn(),
   getLastKnownPositionAsync: jest.fn(),
 }));
 
@@ -92,6 +92,14 @@ const mockCompress = require('../../utils/imageCompression') as {
   compressAndPersistImage: jest.Mock;
 };
 
+/** A escuta entrega uma leitura assim que começa. */
+function gps(leitura: Record<string, unknown>): void {
+  mockLocation.watchPositionAsync.mockImplementation(async (_opcoes, receber) => {
+    receber({ timestamp: Date.now(), ...leitura } as never);
+    return { remove: jest.fn() };
+  });
+}
+
 /** JPEG mínimo para os testes. */
 function minimalJpeg(): Uint8Array {
   const jfif = [
@@ -119,21 +127,21 @@ describe('georeferencedPhotoService', () => {
 
   describe('obterPosicaoAtual', () => {
     it('devolve a posição do GPS quando obtida', async () => {
-      mockLocation.getCurrentPositionAsync.mockResolvedValue({
-        coords: { latitude: -23.5505, longitude: -46.6333, accuracy: 8, altitude: 760 },
+      gps({
+        coords: { latitude: -23.5505, longitude: -46.6333, accuracy: 4, altitude: 760 },
         timestamp: Date.now(),
-      } as never);
+      });
 
       await expect(obterPosicaoAtual()).resolves.toEqual({
         latitude: -23.5505,
         longitude: -46.6333,
-        accuracy: 8,
+        accuracy: 4,
         altitude: 760,
       });
     });
 
     it('usa a última posição conhecida apenas quando recente', async () => {
-      mockLocation.getCurrentPositionAsync.mockRejectedValue(new Error('sem sinal'));
+      mockLocation.watchPositionAsync.mockRejectedValue(new Error('sem sinal'));
       mockLocation.getLastKnownPositionAsync.mockResolvedValue({
         coords: { latitude: -23.5, longitude: -46.6, accuracy: 30, altitude: null },
         timestamp: Date.now() - 60_000,
@@ -144,7 +152,7 @@ describe('georeferencedPhotoService', () => {
     });
 
     it('descarta a última posição conhecida antiga demais', async () => {
-      mockLocation.getCurrentPositionAsync.mockRejectedValue(new Error('sem sinal'));
+      mockLocation.watchPositionAsync.mockRejectedValue(new Error('sem sinal'));
       mockLocation.getLastKnownPositionAsync.mockResolvedValue({
         coords: { latitude: -23.5, longitude: -46.6, accuracy: 30, altitude: null },
         timestamp: Date.now() - 60 * 60 * 1000,
@@ -153,21 +161,31 @@ describe('georeferencedPhotoService', () => {
       await expect(obterPosicaoAtual()).resolves.toBeNull();
     });
 
+    it('recusa localização simulada', async () => {
+      gps({ coords: { latitude: -23.5, longitude: -46.6, accuracy: 4, altitude: null }, mocked: true });
+      mockLocation.watchPositionAsync.mockImplementationOnce(async () => { throw new Error('sem leitura'); });
+      await expect(obterPosicaoAtual()).resolves.toBeNull();
+    });
+
     it('descarta coordenadas fora do intervalo válido', async () => {
-      mockLocation.getCurrentPositionAsync.mockResolvedValue({
+      jest.useFakeTimers();
+      gps({
         coords: { latitude: 999, longitude: -46.6, accuracy: 5, altitude: null },
         timestamp: Date.now(),
-      } as never);
+      });
 
-      await expect(obterPosicaoAtual()).resolves.toBeNull();
+      const posicao = obterPosicaoAtual();
+      await jest.advanceTimersByTimeAsync(8000);
+      await expect(posicao).resolves.toBeNull();
+      jest.useRealTimers();
     });
   });
 
   describe('capturarFotoGeorreferenciada', () => {
     it('salva EXIF e hash no JPEG carimbado, mantendo o original intacto', async () => {
-      mockLocation.getCurrentPositionAsync.mockResolvedValue({
-        coords: { latitude: -23.5505, longitude: -46.6333, accuracy: 8, altitude: 760 },
-      } as never);
+      gps({
+        coords: { latitude: -23.5505, longitude: -46.6333, accuracy: 4, altitude: 760 },
+      });
       mockPicker.launchCameraAsync.mockResolvedValue({ canceled: false, assets: [{ uri: 'file:///original.jpg' }] } as never);
       storeFile('file:///original.jpg', minimalJpeg());
       storeFile('file:///temporaria.jpg', minimalJpeg());
@@ -184,7 +202,7 @@ describe('georeferencedPhotoService', () => {
     });
 
     it('falha ao persistir carimbo mantém a cópia durável e avisa, sem retornar arquivo temporário', async () => {
-      mockLocation.getCurrentPositionAsync.mockRejectedValue(new Error('sem GPS'));
+      mockLocation.watchPositionAsync.mockRejectedValue(new Error('sem GPS'));
       mockPicker.launchCameraAsync.mockResolvedValue({ canceled: false, assets: [{ uri: 'file:///camera.jpg' }] } as never);
       storeFile('file:///camera.jpg', minimalJpeg());
       storeFile('file:///persistida.jpg', minimalJpeg());
@@ -198,7 +216,7 @@ describe('georeferencedPhotoService', () => {
     });
 
     it('falha do carimbo preserva a foto e retorna aviso explícito', async () => {
-      mockLocation.getCurrentPositionAsync.mockRejectedValue(new Error('sem GPS'));
+      mockLocation.watchPositionAsync.mockRejectedValue(new Error('sem GPS'));
       mockPicker.launchCameraAsync.mockResolvedValue({ canceled: false, assets: [{ uri: 'file:///original.jpg' }] } as never);
       storeFile('file:///original.jpg', minimalJpeg());
       require('../photoStampService').aplicarCarimboFoto.mockRejectedValueOnce(new Error('renderização'));
@@ -208,10 +226,10 @@ describe('georeferencedPhotoService', () => {
     });
 
     it('grava a posição do GPS no arquivo e devolve o hash', async () => {
-      mockLocation.getCurrentPositionAsync.mockResolvedValue({
-        coords: { latitude: -23.5505, longitude: -46.6333, accuracy: 8, altitude: 760 },
+      gps({
+        coords: { latitude: -23.5505, longitude: -46.6333, accuracy: 4, altitude: 760 },
         timestamp: Date.now(),
-      } as never);
+      });
       mockPicker.launchCameraAsync.mockResolvedValue({
         canceled: false,
         assets: [{ uri: 'file:///captura.jpg' }],
@@ -233,7 +251,7 @@ describe('georeferencedPhotoService', () => {
     });
 
     it('registra a foto mesmo sem sinal de GPS, marcando-a como sem georreferência', async () => {
-      mockLocation.getCurrentPositionAsync.mockRejectedValue(new Error('sem sinal'));
+      mockLocation.watchPositionAsync.mockRejectedValue(new Error('sem sinal'));
       mockPicker.launchCameraAsync.mockResolvedValue({
         canceled: false,
         assets: [{ uri: 'file:///captura.jpg' }],
@@ -281,10 +299,10 @@ describe('georeferencedPhotoService', () => {
     it('NÃO usa o GPS do aparelho para foto de galeria', async () => {
       // Foto de galeria pode ter sido tirada em outro lugar: usar a posição
       // atual do agente produziria uma prova falsa.
-      mockLocation.getCurrentPositionAsync.mockResolvedValue({
+      gps({
         coords: { latitude: -23.5505, longitude: -46.6333, accuracy: 5, altitude: null },
         timestamp: Date.now(),
-      } as never);
+      });
       storeFile('file:///galeria.jpg', minimalJpeg());
       mockCompress.compressAndPersistImage.mockResolvedValue('file:///galeria.jpg');
 
@@ -292,7 +310,7 @@ describe('georeferencedPhotoService', () => {
 
       expect(foto.semGeorreferencia).toBe(true);
       expect(foto.geo?.latitude).toBeUndefined();
-      expect(mockLocation.getCurrentPositionAsync).not.toHaveBeenCalled();
+      expect(mockLocation.watchPositionAsync).not.toHaveBeenCalled();
     });
   });
 });

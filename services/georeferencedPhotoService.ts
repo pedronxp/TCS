@@ -25,7 +25,6 @@
  */
 
 import * as ImagePicker from 'expo-image-picker';
-import * as Location from 'expo-location';
 import { File } from 'expo-file-system';
 import {
   buildExifApp1Payload,
@@ -37,12 +36,11 @@ import { sha256Bytes } from '../utils/documentIntegrity';
 import { compressAndPersistImage } from '../utils/imageCompression';
 import { logger } from '../utils/logger';
 import { aplicarCarimboFoto, criarCarimboFoto } from './photoStampService';
+import { medirPosicao, pedirPermissaoGps, ultimaPosicaoAceitavel } from './gpsService';
 
-/** Idade máxima aceitável para a "última posição conhecida" do GPS. */
-const IDADE_MAXIMA_ULTIMA_POSICAO_MS = 15 * 60 * 1000;
-
-/** Tempo limite para obter uma posição nova do GPS. */
-const TIMEOUT_GPS_MS = 15000;
+/** A foto não espera o GPS tanto quanto a tela de dados. */
+const LIMITE_GPS_FOTO_MS = 8000;
+const SEM_MELHORA_FOTO_MS = 2500;
 
 /**
  * Acima desta precisão o ponto é registrado, mas marcado como impreciso —
@@ -135,64 +133,20 @@ export async function lerGeorreferenciaDoArquivo(uri: string): Promise<ExifGeo |
 // ─── GPS ───────────────────────────────────────────────────────────────────
 
 /**
- * Obtém a posição atual do GPS do aparelho.
- *
- * Nunca lança: em caso de falha, devolve null e o chamador registra a foto
- * sem coordenada. Uma posição antiga demais é descartada — apontar o local
- * errado é pior que apontar nenhum.
+ * Posição do aparelho para a foto, pela mesma leitura do restante do app, com
+ * limite curto para não segurar o processamento. Nunca lança: sem leitura
+ * nova nem última posição aceitável, a foto fica sem coordenada.
  */
 export async function obterPosicaoAtual(): Promise<PosicaoGps | null> {
-  try {
-    // O temporizador é limpo em qualquer desfecho: deixá-lo pendente mantém
-    // o event loop vivo por até 15 s depois de cada leitura de GPS.
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const timeout = new Promise<never>((_, reject) => {
-      timer = setTimeout(() => reject(new Error('GPS timeout')), TIMEOUT_GPS_MS);
-    });
-    let loc: Awaited<ReturnType<typeof Location.getCurrentPositionAsync>>;
-    try {
-      loc = await Promise.race([
-        Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High }),
-        timeout,
-      ]);
-    } finally {
-      if (timer) clearTimeout(timer);
-    }
-    const latitude = normalizeLatitude(loc.coords.latitude);
-    const longitude = normalizeLongitude(loc.coords.longitude);
-    if (latitude === null || longitude === null) return null;
-    return {
-      latitude,
-      longitude,
-      accuracy: normalizeAccuracy(loc.coords.accuracy),
-      altitude: normalizeAltitude(loc.coords.altitude),
-    };
-  } catch {
-    try {
-      const last = await Location.getLastKnownPositionAsync();
-      if (!last || Date.now() - last.timestamp > IDADE_MAXIMA_ULTIMA_POSICAO_MS) return null;
-      const latitude = normalizeLatitude(last.coords.latitude);
-      const longitude = normalizeLongitude(last.coords.longitude);
-      if (latitude === null || longitude === null) return null;
-      return {
-        latitude,
-        longitude,
-        accuracy: normalizeAccuracy(last.coords.accuracy),
-        altitude: normalizeAltitude(last.coords.altitude),
-      };
-    } catch {
-      return null;
-    }
-  }
-}
-
-async function pedirPermissaoLocalizacao(): Promise<boolean> {
-  try {
-    const { status } = await Location.requestForegroundPermissionsAsync();
-    return status === 'granted';
-  } catch {
-    return false;
-  }
+  const leitura = await medirPosicao({ limiteMs: LIMITE_GPS_FOTO_MS, semMelhoraMs: SEM_MELHORA_FOTO_MS }).resultado
+    ?? await ultimaPosicaoAceitavel();
+  if (!leitura) return null;
+  return {
+    latitude: leitura.latitude,
+    longitude: leitura.longitude,
+    accuracy: normalizeAccuracy(leitura.accuracy),
+    altitude: normalizeAltitude(leitura.altitude),
+  };
 }
 
 // ─── Gravação ──────────────────────────────────────────────────────────────
@@ -297,7 +251,7 @@ export async function capturarFotoGeorreferenciada(
   const exifOriginal = exifParaPosicao(await lerGeorreferenciaDoArquivo(result.assets[0].uri));
 
   // GPS do aparelho no instante do disparo.
-  const permissaoLocalizacao = await pedirPermissaoLocalizacao();
+  const permissaoLocalizacao = (await pedirPermissaoGps()).concedida;
   const posicaoGps = permissaoLocalizacao ? await obterPosicaoAtual() : null;
 
   const destino = {
