@@ -918,7 +918,7 @@ function WizardAvaliacaoConteudo() {
               {`Pergunta ${safeStep + 1} de ${totalPerguntas}`}
               {elementoAtual ? ` · elemento ${elementoAtual.atual} de ${elementoAtual.total}` : ''}
             </Text>
-            {perguntaAtual?.grupo ? <Text style={[styles.progressLabel, { color: theme.textSecondary, flex: 1, textAlign: 'right' }]} numberOfLines={1}>{perguntaAtual.grupo}</Text> : null}
+            {perguntaAtual?.grupo && new Set(perguntasVisiveis.map(p => p.grupo).filter(Boolean)).size > 1 ? <Text style={[styles.progressLabel, { color: theme.textSecondary, flex: 1, textAlign: 'right' }]} numberOfLines={1}>{perguntaAtual.grupo}</Text> : null}
           </View>
         </View>
       </View>
@@ -940,28 +940,28 @@ function WizardAvaliacaoConteudo() {
             )}
 
             {referenciaDestaque && (
-              <View style={[styles.refCard, { backgroundColor: theme.surface, borderColor: theme.cardBorder }]}>
-                <View style={[styles.refFrame, { backgroundColor: theme.sunken }]}>
+              <View>
+                <View style={[styles.refFrame, styles.refFrameRound, { backgroundColor: theme.sunken }]}>
                   <DesenhoReferencia item={referenciaDestaque} />
-                </View>
-                <View style={styles.refFooter}>
-                  <Text style={[styles.refLegend, { color: theme.textSecondary }]}>
-                    {referenciaDestaque.titulo ? `Imagem de referência · ${referenciaDestaque.titulo}` : 'Imagem de referência'}
-                  </Text>
-                  <Button
-                    label="Ampliar"
-                    variant="secondary"
-                    size="sm"
+                  <Pressable
+                    accessibilityRole="button"
                     accessibilityLabel="Ampliar imagem de referência"
                     onPress={() => { Keyboard.dismiss(); abrirReferencia(referencias.indexOf(referenciaDestaque)); }}
-                  />
+                    style={styles.refLupa}
+                    hitSlop={8}
+                  >
+                    <Feather name="search" size={18} color="#FFFFFF" />
+                  </Pressable>
                 </View>
+                <Text style={[styles.refLegend, { color: theme.textSecondary, marginTop: Spacing[2] }]}>
+                  {referenciaDestaque.titulo ? `Imagem de referência · ${referenciaDestaque.titulo}` : 'Imagem de referência'}
+                </Text>
               </View>
             )}
 
             {/* CARDS / MULTIPLA ESCOLHA */}
             {(perguntaAtual.tipo === 'cards' || perguntaAtual.tipo === 'multipla_escolha') && (
-              <View style={styles.optionsGrid} accessibilityRole="radiogroup" accessibilityLabel={perguntaAtual.texto}>
+              <View style={[styles.optionsGrid, { backgroundColor: theme.surface }]} accessibilityRole="radiogroup" accessibilityLabel={perguntaAtual.texto}>
                 {perguntaAtual.opcoes.map(op => {
                   const sel = resposta === op.id;
                   return (
@@ -972,14 +972,13 @@ function WizardAvaliacaoConteudo() {
                       accessibilityLabel={op.descricao ? `${op.texto}. ${op.descricao}` : op.texto}
                       style={[
                         styles.optionCard,
-                        (perguntaAtual.layout === 'lista' || opcoesSemImagem) && styles.optionCardLista,
-                        { backgroundColor: sel ? theme.secondary : theme.surface, borderColor: sel ? theme.primary : theme.cardBorder }
+                        { backgroundColor: sel ? theme.secondary : theme.surface, borderBottomColor: theme.divider }
                       ]}
                       onPress={() => setResposta(perguntaAtual.id, op.id)}
                     >
                       {/* Imagem de referência: SVG inline (prioridade) ou PNG local/URL */}
                       {op.svgKey && DESL_SVGS[op.svgKey]
-                        ? <SvgXml xml={DESL_SVGS[op.svgKey]} width="100%" height={80} style={styles.optionSvg} />
+                        ? <SvgXml xml={DESL_SVGS[op.svgKey]} width={56} height={40} style={styles.optionSvg} />
                         : op.imagemLocal && (
                           FORM_IMAGES[op.imagemLocal]
                             ? <Image source={FORM_IMAGES[op.imagemLocal]} style={styles.optionImage} resizeMode="cover" />
@@ -988,13 +987,11 @@ function WizardAvaliacaoConteudo() {
                               : null
                         )
                       }
-                      <Text style={[styles.optionText, (perguntaAtual.layout === 'lista' || opcoesSemImagem) && styles.optionTextLista, { color: sel ? theme.primary : theme.text }]}>{op.texto}</Text>
-                      {op.descricao && <Text style={[styles.optionDesc, (perguntaAtual.layout === 'lista' || opcoesSemImagem) && styles.optionDescLista, { color: theme.textSecondary }]}>{op.descricao}</Text>}
-                      {sel && (
-                        <View style={[styles.selectedBadge, { backgroundColor: theme.primary }]}>
-                          <Feather name="check" size={12} color={theme.onPrimary} />
-                        </View>
-                      )}
+                      <View style={styles.optionCopy}>
+                        <Text style={[styles.optionText, { color: theme.text }]}>{op.texto}</Text>
+                        {op.descricao ? <Text style={[styles.optionDesc, { color: theme.textSecondary }]}>{op.descricao}</Text> : null}
+                      </View>
+                      {sel ? <Feather name="check-circle" size={22} color={theme.primary} /> : null}
                     </TouchableOpacity>
                   );
                 })}
@@ -1217,6 +1214,8 @@ const styles = StyleSheet.create({
   groupLabel: { flexDirection: 'row', alignItems: 'center', gap: Spacing[2], alignSelf: 'flex-start', paddingHorizontal: Spacing[3], paddingVertical: Spacing[2], borderRadius: SpacingAlias.radiusFull },
   groupText: { fontSize: 13, fontWeight: FontWeight.bold, letterSpacing: 0.6, textTransform: 'uppercase' },
   instrucao: { fontSize: FontSize.base, lineHeight: 21 },
+  refFrameRound: { borderRadius: SpacingAlias.radiusLg, overflow: 'hidden' },
+  refLupa: { position: 'absolute', top: 10, right: 10, width: 36, height: 36, borderRadius: 18, backgroundColor: 'rgba(60,60,67,0.75)', alignItems: 'center', justifyContent: 'center' },
   refCard: { borderRadius: SpacingAlias.radiusLg, borderWidth: 1, overflow: 'hidden' },
   refFrame: { width: '100%', aspectRatio: 16 / 9 },
   refImage: { width: '100%', height: '100%' },
@@ -1232,14 +1231,15 @@ const styles = StyleSheet.create({
   progressTexts: { flexDirection: 'row', justifyContent: 'space-between', gap: 12, marginTop: 6 },
   progressLabel: { ...TextStyles.footnote },
   questionDesc: { fontSize: FontSize.base, lineHeight: 20 },
-  optionsGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing[3] },
-  optionCard: { width: '47%', borderRadius: SpacingAlias.radiusLg, borderWidth: 1.5, padding: Spacing[4], alignItems: 'center', position: 'relative', minHeight: 112 },
-  optionCardLista: { width: '100%', alignItems: 'flex-start', justifyContent: 'center', minHeight: 64, paddingVertical: Spacing[3] },
-  optionImage: { width: '100%', height: 80, borderRadius: 8, marginBottom: 10 },
-  optionSvg: { width: '100%', height: 80, borderRadius: 8, marginBottom: 10, overflow: 'hidden' },
-  optionText: { ...TextStyles.headline, textAlign: 'center' },
+  optionsGrid: { borderRadius: SpacingAlias.radiusLg, overflow: 'hidden' },
+  optionCard: { flexDirection: 'row', alignItems: 'center', gap: Spacing[3], paddingHorizontal: Spacing[4], paddingVertical: Spacing[2] + 2, minHeight: 56, borderBottomWidth: StyleSheet.hairlineWidth },
+  optionCopy: { flex: 1, minWidth: 0 },
+
+  optionImage: { width: 56, height: 40, borderRadius: 6 },
+  optionSvg: { width: 56, height: 40, borderRadius: 6, overflow: 'hidden' },
+  optionText: { ...TextStyles.body, fontWeight: '500' },
   optionTextLista: { textAlign: 'left', paddingRight: 24 },
-  optionDesc: { ...TextStyles.footnote, textAlign: 'center', marginTop: 4 },
+  optionDesc: { ...TextStyles.footnote, marginTop: 1 },
   optionDescLista: { textAlign: 'left', marginTop: 4 },
   selectedBadge: { position: 'absolute', top: 8, right: 8, width: 22, height: 22, borderRadius: 11, justifyContent: 'center', alignItems: 'center' },
   conditionalNote: { marginTop: 18, borderRadius: 14, borderWidth: 1, padding: 14 },
