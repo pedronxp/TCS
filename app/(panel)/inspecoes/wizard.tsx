@@ -53,8 +53,8 @@ import {
   classificacaoEhDoVistoriador,
 } from '../../../utils/formulariosAssets';
 import { SvgXml } from 'react-native-svg';
-import { DESL_SVGS } from '../../../utils/deslizamentoSvgs';
-import { FORM_SVGS, svgDaOpcao, svgDaPergunta } from '../../../utils/formularioSvgs';
+import { desenhoDaOpcao } from '../../../utils/desenhoDaOpcao';
+import { svgDaPergunta } from '../../../utils/formularioSvgs';
 import { alternarSelecaoMultipla, lerSelecaoMultipla } from '../../../utils/respostaMultipla';
 import { descreverEndereco, REFERENCIA_LOCAL_ID } from '../../../utils/localVistoria';
 import { AppHeader, Button, ConfirmSheet, EmptyState, LoadingState, RiskBadge, type RiskCode } from '../../../components/ui';
@@ -146,15 +146,10 @@ interface ImagemReferencia {
 }
 
 /** nv0–nv6 e opcao_sim/nao são amostras de cor, não ilustrações: ficam só no cartão da opção. */
-/** Desenho da opção: svgKey do modelo e, sem ele, o mapa por código do sistema + id. */
-function desenhoDaOpcao(codigo: string, perguntaId: string, op: PerguntaModel['opcoes'][number]): string | undefined {
-  return (op.svgKey ? FORM_SVGS[op.svgKey] || DESL_SVGS[op.svgKey] : undefined)
-    || svgDaOpcao(codigo, perguntaId, op.id);
-}
-
 function imagemDaOpcao(codigo: string, perguntaId: string, op: PerguntaModel['opcoes'][number]): ImagemReferencia | null {
   const base = { chave: op.id, titulo: op.texto, descricao: op.descricao };
-  const svg = desenhoDaOpcao(codigo, perguntaId, op);
+  // O quadro grande e o visor pedem o desenho completo; o cartão, a miniatura.
+  const svg = desenhoDaOpcao(codigo, perguntaId, op, 'detalhe');
   if (svg) return { ...base, svg };
   const local = op.imagemLocal;
   if (!local || /^(nv\d|opcao_)/.test(local)) return null;
@@ -1001,7 +996,7 @@ function WizardAvaliacaoConteudo() {
                     >
                       {/* Imagem de referência: SVG inline (prioridade) ou PNG local/URL */}
                       {desenho
-                        ? <SvgXml xml={desenho} width={56} height={40} style={styles.optionSvg} />
+                        ? <SvgXml xml={desenho} width={64} height={40} style={styles.optionSvg} />
                         : op.imagemLocal && (
                           FORM_IMAGES[op.imagemLocal]
                             ? <Image source={FORM_IMAGES[op.imagemLocal]} style={styles.optionImage} resizeMode="cover" />
@@ -1264,8 +1259,8 @@ const styles = StyleSheet.create({
   optionCard: { flexDirection: 'row', alignItems: 'center', gap: Spacing[3], paddingHorizontal: Spacing[4], paddingVertical: Spacing[2] + 2, minHeight: 56, borderBottomWidth: StyleSheet.hairlineWidth },
   optionCopy: { flex: 1, minWidth: 0 },
 
-  optionImage: { width: 56, height: 40, borderRadius: 6 },
-  optionSvg: { width: 56, height: 40, borderRadius: 6, overflow: 'hidden' },
+  optionImage: { width: 64, height: 40, borderRadius: 6 },
+  optionSvg: { width: 64, height: 40, borderRadius: 6, overflow: 'hidden' },
   optionText: { ...TextStyles.body, fontWeight: '500' },
   optionTextLista: { textAlign: 'left', paddingRight: 24 },
   optionDesc: { ...TextStyles.footnote, marginTop: 1 },
