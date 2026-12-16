@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest';
+import { useEffect } from 'react';
 import { act, cleanup, render, screen } from '@testing-library/react';
 import type { Session } from '@supabase/supabase-js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -95,7 +96,10 @@ function Probe() {
 let signOutFn: ((options?: { scope?: 'local' | 'global' }) => Promise<void>) | undefined;
 
 function SignOutProbe() {
-  signOutFn = usePortalAuth().signOut;
+  const { signOut } = usePortalAuth();
+  useEffect(() => {
+    signOutFn = signOut;
+  }, [signOut]);
   return null;
 }
 
