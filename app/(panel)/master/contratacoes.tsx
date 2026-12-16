@@ -60,6 +60,14 @@ const ACTION_LABEL: Record<ReviewAction, string> = {
   reject: 'Recusar solicitação',
 };
 
+/** Só apresentação: (32) 99123-4567. Número fora do padrão aparece como veio. */
+function telefone(valor: string) {
+  const d = valor.replace(/\D/g, '').replace(/^55(?=\d{10,11}$)/, '');
+  if (d.length === 11) return `(${d.slice(0, 2)}) ${d.slice(2, 7)}-${d.slice(7)}`;
+  if (d.length === 10) return `(${d.slice(0, 2)}) ${d.slice(2, 6)}-${d.slice(6)}`;
+  return valor;
+}
+
 export default function ContractRequestsScreen() {
   const { theme } = useTheme();
   const { profile } = useAuth();
@@ -237,7 +245,7 @@ export default function ContractRequestsScreen() {
                 {request.contact_phone ? (
                   <InsetRow
                     leading={<IconTile icon="phone" color="green" size={30} />}
-                    title={request.contact_phone}
+                    title={telefone(request.contact_phone)}
                     onPress={() => Linking.openURL(`tel:${request.contact_phone}`)}
                     chevron={false}
                     accessibilityHint="Liga para o contato"

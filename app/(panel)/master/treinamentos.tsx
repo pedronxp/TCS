@@ -74,7 +74,7 @@ function fmtDateTime(iso: string) {
     year: 'numeric',
     hour: '2-digit',
     minute: '2-digit',
-  });
+  }).replace(',', '');
 }
 
 function getStatus(item: TrainingClass, _theme: TCSTheme) {

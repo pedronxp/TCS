@@ -30,6 +30,7 @@ import { HitSlop, SpacingAlias } from '../../../constants/Spacing';
 import { FontWeight, TabularNums, TextStyles } from '../../../constants/Typography';
 import { useReducedMotion } from '../../../components/ui/useReducedMotion';
 import { tcTile } from '../../../constants/tokens';
+import { CapeloTile } from '../../../components/auth/CapeloTile';
 
 export default function MasterDashboardScreen() {
   const { theme } = useTheme();
@@ -322,7 +323,7 @@ export default function MasterDashboardScreen() {
           />
           {trainingSummary.classes > 0 ? (
             <InsetRow
-              leading={<IconTile icon="book-open" color="orange" />}
+              leading={<CapeloTile size={30} />}
               title="Treinamentos"
               subtitle={[
                 `${trainingSummary.participants}/${trainingSummary.limit} alunos`,

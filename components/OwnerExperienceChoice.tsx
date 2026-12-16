@@ -75,15 +75,15 @@ export function OwnerExperienceChoice() {
       <Text accessibilityRole="header" style={[TextStyles.title3, styles.secao, { color: theme.text }]}>O que aparece no Início</Text>
       <InsetGroup separatorInset={16}>
         <View style={styles.tabela}>
-          <Text style={[TextStyles.footnote, styles.flex, { color: theme.textSecondary }]}>Recurso</Text>
+          <Text style={[TextStyles.footnote, styles.flex, styles.celula, { color: theme.textSecondary }]}>Recurso</Text>
           <Text style={[TextStyles.footnote, styles.coluna, { color: theme.textSecondary }]}>Acompanhar</Text>
-          <Text style={[TextStyles.footnote, styles.coluna, { color: theme.primaryText }]}>Operar</Text>
+          <View style={[styles.coluna, styles.operar, { backgroundColor: theme.primarySubtle }]}><Text style={[TextStyles.footnote, { color: theme.primaryText }]}>Operar</Text></View>
         </View>
         {RECURSOS.map(recurso => (
           <View key={recurso.titulo} style={styles.tabela} accessible accessibilityLabel={`${recurso.titulo}: ${recurso.acompanhar ? 'nos dois modos' : 'só em administrar e operar'}`}>
-            <Text style={[TextStyles.subhead, styles.flex, { color: theme.text }]}>{recurso.titulo}</Text>
+            <Text style={[TextStyles.body, styles.flex, styles.celula, { color: theme.text }]}>{recurso.titulo}</Text>
             <View style={styles.coluna}>{marca(recurso.acompanhar)}</View>
-            <View style={styles.coluna}>{marca(true, true)}</View>
+            <View style={[styles.coluna, styles.operar, { backgroundColor: theme.primarySubtle }]}>{marca(true, true)}</View>
           </View>
         ))}
       </InsetGroup>
@@ -100,6 +100,8 @@ const styles = StyleSheet.create({
   opcao: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 12 },
   radio: { width: 24, height: 24, borderRadius: 12, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
   secao: { marginHorizontal: 20, marginBottom: 8 },
-  tabela: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16, minHeight: 44, paddingVertical: 8 },
+  tabela: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingLeft: 16, minHeight: 44 },
+  celula: { paddingVertical: 10 },
+  operar: { alignSelf: 'stretch', justifyContent: 'center' },
   coluna: { width: 88, alignItems: 'center', textAlign: 'center' },
 });
