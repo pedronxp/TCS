@@ -10,7 +10,7 @@ export function EscolhaFuncaoAssinante({ funcao, onChange, assinanteNome, respos
   onChange: (funcao: FuncaoAssinante) => void;
   assinanteNome: string;
   respostasJson?: string | null;
-  /** Indefinido enquanto vale o CREA digitado na vistoria. */
+  /** Indefinido enquanto quem assina não digita o próprio CREA. */
   crea?: string;
   onCreaChange: (crea: string) => void;
 }) {
@@ -41,7 +41,7 @@ export function EscolhaFuncaoAssinante({ funcao, onChange, assinanteNome, respos
       </View>
       <Text style={[styles.aviso, { color: theme.textSecondary }]}>
         {outraPessoa
-          ? `O bloco sai com o seu nome (${assinanteNome}). "${outraPessoa}", digitado na vistoria, não será usado. Confira se o CREA abaixo é o seu.`
+          ? `O bloco sai com o seu nome (${assinanteNome}). "${outraPessoa}", digitado na vistoria, não será usado.${funcao === 'engenheiro' ? ' Digite o seu CREA abaixo.' : ''}`
           : funcao === 'vistoriador'
             ? `Sua assinatura sai num bloco próprio, com o nome ${assinanteNome} e o seu cargo.`
             : `Sua assinatura sai só neste bloco, com o nome ${assinanteNome}.`}
@@ -51,7 +51,7 @@ export function EscolhaFuncaoAssinante({ funcao, onChange, assinanteNome, respos
           accessibilityLabel="CREA de quem assina"
           placeholder="CREA (opcional)"
           placeholderTextColor={theme.textSecondary}
-          value={creaDoAssinante(respostas, crea)}
+          value={creaDoAssinante(respostas, assinanteNome, crea)}
           onChangeText={onCreaChange}
           maxLength={40}
           style={[styles.campo, { borderColor: theme.border, color: theme.text, backgroundColor: theme.background }]}

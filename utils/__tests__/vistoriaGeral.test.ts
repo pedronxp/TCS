@@ -159,8 +159,9 @@ describe('PDF da vistoria geral', () => {
     expect(bloco(html, 'engenheiro')).toContain('Agente Exemplo');
   });
 
-  it('o CREA sai no bloco de quem assina como engenheiro: o digitado ou o conferido na hora', async () => {
-    expect(bloco(await assinado('engenheiro'), 'engenheiro')).toContain('CREA UF-000000');
+  it('o CREA é de quem assina como engenheiro: o dele na vistoria ou o digitado na hora, nunca o de outra pessoa', async () => {
+    expect(bloco(await assinado('engenheiro', 'engenheira ficticia'), 'engenheiro')).toContain('CREA UF-000000');
+    expect(corpo(await assinado('engenheiro'))).not.toContain('UF-000000');
     const informado = await buildLaudoHtml({
       ...base, respostasJson: respostas(nomes), agentSignatureStrokes: traco,
       assinanteFuncao: 'engenheiro', assinanteNome: 'Agente Exemplo', assinanteCrea: 'UF-222222',

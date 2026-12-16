@@ -34,9 +34,13 @@ export function nomeDigitadoDeOutraPessoa(
   return digitado && comparavel(digitado) !== comparavel(assinanteNome) ? digitado : '';
 }
 
-/** CREA que acompanha quem assina como engenheiro: o conferido na hora ou o digitado na vistoria. */
-export function creaDoAssinante(respostas: Record<string, unknown>, informado?: string): string {
-  return limpo(informado ?? respostas.vg_engenheiro_crea);
+/**
+ * CREA que acompanha quem assina como engenheiro: o digitado na hora ou, se a vistoria
+ * traz o nome dele (ou nenhum nome), o digitado nela. O CREA de outra pessoa nunca vem junto.
+ */
+export function creaDoAssinante(respostas: Record<string, unknown>, assinanteNome: string, informado?: string): string {
+  if (informado !== undefined) return limpo(informado);
+  return nomeDigitadoDeOutraPessoa(respostas, 'engenheiro', assinanteNome) ? '' : limpo(respostas.vg_engenheiro_crea);
 }
 
 export function blocosDeAssinatura(params: {
@@ -45,7 +49,7 @@ export function blocosDeAssinatura(params: {
   atendente?: string;
   cargo?: string;
   assinanteNome?: string;
-  /** CREA conferido por quem assina como engenheiro; ausente usa o digitado na vistoria. */
+  /** CREA conferido por quem assina como engenheiro; ausente usa o da vistoria só se for o dele. */
   assinanteCrea?: string;
   funcao?: FuncaoAssinante;
   temTraco: boolean;
@@ -65,7 +69,7 @@ export function blocosDeAssinatura(params: {
     if (funcao === 'engenheiro') {
       // O CREA digitado é da pessoa digitada: não acompanha outro nome.
       const crea = assinado
-        ? creaDoAssinante(params.respostas, params.assinanteCrea)
+        ? creaDoAssinante(params.respostas, assinante, params.assinanteCrea)
         : limpo(params.respostas.vg_engenheiro_crea);
       linhas = ['Engenheiro Civil', crea && (/^crea/i.test(crea) ? crea : `CREA ${crea}`)];
     } else if (funcao === 'coordenador') {
