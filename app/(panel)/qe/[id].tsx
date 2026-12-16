@@ -7,13 +7,13 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../../context/ThemeContext';
 import { supabase } from '../../../utils/supabase';
 import { useBottomTabPadding } from '../../../utils/useBottomTabPadding';
-import { AppHeader, ErrorState, FormField, LoadingState, OptionSheet, Segmented, StateBanner } from '../../../components/ui';
+import { AppHeader, Badge, ErrorState, FormField, LoadingState, OptionSheet, Segmented, StateBanner } from '../../../components/ui';
 import { Spacing } from '../../../constants/Spacing';
 import { TextStyles } from '../../../constants/Typography';
 import { Button } from '../../../components/ui/Button';
 import { InsetGroup, InsetRow } from '../../../components/ui/InsetGroup';
 import { RiskBadge, type RiskCode } from '../../../components/ui/RiskBadge';
-import { parseCalculoRiscoSnapshot, riscoParaRevisao } from '../../../utils/riscoUtils';
+import { formatarPontuacaoRisco, parseCalculoRiscoSnapshot, riscoParaRevisao } from '../../../utils/riscoUtils';
 
 const CHECKLIST_PADRAO = [
   'Fotos legíveis e suficientes',
@@ -189,9 +189,9 @@ export default function QeRevisarScreen() {
 
         <InsetGroup>
           <InsetRow title="Agente" value={vistoria.agenteNome ?? 'Agente'} />
-          {vistoria.dataVistoria ? <InsetRow title="Enviada" value={new Date(vistoria.dataVistoria).toLocaleDateString('pt-BR')} /> : null}
-          {vistoria.pontuacaoTotal != null ? <InsetRow title="Pontuação" value={`${vistoria.pontuacaoTotal} pts`} /> : null}
-          <InsetRow title="Ciclo" value={String(revisao.ciclo)} />
+          {vistoria.dataVistoria ? <InsetRow title="Data da vistoria" value={new Date(vistoria.dataVistoria).toLocaleDateString('pt-BR')} /> : null}
+          {vistoria.pontuacaoTotal != null ? <InsetRow title="Pontuação" value={`${formatarPontuacaoRisco(vistoria.pontuacaoTotal)} pts`} /> : null}
+          <InsetRow title="Ciclo" value={revisao.ciclo > 1 ? undefined : String(revisao.ciclo)} trailing={revisao.ciclo > 1 ? <Badge label={`${revisao.ciclo} · reenviada`} variant="warning" size="sm" /> : undefined} />
         </InsetGroup>
 
         <View style={styles.bloco}>
@@ -210,7 +210,10 @@ export default function QeRevisarScreen() {
         {aba === 'respostas' && itensResposta.length > 0 ? (
           <InsetGroup header={`Respostas · ${itensResposta.length}`}>
             {itensResposta.map((item, i) => (
-              <InsetRow key={i} title={item.pergunta} subtitle={item.resposta} />
+              <View key={i} style={styles.respostaLinha}>
+                <Text style={[TextStyles.footnote, { color: theme.textSecondary }]}>{item.pergunta}</Text>
+                <Text style={[TextStyles.body, { color: theme.text, fontWeight: '600' }]}>{item.resposta}</Text>
+              </View>
             ))}
           </InsetGroup>
         ) : null}
@@ -284,6 +287,9 @@ export default function QeRevisarScreen() {
 
       {/* Ações fixas no rodapé: o botão principal fica sempre à mão, sem rolar até o fim */}
       <View style={[styles.rodape, { backgroundColor: theme.background, borderTopColor: theme.border, paddingBottom: Math.max(insets.bottom, 16) }]}>
+        {revisao.status === 'pendente' && !tudoOk ? (
+          <Text style={[TextStyles.footnote, { color: theme.warningText, marginBottom: 6 }]}>{`Checklist incompleto: ${marcados} de ${CHECKLIST_PADRAO.length} itens conferidos.`}</Text>
+        ) : null}
         <View style={styles.acoesRow}>
           <Button
             label="Devolver"
@@ -335,6 +341,7 @@ const styles = StyleSheet.create({
   container: { flex: 1 },
   content: { paddingTop: 16, gap: 20 },
   bloco: { marginHorizontal: 16, gap: 12 },
+  respostaLinha: { paddingHorizontal: 16, paddingVertical: 10, gap: 2 },
   resumo: { flexDirection: 'row', alignItems: 'center', gap: 12, marginHorizontal: 16 },
   fotosStrip: { gap: 10, padding: 12 },
   foto: { width: 110, height: 84, borderRadius: 12 },

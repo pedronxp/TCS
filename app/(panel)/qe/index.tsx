@@ -5,11 +5,13 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../../context/ThemeContext';
 import { supabase } from '../../../utils/supabase';
 import { useBottomTabPadding } from '../../../utils/useBottomTabPadding';
-import { AppHeader, EmptyState, ErrorState, LargeTitle, LoadingState, Segmented } from '../../../components/ui';
+import { AppHeader, Badge, EmptyState, ErrorState, LoadingState, Segmented } from '../../../components/ui';
 import { getNavTabs, useNavTabsInput } from '../../../components/BottomNavBar';
-import { InsetGroup, InsetRow } from '../../../components/ui/InsetGroup';
+import { InsetGroup } from '../../../components/ui/InsetGroup';
 import { RiskBadge, type RiskCode } from '../../../components/ui/RiskBadge';
 import { riscoParaRevisao } from '../../../utils/riscoUtils';
+import { Pressable, Text } from 'react-native';
+import { TextStyles } from '../../../constants/Typography';
 
 interface FilaItem {
   revisao_id: string;
@@ -85,7 +87,7 @@ export default function QeFilaScreen() {
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>
       {ehAba ? (
-        <LargeTitle title="Qualidade" subtitle={subtitulo} style={{ paddingTop: insets.top }} />
+        <AppHeader title="Qualidade" subtitle={subtitulo} large actionIcon="refresh-cw" actionLabel="Atualizar fila" onAction={() => void carregar(true)} style={{ paddingTop: insets.top }} />
       ) : (
         <View style={{ paddingTop: insets.top }}>
           <AppHeader title="Revisão de qualidade" subtitle={subtitulo} onBack={goBack} />
@@ -131,16 +133,27 @@ export default function QeFilaScreen() {
               });
               const dataCurta = item.data_vistoria ? new Date(item.data_vistoria).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).replace(',', '') : '—';
               return (
-                <InsetRow
+                <Pressable
                   key={item.revisao_id}
-                  leading={risco.code ? <RiskBadge code={risco.code.toUpperCase() as RiskCode} /> : undefined}
-                  title={item.agente_nome ?? 'Agente'}
-                  subtitle={`${item.endereco ?? 'Endereço não informado'}\n${risco.label}${item.ciclo > 1 ? ` · Ciclo ${item.ciclo}` : ''}`}
-                  value={dataCurta}
-                  chevron
+                  style={({ pressed }) => [styles.linha, pressed && { backgroundColor: theme.sunken }]}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${item.agente_nome ?? 'Agente'}, ${item.endereco ?? 'Endereço não informado'}, ${risco.label}${item.ciclo > 1 ? `, ciclo ${item.ciclo}` : ''}`}
                   accessibilityHint="Abre a revisão desta vistoria"
                   onPress={() => router.push({ pathname: '/(panel)/qe/[id]', params: { id: item.revisao_id } })}
-                />
+                >
+                  {risco.code ? <RiskBadge code={risco.code.toUpperCase() as RiskCode} /> : null}
+                  <View style={{ flex: 1, gap: 2 }}>
+                    <View style={styles.linhaTopo}>
+                      <Text style={[TextStyles.body, { color: theme.text, fontWeight: '600', flexShrink: 1 }]} numberOfLines={1}>{item.agente_nome ?? 'Agente'}</Text>
+                      <Text style={[TextStyles.footnote, { color: theme.textSecondary }]}>{dataCurta}</Text>
+                    </View>
+                    <Text style={[TextStyles.subhead, { color: theme.textSecondary }]} numberOfLines={2}>{item.endereco ?? 'Endereço não informado'}</Text>
+                    <View style={styles.linhaTopo}>
+                      <Text style={[TextStyles.footnote, { color: theme.textSecondary }]}>{risco.label}</Text>
+                      {item.ciclo > 1 ? <Badge label={`Ciclo ${item.ciclo}`} variant="warning" size="sm" /> : null}
+                    </View>
+                  </View>
+                </Pressable>
               );
             })}
           </InsetGroup>
@@ -153,5 +166,7 @@ export default function QeFilaScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   content: { paddingVertical: 16 },
+  linha: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 10 },
+  linhaTopo: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   segmento: { paddingHorizontal: 16, paddingBottom: 12 },
 });
