@@ -71,7 +71,11 @@ interface InspecaoCardProps {
   trainingMode?: boolean;
   /** uid de quem está usando o aparelho: o nome do agente só aparece nas vistorias de outras pessoas. */
   currentUid?: string;
+  /** Revisão de qualidade mais recente devolvida (vem do servidor; sem conexão não há). */
+  devolvida?: Devolvida;
 }
+
+interface Devolvida { parecer: string | null; revisor: string | null }
 
 /** Hora da coleta (HH:MM) quando o registro a tem; senão vazio. */
 function horaDaColeta(iso?: string | null): string {
@@ -80,7 +84,7 @@ function horaDaColeta(iso?: string | null): string {
   return Number.isNaN(d.getTime()) ? '' : d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
 }
 
-const InspecaoCard = React.memo(({ item, theme, onDeleteLocal, onMenu, trainingMode = false, currentUid }: InspecaoCardProps) => {
+const InspecaoCard = React.memo(({ item, theme, onDeleteLocal, onMenu, trainingMode = false, currentUid, devolvida }: InspecaoCardProps) => {
   const reduzirMovimento = useReducedMotion();
   const apresentacao = resolverApresentacaoRisco({
     formularioId: item.formulario_id,
@@ -144,8 +148,17 @@ const InspecaoCard = React.memo(({ item, theme, onDeleteLocal, onMenu, trainingM
         </View>
 
         <View style={styles.statusRow}>
-          <Badge label={item.owner_archived_at ? 'Arquivada' : syncLabel} variant={item.owner_archived_at ? 'neutral' : syncVariant} size="sm" />
+          {devolvida && !item.owner_archived_at
+            ? <Badge label="Devolvida" variant="error" size="sm" />
+            : <Badge label={item.owner_archived_at ? 'Arquivada' : syncLabel} variant={item.owner_archived_at ? 'neutral' : syncVariant} size="sm" />}
         </View>
+
+        {devolvida && !item.owner_archived_at ? (
+          <View style={styles.devolvidaBox}>
+            {devolvida.revisor ? <Text style={[styles.devolvidaAutor, { color: theme.errorText }]} numberOfLines={1}>{devolvida.revisor} · controle de qualidade</Text> : null}
+            {devolvida.parecer ? <Text style={[styles.municipality, { color: theme.text }]} numberOfLines={3}>{devolvida.parecer}</Text> : null}
+          </View>
+        ) : null}
 
         {hasErro && item.erro_sync ? (
           <Text style={[styles.syncError, { color: theme.errorText }]}>
@@ -193,6 +206,7 @@ export default function InspecoesListScreen() {
   const [risco, setRisco] = useState<RiscoFiltro>('todos');
   const [ordem, setOrdem] = useState<Ordem>('recentes');
   const [filtrosAbertos, setFiltrosAbertos] = useState(false);
+  const [devolvidas, setDevolvidas] = useState<Map<string, Devolvida>>(new Map());
   const [deleteCandidate, setDeleteCandidate] = useState<VistoriaLocal | null>(null);
 
   // Recarregar ao voltar para esta tela (ex: após criar nova vistoria)
@@ -307,6 +321,23 @@ export default function InspecoesListScreen() {
 
           setVistorias(merged);
         }
+        // Devolvidas: revisão de qualidade mais recente de cada vistoria do agente, a mesma consulta do Início.
+        try {
+          const { data: revisoes, error: revError } = await supabase
+            .from('revisoes_qe')
+            .select('vistoria_id, ciclo, status, parecer, revisor_nome, vistorias!inner("agenteUid")')
+            .eq('vistorias.agenteUid', perfil.uid);
+          if (!revError && Array.isArray(revisoes)) {
+            const ultima = new Map<string, { ciclo: number; status: string; parecer: string | null; revisor: string | null }>();
+            for (const row of revisoes as { vistoria_id: string; ciclo: number; status: string; parecer?: string | null; revisor_nome?: string | null }[]) {
+              const atual = ultima.get(row.vistoria_id);
+              if (!atual || row.ciclo > atual.ciclo) ultima.set(row.vistoria_id, { ciclo: row.ciclo, status: row.status, parecer: row.parecer ?? null, revisor: row.revisor_nome ?? null });
+            }
+            const mapa = new Map<string, Devolvida>();
+            ultima.forEach((item, id) => { if (item.status === 'devolvida') mapa.set(id, { parecer: item.parecer, revisor: item.revisor }); });
+            setDevolvidas(mapa);
+          }
+        } catch { /* sem a revisão, a lista segue como está */ }
       }
     } catch (e) {
       logger.error('vistoria', 'Erro ao buscar vistorias', { erro: String(e) });
@@ -354,10 +385,10 @@ export default function InspecoesListScreen() {
         nivelRisco: item.nivel_risco,
         calculoRisco: item.calculo_json,
       });
-      // A fazer = ainda não enviadas. As devolvidas pelo QE entrariam aqui, mas a lista não carrega a revisão.
+      // A fazer = ainda não enviadas, mais as devolvidas pelo controle de qualidade (quando carregadas).
       const matchesFilter = (filter === 'todas' && !item.owner_archived_at)
         || (filter === 'arquivadas' && Boolean(item.owner_archived_at))
-        || (filter === 'a_fazer' && item.sincronizado === 0 && !item.owner_archived_at)
+        || (filter === 'a_fazer' && (item.sincronizado === 0 || devolvidas.has(item.id)) && !item.owner_archived_at)
         || (filter === 'enviadas' && item.sincronizado !== 0 && !item.owner_archived_at);
       if (!matchesFilter) return false;
       const nivelItem = apresentacao.nivelCompatibilidade.toLowerCase();
@@ -382,12 +413,12 @@ export default function InspecoesListScreen() {
       const db = Date.parse(b.data_vistoria) || 0;
       return ordem === 'antigas' ? da - db : db - da;
     });
-  }, [filter, query, vistorias, risco, ordem]);
+  }, [filter, query, vistorias, risco, ordem, devolvidas]);
 
   const contagemSegmentos = useMemo(() => {
     const ativas = vistorias.filter(v => !v.owner_archived_at);
-    return { aFazer: ativas.filter(v => v.sincronizado === 0).length, enviadas: ativas.filter(v => v.sincronizado !== 0).length };
-  }, [vistorias]);
+    return { aFazer: ativas.filter(v => v.sincronizado === 0 || devolvidas.has(v.id)).length, enviadas: ativas.filter(v => v.sincronizado !== 0).length };
+  }, [vistorias, devolvidas]);
 
   // Abre em "A fazer" quando há o que enviar; sem pendências, em "Todas" (lista vazia não ajuda em campo).
   useEffect(() => {
@@ -454,13 +485,13 @@ export default function InspecoesListScreen() {
         ]}
       >
         {!linha.primeira ? <View style={[styles.separator, { backgroundColor: theme.divider }]} /> : null}
-        <InspecaoCard item={item} theme={theme} onDeleteLocal={handleDeleteLocal} onMenu={setMenuItem} trainingMode={isolatedMode} currentUid={activeProfile?.uid} />
+        <InspecaoCard item={item} theme={theme} onDeleteLocal={handleDeleteLocal} onMenu={setMenuItem} trainingMode={isolatedMode} currentUid={activeProfile?.uid} devolvida={devolvidas.get(item.id)} />
         {profile?.role === 'owner' && !isolatedMode && (item.sincronizado === 1 || Boolean(item.protocolo)) ? (
           <OwnerInspectionArchiveAction inspectionId={item.id} archived={Boolean(item.owner_archived_at)} onUpdated={async () => { if (activeProfile) await fetchVistorias(activeProfile); }} />
         ) : null}
       </View>
     );
-  }, [theme, handleDeleteLocal, isolatedMode, profile?.role, activeProfile, isConnected]);
+  }, [theme, handleDeleteLocal, isolatedMode, profile?.role, activeProfile, isConnected, devolvidas]);
 
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>
@@ -698,6 +729,8 @@ const styles = StyleSheet.create({
   address: { ...TextStyles.headline },
   municipality: { ...TextStyles.subhead },
   metadataRow: { flexDirection: 'row', marginTop: Spacing[1] },
+  devolvidaBox: { marginTop: 6, gap: 2 },
+  devolvidaAutor: { ...TextStyles.footnote, fontWeight: '600' },
   statusRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing[2], marginTop: Spacing[1] },
   deleteLocalBtn: {
     width: ComponentSize.buttonMd,

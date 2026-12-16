@@ -590,7 +590,7 @@ export default function FotoScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  scrollContent: { padding: Spacing[4], paddingBottom: Spacing[8], gap: Spacing[4] },
+  scrollContent: { padding: Spacing[4], paddingTop: Spacing[2], paddingBottom: Spacing[8], gap: Spacing[4] },
   legenda: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing[4], justifyContent: 'center' },
   legendaItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   legendaText: { ...TextStyles.footnote },

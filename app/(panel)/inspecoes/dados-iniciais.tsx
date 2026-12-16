@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
-  View, Text, StyleSheet, TextInput,
+  View, Text, StyleSheet, TextInput, Pressable,
   ScrollView, KeyboardAvoidingView, Platform, Alert, AccessibilityInfo,
 } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -9,6 +9,7 @@ import * as Location from 'expo-location';
 import { useTheme } from '../../../context/ThemeContext';
 import { useAuth } from '../../../context/AuthContext';
 import { useTraining } from '../../../context/TrainingContext';
+import { TextStyles } from '../../../constants/Typography';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { sanitizarTexto, validarNome, validarMunicipio } from '../../../utils/validationUtils';
 import { safeBack } from '../../../utils/navigationUtils';
@@ -304,7 +305,17 @@ export default function DadosIniciaisScreen() {
           )}
         </View>
 
-        <InsetGroup header="Endereço" style={styles.group}>
+        <InsetGroup
+          header="Endereço"
+          style={styles.group}
+          footer={municipioOrigem === 'gps'
+            ? 'Município detectado pelo GPS. Você pode corrigir.'
+            : municipioOrigem === 'cep'
+              ? 'Município preenchido pelo CEP. Você pode corrigir.'
+              : municipioOrigem === 'perfil'
+                ? 'Município preenchido com o do seu perfil. Você pode corrigir.'
+                : 'Confira o endereço antes de avançar. O CEP é opcional, mas ajuda no preenchimento.'}
+        >
           <FormField
             ref={cepRef}
             variant="settings"
@@ -317,17 +328,24 @@ export default function DadosIniciaisScreen() {
             onChangeText={handleCepChange}
             onSubmitEditing={() => buscarCep()}
             error={erroCep ?? undefined}
-            helperText="Opcional, mas ajuda no preenchimento"
-          />
-          <InsetRow
-            title={buscandoCep ? 'Buscando…' : 'Buscar endereço pelo CEP'}
-            tone="action"
-            onPress={() => buscarCep()}
-            disabled={buscandoCep}
-            chevron={false}
+            valueAlign="start"
+            quietPlaceholder
+            trailing={(
+              <Pressable
+                onPress={() => buscarCep()}
+                disabled={buscandoCep}
+                accessibilityRole="button"
+                accessibilityLabel="Buscar endereço pelo CEP"
+                hitSlop={8}
+              >
+                <Text style={[TextStyles.body, { color: theme.primaryText, opacity: buscandoCep ? 0.5 : 1 }]}>{buscandoCep ? 'Buscando…' : 'Buscar'}</Text>
+              </Pressable>
+            )}
           />
           <FormField
             variant="settings"
+            valueAlign="start"
+            quietPlaceholder
             label="Logradouro"
             required
             placeholder="Rua, avenida ou travessa"
@@ -338,6 +356,8 @@ export default function DadosIniciaisScreen() {
           />
           <FormField
             variant="settings"
+            valueAlign="start"
+            quietPlaceholder
             label="Número"
             required
             placeholder="Nº ou s/n"
@@ -347,6 +367,8 @@ export default function DadosIniciaisScreen() {
           />
           <FormField
             variant="settings"
+            valueAlign="start"
+            quietPlaceholder
             label="Bairro"
             required
             placeholder="Bairro"
@@ -357,19 +379,14 @@ export default function DadosIniciaisScreen() {
           />
           <FormField
             variant="settings"
+            valueAlign="start"
+            quietPlaceholder
             label="Município"
             required
             placeholder="Município da ocorrência"
             value={form.municipio}
             onChangeText={t => { setForm(f => ({ ...f, municipio: t })); setMunicipioOrigem('manual'); }}
             autoCapitalize="words"
-            helperText={municipioOrigem === 'gps'
-              ? 'Detectado pelo GPS — você pode corrigir'
-              : municipioOrigem === 'cep'
-                ? 'Preenchido pelo CEP — você pode corrigir'
-                : municipioOrigem === 'perfil'
-                  ? 'Preenchido com o município do seu perfil'
-                  : 'Informado manualmente'}
           />
         </InsetGroup>
         {municipioOrigem !== 'manual' && form.municipio && profile?.municipio && form.municipio !== profile.municipio && (
@@ -383,6 +400,8 @@ export default function DadosIniciaisScreen() {
         <InsetGroup header="Solicitante ou responsável" style={styles.group} footer="Será exibido no documento gerado. Não informe CPF ou outros documentos pessoais.">
           <FormField
             variant="settings"
+            valueAlign="start"
+            quietPlaceholder
             label="Nome"
             required
             placeholder="Nome completo"
@@ -422,7 +441,7 @@ export default function DadosIniciaisScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  scrollContent: { padding: Spacing[4], paddingBottom: Spacing[8], gap: Spacing[4] },
+  scrollContent: { padding: Spacing[4], paddingTop: Spacing[2], paddingBottom: Spacing[8], gap: Spacing[4] },
   locationBlock: { gap: Spacing[3] },
   group: { marginHorizontal: 0 },
   footer: { borderTopWidth: 1, padding: Spacing[4] },

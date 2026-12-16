@@ -26,6 +26,12 @@ export interface FormFieldProps extends Omit<TextInputProps, 'style'> {
    * sem asterisco: obrigatório vira "Obrigatório" em vermelho). Coloque dentro de um `InsetGroup`.
    */
   variant?: 'stacked' | 'settings';
+  /** Só `settings`: alinhamento do valor. Padrão `end` (direita); `start` alinha na coluna à esquerda, como nas pranchas de formulário. */
+  valueAlign?: 'start' | 'end';
+  /** Só `settings`: campo obrigatório vazio mostra o texto de apoio em cinza (o vermelho fica para o erro). */
+  quietPlaceholder?: boolean;
+  /** Só `settings`: conteúdo à direita da linha (ex.: ação "Buscar"). */
+  trailing?: React.ReactNode;
 }
 
 export const FormField = forwardRef<React.ComponentRef<typeof TextInput>, FormFieldProps>(function FormField({
@@ -36,6 +42,9 @@ export const FormField = forwardRef<React.ComponentRef<typeof TextInput>, FormFi
   containerStyle,
   inputStyle,
   variant = 'stacked',
+  valueAlign = 'end',
+  quietPlaceholder = false,
+  trailing,
   onFocus,
   onBlur,
   editable = true,
@@ -58,7 +67,7 @@ export const FormField = forwardRef<React.ComponentRef<typeof TextInput>, FormFi
             onFocus={(event) => { setFocused(true); onFocus?.(event); }}
             onBlur={(event) => { setFocused(false); onBlur?.(event); }}
             placeholder={inputProps.placeholder ?? (empty ? 'Obrigatório' : undefined)}
-            placeholderTextColor={empty ? theme.errorText : theme.muted}
+            placeholderTextColor={empty && !quietPlaceholder ? theme.errorText : theme.muted}
             accessibilityLabel={inputProps.accessibilityLabel ?? label}
             accessibilityHint={error ?? helperText}
             accessibilityState={{ disabled: !editable }}
@@ -67,9 +76,11 @@ export const FormField = forwardRef<React.ComponentRef<typeof TextInput>, FormFi
               styles.settingsInput,
               { color: theme.text, opacity: editable ? 1 : theme.disabledOpacity },
               focused && { color: theme.primaryText },
+              valueAlign === 'start' && { textAlign: 'left' },
               inputStyle,
             ]}
           />
+          {trailing}
         </View>
         {error || helperText ? (
           <Text nativeID={helperId} style={[styles.settingsSupport, { color: error ? theme.errorText : theme.textSecondary }]}>

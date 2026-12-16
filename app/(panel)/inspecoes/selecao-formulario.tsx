@@ -432,7 +432,7 @@ export default function SelecaoFormularioScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  scroll: { padding: Spacing[4], paddingBottom: Spacing[8], gap: Spacing[4] },
+  scroll: { padding: Spacing[4], paddingTop: Spacing[2], paddingBottom: Spacing[8], gap: Spacing[4] },
   group: { marginHorizontal: 0 },
   formRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing[3], paddingHorizontal: Spacing[4], paddingVertical: Spacing[2] + 2, minHeight: 52 },
   formIcon: {

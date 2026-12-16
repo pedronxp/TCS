@@ -28,7 +28,7 @@ export function FlowProgress({ currentStep, totalSteps, label }: FlowProgressPro
         <View style={[styles.fill, { backgroundColor: theme.primary, width: `${(safeCurrent / safeTotal) * 100}%` }]} />
       </View>
       <View style={styles.copy}>
-        <Text style={[TextStyles.footnote, styles.step, { color: theme.primaryText }]}>Etapa {safeCurrent} de {safeTotal}</Text>
+        <Text style={[TextStyles.footnote, styles.step, { color: theme.textSecondary }]}>Etapa {safeCurrent} de {safeTotal}</Text>
         {label ? <Text style={[TextStyles.footnote, styles.label, { color: theme.textSecondary }]}>{label}</Text> : null}
       </View>
     </View>
@@ -38,7 +38,7 @@ export function FlowProgress({ currentStep, totalSteps, label }: FlowProgressPro
 const styles = StyleSheet.create({
   container: { gap: Spacing[2] },
   copy: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing[3] },
-  step: { fontWeight: '600' },
+  step: {},
   label: { flex: 1, textAlign: 'right' },
   track: { height: 4, borderRadius: 2, overflow: 'hidden' },
   fill: { height: 4, borderRadius: 2 },

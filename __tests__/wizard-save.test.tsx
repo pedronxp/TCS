@@ -58,7 +58,7 @@ jest.mock('../components/InspectionPhotoGallery', () => ({ InspectionPhotoGaller
 jest.mock('../components/ui', () => {
   const { Text } = require('react-native');
   return {
-    AppHeader: () => null, EmptyState: () => null, FlowProgress: () => null, LoadingState: () => null, RiskBadge: () => null,
+    AppHeader: () => null, ConfirmSheet: () => null, EmptyState: () => null, FlowProgress: () => null, LoadingState: () => null, RiskBadge: () => null,
     Button: ({ label, onPress }: { label: string; onPress: () => void }) => <Text onPress={onPress}>{label}</Text>,
   };
 });

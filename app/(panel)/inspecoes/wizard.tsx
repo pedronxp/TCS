@@ -53,7 +53,7 @@ import {
 } from '../../../utils/formulariosAssets';
 import { SvgXml } from 'react-native-svg';
 import { DESL_SVGS } from '../../../utils/deslizamentoSvgs';
-import { AppHeader, Button, EmptyState, LoadingState, RiskBadge, type RiskCode } from '../../../components/ui';
+import { AppHeader, Button, ConfirmSheet, EmptyState, LoadingState, RiskBadge, type RiskCode } from '../../../components/ui';
 import { useReducedMotion } from '../../../components/ui/useReducedMotion';
 import { FontSize, FontWeight, TextStyles } from '../../../constants/Typography';
 import { ComponentSize, Spacing, SpacingAlias } from '../../../constants/Spacing';
@@ -200,6 +200,7 @@ function WizardAvaliacaoConteudo() {
   const [respostas, setRespostas] = useState<Respostas>({});
   const [loading, setLoading] = useState(true);
   const [salvando, setSalvando] = useState(false);
+  const [sairAberto, setSairAberto] = useState(false);
   const finalizacaoEmAndamento = useRef(false);
   const [capturandoFoto, setCapturandoFoto] = useState(false);
   const capturaEmAndamento = useRef(createCaptureGate()).current;
@@ -512,7 +513,8 @@ function WizardAvaliacaoConteudo() {
     if (!p?.faseId) return null;
     const fasesUnicas = [...new Set(perguntasVisiveis.map(x => x.faseId).filter(Boolean))];
     const idx = fasesUnicas.indexOf(p.faseId);
-    return idx >= 0 ? { atual: idx + 1, total: fasesUnicas.length } : null;
+    // Com um elemento só, "elemento 1 de 1" não informa nada e quebra a linha.
+    return idx >= 0 && fasesUnicas.length > 1 ? { atual: idx + 1, total: fasesUnicas.length } : null;
   }, [perguntasVisiveis, safeStep]);
 
   // Anima entrada/saída do banner quando riscoAtual muda
@@ -892,7 +894,12 @@ function WizardAvaliacaoConteudo() {
         subtitle={testMode
           ? 'Vistoria de teste · somente neste aparelho'
           : [params.rua, params.numero].filter(Boolean).join(', ') || 'Coleta de campo'}
-        onBack={() => safeStep > 0 ? setStep(safeStep - 1) : safeBack(formalTrainingMode ? '/(panel)/treinamento' : '/(panel)/inspecoes/selecao-formulario')}
+        backIcon="x"
+        onBack={() => setSairAberto(true)}
+        actionIcon="check-circle"
+        actionTone="success"
+        actionLabel="Rascunho salvo neste aparelho"
+        onAction={() => Alert.alert('Salvo automaticamente', 'As respostas ficam guardadas neste aparelho a cada resposta. Se sair, você pode continuar depois.')}
         style={{ paddingTop: insets.top + Spacing[2], minHeight: insets.top + 72 }}
       />
 
@@ -920,17 +927,16 @@ function WizardAvaliacaoConteudo() {
         {perguntaAtual && (
           <>
 
-            {/* Instrucao (phase instruction text) */}
-            {perguntaAtual.instrucao && (
-              <Text style={[styles.instrucao, { color: theme.textSecondary }]}>{perguntaAtual.instrucao}</Text>
-            )}
-
             <Text style={[styles.question, { color: theme.text }]}>
               {perguntaAtual.texto}
               {perguntaAtual.obrigatoria && <Text style={{ color: theme.error }}> *</Text>}
             </Text>
             {perguntaAtual.descricao && (
               <Text style={[styles.questionDesc, { color: theme.textSecondary }]}>{perguntaAtual.descricao}</Text>
+            )}
+            {/* Instrução da fase: explicação, fica abaixo da pergunta */}
+            {perguntaAtual.instrucao && (
+              <Text style={[styles.instrucao, { color: theme.textSecondary }]}>{perguntaAtual.instrucao}</Text>
             )}
 
             {referenciaDestaque && (
@@ -1134,7 +1140,6 @@ function WizardAvaliacaoConteudo() {
             onPress={avancar}
             loading={salvando}
             disabled={capturandoFoto}
-            iconRight={<Feather name={safeStep < totalPerguntas - 1 ? 'arrow-right' : 'check'} size={18} color={theme.onPrimary} />}
             style={styles.nextAction}
           />
         </View>
@@ -1182,6 +1187,16 @@ function WizardAvaliacaoConteudo() {
           </View>
         )}
       </Modal>
+      <ConfirmSheet
+        visible={sairAberto}
+        title="Sair da coleta?"
+        description="As respostas ficam salvas como rascunho neste aparelho."
+        onDismiss={() => setSairAberto(false)}
+        actions={[
+          { label: 'Sair e continuar depois', variant: 'primary', onPress: () => { setSairAberto(false); gravarRascunhoPendente(); safeBack(formalTrainingMode ? '/(panel)/treinamento' : '/(panel)/inspecoes/selecao-formulario'); } },
+          { label: 'Continuar preenchendo', variant: 'ghost', onPress: () => setSairAberto(false) },
+        ]}
+      />
     </KeyboardAvoidingView>
   );
 }

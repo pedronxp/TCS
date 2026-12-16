@@ -28,6 +28,7 @@ export function LargeTitle({ title, subtitle, trailing, style, testID }: LargeTi
 const styles = StyleSheet.create({
   wrap: { paddingHorizontal: 20, paddingBottom: 8 },
   bar: { flexDirection: 'row', justifyContent: 'flex-end', alignItems: 'center', minHeight: 44, marginRight: -12 },
-  title: { ...TextStyles.largeTitle },
+  // paddingBottom: o descendente do "g" é cortado em alguns Androids quando a linha é justa.
+  title: { ...TextStyles.largeTitle, paddingBottom: 3 },
   subtitle: { ...TextStyles.subhead, marginTop: 2 },
 });

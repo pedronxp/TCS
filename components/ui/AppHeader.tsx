@@ -14,6 +14,10 @@ export interface AppHeaderProps {
   onBack?: () => void;
   /** Nome da tela anterior ao lado da seta ("‹ Vistorias"). Sem ele, só a seta. */
   backLabel?: string;
+  /** `x`: o voltar vira um X (fluxos que saem da tela, como a coleta). */
+  backIcon?: 'x';
+  /** `success`: ícone da ação em verde (indicador de "salvo"). */
+  actionTone?: 'success';
   actionIcon?: FeatherName;
   actionLabel?: string;
   /** Texto no lugar do ícone da ação ("Salvar", "Editar"). */
@@ -39,6 +43,8 @@ export function AppHeader({
   subtitle,
   onBack,
   backLabel,
+  backIcon,
+  actionTone,
   actionIcon,
   actionLabel,
   actionText,
@@ -63,7 +69,7 @@ export function AppHeader({
       accessibilityRole="button"
       accessibilityLabel={backLabel ? `Voltar para ${backLabel}` : 'Voltar'}
     >
-      <Feather name="chevron-left" size={28} color={theme.primary} />
+      <Feather name={backIcon === 'x' ? 'x' : 'chevron-left'} size={backIcon === 'x' ? 24 : 28} color={theme.primary} />
       {backLabel ? (
         <Text style={[styles.backLabel, { color: theme.primary }]} numberOfLines={1} maxFontSizeMultiplier={1.3}>{backLabel}</Text>
       ) : null}
@@ -79,7 +85,7 @@ export function AppHeader({
     >
       {actionText
         ? <Text style={[styles.textActionLabel, { color: theme.primary }]} maxFontSizeMultiplier={1.3}>{actionText}</Text>
-        : <Feather name={actionIcon as FeatherName} size={22} color={theme.primary} />}
+        : <Feather name={actionIcon as FeatherName} size={22} color={actionTone === 'success' ? theme.successText : theme.primary} />}
     </Pressable>
   ) : null;
   const secondaryAction = hasSecondary ? (
@@ -107,7 +113,7 @@ export function AppHeader({
         ) : null}
         <View style={styles.largeRow}>
           <View style={styles.copy}>
-            <Text style={[TextStyles.largeTitle, { color: theme.text }]} accessibilityRole="header" numberOfLines={2}>{title}</Text>
+            <Text style={[TextStyles.largeTitle, { paddingBottom: 3, color: theme.text }]} accessibilityRole="header" numberOfLines={2}>{title}</Text>
             {subtitle ? <Text style={[TextStyles.subhead, styles.largeSubtitle, { color: theme.textSecondary }]}>{subtitle}</Text> : null}
           </View>
           {!onBack && trailing ? <View style={styles.largeAction}>{trailing}</View> : null}
