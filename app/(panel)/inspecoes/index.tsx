@@ -1,5 +1,5 @@
 import { mergePendingInspectionArchiveState } from '../../../services/InspectionListMerge';
-import React, { useState, useCallback, useMemo } from 'react';
+import React, { useState, useCallback, useEffect, useMemo, useRef } from 'react';
 import { View, Text, StyleSheet, FlatList, Pressable, TextInput, Alert } from 'react-native';
 import { canDiscardUnsynchronizedInspection } from '../../../services/InspectionDocumentPolicy';
 import { OwnerInspectionArchiveAction } from '../../../components/OwnerInspectionArchiveAction';
@@ -10,6 +10,8 @@ import { useConnectivity } from '../../../context/ConnectivityContext';
 import { useAuth } from '../../../context/AuthContext';
 import { useTraining } from '../../../context/TrainingContext';
 import {
+  ActionMenu,
+  AppHeader,
   Badge,
   Button,
   ConfirmSheet,
@@ -42,10 +44,10 @@ import { ComponentSize, Spacing, SpacingAlias } from '../../../constants/Spacing
 import { useReducedMotion } from '../../../components/ui/useReducedMotion';
 import { getNavTabs, useNavTabsInput } from '../../../components/BottomNavBar';
 
-type ListFilter = 'todas' | 'pendentes' | 'alto_risco' | 'arquivadas';
-type RiscoFiltro = 'todos' | 'r1' | 'r2' | 'r3' | 'r4';
+type ListFilter = 'a_fazer' | 'enviadas' | 'todas' | 'arquivadas';
+type RiscoFiltro = 'todos' | 'r1' | 'r2' | 'r3' | 'r4' | 'r3r4';
 type Ordem = 'recentes' | 'antigas' | 'risco';
-type Linha = { tipo: 'secao'; id: string; titulo: string } | { tipo: 'vistoria'; id: string; item: VistoriaLocal; primeira: boolean; ultima: boolean };
+type Linha = { tipo: 'secao'; id: string; titulo: string; dia?: string; total?: number } | { tipo: 'vistoria'; id: string; item: VistoriaLocal; primeira: boolean; ultima: boolean };
 const ORDEM_LABEL: Record<Ordem, string> = { recentes: 'Mais recentes', antigas: 'Mais antigas', risco: 'Maior risco' };
 
 function tituloDia(iso: string): string {
@@ -54,9 +56,10 @@ function tituloDia(iso: string): string {
   const hoje = new Date(); hoje.setHours(0, 0, 0, 0);
   const dia = new Date(d); dia.setHours(0, 0, 0, 0);
   const diff = Math.round((hoje.getTime() - dia.getTime()) / 86400000);
-  if (diff === 0) return 'Hoje';
-  if (diff === 1) return 'Ontem';
-  return d.toLocaleDateString('pt-BR', { day: 'numeric', month: 'long', ...(d.getFullYear() !== hoje.getFullYear() ? { year: 'numeric' } : {}) });
+  const data = d.toLocaleDateString('pt-BR', { day: 'numeric', month: 'long', ...(d.getFullYear() !== hoje.getFullYear() ? { year: 'numeric' } : {}) });
+  if (diff === 0) return `Hoje · ${data}`;
+  if (diff === 1) return `Ontem · ${data}`;
+  return data;
 }
 
 // ─── Card memoizado ────────────────────────────────────────────────────────
@@ -64,6 +67,7 @@ interface InspecaoCardProps {
   item: VistoriaLocal;
   theme: any;
   onDeleteLocal: (item: VistoriaLocal) => void;
+  onMenu: (item: VistoriaLocal) => void;
   trainingMode?: boolean;
   /** uid de quem está usando o aparelho: o nome do agente só aparece nas vistorias de outras pessoas. */
   currentUid?: string;
@@ -76,7 +80,7 @@ function horaDaColeta(iso?: string | null): string {
   return Number.isNaN(d.getTime()) ? '' : d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
 }
 
-const InspecaoCard = React.memo(({ item, theme, onDeleteLocal, trainingMode = false, currentUid }: InspecaoCardProps) => {
+const InspecaoCard = React.memo(({ item, theme, onDeleteLocal, onMenu, trainingMode = false, currentUid }: InspecaoCardProps) => {
   const reduzirMovimento = useReducedMotion();
   const apresentacao = resolverApresentacaoRisco({
     formularioId: item.formulario_id,
@@ -141,19 +145,6 @@ const InspecaoCard = React.memo(({ item, theme, onDeleteLocal, trainingMode = fa
 
         <View style={styles.statusRow}>
           <Badge label={item.owner_archived_at ? 'Arquivada' : syncLabel} variant={item.owner_archived_at ? 'neutral' : syncVariant} size="sm" />
-          {isPendente && canDiscardUnsynchronizedInspection(item) ? (
-            <Pressable
-              style={({ pressed }) => [styles.deleteLocalBtn, { backgroundColor: theme.errorLight }, pressed && (reduzirMovimento ? styles.pressedFade : styles.pressed)]}
-              onPress={(event) => {
-                event.stopPropagation();
-                onDeleteLocal(item);
-              }}
-              accessibilityRole="button"
-              accessibilityLabel="Excluir vistoria local"
-            >
-              <Feather name="trash-2" size={18} color={theme.error} />
-            </Pressable>
-          ) : null}
         </View>
 
         {hasErro && item.erro_sync ? (
@@ -163,7 +154,15 @@ const InspecaoCard = React.memo(({ item, theme, onDeleteLocal, trainingMode = fa
         ) : null}
       </View>
 
-      <Feather name="chevron-right" size={20} color={theme.textTertiary} />
+      <Pressable
+        onPress={(event) => { event.stopPropagation(); onMenu(item); }}
+        hitSlop={8}
+        style={styles.rowMenu}
+        accessibilityRole="button"
+        accessibilityLabel="Mais ações da vistoria"
+      >
+        <Feather name="more-horizontal" size={22} color={theme.primary} />
+      </Pressable>
     </Pressable>
   );
 });
@@ -189,6 +188,8 @@ export default function InspecoesListScreen() {
   const [syncing, setSyncing] = useState(false);
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<ListFilter>('todas');
+  const filtroInicialAplicado = useRef(false);
+  const [menuItem, setMenuItem] = useState<VistoriaLocal | null>(null);
   const [risco, setRisco] = useState<RiscoFiltro>('todos');
   const [ordem, setOrdem] = useState<Ordem>('recentes');
   const [filtrosAbertos, setFiltrosAbertos] = useState(false);
@@ -353,12 +354,14 @@ export default function InspecoesListScreen() {
         nivelRisco: item.nivel_risco,
         calculoRisco: item.calculo_json,
       });
+      // A fazer = ainda não enviadas. As devolvidas pelo QE entrariam aqui, mas a lista não carrega a revisão.
       const matchesFilter = (filter === 'todas' && !item.owner_archived_at)
         || (filter === 'arquivadas' && Boolean(item.owner_archived_at))
-        || (filter === 'pendentes' && item.sincronizado === 0)
-        || (filter === 'alto_risco' && ['r3', 'r4'].includes(apresentacao.nivelCompatibilidade));
+        || (filter === 'a_fazer' && item.sincronizado === 0 && !item.owner_archived_at)
+        || (filter === 'enviadas' && item.sincronizado !== 0 && !item.owner_archived_at);
       if (!matchesFilter) return false;
-      if (risco !== 'todos' && apresentacao.nivelCompatibilidade.toLowerCase() !== risco) return false;
+      const nivelItem = apresentacao.nivelCompatibilidade.toLowerCase();
+      if (risco === 'r3r4' ? !['r3', 'r4'].includes(nivelItem) : risco !== 'todos' && nivelItem !== risco) return false;
       if (!normalizedQuery) return true;
 
       return [
@@ -381,6 +384,18 @@ export default function InspecoesListScreen() {
     });
   }, [filter, query, vistorias, risco, ordem]);
 
+  const contagemSegmentos = useMemo(() => {
+    const ativas = vistorias.filter(v => !v.owner_archived_at);
+    return { aFazer: ativas.filter(v => v.sincronizado === 0).length, enviadas: ativas.filter(v => v.sincronizado !== 0).length };
+  }, [vistorias]);
+
+  // Abre em "A fazer" quando há o que enviar; sem pendências, em "Todas" (lista vazia não ajuda em campo).
+  useEffect(() => {
+    if (loading || filtroInicialAplicado.current) return;
+    filtroInicialAplicado.current = true;
+    if (contagemSegmentos.aFazer > 0) setFilter('a_fazer');
+  }, [loading, contagemSegmentos.aFazer]);
+
   const contagemRisco = useMemo(() => {
     const contagem: Record<'r1' | 'r2' | 'r3' | 'r4', number> = { r1: 0, r2: 0, r3: 0, r4: 0 };
     for (const item of vistorias) {
@@ -401,6 +416,8 @@ export default function InspecoesListScreen() {
       bloco.forEach((linha, i) => {
         if (linha.tipo === 'vistoria') { linha.primeira = i === 0; linha.ultima = i === bloco.length - 1; }
       });
+      const secao = out[out.length - 1];
+      if (secao && secao.tipo === 'secao' && secao.total === undefined) secao.total = bloco.length;
       out.push(...bloco);
       bloco = [];
     };
@@ -417,11 +434,14 @@ export default function InspecoesListScreen() {
     return out;
   }, [filteredVistorias, ordem]);
   const filtrosAtivos = (risco !== 'todos' ? 1 : 0) + (ordem !== 'recentes' ? 1 : 0);
+  const subtituloLista = isolatedMode
+    ? 'Histórico do treinamento'
+    : `${vistorias.length} registro${vistorias.length === 1 ? '' : 's'} na operação${pendentesCount > 0 ? ` · ${pendentesCount} na fila` : ''}`;
 
   // Lista agrupada inset: cada célula desenha sua parte do grupo para manter a virtualização.
   const renderItem = useCallback(({ item: linha }: { item: Linha }) => {
     if (linha.tipo === 'secao') {
-      return <Text accessibilityRole="header" style={[styles.sectionHeader, { color: theme.textSecondary }]}>{linha.titulo}</Text>;
+      return <Text accessibilityRole="header" style={[styles.sectionHeader, { color: theme.textSecondary }]}>{linha.total != null ? `${linha.titulo} · ${linha.total}` : linha.titulo}</Text>;
     }
     const { item } = linha;
     return (
@@ -434,7 +454,7 @@ export default function InspecoesListScreen() {
         ]}
       >
         {!linha.primeira ? <View style={[styles.separator, { backgroundColor: theme.divider }]} /> : null}
-        <InspecaoCard item={item} theme={theme} onDeleteLocal={handleDeleteLocal} trainingMode={isolatedMode} currentUid={activeProfile?.uid} />
+        <InspecaoCard item={item} theme={theme} onDeleteLocal={handleDeleteLocal} onMenu={setMenuItem} trainingMode={isolatedMode} currentUid={activeProfile?.uid} />
         {profile?.role === 'owner' && !isolatedMode && (item.sincronizado === 1 || Boolean(item.protocolo)) ? (
           <OwnerInspectionArchiveAction inspectionId={item.id} archived={Boolean(item.owner_archived_at)} onUpdated={async () => { if (activeProfile) await fetchVistorias(activeProfile); }} />
         ) : null}
@@ -444,35 +464,49 @@ export default function InspecoesListScreen() {
 
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>
-      <LargeTitle
-        title="Vistorias"
-        subtitle={isolatedMode
-          ? 'Histórico do treinamento'
-          : `${vistorias.length} registro${vistorias.length === 1 ? '' : 's'} na operação${pendentesCount > 0 ? ` · ${pendentesCount} na fila` : ''}`}
-        style={{ paddingTop: insets.top }}
-        trailing={(
-          <View style={styles.headerActions}>
-            {vistoriasEhAba ? null : (
+      {vistoriasEhAba ? (
+        <LargeTitle
+          title="Vistorias"
+          subtitle={subtituloLista}
+          style={{ paddingTop: insets.top }}
+          trailing={(
+            <View style={styles.headerActions}>
               <Pressable
-                onPress={() => safeBack('/(panel)')}
+                onPress={() => setFiltrosAbertos(true)}
                 style={({ pressed }) => [styles.headerButton, pressed && (reduzirMovimento ? styles.pressedFade : styles.pressed)]}
                 accessibilityRole="button"
-                accessibilityLabel="Voltar"
+                accessibilityLabel={filtrosAtivos ? `Filtros, ${filtrosAtivos} ativo${filtrosAtivos === 1 ? '' : 's'}` : 'Filtros'}
               >
-                <Feather name="chevron-left" size={26} color={theme.primary} />
+                <Feather name="sliders" size={22} color={theme.primary} />
               </Pressable>
-            )}
-            <Pressable
-              onPress={() => router.push('/(panel)/inspecoes/dados-iniciais')}
-              style={({ pressed }) => [styles.headerButton, pressed && (reduzirMovimento ? styles.pressedFade : styles.pressed)]}
-              accessibilityRole="button"
-              accessibilityLabel="Nova vistoria"
-            >
-              <Feather name="plus" size={24} color={theme.primary} />
-            </Pressable>
-          </View>
-        )}
-      />
+              <Pressable
+                onPress={() => router.push('/(panel)/inspecoes/dados-iniciais')}
+                style={({ pressed }) => [styles.headerButton, pressed && (reduzirMovimento ? styles.pressedFade : styles.pressed)]}
+                accessibilityRole="button"
+                accessibilityLabel="Nova vistoria"
+              >
+                <Feather name="plus" size={26} color={theme.primary} />
+              </Pressable>
+            </View>
+          )}
+        />
+      ) : (
+        <View style={{ paddingTop: insets.top }}>
+          <AppHeader
+            large
+            title="Vistorias"
+            subtitle={subtituloLista}
+            backLabel="Mais"
+            onBack={() => safeBack('/(panel)')}
+            secondaryIcon="sliders"
+            secondaryLabel="Filtros"
+            onSecondary={() => setFiltrosAbertos(true)}
+            actionIcon="plus"
+            actionLabel="Nova vistoria"
+            onAction={() => router.push('/(panel)/inspecoes/dados-iniciais')}
+          />
+        </View>
+      )}
 
       {loading ? <LoadingState /> : null}
 
@@ -529,15 +563,6 @@ export default function InspecoesListScreen() {
                     <Feather name="x-circle" size={18} color={theme.textSecondary} />
                   </Pressable>
                 ) : null}
-                <Pressable
-                  onPress={() => setFiltrosAbertos(true)}
-                  hitSlop={12}
-                  style={styles.filterButton}
-                  accessibilityRole="button"
-                  accessibilityLabel={filtrosAtivos ? `Filtros, ${filtrosAtivos} ativo${filtrosAtivos === 1 ? '' : 's'}` : 'Filtros'}
-                >
-                  <Feather name="sliders" size={20} color={filtrosAtivos ? theme.primaryText : theme.textSecondary} />
-                </Pressable>
               </View>
 
               <Segmented<ListFilter>
@@ -545,18 +570,18 @@ export default function InspecoesListScreen() {
                 value={filter}
                 onChange={setFilter}
                 options={[
+                  { value: 'a_fazer', label: `A fazer · ${contagemSegmentos.aFazer}` },
+                  { value: 'enviadas', label: `Enviadas · ${contagemSegmentos.enviadas}` },
                   { value: 'todas', label: 'Todas' },
-                  { value: 'pendentes', label: 'Pendentes' },
-                  { value: 'alto_risco', label: 'R3 e R4' },
                   ...(profile?.role === 'owner' ? [{ value: 'arquivadas' as const, label: 'Arquivadas' }] : []),
                 ]}
               />
 
-              <Text style={[styles.resultsLabel, { color: theme.textSecondary }]}>
-                {filteredVistorias.length} {filteredVistorias.length === 1 ? 'resultado' : 'resultados'}
-                {risco !== 'todos' ? ` · ${risco.toUpperCase()}` : ''}
-                {ordem !== 'recentes' ? ` · ${ORDEM_LABEL[ordem].toLocaleLowerCase('pt-BR')}` : ''}
-              </Text>
+              {filtrosAtivos ? (
+                <Text style={[styles.resultsLabel, { color: theme.textSecondary }]}>
+                  Filtros: {[risco !== 'todos' ? (risco === 'r3r4' ? 'R3 e R4' : risco.toUpperCase()) : null, ordem !== 'recentes' ? ORDEM_LABEL[ordem].toLocaleLowerCase('pt-BR') : null].filter(Boolean).join(' · ')}
+                </Text>
+              ) : null}
             </View>
           }
           removeClippedSubviews
@@ -591,6 +616,7 @@ export default function InspecoesListScreen() {
         description="Risco e ordem da lista"
         options={[
           { key: 'risco:todos', title: 'Todos os níveis', selected: risco === 'todos', icon: 'layers' },
+          { key: 'risco:r3r4', title: 'R3 e R4', subtitle: `${contagemRisco.r3 + contagemRisco.r4} vistorias que pedem atenção`, selected: risco === 'r3r4' },
           ...(['r1', 'r2', 'r3', 'r4'] as const).map(nivel => ({
             key: `risco:${nivel}`,
             title: RISK_LABELS[nivel.toUpperCase() as RiskCode],
@@ -613,6 +639,18 @@ export default function InspecoesListScreen() {
         onDismiss={() => setFiltrosAbertos(false)}
       />
 
+      <ActionMenu
+        visible={Boolean(menuItem)}
+        title={menuItem?.endereco_rua ?? 'Vistoria'}
+        actions={menuItem ? [
+          { key: 'abrir', label: 'Abrir vistoria', icon: 'file-text', onPress: () => router.push(`/(panel)/inspecoes/${menuItem.id}`) },
+          ...(menuItem.sincronizado === 0 && canDiscardUnsynchronizedInspection(menuItem)
+            ? [{ key: 'excluir', label: 'Excluir registro local', icon: 'trash-2' as const, destructive: true, onPress: () => handleDeleteLocal(menuItem) }]
+            : []),
+        ] : []}
+        onDismiss={() => setMenuItem(null)}
+      />
+
       <ConfirmSheet
         visible={Boolean(deleteCandidate)}
         title="Excluir vistoria local?"
@@ -629,7 +667,7 @@ export default function InspecoesListScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  headerActions: { flex: 1, flexDirection: 'row', justifyContent: 'space-between', marginLeft: -12 },
+  headerActions: { flexDirection: 'row', alignItems: 'center' },
   headerButton: { width: ComponentSize.buttonMd, height: ComponentSize.buttonMd, alignItems: 'center', justifyContent: 'center' },
   listContent: { paddingHorizontal: Spacing[4], paddingTop: Spacing[2] },
   listHeader: { gap: Spacing[4], marginBottom: Spacing[2] },
@@ -645,13 +683,14 @@ const styles = StyleSheet.create({
   searchInput: { flex: 1, minHeight: ComponentSize.input, fontSize: FontSize.md },
   resultsLabel: { ...TextStyles.footnote, marginLeft: Spacing[4] },
   sectionHeader: { ...TextStyles.footnote, textTransform: 'uppercase', marginLeft: Spacing[4], marginTop: Spacing[4], marginBottom: 6 },
+  rowMenu: { width: 44, height: 44, marginRight: -12, marginTop: -6, alignItems: 'center', justifyContent: 'center' },
   filterButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', marginRight: -8 },
   cell: { overflow: 'hidden' },
   cellFirst: { borderTopLeftRadius: SpacingAlias.radiusLg, borderTopRightRadius: SpacingAlias.radiusLg },
   cellLast: { borderBottomLeftRadius: SpacingAlias.radiusLg, borderBottomRightRadius: SpacingAlias.radiusLg },
   // 64 = 16 de margem + RiskBadge de 36 + 12 de espaço.
   separator: { height: StyleSheet.hairlineWidth, marginLeft: 64 },
-  inspectionRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: Spacing[4], paddingVertical: Spacing[3] },
+  inspectionRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, paddingHorizontal: Spacing[4], paddingVertical: Spacing[3] },
   rowCopy: { flex: 1, minWidth: 0, gap: 2 },
   rowTop: { flexDirection: 'row', justifyContent: 'space-between', gap: Spacing[2] },
   level: { ...TextStyles.headline, flexShrink: 1 },

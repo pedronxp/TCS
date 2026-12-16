@@ -903,12 +903,15 @@ function WizardAvaliacaoConteudo() {
           accessibilityLabel={`Pergunta ${safeStep + 1} de ${totalPerguntas}`}
           accessibilityValue={{ min: 0, max: totalPerguntas, now: safeStep + 1 }}
         >
-          <Text style={[styles.progressLabel, { color: theme.textSecondary }]}>
-            {`Pergunta ${safeStep + 1} de ${totalPerguntas}`}
-            {elementoAtual ? ` · elemento ${elementoAtual.atual} de ${elementoAtual.total}` : ''}
-          </Text>
           <View style={[styles.questionProgress, { backgroundColor: theme.border }]}>
             <View style={[styles.questionProgressFill, { backgroundColor: theme.primary, width: `${progress * 100}%` }]} />
+          </View>
+          <View style={styles.progressTexts}>
+            <Text style={[styles.progressLabel, { color: theme.textSecondary }]}>
+              {`Pergunta ${safeStep + 1} de ${totalPerguntas}`}
+              {elementoAtual ? ` · elemento ${elementoAtual.atual} de ${elementoAtual.total}` : ''}
+            </Text>
+            {perguntaAtual?.grupo ? <Text style={[styles.progressLabel, { color: theme.textSecondary }]} numberOfLines={1}>{perguntaAtual.grupo}</Text> : null}
           </View>
         </View>
       </View>
@@ -916,13 +919,6 @@ function WizardAvaliacaoConteudo() {
       <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
         {perguntaAtual && (
           <>
-            {/* Phase group label */}
-            {perguntaAtual.grupo && (
-              <View style={[styles.groupLabel, { backgroundColor: theme.iconBackground }]}>
-                <Feather name="layers" size={12} color={theme.primary} />
-                <Text style={[styles.groupText, { color: theme.primary }]}>{perguntaAtual.grupo}</Text>
-              </View>
-            )}
 
             {/* Instrucao (phase instruction text) */}
             {perguntaAtual.instrucao && (
@@ -1218,7 +1214,8 @@ const styles = StyleSheet.create({
   zoomTitle: { fontSize: FontSize.lg, fontWeight: FontWeight.bold },
   zoomActions: { paddingHorizontal: Spacing[4], paddingTop: Spacing[2], gap: Spacing[2] },
   question: { ...TextStyles.title2 },
-  progressLabel: { ...TextStyles.footnote, marginBottom: Spacing[2] },
+  progressTexts: { flexDirection: 'row', justifyContent: 'space-between', gap: 12, marginTop: 6 },
+  progressLabel: { ...TextStyles.footnote },
   questionDesc: { fontSize: FontSize.base, lineHeight: 20 },
   optionsGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing[3] },
   optionCard: { width: '47%', borderRadius: SpacingAlias.radiusLg, borderWidth: 1.5, padding: Spacing[4], alignItems: 'center', position: 'relative', minHeight: 112 },

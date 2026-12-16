@@ -154,10 +154,7 @@ function FormOption({ title, description, note, leading, selected, onPress }: {
         <Text style={[styles.formDescription, { color: theme.textSecondary }]}>{description}</Text>
         {note ? <Text style={[styles.teamLabel, { color: theme.primaryText }]}>{note}</Text> : null}
       </View>
-      {selected
-        ? <View style={[styles.selectedMark, { backgroundColor: theme.primary }]}><Feather name="check" size={16} color={theme.onPrimary} /></View>
-        : <View style={[styles.unselectedMark, { borderColor: theme.borderStrong }]} />
-      }
+      {selected ? <Feather name="check-circle" size={24} color={theme.primary} /> : null}
     </Pressable>
   );
 }
@@ -345,6 +342,7 @@ export default function SelecaoFormularioScreen() {
         subtitle={[params.rua, params.numero].filter(Boolean).join(', ') || 'Nova vistoria'}
         backLabel="Local"
         onBack={voltar}
+        onClose={() => router.replace('/(panel)/inspecoes')}
         style={{ paddingTop: insets.top + Spacing[2], minHeight: insets.top + 72 }}
       />
 
@@ -352,20 +350,21 @@ export default function SelecaoFormularioScreen() {
         <FlowProgress currentStep={2} totalSteps={3} label="Modelo técnico" />
 
         {!isTrainingActive && (
-          <StateBanner
-            variant="neutral"
-            title="Disponível offline"
-            description="Os modelos técnicos do TCS continuam acessíveis sem conexão."
-          />
+          <View style={[styles.offlineNote, { backgroundColor: theme.sunken }]}>
+            <Feather name="wifi-off" size={20} color={theme.textSecondary} />
+            <Text style={[styles.offlineText, { color: theme.textSecondary }]}>
+              <Text style={{ color: theme.text, fontWeight: '600' }}>Disponível offline. </Text>
+              Os modelos técnicos do TCS continuam acessíveis sem conexão.
+            </Text>
+          </View>
         )}
 
-        <SectionHeader
-          title={isTrainingActive ? 'Escolha a atividade' : `Modelos técnicos TCS · ${builtinForms.length}`}
-          subtitle="Selecione o modelo adequado ao tipo de ocorrência"
-        />
-
         {builtinForms.length > 0 && (
-          <InsetGroup separatorInset={72} style={styles.group}>
+          <InsetGroup
+            header={isTrainingActive ? 'Escolha a atividade' : `Modelos técnicos TCS · ${builtinForms.length}`}
+            separatorInset={60}
+            style={styles.group}
+          >
             {builtinForms.map(f => (
               <FormOption
                 key={f.id}
@@ -375,7 +374,7 @@ export default function SelecaoFormularioScreen() {
                 onPress={() => setSelected(f.id)}
                 leading={(
                   <View style={[styles.formIcon, { backgroundColor: tcTile[f.tile ?? 'blue'] }]}>
-                    <MaterialCommunityIcons name={f.icon as any} size={26} color="#FFFFFF" />
+                    <MaterialCommunityIcons name={f.icon as any} size={19} color="#FFFFFF" />
                   </View>
                 )}
               />
@@ -399,17 +398,15 @@ export default function SelecaoFormularioScreen() {
         {/* Supabase custom forms */}
         {!loading && !formError && dynamicForms.length > 0 && (
           <>
-            <SectionHeader title="Modelos da sua equipe" subtitle="Formulários publicados para esta operação" />
-            <InsetGroup separatorInset={72} style={styles.group}>
+            <InsetGroup header="Modelos da sua equipe" separatorInset={60} style={styles.group}>
               {dynamicForms.map(f => (
                 <FormOption
                   key={f.id}
                   title={f.titulo}
                   description={f.descricao || 'Modelo técnico personalizado'}
-                  note="Disponível para sua equipe"
                   selected={selected === f.id}
                   onPress={() => setSelected(f.id)}
-                  leading={<IconTile icon={getFormIcon(f) as React.ComponentProps<typeof IconTile>['icon']} size={44} />}
+                  leading={<IconTile icon={getFormIcon(f) as React.ComponentProps<typeof IconTile>['icon']} size={32} />}
                 />
               ))}
             </InsetGroup>
@@ -427,7 +424,6 @@ export default function SelecaoFormularioScreen() {
           onPress={avancar}
           disabled={!selected}
           fullWidth
-          iconRight={<Feather name="arrow-right" size={18} color={theme.onPrimary} />}
         />
       </View>
     </View>
@@ -438,17 +434,19 @@ const styles = StyleSheet.create({
   container: { flex: 1 },
   scroll: { padding: Spacing[4], paddingBottom: Spacing[8], gap: Spacing[4] },
   group: { marginHorizontal: 0 },
-  formRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing[3], paddingHorizontal: Spacing[4], paddingVertical: Spacing[3], minHeight: 64 },
+  formRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing[3], paddingHorizontal: Spacing[4], paddingVertical: Spacing[2] + 2, minHeight: 52 },
   formIcon: {
-    width: 44,
-    height: 44,
-    borderRadius: SpacingAlias.radiusMd,
+    width: 32,
+    height: 32,
+    borderRadius: 8,
     alignItems: 'center',
     justifyContent: 'center',
   },
   formCopy: { flex: 1, minWidth: 0 },
-  formTitle: { ...TextStyles.headline },
-  formDescription: { ...TextStyles.subhead, marginTop: 1 },
+  formTitle: { ...TextStyles.body, fontWeight: '600' },
+  formDescription: { ...TextStyles.footnote, marginTop: 1 },
+  offlineNote: { flexDirection: 'row', alignItems: 'flex-start', gap: Spacing[3], borderRadius: SpacingAlias.radiusMd, padding: Spacing[3] },
+  offlineText: { ...TextStyles.subhead, flex: 1 },
   teamLabel: { ...TextStyles.footnote, marginTop: Spacing[1] },
   selectedMark: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   unselectedMark: { width: 28, height: 28, borderRadius: 14, borderWidth: 1.5 },

@@ -39,7 +39,7 @@ jest.mock('../ui', () => {
   const React = require('react');
   const { View, Text, TouchableOpacity } = require('react-native');
   return {
-    AppHeader: () => <View />, EmptyState: () => <View />, SectionHeader: () => <View />, StateBanner: () => <View />,
+    AppHeader: () => <View />, EmptyState: () => <View />, SectionHeader: () => <View />, FlowProgress: () => <View />, StateBanner: () => <View />,
     Button: ({ label, onPress, disabled }: any) => <TouchableOpacity onPress={onPress} disabled={disabled}><Text>{label}</Text></TouchableOpacity>,
   };
 });

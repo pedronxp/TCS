@@ -12,7 +12,7 @@ export function InspectionMetadata({ agent, date, protocol, id, color, compact =
   agent?: string | null; date?: string | null; protocol?: string | null; id: string; color: string; compact?: boolean;
 }) {
   const shown = protocolDisplay(protocol);
-  const protocolText = shown.isOfficial ? `Protocolo: ${protocol}` : shown.value;
+  const protocolText = shown.isOfficial ? (compact ? String(protocol) : `Protocolo: ${protocol}`) : shown.value;
   if (compact) {
     return <View style={{ flex: 1, gap: 2 }}>
       {agent ? <Text style={[TextStyles.footnote, { color }]} numberOfLines={1}>{agent}</Text> : null}

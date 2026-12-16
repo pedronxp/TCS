@@ -16,7 +16,13 @@ export interface AppHeaderProps {
   backLabel?: string;
   actionIcon?: FeatherName;
   actionLabel?: string;
+  /** Texto no lugar do ícone da ação ("Salvar", "Editar"). */
+  actionText?: string;
   onAction?: () => void;
+  /** Segunda ação à esquerda da primeira (Agenda, Filtro). */
+  secondaryIcon?: FeatherName;
+  secondaryLabel?: string;
+  onSecondary?: () => void;
   /** X para sair de um fluxo (vistoria, assinatura); aparece à direita quando não há ação. */
   onClose?: () => void;
   /** Força o título grande mesmo com `onBack` (raiz aberta a partir de Mais). */
@@ -35,14 +41,19 @@ export function AppHeader({
   backLabel,
   actionIcon,
   actionLabel,
+  actionText,
   onAction,
+  secondaryIcon,
+  secondaryLabel,
+  onSecondary,
   onClose,
   large,
   style,
 }: AppHeaderProps) {
   const { theme } = useTheme();
   const showLarge = large ?? !onBack;
-  const hasAction = Boolean(onAction && actionIcon);
+  const hasAction = Boolean(onAction && (actionIcon || actionText));
+  const hasSecondary = Boolean(onSecondary && secondaryIcon);
   const pressedStyle = ({ pressed }: { pressed: boolean }) => [styles.touch, pressed && { backgroundColor: theme.secondary }];
 
   const back = onBack ? (
@@ -59,15 +70,26 @@ export function AppHeader({
     </Pressable>
   ) : null;
 
-  const trailing = hasAction ? (
+  const primaryAction = hasAction ? (
     <Pressable
       onPress={onAction}
-      style={pressedStyle}
+      style={actionText ? ({ pressed }: { pressed: boolean }) => [styles.textAction, pressed && { opacity: 0.6 }] : pressedStyle}
       accessibilityRole="button"
-      accessibilityLabel={actionLabel ?? 'Ação'}
+      accessibilityLabel={actionLabel ?? actionText ?? 'Ação'}
     >
-      <Feather name={actionIcon as FeatherName} size={22} color={theme.primary} />
+      {actionText
+        ? <Text style={[styles.textActionLabel, { color: theme.primary }]} maxFontSizeMultiplier={1.3}>{actionText}</Text>
+        : <Feather name={actionIcon as FeatherName} size={22} color={theme.primary} />}
     </Pressable>
+  ) : null;
+  const secondaryAction = hasSecondary ? (
+    <Pressable onPress={onSecondary} style={pressedStyle} accessibilityRole="button" accessibilityLabel={secondaryLabel ?? 'Ação'}>
+      <Feather name={secondaryIcon as FeatherName} size={22} color={theme.primary} />
+    </Pressable>
+  ) : null;
+
+  const trailing = hasAction || hasSecondary ? (
+    <View style={styles.actions}>{secondaryAction}{primaryAction}</View>
   ) : onClose ? (
     <Pressable onPress={onClose} style={pressedStyle} accessibilityRole="button" accessibilityLabel="Fechar">
       <Feather name="x" size={22} color={theme.primary} />
@@ -117,6 +139,9 @@ const styles = StyleSheet.create({
   // Toque mínimo de 44 pt; o rótulo longo corta com reticências antes de empurrar o título.
   back: { minHeight: ComponentSize.buttonSm, minWidth: ComponentSize.buttonSm, flexDirection: 'row', alignItems: 'center', maxWidth: 140 },
   backLabel: { ...TextStyles.body, flexShrink: 1 },
+  actions: { flexDirection: 'row', alignItems: 'center' },
+  textAction: { minHeight: ComponentSize.buttonSm, paddingHorizontal: Spacing[2], justifyContent: 'center' },
+  textActionLabel: { ...TextStyles.body, fontWeight: '600' },
   touch: { width: ComponentSize.buttonSm, height: ComponentSize.buttonSm, borderRadius: ComponentSize.buttonSm / 2, alignItems: 'center', justifyContent: 'center' },
   center: { position: 'absolute', left: 64, right: 64, alignItems: 'center' },
   centerWithLabel: { left: 112, right: 112 },

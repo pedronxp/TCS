@@ -10,7 +10,7 @@ export interface FlowProgressProps {
   label?: string;
 }
 
-/** Progresso do fluxo: "Etapa N de M" à esquerda, rótulo à direita e uma barra fina única (prancha Wizard). */
+/** Progresso do fluxo: barra fina única colada no cabeçalho e, embaixo dela, "Etapa N de M" à esquerda e o rótulo à direita (prancha Wizard). */
 export function FlowProgress({ currentStep, totalSteps, label }: FlowProgressProps) {
   const { theme } = useTheme();
   const safeTotal = Math.max(1, totalSteps);
@@ -24,12 +24,12 @@ export function FlowProgress({ currentStep, totalSteps, label }: FlowProgressPro
       accessibilityLabel={`Etapa ${safeCurrent} de ${safeTotal}${label ? `, ${label}` : ''}`}
       accessibilityValue={{ min: 1, max: safeTotal, now: safeCurrent }}
     >
+      <View style={[styles.track, { backgroundColor: theme.divider }]}>
+        <View style={[styles.fill, { backgroundColor: theme.primary, width: `${(safeCurrent / safeTotal) * 100}%` }]} />
+      </View>
       <View style={styles.copy}>
         <Text style={[TextStyles.footnote, styles.step, { color: theme.primaryText }]}>Etapa {safeCurrent} de {safeTotal}</Text>
         {label ? <Text style={[TextStyles.footnote, styles.label, { color: theme.textSecondary }]}>{label}</Text> : null}
-      </View>
-      <View style={[styles.track, { backgroundColor: theme.divider }]}>
-        <View style={[styles.fill, { backgroundColor: theme.primary, width: `${(safeCurrent / safeTotal) * 100}%` }]} />
       </View>
     </View>
   );

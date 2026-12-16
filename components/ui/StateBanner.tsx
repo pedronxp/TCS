@@ -46,8 +46,8 @@ export function StateBanner({ title, description, variant = 'info', actionLabel,
 const styles = StyleSheet.create({
   container: { flexDirection: 'row', alignItems: 'flex-start', gap: Spacing[3], borderRadius: SpacingAlias.radiusMd, padding: Spacing[3] },
   copy: { flex: 1 },
-  title: { fontSize: FontSize.sm, fontWeight: FontWeight.semibold },
-  description: { marginTop: 3, fontSize: FontSize.xs, lineHeight: 16 },
+  title: { fontSize: FontSize.base, lineHeight: 20, fontWeight: FontWeight.semibold },
+  description: { marginTop: 2, fontSize: 13, lineHeight: 18 },
   actionHit: { minHeight: 32, justifyContent: 'center' },
-  action: { fontSize: FontSize.sm, fontWeight: FontWeight.bold },
+  action: { fontSize: FontSize.base, fontWeight: FontWeight.bold },
 });

@@ -15,6 +15,7 @@ import { safeBack } from '../../../utils/navigationUtils';
 import { normalizeCoordinatePair } from '../../../utils/coordinateUtils';
 import {
   AppHeader,
+  Badge,
   Button,
   ConfirmSheet,
   FlowProgress,
@@ -270,48 +271,40 @@ export default function DadosIniciaisScreen() {
       <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
         <FlowProgress currentStep={1} totalSteps={3} label="Dados da ocorrência" />
 
-        <SectionHeader
-          title="Localização da ocorrência"
-          subtitle="Use o GPS para registrar a posição e preencher o endereço"
-        />
         <View style={styles.locationBlock}>
-          <InsetGroup style={styles.group}>
-            <InsetRow
-              leading={<IconTile icon="navigation" />}
-              title="Posição do aparelho"
-              subtitle="Quanto maior a precisão, melhor o registro técnico."
-            />
+          <InsetGroup
+            header="Localização"
+            style={styles.group}
+            footer={form.gpsAcuracia !== null
+              ? (form.gpsAcuracia <= 20
+                ? 'Sinal adequado para o registro. Toque em Atualizar para medir de novo.'
+                : 'Se possível, aguarde em uma área aberta e atualize a localização.')
+              : 'Use o GPS para registrar a posição e preencher o endereço. Quanto maior a precisão, melhor o registro técnico.'}
+          >
             {form.lat !== null && <InsetRow title="Latitude" value={`${form.lat.toFixed(6)}°`} />}
             {form.lat !== null && <InsetRow title="Longitude" value={`${form.lng?.toFixed(6)}°`} />}
+            {form.gpsAcuracia !== null && (
+              <InsetRow
+                title="Precisão"
+                trailing={<Badge label={`±${Math.round(form.gpsAcuracia)} m`} variant={form.gpsAcuracia <= 20 ? 'success' : 'warning'} size="sm" />}
+              />
+            )}
+            <InsetRow
+              title={detectandoGps ? 'Obtendo localização…' : form.lat !== null ? 'Atualizar localização' : 'Obter localização'}
+              tone="action"
+              leading={<Feather name="navigation" size={20} color={theme.primaryText} />}
+              onPress={detectarGps}
+              disabled={detectandoGps}
+              chevron={false}
+            />
           </InsetGroup>
 
-          <Button
-            label={form.lat !== null ? 'Atualizar localização' : 'Obter localização'}
-            variant="secondary"
-            onPress={detectarGps}
-            loading={detectandoGps}
-            iconLeft={<Feather name="crosshair" size={18} color={theme.primaryDark} />}
-            fullWidth
-          />
-
-          {form.gpsAcuracia !== null && (
-            <StateBanner
-              variant={form.gpsAcuracia <= 20 ? 'success' : 'warning'}
-              title={`Precisão de ±${Math.round(form.gpsAcuracia)} m`}
-              description={form.gpsAcuracia <= 20 ? 'Sinal adequado para o registro.' : 'Se possível, aguarde em uma área aberta e atualize a localização.'}
-            />
-          )}
           {gpsMessage && (
             <StateBanner variant="warning" title="Localização não confirmada" description={gpsMessage} />
           )}
         </View>
 
-        <SectionHeader
-          title="Endereço"
-          subtitle="Confira os dados preenchidos automaticamente antes de avançar"
-        />
-
-        <InsetGroup style={styles.group}>
+        <InsetGroup header="Endereço" style={styles.group}>
           <FormField
             ref={cepRef}
             variant="settings"
@@ -387,11 +380,7 @@ export default function DadosIniciaisScreen() {
           />
         )}
 
-        <SectionHeader
-          title="Solicitante ou responsável"
-          subtitle="Identifica quem solicitou ou acompanhou o atendimento"
-        />
-        <InsetGroup style={styles.group} footer="Será exibido no documento gerado. Não informe CPF ou outros documentos pessoais.">
+        <InsetGroup header="Solicitante ou responsável" style={styles.group} footer="Será exibido no documento gerado. Não informe CPF ou outros documentos pessoais.">
           <FormField
             variant="settings"
             label="Nome"
@@ -414,7 +403,6 @@ export default function DadosIniciaisScreen() {
           onPress={avancar}
           disabled={buscandoCep}
           fullWidth
-          iconRight={<Feather name="arrow-right" size={18} color={theme.onPrimary} />}
         />
       </View>
 

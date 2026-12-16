@@ -20,7 +20,7 @@ import {
   solicitarPermissaoCamera as pedirPermissaoCamera,
 } from '../../../services/georeferencedPhotoService';
 import { formatGeoForDocument } from '../../../supabase/functions/_shared/exifGps';
-import { AppHeader, Button, SectionHeader, StateBanner } from '../../../components/ui';
+import { AppHeader, Button, FlowProgress, StateBanner } from '../../../components/ui';
 import { IconTile } from '../../../components/ui/IconTile';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { safeBack } from '../../../utils/navigationUtils';
@@ -480,8 +480,9 @@ function FotoConteudo() {
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>
       <AppHeader
-        title="Evidências fotográficas"
-        subtitle={[getVistoriaById(id || '')?.protocolo, `${totalPhotos()} de ${MAX_FOTOS} fotos`, missingRemoteItems().length ? `${missingRemoteItems().length} pendentes` : ''].filter(Boolean).join(' · ')}
+        title="Evidências"
+        subtitle={getVistoriaById(id || '')?.protocolo || undefined}
+        backLabel="Formulário"
         onBack={() => safeBack(trainingMode ? '/(panel)/treinamento' : '/(panel)/inspecoes')}
         {...(!draftConflict && totalPhotos() < MAX_FOTOS && !loadingPhotos && !capturando && !salvando && !fotos.some(f => f.uploading) ? {
           actionIcon: 'camera' as const,
@@ -492,6 +493,11 @@ function FotoConteudo() {
       />
 
       <ScrollView contentContainerStyle={styles.scrollContent}>
+        <FlowProgress
+          currentStep={3}
+          totalSteps={3}
+          label={[`${totalPhotos()} de ${MAX_FOTOS} fotos`, missingRemoteItems().length ? `${missingRemoteItems().length} pendentes` : ''].filter(Boolean).join(' · ')}
+        />
         {draftConflict && <>
           <StateBanner variant="warning" title="Fotos alteradas em outro dispositivo" description="Seu rascunho foi preservado. Ele não será enviado automaticamente sobre a versão mais recente." />
           <Button
@@ -521,8 +527,6 @@ function FotoConteudo() {
             description="Fotografe a visão geral, os pontos críticos e detalhes que sustentem a avaliação."
           />
         )}
-
-        <SectionHeader title="Galeria da vistoria" subtitle={`Você pode registrar até ${MAX_FOTOS} evidências`} />
 
         {missingRemoteItems().map(item => <StateBanner key={item.id} variant="warning" title={`Foto ${item.position + 1} pendente de outro aparelho`} description="Esta evidência faz parte da vistoria, mas o arquivo ainda não foi enviado pelo aparelho de origem. Alterar uma foto disponível não remove esta pendência." />)}
 
@@ -568,7 +572,6 @@ function FotoConteudo() {
             onPress={salvarEvidencias}
             loading={salvando}
             disabled={!dirty || capturando || fotos.some(f => f.uploading)}
-            iconLeft={<Feather name="check" size={20} color={theme.onPrimary} />}
             fullWidth
           />
         </View>
