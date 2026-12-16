@@ -11,7 +11,6 @@ BEGIN
   END IF;
 END $$;
 DROP FUNCTION IF EXISTS public.get_inspection_document_identity(uuid, text);
-DROP FUNCTION IF EXISTS private.document_identity_payload(uuid, text);
 DROP FUNCTION IF EXISTS public.save_organization_document_identity(uuid, boolean, text, boolean, text, text, text, text, bigint);
 DROP FUNCTION IF EXISTS public.get_organization_document_identity(uuid);
 DROP FUNCTION IF EXISTS private.is_valid_crest_webp(bytea);

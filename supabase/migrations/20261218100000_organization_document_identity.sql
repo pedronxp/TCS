@@ -21,7 +21,7 @@ CREATE TABLE IF NOT EXISTS public.organization_document_identity (
   updated_by uuid NOT NULL
 );
 ALTER TABLE public.organization_document_identity ENABLE ROW LEVEL SECURITY;
--- Só pelas funções abaixo.
+-- Gravação só pelas funções abaixo; leitura direta, só a da política do fim.
 REVOKE ALL ON TABLE public.organization_document_identity FROM PUBLIC, anon, authenticated;
 
 -- Dono/Master edita qualquer organização; master/admin da organização, só a dele.
@@ -218,19 +218,35 @@ BEGIN
   RETURN jsonb_build_object('ok', true, 'version', v_new.version);
 END $$;
 
--- Parte sem checagem própria: só é chamada depois que a leitura da vistoria passou.
--- O schema private não é exposto pela API.
-CREATE OR REPLACE FUNCTION private.document_identity_payload(p_organization_id uuid, p_known_version text)
+-- App: identidade da organização DA VISTORIA. SECURITY INVOKER de propósito: quem
+-- não pode ler a vistoria (pela RLS) não recebe nada. Os papéis da API não têm USAGE
+-- no schema private, então esta função só usa public: a leitura da tabela é liberada
+-- por política, restrita às organizações de vistorias que a própria pessoa lê.
+DROP POLICY IF EXISTS document_identity_of_readable_inspection ON public.organization_document_identity;
+CREATE POLICY document_identity_of_readable_inspection ON public.organization_document_identity
+FOR SELECT TO authenticated
+USING (EXISTS (SELECT 1 FROM public.vistorias v WHERE v.organization_id = organization_document_identity.organization_id));
+-- Sem updated_by/updated_at: quem alterou não interessa ao aplicativo.
+GRANT SELECT (organization_id, use_municipal_crest, crest_webp, title, motto, agency_line, version)
+  ON public.organization_document_identity TO authenticated;
+
+CREATE OR REPLACE FUNCTION public.get_inspection_document_identity(p_inspection_id uuid, p_known_version text DEFAULT NULL)
 RETURNS jsonb
-LANGUAGE plpgsql STABLE SECURITY DEFINER
+LANGUAGE plpgsql STABLE SECURITY INVOKER
 SET search_path = ''
 AS $$
 DECLARE
-  v public.organization_document_identity;
+  v_org uuid;
+  v record;
   v_version text;
 BEGIN
-  SELECT * INTO v FROM public.organization_document_identity WHERE organization_id = p_organization_id;
-  v_version := p_organization_id::text || ':' || coalesce(v.version, 0);
+  SELECT i.organization_id INTO v_org FROM public.vistorias i WHERE i.id = p_inspection_id;
+  IF NOT FOUND THEN RETURN jsonb_build_object('found', false); END IF;
+  -- Sem organização: padrão do sistema. Nada é deduzido pelo nome do município.
+  IF v_org IS NULL THEN RETURN jsonb_build_object('found', true, 'version', 'sistema', 'identity', NULL); END IF;
+  SELECT d.version, d.use_municipal_crest, d.crest_webp, d.title, d.motto, d.agency_line INTO v
+    FROM public.organization_document_identity d WHERE d.organization_id = v_org;
+  v_version := v_org::text || ':' || coalesce(v.version, 0);
   IF p_known_version = v_version THEN
     RETURN jsonb_build_object('found', true, 'version', v_version, 'unchanged', true);
   END IF;
@@ -239,24 +255,6 @@ BEGIN
     'title', v.title, 'motto', v.motto, 'agency_line', v.agency_line));
 END $$;
 
--- App: identidade da organização DA VISTORIA. SECURITY INVOKER de propósito: quem
--- não pode ler a vistoria (pela RLS) não recebe nada.
-CREATE OR REPLACE FUNCTION public.get_inspection_document_identity(p_inspection_id uuid, p_known_version text DEFAULT NULL)
-RETURNS jsonb
-LANGUAGE plpgsql STABLE SECURITY INVOKER
-SET search_path = ''
-AS $$
-DECLARE v_org uuid;
-BEGIN
-  SELECT v.organization_id INTO v_org FROM public.vistorias v WHERE v.id = p_inspection_id;
-  IF NOT FOUND THEN RETURN jsonb_build_object('found', false); END IF;
-  -- Sem organização: padrão do sistema. Nada é deduzido pelo nome do município.
-  IF v_org IS NULL THEN RETURN jsonb_build_object('found', true, 'version', 'sistema', 'identity', NULL); END IF;
-  RETURN private.document_identity_payload(v_org, p_known_version);
-END $$;
-
-REVOKE ALL ON FUNCTION private.document_identity_payload(uuid, text) FROM PUBLIC, anon;
-GRANT EXECUTE ON FUNCTION private.document_identity_payload(uuid, text) TO authenticated;
 REVOKE ALL ON FUNCTION public.get_organization_document_identity(uuid),
   public.save_organization_document_identity(uuid, boolean, text, boolean, text, text, text, text, bigint),
   public.get_inspection_document_identity(uuid, text) FROM PUBLIC, anon;

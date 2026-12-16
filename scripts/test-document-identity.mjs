@@ -37,7 +37,8 @@ try {
   await db.exec(`
     CREATE ROLE anon; CREATE ROLE authenticated;
     CREATE SCHEMA auth; CREATE SCHEMA private;
-    GRANT USAGE ON SCHEMA auth, private TO authenticated;
+    -- Como em produção: authenticated não tem USAGE em private.
+    GRANT USAGE ON SCHEMA auth TO authenticated;
     CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS $$ SELECT nullif(current_setting('test.actor', true), '')::uuid $$;
     CREATE TABLE public.users(uid uuid PRIMARY KEY, name text, role text, "isApproved" boolean);
     CREATE TABLE public.internal_staff(user_id uuid, role text, status text);
@@ -127,6 +128,9 @@ try {
   assert.equal((await value(`SELECT public.get_inspection_document_identity('${noOrg}')`)).identity, null);
   await actAs(outsider);
   assert.deepEqual(await value(`SELECT public.get_inspection_document_identity('${inOrg}')`), { found: false });
+  assert.equal(Number(await value('SELECT count(organization_id) FROM public.organization_document_identity')), 0);
+  await fails(`UPDATE public.organization_document_identity SET title = 'x'`, /permission denied/);
+  await fails('SELECT updated_by FROM public.organization_document_identity', /permission denied/);
 
   // Voltar ao brasão do sistema: a imagem fica guardada, mas não vai para o documento.
   await actAs(owner);
