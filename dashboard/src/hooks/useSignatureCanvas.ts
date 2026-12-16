@@ -24,7 +24,6 @@ export function useSignatureCanvas(
   lineWidth: number,
 ) {
   const strokesRef = useRef(strokes);
-  strokesRef.current = strokes;
   const gestureRef = useRef<{ pointerId: number; recorder: ReturnType<typeof createSignatureRecorder> } | null>(null);
   const frameRef = useRef<number | null>(null);
 
@@ -59,6 +58,7 @@ export function useSignatureCanvas(
   };
 
   useEffect(() => {
+    strokesRef.current = strokes;
     draw();
     if (typeof ResizeObserver === 'undefined') return;
     const observer = new ResizeObserver(draw);
