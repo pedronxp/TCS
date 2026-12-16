@@ -162,6 +162,7 @@ function MapasContent() {
   const bottomNavH = TAB_BAR_HEIGHT + insets.bottom;
   const mapRef = useRef<MapView>(null);
   const medicaoRef = useRef<Medicao | null>(null);
+  const cargaRef = useRef(0);
   const currentRegionRef = useRef<any>(null); // região atual do mapa (atualizada pelo onRegionChangeComplete)
   const isInitialLoadRef = useRef(true);
   const mountedRef = useRef(true);
@@ -303,6 +304,11 @@ function MapasContent() {
   };
 
   const loadMarkers = async () => {
+    // Uma carga mais nova invalida esta: a resposta atrasada não sobrescreve.
+    const vez = ++cargaRef.current;
+    const atual = () => mountedRef.current && vez === cargaRef.current;
+    if (timer1Ref.current) clearTimeout(timer1Ref.current);
+    if (timer2Ref.current) clearTimeout(timer2Ref.current);
     if (!profile) {
       setMarkers([]);
       setAgendamentos([]);
@@ -342,11 +348,12 @@ function MapasContent() {
           haMais = (pagina?.length ?? 0) === PAGINA_PONTOS;
           if (!haMais) break;
         }
+        if (!atual()) return;
         setCortado(haMais);
 
         if (data) {
           const codigos = await resolverCodigosDeFormulario(data.map((v: any) => v.formularioId), true);
-          if (!mountedRef.current) return;
+          if (!atual()) return;
           const loaded: VistoriaMarker[] = data
             .filter((v: any) => hasValidCoordinates(v.latitude, v.longitude))
             .map((v: any) => ({
@@ -365,6 +372,7 @@ function MapasContent() {
           // O que só existe neste aparelho também aparece, sem repetir o que veio do servidor.
           const noServidor = new Set(data.map((v: any) => v.id));
           const aparelho = (await marcadoresDoAparelho(naoEnviadas().filter(v => !noServidor.has(v.id)), true));
+          if (!atual()) return;
           loaded.push(...aparelho);
           setMarkers(loaded);
 
@@ -386,7 +394,7 @@ function MapasContent() {
               agendQuery = agendQuery.eq('municipio', profile.municipio);
             }
             const { data: agendData } = await agendQuery.limit(200);
-            if (agendData) {
+            if (agendData && atual()) {
               loadedAgend = agendData.filter((a: any) => hasValidCoordinates(a.lat, a.lng)).map((a: any) => ({
                 id: a.id,
                 lat: Number(a.lat),
@@ -401,7 +409,7 @@ function MapasContent() {
             }
           } catch { /* agendamentos opcionais */ }
 
-          if (!mountedRef.current) return;
+          if (!atual()) return;
           // Considera vistorias e agendamentos para o enquadramento inicial
           const allPoints = [
             ...loaded.map(m => ({ lat: m.lat, lng: m.lng })),
@@ -453,7 +461,7 @@ function MapasContent() {
       // As listas acima têm limite; a não enviada nunca fica de fora.
       const listadas = new Set(locais.map(v => v.id));
       const offlineMarkers = await marcadoresDoAparelho([...locais, ...naoEnviadas().filter(v => !listadas.has(v.id))], false);
-      if (!mountedRef.current) return;
+      if (!atual()) return;
       setMarkers(offlineMarkers);
       setCortado(false);
 
@@ -498,12 +506,14 @@ function MapasContent() {
       }
     } catch (e) {
       logger.error('vistoria', 'Erro ao carregar marcadores do mapa', { erro: String(e) });
-      if (mountedRef.current) {
+      if (atual()) {
         setLoadError('Não foi possível carregar as vistorias online. Tente atualizar o mapa.');
       }
     } finally {
-      hasLoadedRef.current = true;
-      if (mountedRef.current) setLoading(false);
+      if (vez === cargaRef.current) {
+        hasLoadedRef.current = true;
+        if (mountedRef.current) setLoading(false);
+      }
     }
   };
 
