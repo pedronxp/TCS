@@ -95,6 +95,8 @@ export default function DadosIniciaisScreen() {
   const [ajustando, setAjustando] = useState(false);
   const medicaoRef = useRef<Medicao | null>(null);
   const vezRef = useRef(0);
+  // Digitado, vindo do CEP ou do agendamento: o endereço automático não troca.
+  const municipioFixoRef = useRef(!!params.municipioPreenchido);
 
   useEffect(() => {
     if (!coordsPreenchidas) detectarGps();
@@ -114,6 +116,7 @@ export default function DadosIniciaisScreen() {
    * zoom=16 retorna dados no nível de bairro (mais estável que zoom=18 no OSM BR).
    */
   const reverseGeocode = async (lat: number, lng: number) => {
+    const vez = vezRef.current;
     try {
       const resp = await fetch(
         `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&addressdetails=1&zoom=16`,
@@ -143,14 +146,17 @@ export default function DadosIniciaisScreen() {
       // Cidade/Município
       const cidade = addr.city || addr.town || addr.municipality || addr.county || '';
 
+      // Resposta atrasada de um ponto que já não vale.
+      if (vez !== vezRef.current) return;
+      const trocaMunicipio = !!cidade && !municipioFixoRef.current;
       setForm(f => ({
         ...f,
         rua: f.rua || rua,
         bairro: f.bairro || bairro,
         // Preenche município detectado pelo GPS para todos os roles
-        municipio: cidade || f.municipio,
+        municipio: trocaMunicipio && !municipioFixoRef.current ? cidade : f.municipio,
       }));
-      if (cidade) setMunicipioOrigem('gps');
+      if (trocaMunicipio) setMunicipioOrigem('gps');
     } catch (_) {
       setGpsMessage('Não foi possível preencher o endereço automaticamente. Você pode informar os dados manualmente.');
     }
@@ -245,7 +251,7 @@ export default function DadosIniciaisScreen() {
           bairro: json.bairro || f.bairro,
           municipio: cidadeCep || f.municipio,
         }));
-        if (cidadeCep) setMunicipioOrigem('cep');
+        if (cidadeCep) { municipioFixoRef.current = true; setMunicipioOrigem('cep'); }
       }
     } catch {
       setErroCep('Erro ao consultar CEP. Verifique sua conexão.');
@@ -504,7 +510,7 @@ export default function DadosIniciaisScreen() {
             required
             placeholder="Município da ocorrência"
             value={form.municipio}
-            onChangeText={t => { setForm(f => ({ ...f, municipio: t })); setMunicipioOrigem('manual'); }}
+            onChangeText={t => { municipioFixoRef.current = !!t.trim(); setForm(f => ({ ...f, municipio: t })); setMunicipioOrigem('manual'); }}
             autoCapitalize="words"
           />
         </InsetGroup>

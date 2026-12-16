@@ -102,3 +102,15 @@ it('ponto ajustado no mapa deixa de mostrar a precisão do GPS e segue como ajus
     lat: '-10.001', lng: '-50.001', coordOrigem: 'ajustado', coordPrecisao: '',
   });
 });
+
+it('endereço automático que chega depois não troca o município digitado', async () => {
+  permissao();
+  let responder!: (valor: unknown) => void;
+  global.fetch = jest.fn(() => new Promise(resolve => { responder = resolve; })) as unknown as typeof fetch;
+  await abrir();
+  await act(async () => { emitir(4); });
+  fireEvent.changeText(screen.getByLabelText('Município'), 'Município Digitado');
+  await act(async () => { responder({ json: async () => ({ address: { city: 'Outra Cidade', road: 'Rua Fictícia' } }) }); });
+  expect(screen.getByLabelText('Município').props.value).toBe('Município Digitado');
+  expect(screen.getByLabelText('Logradouro').props.value).toBe('Rua Fictícia');
+});
