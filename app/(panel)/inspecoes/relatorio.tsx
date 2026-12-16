@@ -800,6 +800,7 @@ export default function RelatorioScreen() {
       </FormSheet>
 
       <TermoInterdicaoModal
+        riscoCodigo={codigoRisco} riscoLabel={label} endereco={draft.endereco}
         visible={showTermoModal}
         form={termoForm}
         onField={(campo, valor) => setTermoForm(f => ({ ...f, [campo]: valor }))}

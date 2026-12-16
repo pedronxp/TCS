@@ -589,6 +589,7 @@ export default function LaudoScreen() {
       ) : null}
 
       <TermoInterdicaoModal
+        riscoCodigo={riskVariant} riscoLabel={nivel} endereco={vistoria?.endereco}
         visible={showTermoModal}
         form={termoForm}
         onField={(campo, valor) => { setTermoForm(f => ({ ...f, [campo]: valor })); if (campo === 'nomeNotificado') setTermoNomeErro(false); }}

@@ -1491,6 +1491,7 @@ export default function ResultadoScreen() {
       />
 
       <TermoInterdicaoModal
+        riscoCodigo={codigoRisco} riscoLabel={label} endereco={vistoria?.endereco}
         visible={showTermoModal}
         form={termoForm}
         onField={(campo, valor) => { setTermoForm(f => ({ ...f, [campo]: valor })); if (campo === 'nomeNotificado') setTermoNomeErro(false); }}
