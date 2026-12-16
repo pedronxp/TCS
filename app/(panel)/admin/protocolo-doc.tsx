@@ -1,11 +1,14 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity } from 'react-native';
 import { Feather } from '@expo/vector-icons';
+import * as Clipboard from 'expo-clipboard';
+import { supabase } from '../../../utils/supabase';
+import { Spacing } from '../../../constants/Spacing';
 import { router } from 'expo-router';
 import { useTheme } from '../../../context/ThemeContext';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useBottomTabPadding } from '../../../utils/useBottomTabPadding';
-import { AppHeader, InsetGroup, InsetRow, StateBanner } from '../../../components/ui';
+import { AppHeader, IconTile, InsetGroup, InsetRow } from '../../../components/ui';
 import { TextStyles } from '../../../constants/Typography';
 
 interface FaqItem {
@@ -67,30 +70,51 @@ export default function ProtocoloDocScreen() {
   const insets = useSafeAreaInsets();
   const bottomPad = useBottomTabPadding();
 
+  // Exemplo real: o protocolo mais recente visível a esta conta (nunca um número fixo).
+  const [exemplo, setExemplo] = useState<string | null>(null);
+  const [copiado, setCopiado] = useState(false);
+  useEffect(() => {
+    let vivo = true;
+    (async () => {
+      try {
+        const { data } = await supabase.from('vistorias').select('protocolo').not('protocolo', 'is', null).order('dataVistoria', { ascending: false }).limit(1);
+        const valor = (data as { protocolo?: string }[] | null)?.[0]?.protocolo;
+        if (vivo && valor && /^TCS-[A-Z]{3}-\d{4}-\d{6}$/.test(valor)) setExemplo(valor);
+      } catch { /* sem conexão: a anatomia continua sem exemplo */ }
+    })();
+    return () => { vivo = false; };
+  }, []);
+  const partes = exemplo ? exemplo.split('-') : ['TCS', 'SÉRIE', 'ANO', 'NÚMERO'];
+  const copiar = async () => {
+    if (!exemplo) return;
+    await Clipboard.setStringAsync(exemplo);
+    setCopiado(true);
+    setTimeout(() => setCopiado(false), 2000);
+  };
+
   const parte = { backgroundColor: theme.primarySubtle };
   const parteTexto = { color: theme.primaryText };
 
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>
-      <View style={{ paddingTop: insets.top }}>
-        <AppHeader
-          title="Protocolo documental"
-          subtitle="Identificação oficial das vistorias"
-          onBack={() => router.back()}
-        />
-      </View>
+      <AppHeader
+        title="Protocolo documental"
+        backLabel="Início"
+        onBack={() => router.back()}
+        style={{ paddingTop: insets.top + Spacing[2], minHeight: insets.top + 56 }}
+      />
 
       <ScrollView contentContainerStyle={[styles.scroll, { paddingBottom: bottomPad }]} showsVerticalScrollIndicator={false}>
 
-        <View style={styles.padded}>
-          <StateBanner
-            title="Identificador permanente"
-            description="O protocolo é emitido pelo servidor ao concluir a vistoria e não muda quando o conteúdo do documento é editado."
-            variant="info"
-          />
+        <View style={[styles.padded, styles.cabecalho]}>
+          <IconTile icon="hash" color="blue" size={44} />
+          <View style={{ flex: 1 }}>
+            <Text style={[TextStyles.headline, { color: theme.text }]}>Identificação oficial das vistorias</Text>
+            <Text style={[TextStyles.footnote, { color: theme.textSecondary }]}>Emitido pelo servidor ao concluir a vistoria</Text>
+          </View>
         </View>
 
-        <InsetGroup header="O que é o Protocolo?">
+        <InsetGroup header="O que é o protocolo?" footer="É permanente: editar o documento não o altera.">
           <View style={styles.cell}>
             <Text style={[styles.body, { color: theme.text }]}>
               O protocolo é o número oficial de identificação de cada vistoria registrada no sistema TCS. Ele aparece no Laudo Técnico, no Relatório de Vistoria e no Termo de Interdição.{'\n\n'}
@@ -102,21 +126,14 @@ export default function ProtocoloDocScreen() {
         {/* Anatomia do protocolo */}
         <InsetGroup header="Anatomia do protocolo">
           <View style={[styles.cell, styles.protoPartes]}>
-            <View style={[styles.protoParte, parte]}>
-              <Text style={[styles.protoParteText, parteTexto]}>TCS</Text>
-            </View>
-            <Text style={[styles.protoDivider, { color: theme.textSecondary }]}>—</Text>
-            <View style={[styles.protoParte, parte]}>
-              <Text style={[styles.protoParteText, parteTexto]}>CAT</Text>
-            </View>
-            <Text style={[styles.protoDivider, { color: theme.textSecondary }]}>—</Text>
-            <View style={[styles.protoParte, parte]}>
-              <Text style={[styles.protoParteText, parteTexto]}>2026</Text>
-            </View>
-            <Text style={[styles.protoDivider, { color: theme.textSecondary }]}>—</Text>
-            <View style={[styles.protoParte, parte]}>
-              <Text style={[styles.protoParteText, parteTexto]}>000001</Text>
-            </View>
+            {partes.map((texto, i) => (
+              <React.Fragment key={i}>
+                {i > 0 ? <Text style={[styles.protoDivider, { color: theme.textSecondary }]}>—</Text> : null}
+                <View style={[styles.protoParte, parte]}>
+                  <Text style={[styles.protoParteText, parteTexto]}>{texto}</Text>
+                </View>
+              </React.Fragment>
+            ))}
           </View>
 
           {/* Legenda */}
@@ -130,16 +147,17 @@ export default function ProtocoloDocScreen() {
           ))}
         </InsetGroup>
 
-        {/* Exemplos */}
-        <InsetGroup header="Exemplos">
-          {[
-            { proto: 'TCS-CAT-2026-000001', desc: 'Primeira vistoria de 2026 na série CAT' },
-            { proto: 'TCS-UBA-2026-000128', desc: 'Vistoria nº 128 de 2026 na série UBA' },
-            { proto: 'TCS-IND-2026-000017', desc: 'Conta individual, vistoria nº 17 de 2026' },
-          ].map(({ proto, desc }) => (
-            <InsetRow key={proto} title={proto} subtitle={desc} />
-          ))}
-        </InsetGroup>
+        {exemplo ? (
+          <InsetGroup header="Exemplo do seu município" footer="Toque para copiar.">
+            <InsetRow
+              title={exemplo}
+              subtitle={copiado ? 'Protocolo copiado' : 'Último protocolo emitido para o seu município'}
+              onPress={() => void copiar()}
+              chevron={false}
+              trailing={<Feather name={copiado ? 'check' : 'copy'} size={18} color={theme.primaryText} />}
+            />
+          </InsetGroup>
+        ) : null}
 
         <InsetGroup header="Protocolos antigos">
           <View style={styles.cell}>
@@ -164,6 +182,7 @@ const styles = StyleSheet.create({
   container: { flex: 1 },
   scroll: { paddingTop: 16, paddingBottom: 60, gap: 22 },
   padded: { marginHorizontal: 16 },
+  cabecalho: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   cell: { paddingHorizontal: 16, paddingVertical: 12 },
   body: { ...TextStyles.subhead },
   bold: { fontWeight: '700' },
