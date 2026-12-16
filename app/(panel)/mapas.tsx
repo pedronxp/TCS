@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   View, Text, StyleSheet, TouchableOpacity, ActivityIndicator,
-  ScrollView, Platform,
+  ScrollView, Platform, TextInput,
 } from 'react-native';
 import MapView, { Marker, Heatmap, PROVIDER_GOOGLE, PROVIDER_DEFAULT, MapType } from 'react-native-maps';
 import * as Location from 'expo-location';
@@ -300,6 +300,7 @@ function MapasContent() {
   const [agendamentos, setAgendamentos] = useState<AgendamentoMarker[]>([]);
   const [filter, setFilter]             = useState<FilterKey>('todos');
   const [formularioFilter, setFormularioFilter] = useState('todos');
+  const [busca, setBusca] = useState('');
   const [filtroPeriodo, setFiltroPeriodo] = useState<FilterPeriodo>('todos');
   const [mapStyle, setMapStyle]         = useState<MapStyle>('padrao');
   const [showStyleModal, setShowStyleModal] = useState(false);
@@ -606,7 +607,10 @@ function MapasContent() {
     }
   };
 
+  // Busca só no que já está carregado: endereço e agente.
+  const termoBusca = busca.trim().toLowerCase();
   const filteredMarkers = markers.filter(m => {
+    if (termoBusca && !`${m.endereco} ${m.agenteNome}`.toLowerCase().includes(termoBusca)) return false;
     if (!matchesInspectionForm(m.formularioId, formularioFilter)) return false;
     const n = normalizeNivel(m.nivelRisco);
     if (filter === 'muito_alto' && n !== 'r4') return false;
@@ -636,7 +640,7 @@ function MapasContent() {
   useEffect(() => {
     if (filteredMarkers.length === 0 && agendamentos.length === 0) return;
     refreshMarkerRendering();
-  }, [filteredMarkers.length, agendamentos.length, filter, formularioFilter, filtroPeriodo, showHeatmap]);
+  }, [filteredMarkers.length, agendamentos.length, filter, formularioFilter, filtroPeriodo, showHeatmap, termoBusca]);
 
   const currentStyleConfig = MAP_STYLES.find(s => s.key === mapStyle)!;
   const initialRegion = userLocation
@@ -783,23 +787,24 @@ function MapasContent() {
           <Feather name="arrow-left" color={theme.text} size={20} />
         </TouchableOpacity>
 
-        <View style={[styles.headerInfo, { backgroundColor: theme.surface }]}>
-          <Text style={[styles.headerTitle, { color: theme.text }]}>Mapa Tático</Text>
-          <Text style={[styles.headerSub, { color: theme.textSecondary }]}>
-            {filteredMarkers.length} vistoria{filteredMarkers.length !== 1 ? 's' : ''}
-            {agendamentos.length > 0 ? ` · ${agendamentos.length} agendado${agendamentos.length !== 1 ? 's' : ''}` : ''}
-            {!isOnlineReal ? ' · offline' : ''}
-          </Text>
+        <View style={[styles.headerInfo, styles.searchField, { backgroundColor: theme.surface }]}>
+          <Feather name="search" size={16} color={theme.textSecondary} />
+          <TextInput
+            value={busca}
+            onChangeText={setBusca}
+            placeholder="Buscar endereço ou agente"
+            placeholderTextColor={theme.textTertiary}
+            accessibilityLabel="Buscar no mapa por endereço ou agente"
+            returnKeyType="search"
+            autoCorrect={false}
+            style={[styles.searchInput, { color: theme.text }]}
+          />
+          {busca ? (
+            <TouchableOpacity onPress={() => setBusca('')} accessibilityRole="button" accessibilityLabel="Limpar busca" hitSlop={8}>
+              <Feather name="x-circle" size={16} color={theme.textTertiary} />
+            </TouchableOpacity>
+          ) : null}
         </View>
-
-        <TouchableOpacity
-          style={[styles.floatBtn, { backgroundColor: theme.surface }]}
-          onPress={goToUserLocation}
-          accessibilityRole="button"
-          accessibilityLabel="Ir para minha localização"
-        >
-          <Feather name="navigation" color={theme.primary} size={18} />
-        </TouchableOpacity>
 
         <TouchableOpacity
           style={[styles.floatBtn, { backgroundColor: theme.surface }]}
@@ -813,14 +818,14 @@ function MapasContent() {
 
       {/* Filtros */}
       <View style={[styles.filtersOverlay, { top: filtersTop }]}>
-        <View style={[styles.filterRail, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+        <View style={styles.filterRail}>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filtersContent}>
             {FILTERS.map(f => {
               const selected = filter === f.key;
               return (
                 <TouchableOpacity
                   key={f.key}
-                  style={[styles.chip, { backgroundColor: selected ? theme.primary : 'transparent' }]}
+                  style={[styles.chip, { backgroundColor: selected ? theme.primary : theme.surface }]}
                   onPress={() => setFilter(f.key)}
                   accessibilityRole="button"
                   accessibilityLabel={`${f.label}: ${contagemChips[f.key]}`}
@@ -845,7 +850,7 @@ function MapasContent() {
                   styles.chip,
                   filtroPeriodo === p.key
                     ? { backgroundColor: theme.primary }
-                    : { backgroundColor: 'transparent' },
+                    : { backgroundColor: theme.surface },
                 ]}
                 onPress={() => setFiltroPeriodo(p.key)}
                 accessibilityRole="button"
@@ -885,6 +890,14 @@ function MapasContent() {
 
       {/* FABs direita */}
       <View style={[styles.fabGroup, { bottom: bottomNavH + 12 }]}>
+        <TouchableOpacity
+          style={[styles.fab, { backgroundColor: theme.surfaceHighlight }]}
+          onPress={goToUserLocation}
+          accessibilityRole="button"
+          accessibilityLabel="Ir para minha localização"
+        >
+          <Feather name="navigation" size={20} color={theme.primary} />
+        </TouchableOpacity>
         {(filteredMarkers.length > 0 || agendamentos.length > 0) && (
           <TouchableOpacity
             style={[styles.fab, { backgroundColor: theme.surfaceHighlight }]}
@@ -958,6 +971,7 @@ function MapasContent() {
       {/* Popup do marcador selecionado */}
       {selectedMarker && (
         <View style={[styles.markerPopup, { backgroundColor: theme.surfaceHighlight, bottom: bottomNavH + 8 }]}>
+          <View style={[styles.popupHandle, { backgroundColor: theme.border }]} />
           <View style={styles.popupHead}>
             {/* A árvore (CBMMG) tem rótulo próprio, sem código R1–R4. */}
             {selectedMarker.formularioId !== 'avaliacao_arvore_cbmmg_v1' && (
@@ -1038,34 +1052,25 @@ const styles = StyleSheet.create({
     shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.14, shadowRadius: 5, elevation: 4,
   },
   headerInfo: {
-    flex: 1, paddingHorizontal: 12, paddingVertical: 7, borderRadius: 10,
+    flex: 1, paddingHorizontal: 12, paddingVertical: 2, borderRadius: 22,
     shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.14, shadowRadius: 5, elevation: 4,
   },
-  headerTitle: { ...TextStyles.headline },
-  headerSub:   { ...TextStyles.caption, marginTop: 1 },
+  searchField: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44 },
+  searchInput: { flex: 1, minHeight: 40, fontSize: 16, padding: 0 },
 
   filtersOverlay: { position: 'absolute', top: 118, left: 0, right: 0, paddingHorizontal: 12 },
-  filterRail: {
-    borderWidth: 1,
-    borderRadius: 18,
-    paddingHorizontal: 5,
-    paddingVertical: 5,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.12,
-    shadowRadius: 5,
-    elevation: 4,
-  },
+  filterRail: {},
   filtersContent: {
     alignItems: 'center',
-    gap: 4,
+    gap: 8,
     paddingRight: 10,
   },
   chip: {
     minHeight: 44,
-    paddingHorizontal: 11,
+    paddingHorizontal: 12,
     paddingVertical: 7,
-    borderRadius: 13,
+    borderRadius: 22,
+    shadowColor: '#000', shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.12, shadowRadius: 3, elevation: 2,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -1086,6 +1091,7 @@ const styles = StyleSheet.create({
     borderRadius: 16, padding: 16,
     borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(128,128,128,0.35)',
   },
+  popupHandle:    { alignSelf: 'center', width: 36, height: 5, borderRadius: 3, marginTop: -6, marginBottom: 10 },
   popupHead:      { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 6 },
   popupTag:       { flexShrink: 1, ...TextStyles.subhead, fontWeight: '600' },
   popupClose:     { marginLeft: 'auto', width: 44, height: 44, alignItems: 'center', justifyContent: 'center', marginRight: -10, marginTop: -8 },
