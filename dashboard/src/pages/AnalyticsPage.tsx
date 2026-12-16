@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/Button';
 import { Card, CardContent, CardHeader } from '@/components/ui/Card';
 import { supabase } from '@/lib/supabase';
 import { useBillingActive } from '@/hooks/useBillingActive';
+import { BlockError } from '@/components/domain/QueryBlock';
 import { MonthlyInspectionsChart } from '@/components/domain/MonthlyInspectionsChart';
 import {
   Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis,
@@ -65,7 +66,7 @@ export function AnalyticsPage() {
   const [baixando, setBaixando] = useState<string | null>(null);
   const billingActive = useBillingActive();
 
-  const { data, isLoading, refetch, isRefetching } = useQuery({
+  const { data, isLoading, isFetching, refetch, isRefetching } = useQuery({
     queryKey: ['owner-analytics'],
     queryFn: async () => {
       const { data, error } = await supabase.rpc('get_owner_analytics');
@@ -133,7 +134,7 @@ export function AnalyticsPage() {
   };
 
   if (isLoading) return <div className="p-6 text-sm text-muted-foreground">Carregando indicadores…</div>;
-  if (!data) return <div className="p-6 text-sm text-muted-foreground">Sem dados.</div>;
+  if (!data) return <BlockError message="Não foi possível carregar os indicadores." onRetry={() => void refetch()} busy={isFetching} />;
 
   return (
     <div className="page-stack">
@@ -308,7 +309,11 @@ function RetencaoBloco() {
       <Card>
         <CardHeader><h2 className="text-sm font-semibold">Relatórios mensais (retenção)</h2></CardHeader>
         <CardContent className="space-y-2 text-sm">
-          {(relatorios.data ?? []).length === 0
+          {relatorios.isError && !relatorios.data
+            ? <BlockError message="Não foi possível carregar os relatórios mensais." onRetry={() => void relatorios.refetch()} busy={relatorios.isFetching} className="p-0 shadow-none sm:p-0" />
+            : relatorios.isLoading
+            ? <p className="text-muted-foreground" role="status">Carregando…</p>
+            : (relatorios.data ?? []).length === 0
             ? <p className="text-muted-foreground">Gerados automaticamente todo dia 1º. Nenhum ainda.</p>
             : (relatorios.data ?? []).map(r => (
               <div key={r.id} className="flex items-center justify-between border-b pb-2 last:border-0">
@@ -333,6 +338,7 @@ function RetencaoBloco() {
             Os administradores de uma organização recebem um aviso no app quando ela fica
             este número de dias sem registrar vistoria.
           </p>
+          {cfg.isError && !cfg.data && <BlockError message="Não foi possível carregar o prazo atual." onRetry={() => void cfg.refetch()} busy={cfg.isFetching} className="p-0 shadow-none sm:p-0" />}
           <div className="flex items-end gap-3">
             <div className="space-y-1">
               <label htmlFor="inat" className="text-xs font-medium">Dias sem vistoria</label>
@@ -342,7 +348,7 @@ function RetencaoBloco() {
                 value={dias} onChange={e => setDias(Number(e.target.value))}
               />
             </div>
-            <Button size="sm" onClick={() => void salvar()} disabled={salvando}>Salvar</Button>
+            <Button size="sm" onClick={() => void salvar()} disabled={salvando || !cfg.data}>Salvar</Button>
           </div>
         </CardContent>
       </Card>

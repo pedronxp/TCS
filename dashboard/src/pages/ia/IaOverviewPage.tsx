@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Activity, Bot, Coins, RefreshCw, Shuffle } from 'lucide-react';
 import { toast } from 'sonner';
+import { BlockError } from '@/components/domain/QueryBlock';
 import { Button } from '@/components/ui/Button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/Card';
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/AsyncState';
@@ -100,6 +101,7 @@ export function IaOverviewPage() {
         </CardHeader>
         <CardContent>
           {keys.isLoading && <LoadingState label="Carregando chaves" />}
+          {keys.isError && !keys.data && <BlockError message="Não foi possível carregar o status das chaves." onRetry={() => void keys.refetch()} busy={keys.isFetching} className="p-0 shadow-none sm:p-0" />}
           {keys.data && keys.data.length === 0 && (
             <EmptyState title="Nenhuma chave cadastrada" description="Cadastre a primeira chave NVIDIA na aba Chaves de API." />
           )}

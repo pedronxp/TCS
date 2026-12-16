@@ -1,10 +1,12 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { MonthlyInspectionsChart, monthLabel, parseInspectionSeries } from '@/components/domain/MonthlyInspectionsChart';
+import { BlockError, BlockLoading } from '@/components/domain/QueryBlock';
 import { Card, CardContent } from '@/components/ui/Card';
 import { KpiCard, KpiGrid, type KpiTone } from '@/components/ui/KpiCard';
 import { Sym, type IconComponent } from '@/components/icons/TcsSymbols';
 import { useAccountLinksOverview, COUNTED_SITUATIONS } from '@/hooks/useAccountLinks';
+import { cn } from '@/lib/utils';
 import { supabase } from '@/lib/supabase';
 import type { InternalPermission } from '@/types/internal';
 
@@ -14,8 +16,8 @@ const isCurrentMonth = (value: string) => value === new Date().toISOString().sli
 const find = (metrics: Metric[], key: string) => metrics.find((metric) => metric.key === key)?.value;
 
 /**
- * Visão geral do owner (prancha Web-Console-Inicio). Cada bloco só aparece quando há dado
- * real para ele: nada é estimado e o que a tela não tem fica de fora.
+ * Visão geral do owner (prancha Web-Console-Inicio). Nada é estimado e o que a tela não tem
+ * fica de fora. Falha de consulta nunca some em silêncio: o bloco vira aviso com nova tentativa.
  */
 export function ExecutiveOverview({ metrics, can, billingActive }: {
   metrics: Metric[];
@@ -41,6 +43,12 @@ export function ExecutiveOverview({ metrics, can, billingActive }: {
   const orphanInspections = toDistribute.reduce((sum, account) => sum + (account.orphan_count ?? 0), 0);
   const duplicated = [...new Set(accounts.filter((account) => account.duplicate_ids.length > 0).map((account) => account.name))];
   const hasLinks = Array.isArray(links.data?.accounts);
+  const linksFailed = canLinks && !hasLinks && (links.isError || links.data !== undefined);
+  const linksLoading = canLinks && !hasLinks && !linksFailed;
+
+  const hasSeries = Array.isArray((analytics.data as { series_6m?: unknown } | null | undefined)?.series_6m);
+  const analyticsFailed = canAnalytics && !hasSeries && (analytics.isError || analytics.data !== undefined);
+  const analyticsLoading = canAnalytics && !hasSeries && !analyticsFailed;
 
   const series = parseInspectionSeries(analytics.data);
   const current = series[series.length - 1];
@@ -65,15 +73,30 @@ export function ExecutiveOverview({ metrics, can, billingActive }: {
     ? Math.round(((current.vistorias - previous.vistorias) / previous.vistorias) * 100)
     : null;
 
+  const retryAnalytics = () => void analytics.refetch();
+  const retryLinks = () => void links.refetch();
+  const hasChartBlock = series.length > 0 || analyticsFailed || analyticsLoading;
+  const cardCount = [
+    canLinks,
+    customers !== undefined,
+    Boolean(current) || analyticsFailed || analyticsLoading,
+    support !== undefined,
+  ].filter(Boolean).length;
+  const twoColumns = 'xl:grid-cols-[minmax(0,1.48fr)_minmax(320px,1fr)]';
+
   return (
     <div className="space-y-4">
-      <KpiGrid label="Indicadores principais">
+      <KpiGrid label="Indicadores principais" className={cn(KPI_COLUMNS[cardCount], 'max-lg:[&>*:last-child:nth-child(odd)]:col-span-2')}>
+        {linksLoading && <BlockLoading label="Carregando vistorias fora de organização" className="min-h-[124px]" />}
+        {linksFailed && <BlockError message="Não foi possível carregar as vistorias fora de organização." onRetry={retryLinks} busy={links.isFetching} className="min-h-[124px]" />}
         {hasLinks && canLinks && (
           <KpiCard to="/app/vinculos" icon={Sym.person_badge} tone="orange" label="Fora de organização" value={orphanInspections.toLocaleString('pt-BR')} unit={orphanInspections === 1 ? 'vistoria' : 'vistorias'} foot={`${plural(toDistribute.length, 'conta', 'contas')} para distribuir em Vínculos`} />
         )}
         {customers !== undefined && (
           <KpiCard to="/app/clientes" icon={Sym.building} tone="blue" label="Clientes cadastrados" value={customers.toLocaleString('pt-BR')} foot="Base cadastrada no painel" />
         )}
+        {analyticsLoading && <BlockLoading label="Carregando vistorias no mês" className="min-h-[124px]" />}
+        {analyticsFailed && <BlockError message="Não foi possível carregar as vistorias no mês." onRetry={retryAnalytics} busy={analytics.isFetching} className="min-h-[124px]" />}
         {current && (
           <KpiCard
             to="/app/negocio/indicadores"
@@ -100,7 +123,9 @@ export function ExecutiveOverview({ metrics, can, billingActive }: {
         )}
       </KpiGrid>
 
-      <div className="grid gap-4 xl:grid-cols-[minmax(0,1.48fr)_minmax(320px,1fr)]">
+      <div className={cn('grid gap-4', hasChartBlock && twoColumns)}>
+        {analyticsLoading && <BlockLoading label="Carregando o gráfico de vistorias por mês" className="min-h-[330px]" />}
+        {analyticsFailed && <BlockError message="Não foi possível carregar o gráfico de vistorias por mês." onRetry={retryAnalytics} busy={analytics.isFetching} className="min-h-[330px]" />}
         {series.length > 0 && (
           <Card>
             <CardContent className="p-5">
@@ -120,8 +145,13 @@ export function ExecutiveOverview({ metrics, can, billingActive }: {
           <CardContent className="p-5 pb-2">
             <h2 className="text-[17px] font-semibold leading-[22px]">Resumo para decisão</h2>
             <p className="mt-0.5 text-[13px] leading-[18px] text-muted-foreground">Próximos passos ordenados por impacto</p>
+            {(linksFailed || linksLoading) && (
+              <p className="mt-3 text-sm text-muted-foreground">{linksFailed ? 'Os vínculos não carregaram' : 'Os vínculos ainda estão carregando'}; a lista pode estar incompleta.</p>
+            )}
             {steps.length === 0 ? (
-              <p className="my-4 rounded-md border border-dashed border-border p-4 text-sm text-muted-foreground">Nenhuma decisão pendente retornada pelos serviços. Isso não confirma ausência de risco fora deste painel.</p>
+              linksFailed || linksLoading ? null : (
+                <p className="my-4 rounded-md border border-dashed border-border p-4 text-sm text-muted-foreground">Nenhuma decisão pendente retornada pelos serviços. Isso não confirma ausência de risco fora deste painel.</p>
+              )
             ) : (
               <ol className="mt-3 border-t border-hairline">
                 {steps.map((step) => (
@@ -158,7 +188,7 @@ export function ExecutiveOverview({ metrics, can, billingActive }: {
             </Card>
           )}
           {onboarding !== undefined && (
-            <Card className={billingActive ? 'xl:col-start-2' : undefined}>
+            <Card className={billingActive ? 'xl:col-span-2' : undefined}>
               <CardContent className="p-5">
                 <h2 className="text-[17px] font-semibold leading-[22px]">Implantação</h2>
                 <p className="mt-0.5 text-[13px] leading-[18px] text-muted-foreground">{plural(onboarding, 'cliente em jornada de ativação', 'clientes em jornada de ativação')}</p>
@@ -174,6 +204,8 @@ export function ExecutiveOverview({ metrics, can, billingActive }: {
     </div>
   );
 }
+
+const KPI_COLUMNS: Record<number, string> = { 1: 'lg:grid-cols-1', 2: 'lg:grid-cols-2', 3: 'lg:grid-cols-3', 4: 'lg:grid-cols-4' };
 
 const TILE_BG: Record<KpiTone, string> = {
   blue: 'bg-tile-blue',

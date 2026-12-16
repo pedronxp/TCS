@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Download, ExternalLink, Eye, Lock, Pencil, ShieldAlert } from 'lucide-react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
+import { BlockError } from '@/components/domain/QueryBlock';
 import { Sym } from '@/components/icons/TcsSymbols';
 import { ActionMenu, type ActionMenuItem } from '@/components/ui/ActionMenu';
 import { cn } from '@/lib/utils';
@@ -315,11 +316,13 @@ function LaudoVersions({ inspectionId }: { inspectionId: string }) {
       const docs = (data ?? []) as LaudoVersionRow[];
       if (!docs.length) return { docs, outcomes: {} as Record<string, string> };
 
-      const { data: events } = await supabase
+      const { data: events, error: eventsError } = await supabase
         .from('document_acknowledgement_events')
         .select('document_id, outcome, recorded_at_server')
         .in('document_id', docs.map(doc => doc.id))
         .order('recorded_at_server', { ascending: false });
+      // Sem os registros de ciência, "pendente" seria afirmação falsa.
+      if (eventsError) throw eventsError;
       const outcomes: Record<string, string> = {};
       for (const event of (events ?? []) as { document_id: string; outcome: string }[]) {
         if (!outcomes[event.document_id]) outcomes[event.document_id] = event.outcome;
@@ -329,6 +332,7 @@ function LaudoVersions({ inspectionId }: { inspectionId: string }) {
   });
 
   const docs = query.data?.docs ?? [];
+  if (query.isError && !query.data) return <BlockError message="Não foi possível carregar as versões do laudo." onRetry={() => void query.refetch()} busy={query.isFetching} className="p-0 shadow-none sm:p-0" />;
   if (!docs.length) return null;
 
   return (

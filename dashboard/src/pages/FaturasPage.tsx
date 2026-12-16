@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CheckCircle2, FileText, Plus, RotateCw, Trash2, XCircle } from 'lucide-react';
 import { toast } from 'sonner';
+import { BlockError } from '@/components/domain/QueryBlock';
 import { PageHeader } from '@/components/domain/PageHeader';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
@@ -320,7 +321,10 @@ export function FaturasPage() {
                     </TableCell>
                   </TableRow>
                 ))}
-                {filtradas.length === 0 && (
+                {faturas.isError && !faturas.data && (
+                  <TableRow><TableCell colSpan={6}><BlockError message="Não foi possível carregar as faturas." onRetry={() => void faturas.refetch()} busy={faturas.isFetching} className="p-0 shadow-none sm:p-0" /></TableCell></TableRow>
+                )}
+                {faturas.data && filtradas.length === 0 && (
                   <TableRow><TableCell colSpan={6} className="py-6 text-center text-muted-foreground">Nenhuma fatura nesse filtro.</TableCell></TableRow>
                 )}
               </TableBody>
@@ -379,7 +383,8 @@ export function FaturasPage() {
               value={settings.fatura_antecedencia_dias}
               onChange={e => setSettings(s => ({ ...s, fatura_antecedencia_dias: Number(e.target.value) }))} />
           </div>
-          <Button onClick={() => salvarConfig.mutate()} disabled={salvarConfig.isPending}>Salvar configurações</Button>
+          {configQuery.isError && !configQuery.data && <BlockError message="Não foi possível carregar as configurações salvas." onRetry={() => void configQuery.refetch()} busy={configQuery.isFetching} className="p-0 shadow-none sm:p-0" />}
+          <Button onClick={() => salvarConfig.mutate()} disabled={salvarConfig.isPending || !configQuery.data}>Salvar configurações</Button>
         </CardContent>
       </Card>
 

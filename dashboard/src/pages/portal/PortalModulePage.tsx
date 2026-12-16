@@ -3,6 +3,7 @@ import { useMemo, useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { AlertTriangle, ArrowRight, CalendarPlus, ClipboardCheck, Download, Eye, FileText, LockKeyhole, MapPin, Search, Users, X } from 'lucide-react';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
+import { BlockError } from '@/components/domain/QueryBlock';
 import { Button } from '@/components/ui/Button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
 import { Input } from '@/components/ui/Input';
@@ -540,6 +541,7 @@ function ConsumptionModule() {
       </section>
 
       <div className="grid items-start gap-4 lg:grid-cols-2">
+      {showByAgent && byAgentQuery.isError && !byAgentQuery.data && <BlockError message="Não foi possível carregar as vistorias por agente." onRetry={() => void byAgentQuery.refetch()} busy={byAgentQuery.isFetching}  />}
       {byAgent && (
         <section className="overflow-hidden rounded-lg bg-card shadow-card" aria-labelledby="consumption-by-agent">
           <header className="px-4 pb-2 pt-4 sm:px-5">

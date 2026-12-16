@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
+import { BlockError } from '@/components/domain/QueryBlock';
 import { ToolbarActions, useToolbarCrumb } from '@/components/layout/Toolbar';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowLeft, ClipboardCheck, Mail } from 'lucide-react';
@@ -136,6 +137,8 @@ export function PortalTeamMemberPage() {
 
         {message && <p className="rounded-lg border border-success/25 bg-success-soft p-3 text-sm" role="status">{message}</p>}
         {error && <p className="rounded-lg border border-destructive/30 bg-destructive-soft p-3 text-sm text-destructive" role="alert">{error}</p>}
+
+        {showActivity && activityQuery.isError && !activityQuery.data && <BlockError message="Não foi possível carregar a atividade desta pessoa." onRetry={() => void activityQuery.refetch()} busy={activityQuery.isFetching}  />}
 
         {showActivity && activity && (
           <KpiGrid label="Indicadores da pessoa">

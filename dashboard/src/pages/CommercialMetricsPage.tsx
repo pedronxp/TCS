@@ -5,6 +5,7 @@ import { Card, CardContent } from '@/components/ui/Card';
 import { KpiCard, KpiGrid, type KpiTone } from '@/components/ui/KpiCard';
 import { Sym, type IconComponent } from '@/components/icons/TcsSymbols';
 import { PageHeader } from '@/components/domain/PageHeader';
+import { BlockError, BlockLoading } from '@/components/domain/QueryBlock';
 import { MonthlyInspectionsChart, parseInspectionSeries } from '@/components/domain/MonthlyInspectionsChart';
 import { useAuth } from '@/contexts/AuthContext';
 import { useBillingActive } from '@/hooks/useBillingActive';
@@ -50,6 +51,13 @@ export function CommercialMetricsPage() {
     },
   });
   const links = useAccountLinksOverview({ enabled: can('customer.read'), staleTime: 60_000 });
+  // Falha de indicadores ou de vínculos vira aviso no lugar do bloco, nunca ausência.
+  const hasAnalytics = Array.isArray((analytics.data as { series_6m?: unknown } | null | undefined)?.series_6m);
+  const analyticsFailed = !hasAnalytics && (analytics.isError || analytics.data !== undefined);
+  const analyticsLoading = Boolean(profile) && !hasAnalytics && !analyticsFailed;
+  const canLinks = can('customer.read');
+  const linksFailed = canLinks && !Array.isArray(links.data?.accounts) && (links.isError || links.data !== undefined);
+  const linksLoading = canLinks && !Array.isArray(links.data?.accounts) && !linksFailed;
   const series = parseInspectionSeries(analytics.data);
   const quality = parseQuality(analytics.data);
   const unlinked = Array.isArray(links.data?.accounts) ? links.data.accounts.filter((account) => COUNTED_SITUATIONS.includes(account.situation)) : null;
@@ -107,16 +115,21 @@ export function CommercialMetricsPage() {
         onRetry={() => void query.refetch()}
         empty={false}
       >
-        <KpiGrid label="Panorama comercial" className={businessMetrics.length + (unlinked ? 1 : 0) + 1 === 3 ? 'lg:grid-cols-3' : undefined}>
+        <KpiGrid label="Panorama comercial" className={businessMetrics.length + (canLinks ? 1 : 0) + 1 === 3 ? 'lg:grid-cols-3' : undefined}>
           {businessMetrics.map((metric) => (
             <KpiCard key={metric.key} icon={metric.key === 'customers' ? Sym.building : Sym.card} tone={metric.key === 'customers' ? 'blue' : 'indigo'} label={metric.key === 'customers' ? 'Clientes cadastrados' : metric.label} value={metric.value} foot={metric.key === 'customers' ? 'Base cadastrada no painel' : undefined} />
           ))}
+          {linksLoading && <BlockLoading label="Carregando contas sem organização" className="min-h-[124px]" />}
+          {linksFailed && <BlockError message="Não foi possível carregar as contas sem organização." onRetry={() => void links.refetch()} busy={links.isFetching} className="min-h-[124px]" />}
           {unlinked && <KpiCard icon={Sym.person_badge} tone="orange" label="Sem organização" value={unlinked.length} unit={unlinked.length === 1 ? 'conta' : 'contas'} foot={`${orphanInspections.toLocaleString('pt-BR')} ${orphanInspections === 1 ? 'vistoria' : 'vistorias'} para distribuir`} to="/app/vinculos" />}
           <KpiCard icon={Sym.help} tone="red" label="Chamados abertos" value={support} foot={breachedSla > 0 ? `${breachedSla} com SLA violado` : 'Nenhum SLA violado'} to="/app/suporte" />
         </KpiGrid>
 
+        {analyticsLoading && <BlockLoading label="Carregando vistorias por mês e qualidade" className="min-h-[300px]" />}
+        {analyticsFailed && <BlockError message="Não foi possível carregar as vistorias por mês e a qualidade." onRetry={() => void analytics.refetch()} busy={analytics.isFetching} className="min-h-[300px]" />}
+
         {(series.length > 0 || quality) && (
-          <div className="grid gap-4 xl:grid-cols-[minmax(0,1.48fr)_minmax(320px,1fr)]">
+          <div className={series.length > 0 && quality ? 'grid gap-4 xl:grid-cols-[minmax(0,1.48fr)_minmax(320px,1fr)]' : 'grid gap-4'}>
             {series.length > 0 && (
               <Card><CardContent className="p-5">
                 <h2 className="text-[17px] font-semibold leading-[22px]">Vistorias por mês</h2>
@@ -139,6 +152,7 @@ export function CommercialMetricsPage() {
         <section aria-labelledby="portfolio-title">
           <h2 id="portfolio-title" className="text-[17px] font-semibold leading-[22px]">Prioridades da carteira</h2>
           <p className="mb-2.5 mt-0.5 text-[13px] text-muted-foreground">{billingActive ? 'Vínculos, renovações e SLAs que pedem decisão.' : 'Vínculos e SLAs que pedem decisão.'}</p>
+          {linksFailed && <p className="mb-2.5 text-[13px] text-muted-foreground" role="status">As contas sem organização não carregaram; a lista pode estar incompleta.</p>}
           <Card>
             {portfolio.length ? (
               <ul className="divide-y divide-hairline">
@@ -155,7 +169,7 @@ export function CommercialMetricsPage() {
                 ))}
               </ul>
             ) : (
-              <p className="px-4 py-6 text-center text-sm text-muted-foreground">Nenhuma prioridade na carteira agora.</p>
+              <p className="px-4 py-6 text-center text-sm text-muted-foreground">{linksFailed || linksLoading ? 'A lista ainda não está completa.' : 'Nenhuma prioridade na carteira agora.'}</p>
             )}
           </Card>
         </section>

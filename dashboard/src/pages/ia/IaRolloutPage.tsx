@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
+import { BlockError } from '@/components/domain/QueryBlock';
 import { Button } from '@/components/ui/Button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/Card';
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/AsyncState';
@@ -120,6 +121,8 @@ export function IaRolloutPage() {
       </header>
 
       <IaNav />
+
+      {grants.isError && !grants.data && <BlockError message="Não foi possível carregar as liberações por organização." onRetry={() => void grants.refetch()} busy={grants.isFetching}  />}
 
       <Card>
         <CardHeader>

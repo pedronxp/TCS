@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { UserRoundPlus } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { BlockError } from '@/components/domain/QueryBlock';
 import { PageHeader } from '@/components/domain/PageHeader';
 import { PortalListCard, PortalListEmpty } from '@/components/portal/PortalKit';
 import { ToolbarActions, ToolbarSearch } from '@/components/layout/Toolbar';
@@ -193,6 +194,11 @@ export function PortalTeamPage() {
                 <InspectorField label="Situação">{statusLabel(String(selected.status))}</InspectorField>
               </dl>
             </InspectorSection>
+            {selectedCountQuery.isError && !selectedCountQuery.data && (
+              <InspectorSection title="Atividade">
+                <BlockError message="Não foi possível contar as vistorias desta pessoa." onRetry={() => void selectedCountQuery.refetch()} busy={selectedCountQuery.isFetching} className="p-0 shadow-none sm:p-0" />
+              </InspectorSection>
+            )}
             {selectedCount !== null && (
               <InspectorSection title="Atividade">
                 <dl className="space-y-2">

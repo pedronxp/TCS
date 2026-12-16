@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
+import { BlockError } from '@/components/domain/QueryBlock';
 import { Button } from '@/components/ui/Button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/Card';
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/AsyncState';
@@ -48,6 +49,8 @@ export function IaLogsPage() {
           <CardDescription>Agendamentos do sistema (pg_cron) e últimas execuções.</CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
+          {cron.isLoading && <p className="text-sm text-muted-foreground" role="status">Carregando rotinas…</p>}
+          {cron.isError && !cron.data && <BlockError message="Não foi possível carregar as rotinas automáticas." onRetry={() => void cron.refetch()} busy={cron.isFetching} className="p-0 shadow-none sm:p-0" />}
           {(cron.data?.jobs ?? []).map((j) => (
             <div key={j.jobname} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border p-3 text-sm">
               <div>
