@@ -4,6 +4,7 @@
  * (ou do cache local), e a versão é ignorada.
  */
 import simbolos from '../constants/simbolosVistoria.json';
+import { FORMULARIO_AVALIACAO_ARVORE_CBMMG_V1 } from './riscoUtils';
 import { getFormularioCacheById } from './database';
 import { lerCodigoSistemaCache } from './formularioCache';
 import { supabase } from './supabase';
@@ -23,6 +24,11 @@ export function tipoDoCodigo(codigo: string | null | undefined): TipoVistoria {
   return base !== 'agendamento' && !base.startsWith('_') && Object.prototype.hasOwnProperty.call(simbolos, base)
     ? base as TipoVistoria
     : 'generico';
+}
+
+/** A árvore tem rótulo de risco próprio em qualquer versão do formulário. */
+export function codigoParaRisco(formularioId: string | null | undefined): string | null | undefined {
+  return tipoDoCodigo(formularioId) === TIPO_ARVORE ? FORMULARIO_AVALIACAO_ARVORE_CBMMG_V1 : formularioId;
 }
 
 function codigoNoCache(id: string): string | null {
