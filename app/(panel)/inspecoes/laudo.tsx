@@ -32,7 +32,7 @@ import {
 } from '../../../utils/formulariosAssets';
 import { protocolDisplay } from '../../../utils/protocoloDisplay';
 import { TermoInterdicaoModal } from '../../../components/TermoInterdicaoModal';
-import { AppHeader, Badge, Button, FormField, IconTile, InsetGroup, LoadingState, RiskBadge, RiskPill, StateBanner, type RiskCode } from '../../../components/ui';
+import { AppHeader, Badge, Button, FormField, IconTile, InsetGroup, InsetRow, LoadingState, RiskBadge, RiskPill, StateBanner, type RiskCode } from '../../../components/ui';
 import { Spacing, SpacingAlias } from '../../../constants/Spacing';
 import { TabularNums, TextStyles } from '../../../constants/Typography';
 import { useReducedMotion } from '../../../components/ui/useReducedMotion';
@@ -431,18 +431,7 @@ export default function LaudoScreen() {
         style={{ paddingTop: insets.top + Spacing[2], minHeight: insets.top + 56 }}
       />
 
-      <ScrollView contentContainerStyle={styles.scroll}>
-        {/* Nível badge */}
-        <View style={[styles.nivelCard, { backgroundColor: theme.surface }]}>
-          <RiskBadge code={riskVariant} size={56} />
-          <View style={{ flex: 1 }}>
-            <Text style={[styles.nivelLabel, { color: theme.textSecondary }]}>{isAvaliacaoArvore ? 'RESULTADO CBMMG' : 'NÍVEL DE RISCO'}</Text>
-            <Text style={[styles.nivelText, { color: theme.text }]}>{nivel}</Text>
-            <Text selectable style={[styles.nivelLabel, { color: theme.textSecondary, fontFamily: Platform.select({ ios: 'Menlo', default: 'monospace' }) }]}>{protocolDisplay(vistoria.protocolo).value}</Text>
-          </View>
-          <Text style={[styles.pontuacao, TabularNums, { color: theme.text }]}>{formatarPontuacaoRisco(vistoria.pontuacaoTotal ?? 0)}<Text style={styles.pontuacaoUnidade}>pts</Text></Text>
-        </View>
-
+      <ScrollView contentContainerStyle={[styles.scroll, { paddingBottom: insets.bottom + 120 }]}>
         {/* Banner — laudo já gerado */}
         {vistoria.laudo_gerado_em && (
           <StateBanner
@@ -452,72 +441,113 @@ export default function LaudoScreen() {
           />
         )}
 
-        <InsetGroup header="Identificação" footer="Dados vinculados ao documento" separatorInset={58} style={styles.group}>
-          {[
-            { icon: 'map-pin', label: 'Endereço', value: vistoria.endereco || `${vistoria.enderecoRua || ''}, ${vistoria.enderecoNumero || ''} — ${vistoria.enderecoBairro || ''}` },
-            { icon: 'map', label: 'Município', value: vistoria.municipio || '—' },
-            { icon: 'user', label: 'Responsável', value: vistoria.responsavelNome || '—' },
-            { icon: 'calendar', label: 'Data', value: formatarData(vistoria.dataVistoria) },
-            { icon: 'shield', label: 'Agente', value: vistoria.agenteNome || '—' },
-          ].map(row => (
-            <View key={row.label} style={styles.row}>
-              <IconTile icon={row.icon as React.ComponentProps<typeof Feather>['name']} color="gray" />
-              <View style={{ flex: 1 }}>
+        {/* Folha do laudo: só dados já carregados; o que falta some. */}
+        <View style={[styles.paper, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+          <Text style={[styles.paperOrg, { color: theme.textSecondary }]}>
+            {`Defesa Civil${vistoria.municipio ? ` · ${vistoria.municipio}` : ''}`.toUpperCase()}
+          </Text>
+          <Text accessibilityRole="header" style={[styles.paperTitle, { color: theme.text }]}>Laudo técnico de vistoria</Text>
+          {vistoria.protocolo ? (
+            <Text selectable style={[styles.paperProtocol, { color: theme.textSecondary, fontFamily: Platform.select({ ios: 'Menlo', default: 'monospace' }) }]}>
+              {protocolDisplay(vistoria.protocolo).value}
+            </Text>
+          ) : null}
+
+          <View style={styles.paperRisk}>
+            <RiskBadge code={riskVariant} size={44} />
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.paperCaption, { color: theme.textSecondary }]}>{isAvaliacaoArvore ? 'RESULTADO CBMMG' : 'NÍVEL DE RISCO'}</Text>
+              <Text style={[styles.nivelText, { color: theme.text }]}>{nivel}</Text>
+            </View>
+            <Text style={[styles.pontuacao, TabularNums, { color: theme.text }]}>{formatarPontuacaoRisco(vistoria.pontuacaoTotal ?? 0)}<Text style={styles.pontuacaoUnidade}> pontos</Text></Text>
+          </View>
+
+          <Text style={[styles.paperSection, { color: theme.textSecondary }]}>IDENTIFICAÇÃO</Text>
+          <View style={[styles.paperTable, { borderColor: theme.border }]}>
+            {[
+              { label: 'Endereço', value: vistoria.endereco || [vistoria.enderecoRua, vistoria.enderecoNumero].filter(Boolean).join(', ') },
+              { label: 'Município', value: vistoria.municipio },
+              { label: 'Responsável', value: vistoria.responsavelNome },
+              { label: 'Data', value: vistoria.dataVistoria ? formatarData(vistoria.dataVistoria) : '' },
+              { label: 'Agente', value: vistoria.agenteNome },
+            ].filter(row => row.value && String(row.value).trim()).map((row, i) => (
+              <View key={row.label} style={[styles.paperRow, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.border }]}>
                 <Text style={[styles.rowLabel, { color: theme.textSecondary }]}>{row.label}</Text>
                 <Text style={[styles.rowValue, { color: theme.text }]}>{row.value}</Text>
               </View>
-            </View>
-          ))}
-        </InsetGroup>
+            ))}
+          </View>
 
-        {/* Itens Vistoriados */}
-        {vistoria.respostasJson && (() => {
-          const grupos = resolverItensVistoriados(vistoria.formularioId || '', vistoria.respostasJson, vistoria.calculoRisco);
-          if (grupos.length === 0) return null;
-          const tonsResposta: Record<string, 'success' | 'warning' | 'error'> = {
-            baixo: 'success', médio: 'warning', alto: 'error', iminente: 'error',
-          };
-          let itemIndex = 0;
-          return (
-            <View style={styles.block}>
-              <View>
-                <Text accessibilityRole="header" style={[styles.sectionTitle, { color: theme.text }]}>Itens vistoriados</Text>
-                <Text style={[styles.sectionHint, { color: theme.textSecondary }]}>Respostas e observações registradas</Text>
-              </View>
-              {grupos.map((grupo, gi) => (
-                <InsetGroup key={gi} header={grupos.length > 1 ? grupo.grupo : undefined} style={styles.group}>
-                  {grupo.itens.map((item, ii) => {
-                    const idx = ++itemIndex;
-                    const resposta = item.resposta.toLowerCase();
-                    const isCodigoRisco = ['r1', 'r2', 'r3', 'r4'].includes(resposta);
-                    const tom = tonsResposta[resposta];
-                    return (
-                      <View key={ii} style={styles.row}>
-                        <Text style={[styles.respostaNumero, TabularNums, { color: theme.textSecondary }]}>{idx}</Text>
-                        <View style={{ flex: 1 }}>
-                          <Text style={[styles.respostaPergunta, { color: theme.textSecondary }]} numberOfLines={3}>{item.pergunta}</Text>
-                          {isCodigoRisco ? (
-                            <RiskPill code={resposta.toUpperCase() as RiskCode} withCode />
-                          ) : tom ? (
-                            <Badge label={item.resposta.toUpperCase()} variant={tom} size="sm" />
-                          ) : (
-                            <Text style={[styles.respostaValor, { color: theme.text }]}>{item.resposta}</Text>
-                          )}
-                          {item.observacao && (
-                            <View style={[styles.observacaoBox, { backgroundColor: theme.sunken }]}>
-                              <Text style={[styles.observacaoLabel, { color: theme.textSecondary }]}>Observação do agente</Text>
-                              <Text style={[styles.observacaoText, { color: theme.text }]}>{item.observacao}</Text>
-                            </View>
-                          )}
+          {(() => {
+            const grupos = vistoria.respostasJson
+              ? resolverItensVistoriados(vistoria.formularioId || '', vistoria.respostasJson, vistoria.calculoRisco)
+              : [];
+            if (grupos.length === 0) return null;
+            const total = grupos.reduce((soma, grupo) => soma + grupo.itens.length, 0);
+            const tonsResposta: Record<string, 'success' | 'warning' | 'error'> = {
+              baixo: 'success', médio: 'warning', alto: 'error', iminente: 'error',
+            };
+            let itemIndex = 0;
+            return (
+              <>
+                <Text style={[styles.paperSection, { color: theme.textSecondary }]}>{`ITENS VISTORIADOS · ${total}`}</Text>
+                {grupos.map((grupo, gi) => (
+                  <View key={gi}>
+                    {grupos.length > 1 ? <Text style={[styles.paperGroup, { color: theme.text }]}>{grupo.grupo}</Text> : null}
+                    {grupo.itens.map((item, ii) => {
+                      const idx = ++itemIndex;
+                      const resposta = item.resposta.toLowerCase();
+                      const isCodigoRisco = ['r1', 'r2', 'r3', 'r4'].includes(resposta);
+                      const tom = tonsResposta[resposta];
+                      return (
+                        <View key={ii} style={[styles.itemRow, { borderTopColor: theme.border }]}>
+                          <Text style={[styles.respostaNumero, TabularNums, { color: theme.textSecondary }]}>{idx}</Text>
+                          <View style={{ flex: 1 }}>
+                            <Text style={[styles.respostaPergunta, { color: theme.textSecondary }]} numberOfLines={3}>{item.pergunta}</Text>
+                            {isCodigoRisco ? (
+                              <RiskPill code={resposta.toUpperCase() as RiskCode} withCode />
+                            ) : tom ? (
+                              <Badge label={item.resposta.toUpperCase()} variant={tom} size="sm" />
+                            ) : (
+                              <Text style={[styles.respostaValor, { color: theme.text }]}>{item.resposta}</Text>
+                            )}
+                            {item.observacao ? (
+                              <Text style={[styles.observacaoText, { color: theme.textSecondary }]}>{`Observação: ${item.observacao}`}</Text>
+                            ) : null}
+                          </View>
+                          {item.pesoRisco > 0 ? (
+                            <Text style={[styles.itemPontos, TabularNums, { color: theme.textSecondary }]}>{`+${formatarPontuacaoRisco(item.pesoRisco)} pts`}</Text>
+                          ) : null}
                         </View>
-                      </View>
-                    );
-                  })}
-                </InsetGroup>
-              ))}
+                      );
+                    })}
+                  </View>
+                ))}
+              </>
+            );
+          })()}
+
+          {apresentacao.conduta ? (
+            <>
+              <Text style={[styles.paperSection, { color: theme.textSecondary }]}>CONDUTA</Text>
+              <Text style={[styles.rowValue, { color: theme.text }]}>{apresentacao.conduta}</Text>
+            </>
+          ) : null}
+
+          {vistoria.agenteNome ? (
+            <View style={styles.paperSign}>
+              <View style={[styles.paperSignLine, { backgroundColor: theme.text }]} />
+              <Text style={[styles.rowValue, { color: theme.text, textAlign: 'center' }]}>{vistoria.agenteNome}</Text>
+              <Text style={[styles.paperProtocol, { color: theme.textSecondary, textAlign: 'center' }]}>
+                {vistoria.cargo || 'Vistoriador de Proteção e Defesa Civil'}
+              </Text>
             </View>
-          );
-        })()}
+          ) : null}
+
+          {vistoria.laudo_gerado_em ? (
+            <Text style={[styles.paperProtocol, { color: theme.textSecondary, marginTop: Spacing[3] }]}>{`Gerado em ${formatarData(vistoria.laudo_gerado_em)}`}</Text>
+          ) : null}
+        </View>
 
         {/* Banner — termo já gerado */}
         {vistoria.termo_gerado_em && (
@@ -529,17 +559,25 @@ export default function LaudoScreen() {
         )}
 
         {terms.interdiction_term.enabled && !isAvaliacaoArvore && (vistoria.nivelRisco === 'r3' || vistoria.nivelRisco === 'r4') && (
-          <Button
-            label="Gerar termo de interdição"
-            variant="danger"
-            onPress={abrirModalTermo}
-            disabled={gerando}
-            iconLeft={<Feather name="alert-octagon" size={20} color={theme.onError} />}
-            fullWidth
-          />
+          <InsetGroup style={styles.group}>
+            <InsetRow
+              title="Gerar termo de interdição"
+              tone="danger"
+              leading={<IconTile icon="alert-octagon" color="red" />}
+              onPress={gerando ? undefined : abrirModalTermo}
+              disabled={gerando}
+              chevron
+            />
+          </InsetGroup>
         )}
 
-        {terms.technical_report.enabled ? (
+        {!terms.technical_report.enabled ? (
+          <StateBanner variant="info" title="Modelo desativado" description={MODELO_DESATIVADO} />
+        ) : null}
+      </ScrollView>
+
+      {terms.technical_report.enabled ? (
+        <View style={[styles.footerBar, { backgroundColor: theme.background, borderTopColor: theme.border, paddingBottom: insets.bottom + Spacing[3] }]}>
           <Button
             label="Gerar relatório de vistoria"
             onPress={gerarPDF}
@@ -547,10 +585,8 @@ export default function LaudoScreen() {
             iconLeft={<Feather name="file-text" size={20} color={theme.onPrimary} />}
             fullWidth
           />
-        ) : (
-          <StateBanner variant="info" title="Modelo desativado" description={MODELO_DESATIVADO} />
-        )}
-      </ScrollView>
+        </View>
+      ) : null}
 
       <TermoInterdicaoModal
         visible={showTermoModal}
@@ -579,6 +615,21 @@ const styles = StyleSheet.create({
     flexDirection: 'row', alignItems: 'center', gap: Spacing[4],
     borderRadius: SpacingAlias.radiusLg, padding: Spacing[4],
   },
+  paper: { borderRadius: SpacingAlias.radiusLg, borderWidth: StyleSheet.hairlineWidth, padding: Spacing[4], gap: Spacing[2] },
+  paperOrg: { ...TextStyles.footnote, letterSpacing: 0.5 },
+  paperTitle: { ...TextStyles.title2 },
+  paperProtocol: { ...TextStyles.footnote },
+  paperRisk: { flexDirection: 'row', alignItems: 'center', gap: Spacing[3], marginTop: Spacing[2] },
+  paperCaption: { ...TextStyles.caption },
+  paperSection: { ...TextStyles.footnote, letterSpacing: 0.5, marginTop: Spacing[3] },
+  paperGroup: { ...TextStyles.subhead, fontWeight: '600', marginTop: Spacing[2] },
+  paperTable: { borderWidth: StyleSheet.hairlineWidth, borderRadius: SpacingAlias.radiusMd, overflow: 'hidden' },
+  paperRow: { flexDirection: 'row', gap: Spacing[3], paddingHorizontal: Spacing[3], paddingVertical: 8 },
+  itemRow: { flexDirection: 'row', alignItems: 'flex-start', gap: Spacing[3], paddingVertical: 10, borderTopWidth: StyleSheet.hairlineWidth },
+  itemPontos: { ...TextStyles.footnote, marginTop: 2 },
+  paperSign: { alignItems: 'stretch', marginTop: Spacing[6], gap: 2 },
+  paperSignLine: { height: StyleSheet.hairlineWidth, marginBottom: Spacing[2] },
+  footerBar: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: Spacing[4], paddingTop: Spacing[3], borderTopWidth: StyleSheet.hairlineWidth },
   nivelLabel: { ...TextStyles.footnote },
   nivelText: { ...TextStyles.headline },
   pontuacao: { ...TextStyles.title1 },
@@ -586,14 +637,14 @@ const styles = StyleSheet.create({
   sectionTitle: { ...TextStyles.title3 },
   sectionHint: { ...TextStyles.footnote },
   row: { flexDirection: 'row', alignItems: 'flex-start', gap: Spacing[3], paddingHorizontal: Spacing[4], paddingVertical: 10 },
-  rowLabel: { ...TextStyles.footnote },
-  rowValue: { ...TextStyles.body },
+  rowLabel: { ...TextStyles.footnote, width: 92 },
+  rowValue: { ...TextStyles.body, flexShrink: 1 },
   respostaNumero: { ...TextStyles.subhead, minWidth: 22 },
   respostaPergunta: { ...TextStyles.subhead, marginBottom: 6 },
   respostaValor: { ...TextStyles.headline },
   observacaoBox: { marginTop: 10, borderRadius: SpacingAlias.radiusMd, padding: 10 },
   observacaoLabel: { ...TextStyles.caption, marginBottom: 4 },
-  observacaoText: { ...TextStyles.subhead },
+  observacaoText: { ...TextStyles.subhead, marginTop: 4 },
 
   // Modal (Refatorado igual ao Relatório)
   modalOverlay: {
