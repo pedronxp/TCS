@@ -132,7 +132,10 @@ export function MapaPage() {
     if (!pontos.length) { map.jumpTo({ center: CENTRO_BRASIL, zoom: ZOOM_BRASIL }); return; }
     if (pontos.length === 1) { map.jumpTo({ center: [pontos[0].lng, pontos[0].lat], zoom: ZOOM }); return; }
     const area = pontos.reduce((caixa, p) => caixa.extend([p.lng, p.lat]), new maplibregl.LngLatBounds());
-    map.fitBounds(area, { padding: 64, maxZoom: 15, duration: 0 });
+    // No celular o quadro de camadas cobre a esquerda do mapa: os pontos vão para a área livre.
+    const largura = containerRef.current?.clientWidth ?? 0;
+    const padding = largura && largura < 640 ? { top: 56, bottom: 40, left: 180, right: 40 } : 64;
+    map.fitBounds(area, { padding, maxZoom: 15, duration: 0 });
   }, [pontos]);
 
   // Inicializa o mapa
@@ -187,10 +190,11 @@ export function MapaPage() {
     pinsRef.current.update(pontos);
   }, [mapPronto, pontos]);
 
-  // Ao abrir (e ao filtrar, enquanto a pessoa não mexeu), enquadra o que está visível.
+  // Ao abrir (e ao filtrar, enquanto a pessoa não mexeu), enquadra o que está visível,
+  // sem esperar o mapa-base terminar de carregar.
   useEffect(() => {
-    if (mapPronto && !mapaUsadoRef.current) enquadrar();
-  }, [mapPronto, enquadrar]);
+    if (!mapaUsadoRef.current) enquadrar();
+  }, [enquadrar]);
 
   // Busca cidade / CEP
   const handleBusca = useCallback(async (e: React.FormEvent) => {
