@@ -34,7 +34,7 @@ function getTempoRestante(expiresAt: string | null) {
   const dias = Math.floor(horas / 24);
   let texto = '';
   if (dias > 0) texto = `${dias}d ${horas % 24}h`;
-  else if (horas > 0) texto = `${horas}h ${mins}min`;
+  else if (horas > 0) texto = `${horas}h ${String(mins).padStart(2, '0')}min`;
   else texto = `${mins}min`;
   const tone = diff < 2 * 3600000 ? 'error' as const : diff < 24 * 3600000 ? 'warning' as const : 'success' as const;
   return { texto, tone, expirado: false };
@@ -331,7 +331,7 @@ export default function TokensScreen() {
                         {[role, t.municipio ? String(t.municipio).replace(/\s*\([A-Z]{2}\)$/, '') : null, isMasterAdmin && t.criadoPorNome ? t.criadoPorNome : null].filter(Boolean).join(' · ')}
                       </Text>
                     </View>
-                    {removendo ? <ActivityIndicator size="small" color={theme.error} /> : pill(t)}
+                    <View style={styles.selo}>{removendo ? <ActivityIndicator size="small" color={theme.error} /> : pill(t)}</View>
                     <Feather name="chevron-right" size={20} color={theme.textTertiary} />
                   </Pressable>
                 );
@@ -365,7 +365,7 @@ export default function TokensScreen() {
             <View style={styles.heroi}>
               <Text style={[TextStyles.footnote, { color: theme.textSecondary }]}>Código de convite</Text>
               <Text style={[styles.codigoGrande, { color: abertoStatus === 'ativos' ? theme.text : theme.textSecondary }]} selectable>{aberto.codigo}</Text>
-              {pill(aberto)}
+              <View style={styles.selo}>{pill(aberto)}</View>
             </View>
             {abertoStatus === 'ativos' ? (
               <View style={styles.acoes}>
@@ -433,6 +433,7 @@ const styles = StyleSheet.create({
   codigo: { fontFamily: Platform.select({ ios: 'Menlo', android: 'monospace', default: 'monospace' }), fontWeight: '700', letterSpacing: 1 },
   codigoGrande: { fontFamily: Platform.select({ ios: 'Menlo', android: 'monospace', default: 'monospace' }), fontSize: 28, lineHeight: 34, fontWeight: '700', letterSpacing: 2 },
   linha: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 10, minHeight: 60 },
+  selo: { alignSelf: 'center', alignItems: 'center' },
   heroi: { alignItems: 'center', gap: 8, paddingVertical: 12 },
   acoes: { flexDirection: 'row', gap: 12, paddingHorizontal: 16 },
   adminSummaryCard: { paddingHorizontal: 16, paddingVertical: 12, gap: 8 },
