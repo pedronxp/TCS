@@ -23,7 +23,7 @@ import { tcDark } from '../../constants/tokens';
 import { safeBack } from '../../utils/navigationUtils';
 import { normalizarNivelRisco as normalizeNivel, resolverApresentacaoRisco, formatarPontuacaoRisco, FORMULARIO_AVALIACAO_ARVORE_CBMMG_V1 } from '../../utils/riscoUtils';
 import type { TipoVistoria } from '../../utils/tipoVistoria';
-import { resolverCodigosDeFormulario, tipoDoCodigo, TITULO_TIPO } from '../../utils/tipoVistoria';
+import { resolverCodigosDeFormulario, tipoDoCodigo, TIPO_ARVORE, TITULO_TIPO } from '../../utils/tipoVistoria';
 import { agruparPontos } from '../../utils/agruparPontos';
 import type { Grupo } from '../../utils/agruparPontos';
 import { PinoVistoria, PinoGrupo, Simbolo, MarcadorMapa, ANCORA_PINO, DESLOCAMENTO_PINO } from '../../components/PinoVistoria';
@@ -123,7 +123,7 @@ function getRiscoShortLabel(nivel: string): string {
 
 function getMarkerRiscoLabel(marker: VistoriaMarker): string {
   return resolverApresentacaoRisco({
-    formularioId: tipoDoCodigo(marker.formularioId) === 'avaliacao_arvore_cbmmg' ? FORMULARIO_AVALIACAO_ARVORE_CBMMG_V1 : marker.formularioId,
+    formularioId: tipoDoCodigo(marker.formularioId) === TIPO_ARVORE ? FORMULARIO_AVALIACAO_ARVORE_CBMMG_V1 : marker.formularioId,
     pontuacao: marker.pontuacaoTotal,
     nivelRisco: marker.nivelRisco,
     calculoRisco: marker.calculoRisco,
@@ -864,7 +864,7 @@ function MapasContent() {
           <View style={[styles.popupHandle, { backgroundColor: theme.border }]} />
           <View style={styles.popupHead}>
             {/* A árvore (CBMMG) tem rótulo próprio, sem código R1–R4. */}
-            {tipoDoCodigo(selectedMarker.formularioId) !== 'avaliacao_arvore_cbmmg' && (
+            {tipoDoCodigo(selectedMarker.formularioId) !== TIPO_ARVORE && (
               <RiskBadge code={getRiscoShortLabel(selectedMarker.nivelRisco) as 'R1' | 'R2' | 'R3' | 'R4'} size={28} />
             )}
             <Text style={[styles.popupTag, { color: theme.text }]}>{getMarkerRiscoLabel(selectedMarker)}</Text>

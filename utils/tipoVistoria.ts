@@ -12,6 +12,8 @@ export type TipoVistoria =
   | 'vistoria_deslizamento' | 'risco_estrutural_novo' | 'avaliacao_arvore_cbmmg' | 'risco_inundacao'
   | 'risco_incendio_vegetacao' | 'inspecao_ponte_passarela' | 'inspecao_bueiro_drenagem' | 'vistoria_geral' | 'generico';
 
+export const TIPO_ARVORE: TipoVistoria = 'avaliacao_arvore_cbmmg';
+
 export const TITULO_TIPO = (tipo: TipoVistoria | 'agendamento'): string => simbolos[tipo].titulo;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
