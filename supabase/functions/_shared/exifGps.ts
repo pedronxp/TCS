@@ -642,6 +642,16 @@ export function formatCoordinate(value: number): string {
   return value.toFixed(6).replace('.', ',');
 }
 
+/** Segundos de idade quando o TCS marcou a coordenada como não medida na hora. */
+function idadeDaUltimaPosicao(description: string | null): number | null {
+  try {
+    const dados = JSON.parse(description ?? '');
+    return dados?.posicao === 'ultima_posicao_conhecida' ? Number(dados.idadeSegundos) || 0 : null;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Formata a linha de proveniência de uma foto para o laudo em PDF.
  * A saída é texto puro — o estilo fica a cargo de quem renderiza.
@@ -654,6 +664,8 @@ export function formatGeoForDocument(geo: ExifGeo | null): string | null {
   if (typeof geo.accuracyMeters === 'number' && Number.isFinite(geo.accuracyMeters)) {
     parts.push(`precisão ±${Math.round(geo.accuracyMeters)} m`);
   }
+  const idade = idadeDaUltimaPosicao(geo.description);
+  if (idade !== null) parts.push(`última posição conhecida, de ${Math.max(1, Math.round(idade / 60))} min antes`);
   if (geo.capturedAtUtc) {
     parts.push(formatUtcToBrasilia(geo.capturedAtUtc));
   }

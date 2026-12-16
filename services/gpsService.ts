@@ -69,6 +69,8 @@ export interface Medicao {
 export function medirPosicao(opcoes: {
   aoMelhorar?: (leitura: LeituraGps) => void;
   limiteMs?: number;
+  /** Sem leitura nenhuma no limite, espera até aqui pela primeira. */
+  limiteSemLeituraMs?: number;
   semMelhoraMs?: number;
 } = {}): Medicao {
   const inicio = Date.now();
@@ -87,7 +89,14 @@ export function medirPosicao(opcoes: {
     assinatura?.remove();
     concluir(leitura);
   };
-  const limite = setTimeout(() => encerrar(melhor), opcoes.limiteMs ?? LIMITE_MS);
+  const limiteMs = opcoes.limiteMs ?? LIMITE_MS;
+  let esperandoPrimeira = false;
+  let limite = setTimeout(() => {
+    const resto = (opcoes.limiteSemLeituraMs ?? limiteMs) - limiteMs;
+    if (melhor || resto <= 0) return encerrar(melhor);
+    esperandoPrimeira = true;
+    limite = setTimeout(() => encerrar(melhor), resto);
+  }, limiteMs);
 
   const receber = (posicao: Location.LocationObject) => {
     if (parado) return;
@@ -96,7 +105,7 @@ export function medirPosicao(opcoes: {
     if (melhor && (leitura.accuracy ?? Infinity) >= (melhor.accuracy ?? Infinity)) return;
     melhor = leitura;
     opcoes.aoMelhorar?.(leitura);
-    if (leitura.accuracy !== null && leitura.accuracy <= PRECISAO_ALVO_M) return encerrar(leitura);
+    if (esperandoPrimeira || (leitura.accuracy !== null && leitura.accuracy <= PRECISAO_ALVO_M)) return encerrar(leitura);
     clearTimeout(estagnado);
     estagnado = setTimeout(() => encerrar(melhor), opcoes.semMelhoraMs ?? SEM_MELHORA_MS);
   };
@@ -117,11 +126,15 @@ export function medirPosicao(opcoes: {
   };
 }
 
-/** Última posição do sistema, só se recente e precisa o bastante. */
-export async function ultimaPosicaoAceitavel(): Promise<LeituraGps | null> {
+/**
+ * Última posição do sistema, só se recente e, sem `qualquerPrecisao`, precisa o
+ * bastante. Quem a usar precisa identificá-la: não é medida na hora.
+ */
+export async function ultimaPosicaoAceitavel(opcoes: { qualquerPrecisao?: boolean } = {}): Promise<LeituraGps | null> {
   try {
     const leitura = aproveitar(await Location.getLastKnownPositionAsync());
-    if (!leitura || leitura.accuracy === null || leitura.accuracy > PRECISAO_MAXIMA_ULTIMA_POSICAO_M) return null;
+    if (!leitura) return null;
+    if (!opcoes.qualquerPrecisao && (leitura.accuracy === null || leitura.accuracy > PRECISAO_MAXIMA_ULTIMA_POSICAO_M)) return null;
     return Date.now() - leitura.timestamp <= IDADE_MAXIMA_ULTIMA_POSICAO_MS ? leitura : null;
   } catch {
     return null;

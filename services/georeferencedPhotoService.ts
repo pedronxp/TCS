@@ -40,6 +40,7 @@ import { medirPosicao, pedirPermissaoGps, ultimaPosicaoAceitavel } from './gpsSe
 
 /** A foto não espera o GPS tanto quanto a tela de dados. */
 const LIMITE_GPS_FOTO_MS = 8000;
+const LIMITE_SEM_LEITURA_FOTO_MS = 15000;
 const SEM_MELHORA_FOTO_MS = 2500;
 
 /**
@@ -55,6 +56,8 @@ export interface PosicaoGps {
   longitude: number;
   accuracy: number | null;
   altitude: number | null;
+  /** Presente quando não houve medição na hora: idade da última posição conhecida. */
+  ultimaPosicaoIdadeMs?: number;
 }
 
 export interface GeorreferenciaFoto {
@@ -133,19 +136,22 @@ export async function lerGeorreferenciaDoArquivo(uri: string): Promise<ExifGeo |
 // ─── GPS ───────────────────────────────────────────────────────────────────
 
 /**
- * Posição do aparelho para a foto, pela mesma leitura do restante do app, com
- * limite curto para não segurar o processamento. Nunca lança: sem leitura
- * nova nem última posição aceitável, a foto fica sem coordenada.
+ * Posição do aparelho para a foto, pela mesma leitura do restante do app: 8 s
+ * quando já há leitura, até 15 s sem nenhuma. Nunca lança. Sem medição na hora,
+ * a última posição conhecida e recente entra, sempre identificada como tal.
  */
 export async function obterPosicaoAtual(): Promise<PosicaoGps | null> {
-  const leitura = await medirPosicao({ limiteMs: LIMITE_GPS_FOTO_MS, semMelhoraMs: SEM_MELHORA_FOTO_MS }).resultado
-    ?? await ultimaPosicaoAceitavel();
+  const medida = await medirPosicao({
+    limiteMs: LIMITE_GPS_FOTO_MS, limiteSemLeituraMs: LIMITE_SEM_LEITURA_FOTO_MS, semMelhoraMs: SEM_MELHORA_FOTO_MS,
+  }).resultado;
+  const leitura = medida ?? await ultimaPosicaoAceitavel({ qualquerPrecisao: true });
   if (!leitura) return null;
   return {
     latitude: leitura.latitude,
     longitude: leitura.longitude,
     accuracy: normalizeAccuracy(leitura.accuracy),
     altitude: normalizeAltitude(leitura.altitude),
+    ...(medida ? {} : { ultimaPosicaoIdadeMs: Math.max(0, Date.now() - leitura.timestamp) }),
   };
 }
 
@@ -176,6 +182,10 @@ async function gravarGeorreferencia(
         software: 'TCS',
         description: JSON.stringify({
           origem: 'tcs',
+          ...(posicao.ultimaPosicaoIdadeMs === undefined ? {} : {
+            posicao: 'ultima_posicao_conhecida',
+            idadeSegundos: Math.round(posicao.ultimaPosicaoIdadeMs / 1000),
+          }),
           registradoEm: capturedAt.toISOString(),
           precisaoM: posicao.accuracy,
         }),
@@ -265,7 +275,10 @@ export async function capturarFotoGeorreferenciada(
 
   // O GPS do aparelho tem precedência: ele é a posição real do agente.
   // O EXIF original só entra quando não houve fixo novo.
-  const posicao = posicaoGps ?? exifOriginal;
+  // A posição antiga do sistema cede ao EXIF que a câmera gravou no disparo.
+  const posicao = posicaoGps?.ultimaPosicaoIdadeMs === undefined
+    ? posicaoGps ?? exifOriginal
+    : exifOriginal ?? posicaoGps;
   const originalPersistida = uriPersistida;
 
   let avisoCarimbo: string | undefined;

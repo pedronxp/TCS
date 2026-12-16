@@ -79,7 +79,7 @@ jest.mock('../../utils/documentIntegrity', () => {
 
 import * as ImagePicker from 'expo-image-picker';
 import * as Location from 'expo-location';
-import { buildExifApp1Payload, injectExifSegment, readExifGeo } from '../../supabase/functions/_shared/exifGps';
+import { buildExifApp1Payload, formatGeoForDocument, injectExifSegment, readExifGeo } from '../../supabase/functions/_shared/exifGps';
 import {
   capturarFotoGeorreferenciada,
   obterPosicaoAtual,
@@ -151,6 +151,35 @@ describe('georeferencedPhotoService', () => {
       expect(posicao?.latitude).toBeCloseTo(-23.5, 6);
     });
 
+    it('última posição recente, mesmo imprecisa, entra identificada no carimbo e no laudo', async () => {
+      mockLocation.watchPositionAsync.mockRejectedValue(new Error('sem sinal'));
+      mockLocation.getLastKnownPositionAsync.mockResolvedValue({
+        coords: { latitude: -23.5, longitude: -46.6, accuracy: 120, altitude: null },
+        timestamp: Date.now() - 3 * 60_000,
+      } as never);
+      const posicao = await obterPosicaoAtual();
+      expect(posicao?.accuracy).toBe(120);
+      expect(posicao?.ultimaPosicaoIdadeMs).toBeGreaterThanOrEqual(180_000);
+
+      mockPicker.launchCameraAsync.mockResolvedValue({ canceled: false, assets: [{ uri: 'file:///antiga.jpg' }] } as never);
+      storeFile('file:///antiga.jpg', minimalJpeg());
+      const { foto } = await capturarFotoGeorreferenciada();
+      expect(formatGeoForDocument(foto!.geo)).toContain('última posição conhecida, de 3 min antes');
+      expect(formatGeoForDocument(foto!.geo)).toContain('±120 m');
+    });
+
+    it('sem leitura aos 8 s ainda espera a primeira, até 15 s', async () => {
+      jest.useFakeTimers();
+      let receber!: (p: unknown) => void;
+      mockLocation.watchPositionAsync.mockImplementation(async (_o, cb) => { receber = cb as never; return { remove: jest.fn() }; });
+      const posicao = obterPosicaoAtual();
+      await jest.advanceTimersByTimeAsync(11000);
+      receber({ coords: { latitude: -23.5, longitude: -46.6, accuracy: 30, altitude: null }, timestamp: Date.now() });
+      await expect(posicao).resolves.toMatchObject({ accuracy: 30 });
+      await expect(posicao).resolves.not.toHaveProperty('ultimaPosicaoIdadeMs');
+      jest.useRealTimers();
+    });
+
     it('descarta a última posição conhecida antiga demais', async () => {
       mockLocation.watchPositionAsync.mockRejectedValue(new Error('sem sinal'));
       mockLocation.getLastKnownPositionAsync.mockResolvedValue({
@@ -175,7 +204,7 @@ describe('georeferencedPhotoService', () => {
       });
 
       const posicao = obterPosicaoAtual();
-      await jest.advanceTimersByTimeAsync(8000);
+      await jest.advanceTimersByTimeAsync(15000);
       await expect(posicao).resolves.toBeNull();
       jest.useRealTimers();
     });

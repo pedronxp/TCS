@@ -46,7 +46,10 @@ export async function criarCarimboFoto(posicao: PosicaoGps | null, capturedAt: D
   const coordinates = posicao
     ? `GPS ${posicao.latitude.toFixed(6)}, ${posicao.longitude.toFixed(6)}${posicao.accuracy === null ? '' : ` · ±${Math.round(posicao.accuracy)} m`}`
     : 'Localização indisponível';
-  return { endereco, linhas: [...(endereco ? [endereco] : []), coordinates, date] };
+  const antiga = posicao?.ultimaPosicaoIdadeMs === undefined
+    ? []
+    : [`ÚLTIMA POSIÇÃO CONHECIDA, de ${Math.max(1, Math.round(posicao.ultimaPosicaoIdadeMs / 60000))} min antes (não medida na hora)`];
+  return { endereco, linhas: [...(endereco ? [endereco] : []), coordinates, ...antiga, date] };
 }
 
 export interface PedidoCarimbo {
