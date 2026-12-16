@@ -357,8 +357,7 @@ export default function TokensScreen() {
         visible={Boolean(aberto)}
         title="Convite"
         onCancel={() => setAbertoCodigo(null)}
-        onSubmit={() => setAbertoCodigo(null)}
-        submitLabel="OK"
+        cancelLabel="Fechar"
       >
         {aberto ? (
           <>
