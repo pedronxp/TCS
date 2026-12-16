@@ -106,7 +106,7 @@ export default function GrupoDetalheScreen() {
         onBack={() => router.back()}
         backLabel="Grupos"
         {...(n > 0 ? {
-          actionIcon: editando ? 'check' as const : 'edit-2' as const,
+          actionText: editando ? 'OK' : 'Editar',
           actionLabel: editando ? 'Concluir edição' : 'Editar integrantes',
           onAction: () => setEditando(e => !e),
         } : {})}

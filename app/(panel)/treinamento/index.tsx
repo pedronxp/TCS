@@ -8,7 +8,9 @@ import { useTraining } from '../../../context/TrainingContext';
 import { useAuth } from '../../../context/AuthContext';
 import { getTrainingVistoriasByAgente, VistoriaLocal } from '../../../utils/database';
 import { claimPublicPreviewAttempt, getPublicPreviewAccess, PublicPreviewAccess } from '../../../services/PreviewAccessService';
-import { AppHeader, Card, EmptyState, IconTile, InsetGroup, InsetRow, MetricCard, RISK_LABELS, RiskBadge, StateBanner, type RiskCode } from '../../../components/ui';
+import { AppHeader, Badge, Button, EmptyState, IconTile, InsetGroup, InsetRow, MetricCard, RISK_LABELS, RiskBadge, type RiskCode } from '../../../components/ui';
+import { Spacing } from '../../../constants/Spacing';
+import { TextStyles } from '../../../constants/Typography';
 import { useBottomTabPadding } from '../../../utils/useBottomTabPadding';
 
 export default function TrainingDashboardScreen() {
@@ -134,70 +136,84 @@ export default function TrainingDashboardScreen() {
     return <View style={[styles.container, { backgroundColor: theme.background }]} />;
   }
 
+  const preview = session.mode === 'preview';
+  const restantes = previewAccess?.remaining ?? Math.max(0, 2 - history.length);
+  const hora = (iso: string) => {
+    const d = new Date(iso);
+    return Number.isNaN(d.getTime()) ? '' : `${d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })} ${d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`;
+  };
+
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>
       <View style={{ paddingTop: insets.top }}>
         <AppHeader
           title="Treinamento"
-          subtitle={session.mode === 'preview' ? 'Demonstração segura · dados locais' : `${session.className} · modo treinamento`}
+          large
+          subtitle={preview ? 'Demonstração · dados só neste aparelho' : [session.className, session.participantName].filter(Boolean).join(' · ')}
           actionIcon="log-out"
-          actionLabel={session.mode === 'preview' ? 'Sair do preview' : 'Sair do treinamento'}
+          actionLabel={preview ? 'Sair da demonstração' : 'Sair do treinamento'}
           onAction={sair}
         />
       </View>
 
-      <ScrollView contentContainerStyle={[styles.scroll, { paddingBottom: bottomPad }]}>
-        <StateBanner
-          variant={session.mode === 'preview' ? 'info' : 'success'}
-          title={session.mode === 'preview' ? 'Preview do TCS' : 'Aula ativa'}
-          description={session.mode === 'preview'
-            ? `${previewAccess?.remaining ?? Math.max(0, 2 - history.length)} tentativa(s) disponível(is). Nada será enviado à operação oficial.`
-            : `Acesso disponível até ${expira}. Os dados permanecem somente neste aparelho.`}
-        />
-
-        {session.mode === 'training' && <Card>
-          <View style={styles.statusHeader}>
-            <View style={[styles.statusIcon, { backgroundColor: theme.successLight }]}>
-              <Feather name="users" size={18} color={theme.success} />
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text style={[styles.statusTitle, { color: theme.text }]}>Participação da turma</Text>
-              <Text style={[styles.statusSubtitle, { color: theme.textSecondary }]}>{alunosConectados} de {totalAlunos} participantes conectados</Text>
-            </View>
-          </View>
-          <View style={[styles.progressBar, { backgroundColor: theme.cardBorder }]}>
-            <View style={[styles.progressValue, { width: `${progress}%`, backgroundColor: theme.success }]} />
-          </View>
-          <View style={styles.statusMeta}>
-            <Text style={[styles.metaText, { color: theme.textSecondary }]}>{Math.round(progress)}% da capacidade</Text>
-            <Text style={[styles.metaText, { color: theme.success }]}>Dados locais</Text>
-          </View>
-        </Card>}
-
-        <View style={styles.statsGrid}>
-          <MetricCard value={history.length} label="Vistorias locais" tone="primary" style={styles.metricCard} />
-          <MetricCard value={highRiskCount} label="Riscos R3/R4" tone="danger" style={styles.metricCard} />
+      <ScrollView contentContainerStyle={[styles.scroll, { paddingBottom: Spacing[4] }]}>
+        <View style={styles.selo}>
+          <Badge label={preview ? 'Demonstração' : 'Modo treinamento'} variant="warning" size="sm" />
         </View>
 
-        <InsetGroup separatorInset={70} style={styles.group}>
-          <InsetRow
-            title="Nova Vistoria"
-            subtitle={session.mode === 'preview' ? 'Conheça o fluxo completo de demonstração' : 'Fluxo completo com os formulários da turma'}
-            leading={<IconTile icon="plus" size={42} />}
-            chevron
-            disabled={startingInspection}
-            onPress={() => void iniciarVistoria()}
-          />
+        <InsetGroup>
+          <View style={styles.aula}>
+            <IconTile icon={preview ? 'play' : 'clock'} color={preview ? 'blue' : 'green'} size={36} />
+            <View style={styles.aulaCopy}>
+              <Text style={[TextStyles.body, { color: theme.text }]}>{preview ? 'Demonstração do TCS' : 'Aula ativa'}</Text>
+              <Text style={[TextStyles.subhead, { color: theme.textSecondary }]}>
+                {preview
+                  ? `Restam ${restantes} de 2 · nada vai para a operação oficial`
+                  : `Acesso até ${expira} · dados só neste aparelho`}
+              </Text>
+            </View>
+          </View>
         </InsetGroup>
+
+        {!preview ? (
+          <View>
+            <Text accessibilityRole="header" style={[TextStyles.title3, styles.secao, { color: theme.text }]}>Turma</Text>
+            <InsetGroup>
+              <View style={styles.turma}>
+                <View style={[styles.anel, { borderColor: theme.divider }]}>
+                  <Text style={[TextStyles.subhead, styles.forte, { color: theme.text }]}>{`${Math.round(progress)}%`}</Text>
+                </View>
+                <View style={styles.turmaCopy}>
+                  <Text style={[TextStyles.body, { color: theme.text }]}>
+                    <Text style={[TextStyles.title3, styles.forte]}>{alunosConectados}</Text>{` de ${totalAlunos} conectados`}
+                  </Text>
+                  <Text style={[TextStyles.subhead, { color: theme.textSecondary }]}>Capacidade definida pelo instrutor</Text>
+                  <View style={[styles.barra, { backgroundColor: theme.divider }]}>
+                    <View style={[styles.barraValor, { width: `${progress}%`, backgroundColor: theme.success }]} />
+                  </View>
+                </View>
+              </View>
+            </InsetGroup>
+          </View>
+        ) : null}
+
+        <View style={styles.statsGrid}>
+          <MetricCard value={history.length} unit="locais" label="Vistorias" icon="clipboard" tone="primary" style={styles.metricCard} />
+          <MetricCard value={highRiskCount} unit="médio ou alto" label="R3 / R4" icon="alert-triangle" tone="danger" style={styles.metricCard} />
+        </View>
 
         {history.length === 0 ? (
           <EmptyState
             icon="clipboard"
             title="Nenhuma vistoria local"
-            description="As vistorias feitas no treinamento aparecerão aqui."
+            description="As vistorias feitas no treinamento aparecem aqui."
           />
         ) : (
-          <InsetGroup header="Histórico local" separatorInset={64} style={styles.group}>
+          <InsetGroup
+            header={`Histórico local · ${history.length}`}
+            footer="Vistorias de treinamento. Ficam neste aparelho e não entram na operação oficial."
+            separatorInset={64}
+          >
             {history.map(item => {
               const codigo = /^r[1-4]$/i.test(item.nivel_risco || '') ? String(item.nivel_risco).toUpperCase() as RiskCode : null;
               const endereco = [item.endereco_rua, item.endereco_numero].filter(Boolean).join(', ') || 'Endereço não informado';
@@ -205,7 +221,7 @@ export default function TrainingDashboardScreen() {
                 <InsetRow
                   key={item.id}
                   title={endereco}
-                  subtitle={`${codigo ? `${RISK_LABELS[codigo]} · ` : ''}${item.pontuacao_total} pts · ${new Date(item.data_vistoria).toLocaleDateString('pt-BR')}`}
+                  subtitle={[codigo ? RISK_LABELS[codigo] : null, `${item.pontuacao_total ?? 0} pts`, hora(item.data_vistoria)].filter(Boolean).join(' · ')}
                   leading={codigo ? <RiskBadge code={codigo} /> : <IconTile icon="clipboard" color="gray" size={36} />}
                   onPress={() => router.push({
                     pathname: '/(panel)/inspecoes/resultado',
@@ -223,28 +239,41 @@ export default function TrainingDashboardScreen() {
           </InsetGroup>
         )}
       </ScrollView>
+
+      {/* Ação principal fixa acima da barra de abas, como na prancha. */}
+      <View style={[styles.rodape, { paddingBottom: bottomPad, backgroundColor: theme.background, borderTopColor: theme.divider }]}>
+        <Button
+          label="Nova vistoria"
+          size="lg"
+          fullWidth
+          loading={startingInspection}
+          disabled={startingInspection}
+          onPress={() => void iniciarVistoria()}
+          iconLeft={<Feather name="plus-circle" size={18} color={theme.onPrimary} />}
+        />
+        <Text style={[TextStyles.footnote, styles.centro, { color: theme.textSecondary }]}>
+          {preview ? 'Conheça o fluxo completo de demonstração' : 'Fluxo completo com os formulários da turma'}
+        </Text>
+      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  group: { marginHorizontal: 0 },
   container: { flex: 1 },
-  scroll: { padding: 20, gap: 14 },
-  statusHeader: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 14 },
-  statusIcon: {
-    width: 42,
-    height: 42,
-    borderRadius: 13,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  statusTitle: { fontSize: 16, fontWeight: '900' },
-  statusSubtitle: { fontSize: 12, fontWeight: '600', marginTop: 2 },
-  progressBar: { height: 7, borderRadius: 999, overflow: 'hidden' },
-  progressValue: { height: 7, borderRadius: 999 },
-  statusMeta: { flexDirection: 'row', justifyContent: 'space-between', gap: 12, marginTop: 9 },
-  metaText: { fontSize: 11, fontWeight: '800' },
-  statsGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-  metricCard: { flexGrow: 1, flexBasis: '46%' },
+  scroll: { paddingTop: Spacing[1], gap: Spacing[5] },
+  selo: { flexDirection: 'row', paddingHorizontal: 20 },
+  aula: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 12 },
+  aulaCopy: { flex: 1, gap: 2 },
+  secao: { paddingHorizontal: 20, marginBottom: Spacing[2] },
+  forte: { fontWeight: '600' },
+  turma: { flexDirection: 'row', alignItems: 'center', gap: 16, padding: 16 },
+  anel: { width: 64, height: 64, borderRadius: 32, borderWidth: 6, alignItems: 'center', justifyContent: 'center' },
+  turmaCopy: { flex: 1, gap: 4 },
+  barra: { height: 4, borderRadius: 2, overflow: 'hidden', marginTop: 4 },
+  barraValor: { height: 4, borderRadius: 2 },
+  statsGrid: { flexDirection: 'row', gap: 10, marginHorizontal: 16 },
+  metricCard: { flex: 1 },
+  rodape: { paddingHorizontal: 16, paddingTop: 12, gap: 6, borderTopWidth: StyleSheet.hairlineWidth },
+  centro: { textAlign: 'center' },
 });

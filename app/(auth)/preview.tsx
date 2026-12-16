@@ -1,13 +1,16 @@
 import React, { useEffect, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { AuthScreen } from '../../components/auth/AuthScreen';
 import { Button, InsetGroup, InsetRow, StateBanner } from '../../components/ui';
 import { useTraining } from '../../context/TrainingContext';
 import { getPublicPreviewAccess, PublicPreviewAccess } from '../../services/PreviewAccessService';
 import { Spacing } from '../../constants/Spacing';
+import { TextStyles } from '../../constants/Typography';
+import { useTheme } from '../../context/ThemeContext';
 
 export default function PublicPreviewScreen() {
+  const { theme } = useTheme();
   const { deviceId, enterPreview } = useTraining();
   const [access, setAccess] = useState<PublicPreviewAccess | null>(null);
   const [loading, setLoading] = useState(true);
@@ -48,6 +51,7 @@ export default function PublicPreviewScreen() {
       backDisabled={starting}
       tile={{ icon: 'play', color: 'blue' }}
       title="Experimente uma vistoria"
+      centered
       subtitle="Conheça o fluxo técnico sem criar conta. Os dados ficam somente neste aparelho e não entram na operação oficial."
       footer={(
         <View style={styles.actions}>
@@ -56,7 +60,14 @@ export default function PublicPreviewScreen() {
           ) : (
             <Button size="lg" fullWidth loading={starting} disabled={loading} onPress={start}>Iniciar demonstração</Button>
           )}
-          <Button variant="ghost" size="lg" fullWidth onPress={() => router.replace('/(auth)')} disabled={starting}>Agora não</Button>
+          <Pressable
+            onPress={() => router.replace('/(auth)')}
+            disabled={starting}
+            accessibilityRole="link"
+            style={({ pressed }) => [styles.link, (pressed || starting) && styles.pressed]}
+          >
+            <Text style={[TextStyles.body, styles.linkTexto, { color: theme.primaryText }]}>Agora não</Text>
+          </Pressable>
         </View>
       )}
     >
@@ -64,7 +75,7 @@ export default function PublicPreviewScreen() {
         <InsetGroup footer="O limite é contado por rede e aparelho.">
           <InsetRow
             title="Vistorias de demonstração"
-            value={loading ? 'Consultando…' : `${remaining} de 2`}
+            value={loading ? 'Consultando…' : `Restam ${remaining} de 2`}
             accessibilityHint={loading ? undefined : `${remaining} disponível${remaining === 1 ? '' : 'is'}`}
           />
           <InsetRow title="Onde ficam os dados" value="Neste aparelho" />
@@ -86,5 +97,8 @@ export default function PublicPreviewScreen() {
 const styles = StyleSheet.create({
   corpo: { gap: Spacing[5] },
   bloco: { marginHorizontal: 16 },
-  actions: { gap: Spacing[2] },
+  actions: { gap: Spacing[1] },
+  link: { minHeight: 44, alignItems: 'center', justifyContent: 'center' },
+  linkTexto: { fontWeight: '600' },
+  pressed: { opacity: 0.6 },
 });

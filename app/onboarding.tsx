@@ -4,10 +4,10 @@ import { router } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { StatusBar } from 'expo-status-bar';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button, IconTile, RiskBadge, RISK_LABELS } from '../components/ui';
 import type { IconTileProps, RiskCode } from '../components/ui';
-import { ProductIdentity } from '../components/brand';
+import { OpeningHeroBackdrop, OpeningHillside } from '../components/brand/AuthBackdrop';
 import { useTheme } from '../context/ThemeContext';
 import { TextStyles } from '../constants/Typography';
 import { Spacing } from '../constants/Spacing';
@@ -24,14 +24,17 @@ interface Recurso {
 const RECURSOS: Recurso[] = [
   { icon: 'clipboard', color: 'blue', title: 'Vistoria guiada', caption: 'Uma pergunta por vez, com imagens de referência e fotos georreferenciadas.' },
   { icon: 'wifi-off', color: 'gray', title: 'Funciona sem sinal', caption: 'Tudo fica salvo no aparelho e é enviado quando a conexão voltar.' },
-  { icon: 'alert-triangle', color: 'orange', title: 'Risco claro, de R1 a R4', caption: 'Calculado pelas respostas, com código, rótulo e histórico.', risco: true },
+  { icon: 'alert-triangle', color: 'red', title: 'Risco claro, de R1 a R4', caption: 'Calculado pelas respostas, com código, rótulo e histórico.', risco: true },
   { icon: 'users', color: 'indigo', title: 'Cada perfil vê o que precisa', caption: 'Agente, supervisão, qualidade e prefeitura, cada um com sua barra.' },
 ];
+
+const TOPO_ALTURA = 226;
 
 const CODIGOS: RiskCode[] = ['R1', 'R2', 'R3', 'R4'];
 
 export default function OnboardingScreen() {
-  const { theme, isDark } = useTheme();
+  const { theme } = useTheme();
+  const insets = useSafeAreaInsets();
   const [saindo, setSaindo] = useState(false);
 
   const complete = async () => {
@@ -45,11 +48,16 @@ export default function OnboardingScreen() {
   };
 
   return (
-    <SafeAreaView edges={['top', 'bottom']} style={[styles.safeArea, { backgroundColor: theme.background }]}>
-      <StatusBar style={isDark ? 'light' : 'dark'} />
-      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+    <SafeAreaView edges={['bottom']} style={[styles.safeArea, { backgroundColor: theme.background }]}>
+      <StatusBar style="light" />
+      <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
+        {/* Topo azul com a encosta, as casas e os marcadores R1–R4 (mesmo desenho da abertura). */}
+        <View style={[styles.topo, { height: TOPO_ALTURA + insets.top }]}>
+          <OpeningHeroBackdrop />
+          <OpeningHillside />
+        </View>
+        <View style={styles.content}>
         <View style={styles.copy}>
-          <ProductIdentity variant="compact" />
           <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}>Bem-vindo ao TCS</Text>
           <Text style={[styles.description, { color: theme.textSecondary }]}>
             Da vistoria em campo ao laudo assinado, no mesmo aplicativo.
@@ -76,6 +84,7 @@ export default function OnboardingScreen() {
             </View>
           ))}
         </View>
+        </View>
       </ScrollView>
 
       <View style={[styles.bottomBar, { backgroundColor: theme.background }]}>
@@ -93,10 +102,12 @@ export default function OnboardingScreen() {
 
 const styles = StyleSheet.create({
   safeArea: { flex: 1 },
+  scroll: { flexGrow: 1 },
+  topo: { justifyContent: 'flex-end', overflow: 'hidden', backgroundColor: '#0B3A86' },
   content: { paddingHorizontal: Spacing[6], paddingTop: Spacing[8], paddingBottom: Spacing[6], gap: Spacing[8], width: '100%', maxWidth: 560, alignSelf: 'center' },
-  copy: { gap: Spacing[2], alignItems: 'center' },
-  title: { ...TextStyles.largeTitle, textAlign: 'center', marginTop: Spacing[4] },
-  description: { ...TextStyles.body, textAlign: 'center', maxWidth: 340 },
+  copy: { gap: Spacing[2] },
+  title: { ...TextStyles.largeTitle },
+  description: { ...TextStyles.body },
   lista: { gap: Spacing[6] },
   recurso: { flexDirection: 'row', alignItems: 'flex-start', gap: Spacing[4] },
   recursoCopy: { flex: 1, gap: 2 },

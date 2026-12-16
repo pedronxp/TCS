@@ -182,7 +182,7 @@ export default function AssinaturaScreen() {
                 footer={`${usage.length ? 'Os limites do plano continuam valendo. ' : ''}Nenhuma função é bloqueada por pagamento.`}
                 style={styles.group}
               >
-                <InsetRow title="Plano" value={context?.plan?.name || 'Compatibilidade'} />
+                <InsetRow title="Plano" value={context?.plan?.name || 'Sem plano definido'} />
                 <InsetRow title="Organização" value={context?.organization?.display_name || 'Conta individual'} />
                 <InsetRow title="Situação" value="Liberado" />
               </InsetGroup>
@@ -222,7 +222,7 @@ export default function AssinaturaScreen() {
               />
             </View>
             <Text style={[styles.eyebrow, { color: theme.primary }]}>PLANO ATUAL</Text>
-            <Text style={[styles.plan, { color: theme.text }]}>{context?.plan?.name || 'Compatibilidade'}</Text>
+            <Text style={[styles.plan, { color: theme.text }]}>{context?.plan?.name || 'Sem plano definido'}</Text>
             <Text style={[styles.organization, { color: theme.textSecondary }]}>
               {context?.organization?.display_name || 'Conta individual'}
             </Text>

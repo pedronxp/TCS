@@ -2,6 +2,7 @@ import React, { useRef, useState } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
 import { router } from 'expo-router';
 import { AuthScreen } from '../../components/auth/AuthScreen';
+import { CapeloTile } from '../../components/auth/CapeloTile';
 import { Button, FormField, InsetGroup, StateBanner } from '../../components/ui';
 import { useTraining } from '../../context/TrainingContext';
 import { formatTrainingToken, trainingEntryMessage } from '../../services/TrainingService';
@@ -49,7 +50,7 @@ export default function PublicTrainingScreen() {
       backLabel="Voltar"
       onBack={() => router.replace('/(auth)')}
       backDisabled={loading}
-      tile={{ icon: 'award', color: 'orange' }}
+      hero={<CapeloTile style={styles.tile} />}
       title="Treinamento"
       subtitle="Entre com seu nome e o código fornecido pelo instrutor, sem criar conta. O acesso segue o prazo e as vagas da turma."
       footer={<Button size="lg" fullWidth loading={loading} disabled={initializing} onPress={submit}>Entrar no treinamento</Button>}
@@ -97,6 +98,7 @@ export default function PublicTrainingScreen() {
 
 const styles = StyleSheet.create({
   form: { gap: Spacing[5] },
+  tile: { marginBottom: Spacing[2], shadowColor: '#000000', shadowOpacity: 0.18, shadowRadius: 12, shadowOffset: { width: 0, height: 6 }, elevation: 6 },
   bloco: { marginHorizontal: 16 },
   leftInput: { textAlign: 'left' },
 });

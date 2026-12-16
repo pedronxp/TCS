@@ -199,7 +199,7 @@ export function PlanCatalogScreen({ mode }: PlanCatalogScreenProps) {
 
       <View style={styles.bloco}>
         <Segmented<PlanAudience>
-          options={[{ value: 'individual', label: 'Individual' }, { value: 'organization', label: 'Defesa Civil' }]}
+          options={[{ value: 'individual', label: 'Profissional' }, { value: 'organization', label: 'Prefeitura' }]}
           value={audience}
           onChange={chooseAudience}
           accessibilityLabel="Tipo de plano"

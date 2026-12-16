@@ -1,9 +1,9 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { router, useFocusEffect } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { countAgendamentosPendentesAgente, getAgendamentosByAgente, getVistoriasNaoSincronizadas } from '../../utils/database';
+import { countAgendamentosPendentesAgente, getAgendamentosByAgente, getVistoriasNaoSincronizadas, type VistoriaLocal } from '../../utils/database';
 import type { AgendamentoLocal } from '../../types/agendamento';
 import { tempoRelativo } from '../../utils/htmlUtils';
 import { verificarLaudosExpirando } from '../../utils/laudoExpiracaoNotif';
@@ -20,7 +20,7 @@ import { useSubscription } from '../../context/SubscriptionContext';
 import BillingBanner from '../../components/billing/BillingBanner';
 import { AlertasRiscoWidget, QePendenciasWidget } from '../../components/dashboard/widgets';
 import { buscarLayoutDashboard, DEFAULT_LAYOUTS, LayoutItem } from '../../utils/dashboardLayout';
-import { ErrorState, IconTile, InsetGroup, InsetRow, LargeTitle, MetricCard, RISK_LABELS, RiskBadge, StateBanner, type RiskCode } from '../../components/ui';
+import { Badge, ErrorState, IconTile, InsetGroup, InsetRow, LargeTitle, MetricCard, RISK_LABELS, RiskBadge, StateBanner, type RiskCode } from '../../components/ui';
 import { tcTile } from '../../constants/tokens';
 import { useBottomTabPadding } from '../../utils/useBottomTabPadding';
 import { FontWeight, TabularNums, TextStyles } from '../../constants/Typography';
@@ -28,6 +28,19 @@ import { Spacing } from '../../constants/Spacing';
 
 const WEEKDAYS = ['Domingo', 'Segunda-feira', 'Terça-feira', 'Quarta-feira', 'Quinta-feira', 'Sexta-feira', 'Sábado'];
 const MONTHS = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+
+function contarFotos(vistoria: VistoriaLocal): number {
+  try {
+    const lista = vistoria.fotos_urls ? JSON.parse(vistoria.fotos_urls) as unknown : null;
+    if (Array.isArray(lista)) return lista.length;
+  } catch { /* JSON antigo: conta a foto principal */ }
+  return vistoria.foto_url ? 1 : 0;
+}
+
+function horaCurta(iso: string): string | null {
+  const data = new Date(iso);
+  return Number.isNaN(data.getTime()) ? null : data.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+}
 
 export default function DashboardScreen() {
   const { theme } = useTheme();
@@ -44,6 +57,7 @@ export default function DashboardScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [pendingAppointments, setPendingAppointments] = useState(0);
   const [pendingSync, setPendingSync] = useState(0);
+  const [filaLocal, setFilaLocal] = useState<VistoriaLocal[]>([]);
   const [syncing, setSyncing] = useState(false);
   const [layout, setLayout] = useState<LayoutItem[]>(DEFAULT_LAYOUTS.agent);
   const cacheTimestamp = useRef(0);
@@ -122,8 +136,9 @@ export default function DashboardScreen() {
   const updatePendingSync = useCallback(() => {
     if (!profile?.uid) return;
     try {
-      setPendingSync(getVistoriasNaoSincronizadas()
-        .filter((vistoria) => vistoria.agente_uid === profile.uid).length);
+      const minhas = getVistoriasNaoSincronizadas().filter((vistoria) => vistoria.agente_uid === profile.uid);
+      setPendingSync(minhas.length);
+      setFilaLocal(minhas);
     } catch (error) {
       logger.warn('sync', 'Não foi possível verificar a fila local', { erro: String(error) });
     }
@@ -144,6 +159,14 @@ export default function DashboardScreen() {
       setSyncing(false);
     }
   }, [fetchMetrics, isOnlineReal, profile?.uid, syncing, updatePendingSync]);
+
+  const tentarEnviar = async () => {
+    if (!isOnlineReal) {
+      Alert.alert('Sem conexão', 'As vistorias continuam guardadas no aparelho e são enviadas sozinhas quando o sinal voltar.');
+      return;
+    }
+    await syncNow();
+  };
 
   if (authLoading || isTrainingActive) {
     return (
@@ -229,10 +252,51 @@ export default function DashboardScreen() {
           <StateBanner
             title="Sem conexão"
             description={pendingSync > 0
-              ? `${pendingSync} ${plural(pendingSync, 'vistoria guardada', 'vistorias guardadas')} neste aparelho. Envio automático quando o sinal voltar.`
+              ? `${pendingSync} ${plural(pendingSync, 'vistoria guardada', 'vistorias guardadas')} neste aparelho`
               : 'Pode continuar trabalhando. As vistorias ficam guardadas neste aparelho.'}
             variant="warning"
           />
+        ) : null}
+
+        {/* Sem sinal e com vistorias guardadas: a fila do aparelho, como na prancha Offline. */}
+        {!isConnected && filaLocal.length > 0 ? (
+          <View>
+            <View style={styles.filaTopo}>
+              <Text accessibilityRole="header" style={[TextStyles.title3, styles.sectionTitle, { color: theme.text }]}>Fila de envio</Text>
+              <Text style={[TextStyles.subhead, { color: theme.textSecondary }]}>
+                {`${filaLocal.length} ${plural(filaLocal.length, 'guardada', 'guardadas')}`}
+              </Text>
+            </View>
+            <InsetGroup
+              separatorInset={64}
+              style={styles.group}
+              footer="Pode continuar trabalhando. Vistorias e fotos ficam guardadas no aparelho e são enviadas sozinhas quando o sinal voltar."
+            >
+              {filaLocal.map((vistoria) => {
+                const codigo = /^r[1-4]$/i.test(vistoria.nivel_risco || '') ? vistoria.nivel_risco.toUpperCase() as RiskCode : null;
+                const fotos = contarFotos(vistoria);
+                const endereco = [vistoria.endereco_rua, vistoria.endereco_numero].filter(Boolean).join(', ') || 'Endereço não informado';
+                return (
+                  <InsetRow
+                    key={vistoria.id}
+                    title={endereco}
+                    subtitle={[horaCurta(vistoria.criado_em || vistoria.data_vistoria), fotos ? `${fotos} ${plural(fotos, 'foto', 'fotos')}` : null].filter(Boolean).join(' · ')}
+                    leading={codigo ? <RiskBadge code={codigo} /> : <IconTile icon="clipboard" color="gray" size={36} />}
+                    trailing={<Badge label="Guardada" variant="warning" size="sm" />}
+                    chevron={false}
+                  />
+                );
+              })}
+              <InsetRow
+                title={syncing ? 'Enviando…' : 'Tentar enviar agora'}
+                tone="action"
+                chevron={false}
+                disabled={syncing}
+                onPress={() => void tentarEnviar()}
+                accessibilityHint="Tenta enviar as vistorias guardadas"
+              />
+            </InsetGroup>
+          </View>
         ) : null}
 
         <BillingBanner />
@@ -411,5 +475,6 @@ const styles = StyleSheet.create({
   sectionBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: Spacing[1], marginBottom: Spacing[2] },
   sectionAction: { minHeight: 44, justifyContent: 'center' },
   sectionTitle: { paddingHorizontal: Spacing[1], marginBottom: Spacing[2] },
+  filaTopo: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', paddingRight: Spacing[1] },
   hour: { ...TextStyles.title3, minWidth: 56 },
 });

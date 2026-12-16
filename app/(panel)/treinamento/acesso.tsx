@@ -4,6 +4,7 @@ import { Feather } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppHeader, Button, IconTile, InsetGroup, InsetRow, StateBanner } from '../../../components/ui';
+import { CapeloTile } from '../../../components/auth/CapeloTile';
 import { useAuth } from '../../../context/AuthContext';
 import { useTheme } from '../../../context/ThemeContext';
 import { useTraining } from '../../../context/TrainingContext';
@@ -50,7 +51,7 @@ export default function TrainingAccessScreen() {
       <AppHeader title="Treinamento" onBack={() => router.back()} backLabel="Mais" />
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <View style={styles.hero}>
-          <IconTile icon="award" color="orange" size={64} />
+          <CapeloTile />
           <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}>Entrar em uma turma</Text>
           <Text style={[styles.subtitle, { color: theme.textSecondary }]}>Use o código fornecido pelo instrutor. As vistorias da turma não têm o limite da demonstração pública.</Text>
         </View>
