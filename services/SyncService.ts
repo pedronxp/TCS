@@ -1,3 +1,4 @@
+import { DELETED_INSPECTION_NOTICE, isDeletedInspection } from './DeletedInspections';
 import { refreshOwnDocumentIdentity } from './DocumentIdentityService';
 import { File } from 'expo-file-system';
 import { AppState, AppStateStatus } from 'react-native';
@@ -239,7 +240,9 @@ export async function syncPendentes(isRetry = false): Promise<{ sucesso: number;
         } catch (err: any) {
           const tentativaAtual = (v.tentativas_sync ?? 0) + 1;
           incrementTentativasSync(v.id);
-          markErroSync(v.id, `Erro Upload Imagem: ${err.message ?? 'Desconhecido'}`);
+          markErroSync(v.id, /inspection_deleted/.test(err?.message ?? '') || await isDeletedInspection(v.id)
+            ? DELETED_INSPECTION_NOTICE
+            : `Erro Upload Imagem: ${err.message ?? 'Desconhecido'}`);
           if (!abandonada) falha++;
           logger.error('sync', `Falha Mídia individual (tentativa ${tentativaAtual}/${MAX_TENTATIVAS_SYNC})`, {
             id: v.id, erro: err.message,
@@ -267,7 +270,7 @@ export async function syncPendentes(isRetry = false): Promise<{ sucesso: number;
           if (bloqueadoPorLimite) { if (!abandonada) bloqueiosLimite++; }
           else incrementTentativasSync(v.id);
           markErroSync(v.id, /inspection_deleted/.test(e?.message ?? '')
-            ? 'Vistoria excluída no Console. A cópia deste aparelho foi preservada.'
+            ? DELETED_INSPECTION_NOTICE
             : subscriptionLimitSyncMessage(e));
           if (!abandonada) falha++;
           logger.error('sync', bloqueadoPorLimite ? 'Sincronização aguardando liberação de limite' : `Falha individual (tentativa ${tentativaAtual}/${MAX_TENTATIVAS_SYNC})`, {
