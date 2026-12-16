@@ -9,8 +9,11 @@ import { logger } from '../../../utils/logger';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useBottomTabPadding } from '../../../utils/useBottomTabPadding';
 import {
-  AppHeader, EmptyState, InsetGroup, InsetRow, LoadingState, MetricCard, RISK_LABELS, Segmented, StateBanner,
+  AppHeader, EmptyState, InsetGroup, InsetRow, LoadingState, MetricCard, RISK_LABELS, RiskBadge, Segmented,
 } from '../../../components/ui';
+import type { RiskCode } from '../../../components/ui';
+import Svg, { Circle, Line, Polyline } from 'react-native-svg';
+import { tcTile, type TcTileColor } from '../../../constants/tokens';
 import { TabularNums, TextStyles } from '../../../constants/Typography';
 
 type Periodo = '7d' | '30d' | '90d';
@@ -84,32 +87,57 @@ export default function EstatisticasScreen() {
   const baixo = vistorias.filter(v => v.nivelRisco === 'r1' || v.nivelRisco === 'baixo').length;
 
   // Ranking de agentes
-  const contagemAgentes: Record<string, { uid: string; nome: string; count: number; municipio: string }> = {};
+  const contagemAgentes: Record<string, { uid: string; nome: string; count: number }> = {};
   vistorias.forEach(v => {
     const uid = v.agenteUid || 'desconhecido';
-    const nome = v.agenteNome || 'Desconhecido';
-    const muni = v.municipio || '—';
-    if (!contagemAgentes[uid]) contagemAgentes[uid] = { uid, nome, count: 0, municipio: muni };
+    const nome = v.agenteNome || 'Agente sem nome';
+    if (!contagemAgentes[uid]) contagemAgentes[uid] = { uid, nome, count: 0 };
     contagemAgentes[uid].count++;
   });
   const agentes = Object.values(contagemAgentes).sort((a, b) => b.count - a.count);
   // Os totais da equipe contam todos; o ranking mostra só os 5 primeiros.
   const rankingAgentes = agentes.slice(0, 5);
 
-  // Vistorias por dia — agrupa no período selecionado (máx 14 barras)
-  const diasGrafico = Math.min(getDias(periodo), 14);
+  // Vistorias por dia: agrupa no período selecionado (máx 14 barras)
+  const dias = getDias(periodo);
+  const diasGrafico = Math.min(dias, 14);
+  const diaIso = (d: Date) => d.toISOString().split('T')[0];
   const barData: BarData[] = Array.from({ length: diasGrafico }, (_, i) => {
     const d = new Date();
     d.setDate(d.getDate() - (diasGrafico - 1 - i));
-    const dateStr = d.toISOString().split('T')[0];
-    // Formato: dd/mm para 30d+, só o dia para 7d
     const label = diasGrafico <= 7
-      ? d.getDate().toString()
+      ? String(d.getDate()).padStart(2, '0')
       : `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}`;
-    const value = vistorias.filter(v => v.dataVistoria?.startsWith(dateStr)).length;
+    const value = vistorias.filter(v => v.dataVistoria?.startsWith(diaIso(d))).length;
     return { label, value, max: 0, color: theme.primary };
   });
   const maxBar = Math.max(...barData.map(b => b.value), 1);
+  const mediaDia = total / dias;
+
+  // Ritmo: acumulado dia a dia no período inteiro.
+  const acumulado: number[] = [];
+  let soma = 0;
+  for (let i = dias - 1; i >= 0; i--) {
+    const d = new Date();
+    d.setDate(d.getDate() - i);
+    soma += vistorias.filter(v => v.dataVistoria?.startsWith(diaIso(d))).length;
+    acumulado.push(soma);
+  }
+
+  const inicio = new Date(Date.now() - (dias - 1) * 24 * 3600000);
+  const fim = new Date();
+  const mesCurto = (d: Date) => d.toLocaleDateString('pt-BR', { month: 'short' }).replace('.', '');
+  const intervalo = inicio.getMonth() === fim.getMonth() && inicio.getFullYear() === fim.getFullYear()
+    ? `${String(inicio.getDate()).padStart(2, '0')} a ${String(fim.getDate()).padStart(2, '0')} ${mesCurto(fim)} ${fim.getFullYear()}`
+    : `${String(inicio.getDate()).padStart(2, '0')} ${mesCurto(inicio)} a ${String(fim.getDate()).padStart(2, '0')} ${mesCurto(fim)} ${fim.getFullYear()}`;
+  const fmt1 = (n: number) => n.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  const pct = (n: number) => (total > 0 ? Math.round((n / total) * 100) : 0);
+  const niveis: { code: RiskCode; value: number; cor: string }[] = [
+    { code: 'R4', value: r4, cor: theme.riscoR4 },
+    { code: 'R3', value: r3, cor: theme.riscoR3 },
+    { code: 'R2', value: medio, cor: theme.riscoR2 },
+    { code: 'R1', value: baixo, cor: theme.riscoR1 },
+  ];
 
   if (loading) {
     return (
@@ -119,123 +147,122 @@ export default function EstatisticasScreen() {
     );
   }
 
+  const titulo = (texto: string, detalhe?: React.ReactNode) => (
+    <View style={styles.secaoTopo}>
+      <Text accessibilityRole="header" style={[TextStyles.title3, { color: theme.text }]}>{texto}</Text>
+      {detalhe}
+    </View>
+  );
+
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>
-      <View style={{ paddingTop: insets.top }}>
-        <AppHeader title="Indicadores operacionais" subtitle={municipio || 'Visão global'} onBack={() => router.back()} />
-      </View>
-
-      {/* Filtro de período */}
-      <View style={styles.filterBar}>
-        <Segmented options={PERIODOS} value={periodo} onChange={setPeriodo} accessibilityLabel="Período" style={styles.segmented} />
-      </View>
-
       <ScrollView
-        contentContainerStyle={[styles.scrollContent, { paddingBottom: bottomPad }]}
+        contentContainerStyle={[styles.scrollContent, { paddingTop: insets.top, paddingBottom: bottomPad }]}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => carregar(true)} tintColor={theme.primary} />}
       >
-        {total === 0 ? (
-          <View style={styles.padded}>
-            <StateBanner title="Sem dados no período" description="Selecione outro intervalo ou atualize a consulta." variant="info" />
-          </View>
-        ) : null}
+        <AppHeader
+          title="Indicadores"
+          subtitle={municipio ? `${municipio.replace(/\s*\([A-Z]{2}\)$/, '')} · operação de campo` : 'Visão global · operação de campo'}
+          large
+          onBack={() => router.back()}
+          backLabel="Início"
+        />
 
         <View style={styles.padded}>
-          <Text accessibilityRole="header" style={[styles.sectionTitle, { color: theme.textSecondary }]}>Resumo do Período</Text>
-          <View style={styles.kpiRow}>
-            {[
-              { label: 'Total', value: total, tone: 'primary' as const },
-              { label: RISK_LABELS.R4, value: r4, tone: 'r4' as const },
-              { label: RISK_LABELS.R3, value: r3, tone: 'r3' as const },
-              { label: RISK_LABELS.R2, value: medio, tone: 'r2' as const },
-              { label: RISK_LABELS.R1, value: baixo, tone: 'r1' as const },
-            ].map(k => (
-              <MetricCard key={k.label} value={k.value} label={k.label} tone={k.tone} style={styles.kpiCard} />
-            ))}
-          </View>
+          <Segmented options={PERIODOS} value={periodo} onChange={setPeriodo} accessibilityLabel="Período" />
+          <Text style={[TextStyles.footnote, styles.intervalo, { color: theme.textSecondary }]}>{intervalo}</Text>
         </View>
 
-        {/* Distribuição de risco */}
-        <InsetGroup header="Distribuição por Risco">
-          {[
-            { label: RISK_LABELS.R4, value: r4, color: theme.riscoR4, outline: false },
-            { label: RISK_LABELS.R3, value: r3, color: theme.riscoR3, outline: false },
-            { label: RISK_LABELS.R2, value: medio, color: theme.riscoR2, outline: !theme.isDark },
-            { label: RISK_LABELS.R1, value: baixo, color: theme.riscoR1, outline: false },
-          ].map(item => {
-            const pct = total > 0 ? (item.value / total) * 100 : 0;
-            return (
-              <View key={item.label} style={styles.riskRow} accessible accessibilityLabel={`${item.label}: ${item.value}, ${pct.toFixed(0)}%`}>
-                <Text style={[styles.riskLabel, { color: theme.text }]}>{item.label}</Text>
-                <View style={[styles.riskBarBg, { backgroundColor: theme.sunken }]}>
-                  <View style={[styles.riskBarFill, { width: `${pct}%`, backgroundColor: item.color }, item.outline && pct > 0 && { borderWidth: 1, borderColor: theme.riscoR2Outline }]} />
+        <View style={[styles.padded, styles.kpiRow]}>
+          <MetricCard value={total} label="Vistorias" detail="no período" icon="file-text" tone="primary" style={styles.kpiCard} />
+          {/* Soma de dois níveis: tom roxo, nunca a cor de um nível só. */}
+          <MetricCard value={r3 + r4} label="R3 e R4" detail="risco médio ou alto" icon="alert-triangle" tone="purple" style={styles.kpiCard} />
+          <MetricCard value={baixo} label="R1" detail="sem risco" icon="check-circle" tone="r1" style={styles.kpiCard} />
+          <MetricCard value={medio} label="R2" detail="risco baixo" icon="alert-circle" tone="r2" style={styles.kpiCard} />
+        </View>
+
+        {total === 0 ? (
+          <EmptyState icon="bar-chart-2" title="Sem vistorias no período" description="Escolha outro intervalo ou puxe para atualizar." />
+        ) : (
+          <>
+            <View style={styles.padded}>
+              {titulo('Vistorias por dia')}
+              <View style={[styles.cartao, { backgroundColor: theme.surface }]}>
+                <View style={styles.cartaoTopo}>
+                  <Text style={[TextStyles.footnote, { color: theme.textSecondary }]}>{`Últimos ${diasGrafico} dias`}</Text>
+                  <Text style={[TextStyles.footnote, { color: theme.textSecondary }]}>
+                    {'média '}<Text style={[TabularNums, { color: theme.text, fontWeight: '700' }]}>{fmt1(mediaDia)}</Text>{' por dia'}
+                  </Text>
                 </View>
-                <Text style={[styles.riskCount, TabularNums, { color: theme.text }]}>
-                  {item.value}
-                  <Text style={[styles.riskPct, { color: theme.textSecondary }]}> ({pct.toFixed(0)}%)</Text>
-                </Text>
+                <View style={styles.barsContainer} accessible accessibilityLabel={barData.map(b => `${b.label}: ${b.value}`).join(', ')}>
+                  <View pointerEvents="none" style={[styles.linhaMedia, { bottom: 18 + (Math.min(mediaDia / maxBar, 1) * BARRA_ALTURA), borderColor: theme.textSecondary }]} />
+                  {barData.map((b, i) => (
+                    <View key={i} style={styles.barCol}>
+                      <Text style={[styles.barCount, TabularNums, { color: theme.textSecondary }]}>{b.value || ''}</Text>
+                      <View style={[styles.barFill, { height: Math.max((b.value / maxBar) * BARRA_ALTURA, b.value ? 4 : 0), backgroundColor: theme.primary }]} />
+                      <Text style={[styles.barLabel, TabularNums, { color: theme.textSecondary }]}>{b.label}</Text>
+                    </View>
+                  ))}
+                </View>
+                <Text style={[TextStyles.footnote, { color: theme.textSecondary }]}>Linha tracejada: média diária do período.</Text>
               </View>
-            );
-          })}
-        </InsetGroup>
-
-        {/* Gráfico de barras: período selecionado */}
-        <InsetGroup header={`Vistorias — ${diasGrafico === 7 ? 'Últimos 7 Dias' : diasGrafico === 14 ? 'Últimas 2 Semanas' : `Últimos ${diasGrafico} Dias`}`}>
-          <View style={styles.chartCard}>
-            <View style={styles.barsContainer}>
-              {barData.map((b, i) => (
-                <View key={i} style={styles.barCol}>
-                  <Text style={[styles.barCount, TabularNums, { color: theme.primaryText }]}>{b.value || ''}</Text>
-                  <View style={[styles.barBg, { backgroundColor: theme.sunken }]}>
-                    <View
-                      style={[
-                        styles.barFill,
-                        {
-                          height: `${(b.value / maxBar) * 100}%`,
-                          backgroundColor: theme.primary,
-                        }
-                      ]}
-                    />
-                  </View>
-                  <Text style={[styles.barLabel, { color: theme.textSecondary }]}>{b.label}</Text>
-                </View>
-              ))}
             </View>
-          </View>
-        </InsetGroup>
 
-        {/* Resumo de agentes */}
-        {rankingAgentes.length > 0 && (
-          <InsetGroup>
-            <InsetRow title="Agentes ativos" value={String(agentes.length)} />
-            <InsetRow title="Média por agente" value={agentes.length > 0 ? (total / agentes.length).toFixed(1) : '0'} />
-            <InsetRow title="Recorde do período" value={String(rankingAgentes[0]?.count ?? 0)} />
-          </InsetGroup>
+            <View style={styles.padded}>
+              {titulo('Distribuição por risco', <Text style={[TextStyles.subhead, TabularNums, { color: theme.textSecondary }]}>{`${total} ${total === 1 ? 'vistoria' : 'vistorias'}`}</Text>)}
+              <View style={styles.faixa} accessible accessibilityLabel={niveis.map(n => `${RISK_LABELS[n.code]}: ${n.value}`).join(', ')}>
+                {niveis.map(n => n.value > 0 ? <View key={n.code} style={{ flex: n.value, backgroundColor: n.cor }} /> : null)}
+              </View>
+              <InsetGroup separatorInset={60} style={styles.colado}>
+                {niveis.map(n => (
+                  <View key={n.code} style={styles.nivelLinha} accessible accessibilityLabel={`${RISK_LABELS[n.code]}: ${n.value}, ${pct(n.value)}%`}>
+                    <RiskBadge code={n.code} />
+                    <Text style={[TextStyles.body, styles.flex, { color: theme.text }]}>{RISK_LABELS[n.code]}</Text>
+                    <Text style={[TextStyles.body, TabularNums, styles.nivelN, { color: theme.text }]}>{n.value}</Text>
+                    <Text style={[TextStyles.body, TabularNums, styles.nivelPct, { color: theme.textSecondary }]}>{`${pct(n.value)}%`}</Text>
+                  </View>
+                ))}
+              </InsetGroup>
+            </View>
+
+            <View style={styles.padded}>
+              {titulo('Ritmo')}
+              <View style={[styles.cartao, { backgroundColor: theme.surface }]}>
+                <Text style={[TextStyles.footnote, { color: theme.textSecondary }]}>Acumulado no período</Text>
+                <Text style={[TextStyles.title1, TabularNums, { color: theme.text }]}>
+                  {total}<Text style={[TextStyles.subhead, { color: theme.textSecondary }]}>{total === 1 ? ' vistoria' : ' vistorias'}</Text>
+                </Text>
+                <Ritmo pontos={acumulado} cor={theme.primary} guia={theme.textSecondary} grade={theme.divider} />
+                <Text style={[TextStyles.footnote, { color: theme.textSecondary }]}>Cinza tracejado: ritmo constante até o mesmo total.</Text>
+              </View>
+            </View>
+          </>
         )}
 
-        {/* Ranking agentes */}
+        {agentes.length > 0 ? (
+          <InsetGroup header="Equipe">
+            <InsetRow title="Agentes ativos" value={String(agentes.length)} chevron={false} />
+            <InsetRow title="Média por agente" value={fmt1(total / agentes.length)} chevron={false} />
+            <InsetRow title="Recorde do período" value={`${rankingAgentes[0].nome.split(' ')[0]} · ${rankingAgentes[0].count}`} chevron={false} />
+          </InsetGroup>
+        ) : null}
+
         {rankingAgentes.length === 0 ? (
-          <View style={styles.padded}>
-            <Text accessibilityRole="header" style={[styles.sectionTitle, { color: theme.textSecondary }]}>Top Agentes</Text>
-            <EmptyState icon="users" title="Sem agentes no período" description="O ranking aparecerá depois que houver vistorias concluídas." />
-          </View>
+          total === 0 ? null : <EmptyState icon="users" title="Sem agentes no período" description="O ranking aparece depois que houver vistorias enviadas." />
         ) : (
-          <InsetGroup header="Top Agentes" separatorInset={80}>
+          <InsetGroup header="Mais vistorias" footer="Contagem de vistorias enviadas no período, sem rascunhos." separatorInset={92}>
             {rankingAgentes.map((a, i) => (
-              <InsetRow
-                key={a.uid}
-                leading={(
-                  <View style={styles.rankLeading}>
-                    <Text style={[styles.rankPos, TabularNums, { color: i < 3 ? theme.primaryText : theme.textSecondary }]}>#{i + 1}</Text>
-                    <View style={[styles.rankAvatar, { backgroundColor: theme.sunken }]}>
-                      <Text style={[styles.rankAvatarText, { color: theme.primaryText }]}>{a.nome[0]?.toUpperCase()}</Text>
-                    </View>
-                  </View>
-                )}
-                title={a.nome}
-                subtitle={a.municipio}
-                value={`${a.count} vistoria${a.count !== 1 ? 's' : ''}`}
-              />
+              <View key={a.uid} style={styles.rankLinha} accessible accessibilityLabel={`${i + 1}º, ${a.nome}: ${a.count} vistorias, ${pct(a.count)}%`}>
+                <Text style={[TextStyles.footnote, TabularNums, styles.rankPos, { color: theme.textSecondary }]}>{i + 1}</Text>
+                <View style={[styles.rankAvatar, { backgroundColor: tcTile[AVATAR_CORES[i % AVATAR_CORES.length]] }]}>
+                  <Text style={styles.rankAvatarText}>{iniciais(a.nome)}</Text>
+                </View>
+                <View style={styles.flex}>
+                  <Text style={[TextStyles.body, { color: theme.text }]} numberOfLines={1}>{a.nome}</Text>
+                  <Text style={[TextStyles.footnote, { color: theme.textSecondary }]}>{`${pct(a.count)}% das vistorias`}</Text>
+                </View>
+                <Text style={[TextStyles.title3, TabularNums, { color: theme.text }]}>{a.count}</Text>
+              </View>
             ))}
           </InsetGroup>
         )}
@@ -244,32 +271,63 @@ export default function EstatisticasScreen() {
   );
 }
 
+const BARRA_ALTURA = 110;
+const AVATAR_CORES: TcTileColor[] = ['indigo', 'teal', 'pink', 'orange', 'graphite'];
+
+function iniciais(nome: string): string {
+  const partes = nome.trim().split(/\s+/).filter(Boolean);
+  if (!partes.length) return '?';
+  return ((partes[0][0] ?? '') + (partes.length > 1 ? partes[partes.length - 1][0] : '')).toLocaleUpperCase('pt-BR');
+}
+
+/** Linha do acumulado e a guia de ritmo constante (reta do zero ao mesmo total). */
+function Ritmo({ pontos, cor, guia, grade }: { pontos: number[]; cor: string; guia: string; grade: string }) {
+  const [largura, setLargura] = useState(0);
+  const altura = 96;
+  const max = Math.max(pontos[pontos.length - 1] ?? 0, 1);
+  const x = (i: number) => (pontos.length > 1 ? (i / (pontos.length - 1)) * (largura - 8) + 4 : 4);
+  const y = (v: number) => altura - 6 - (v / max) * (altura - 14);
+  const linha = pontos.map((v, i) => `${x(i)},${y(v)}`).join(' ');
+  const ultimo = pontos.length - 1;
+  return (
+    <View style={{ height: altura, marginVertical: 8 }} onLayout={e => setLargura(e.nativeEvent.layout.width)} accessible={false} importantForAccessibility="no-hide-descendants">
+      {largura > 0 ? (
+        <Svg width={largura} height={altura}>
+          <Line x1={0} y1={altura / 2} x2={largura} y2={altura / 2} stroke={grade} strokeWidth={1} />
+          <Line x1={0} y1={altura - 1} x2={largura} y2={altura - 1} stroke={grade} strokeWidth={1} />
+          <Line x1={x(0)} y1={y(0)} x2={x(ultimo)} y2={y(max)} stroke={guia} strokeWidth={1.5} strokeDasharray="4 4" />
+          <Polyline points={linha} fill="none" stroke={cor} strokeWidth={2.5} strokeLinejoin="round" strokeLinecap="round" />
+          <Circle cx={x(ultimo)} cy={y(pontos[ultimo] ?? 0)} r={4} fill={cor} />
+        </Svg>
+      ) : null}
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  filterBar: { paddingHorizontal: 16, paddingVertical: 12 },
-  segmented: { minHeight: 48 },
-  scrollContent: { paddingTop: 4, paddingBottom: 60, gap: 20 },
+  flex: { flex: 1, minWidth: 0 },
+  scrollContent: { paddingBottom: 60, gap: 24 },
   padded: { paddingHorizontal: 16 },
-  sectionTitle: { ...TextStyles.footnote, textTransform: 'uppercase', marginLeft: 16, marginBottom: 6 },
-  kpiRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-  kpiCard: {
-    width: '48%', flexGrow: 1,
-  },
-  riskRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, paddingVertical: 10, minHeight: 44 },
-  riskLabel: { ...TextStyles.subhead, width: 92 },
-  riskBarBg: { flex: 1, height: 10, borderRadius: 5, overflow: 'hidden' },
-  riskBarFill: { height: '100%', borderRadius: 5 },
-  riskCount: { ...TextStyles.subhead, fontWeight: '600', minWidth: 68, textAlign: 'right' },
-  riskPct: { ...TextStyles.footnote },
-  chartCard: { padding: 16 },
-  barsContainer: { flexDirection: 'row', alignItems: 'flex-end', gap: 6, height: 130 },
-  barCol: { flex: 1, alignItems: 'center', height: '100%', justifyContent: 'flex-end' },
-  barCount: { fontSize: 11, fontWeight: '600', marginBottom: 4 },
-  barBg: { width: '100%', flex: 1, borderRadius: 6, overflow: 'hidden', justifyContent: 'flex-end' },
-  barFill: { width: '100%', borderRadius: 6, minHeight: 4 },
-  barLabel: { fontSize: 10, marginTop: 4 },
-  rankLeading: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  rankPos: { ...TextStyles.footnote, fontWeight: '600', width: 24 },
-  rankAvatar: { width: 36, height: 36, borderRadius: 18, justifyContent: 'center', alignItems: 'center' },
-  rankAvatarText: { ...TextStyles.headline },
+  intervalo: { marginTop: 8, paddingHorizontal: 4 },
+  secaoTopo: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 8, paddingHorizontal: 4, marginBottom: 8 },
+  colado: { marginHorizontal: 0, marginTop: 8 },
+  kpiRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
+  kpiCard: { width: '48%', flexGrow: 1 },
+  cartao: { borderRadius: 12, padding: 16, gap: 4 },
+  cartaoTopo: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 8 },
+  barsContainer: { flexDirection: 'row', alignItems: 'flex-end', gap: 8, height: BARRA_ALTURA + 40, marginBottom: 8 },
+  linhaMedia: { position: 'absolute', left: 0, right: 0, borderTopWidth: 1, borderStyle: 'dashed' },
+  barCol: { flex: 1, alignItems: 'center', justifyContent: 'flex-end', height: '100%' },
+  barCount: { fontSize: 11, marginBottom: 4 },
+  barFill: { width: '70%', borderTopLeftRadius: 4, borderTopRightRadius: 4 },
+  barLabel: { fontSize: 10, marginTop: 4, height: 14 },
+  faixa: { height: 12, flexDirection: 'row', borderRadius: 6, overflow: 'hidden', gap: 2 },
+  nivelLinha: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 8, minHeight: 52 },
+  nivelN: { minWidth: 36, textAlign: 'right', fontWeight: '600' },
+  nivelPct: { minWidth: 52, textAlign: 'right' },
+  rankLinha: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 8, minHeight: 60 },
+  rankPos: { width: 16 },
+  rankAvatar: { width: 40, height: 40, borderRadius: 20, justifyContent: 'center', alignItems: 'center' },
+  rankAvatarText: { ...TextStyles.subhead, fontWeight: '700', color: '#FFFFFF' },
 });
