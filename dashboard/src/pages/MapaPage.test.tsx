@@ -27,6 +27,7 @@ beforeEach(() => {
   };
 });
 afterEach(cleanup);
+vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
 
 describe('MapaPage — exportar para Google Earth', () => {
   it('mostra a quantidade, avisa a coordenada inválida e baixa o .kml', () => {
@@ -49,6 +50,24 @@ describe('MapaPage — exportar para Google Earth', () => {
     fireEvent.click(screen.getByLabelText('Agendamentos'));
     fireEvent.change(screen.getByLabelText('Filtrar por responsável'), { target: { value: 'Beltrano' } });
     expect(screen.getByRole('button', { name: /\(1 vistoria\)/ })).toBeTruthy();
+  });
+
+  it('filtra por tipo: o .kml segue o filtro e traz o tipo, e Limpar desfaz', async () => {
+    dados = { ...dados, vistorias: { data: [vistoria('1', { tipo: 'risco_inundacao' }), vistoria('2', { tipo: 'vistoria_geral' })], isLoading: false, isError: false } };
+    const blobs: Blob[] = [];
+    URL.createObjectURL = vi.fn((b: Blob) => { blobs.push(b); return 'blob:x'; });
+    URL.revokeObjectURL = vi.fn();
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+    render(<MapaPage />);
+    fireEvent.click(screen.getByRole('button', { name: 'Tipo de vistoria' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: /Alagamento e inundação/ }));
+    fireEvent.click(screen.getByRole('button', { name: /\(1 vistoria\)/ }));
+    const xml = await new Promise<string>((resolve) => { const reader = new FileReader(); reader.onload = () => resolve(String(reader.result)); reader.readAsText(blobs[0]); });
+    expect(xml).toContain('Alagamento e inundação');
+    expect(xml).not.toContain('Vistoria geral');
+    fireEvent.click(screen.getByRole('button', { name: 'Limpar' }));
+    expect(screen.getByRole('button', { name: /\(2 vistorias e 1 agendamento\)/ })).toBeTruthy();
+    click.mockRestore();
   });
 
   it('não exporta com a carga incompleta', () => {

@@ -28,8 +28,10 @@ vi.mock('maplibre-gl', () => {
     fitBounds(...args: unknown[]) { mocks.fitBounds(...args); }
   }
   class PopupMock {
-    setDOMContent() { return this; }
-    isOpen() { return false; }
+    setLngLat() { return this; }
+    setDOMContent(content: HTMLElement) { mocks.togglePopup(content.textContent); return this; }
+    addTo() { return this; }
+    remove() {}
   }
   class MarkerMock {
     popup = new PopupMock();
@@ -82,7 +84,7 @@ describe('CustomerMap', () => {
 
     expect(point).toHaveAttribute('aria-pressed', 'true');
     expect(mocks.jumpTo).toHaveBeenCalledWith({ center: [-48.5, -1.45] });
-    expect(mocks.togglePopup).toHaveBeenCalledOnce();
+    expect(mocks.togglePopup).toHaveBeenCalledWith(expect.stringContaining('AUR-001'));
   });
 
   it('rejeita e não estima eixos geográficos inválidos', () => {

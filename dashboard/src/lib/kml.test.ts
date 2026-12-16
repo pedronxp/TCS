@@ -78,3 +78,11 @@ describe('gerarKml', () => {
     expect(gerarKml({ vistorias: muitas }).vistorias).toBe(2500);
   });
 });
+
+describe('tipo da vistoria no .kml', () => {
+  it('vai no nome e na descrição', () => {
+    const { kml: xml } = gerarKml({ vistorias: [{ lat: -1, lng: -48, nivelRisco: 'r1', protocolo: null, endereco: null, municipio: null, agenteNome: null, dataVistoria: null, tipo: 'Deslizamento' }], agendamentos: [] });
+    expect(xml).toContain('Protocolo pendente · Deslizamento</name>');
+    expect(xml).toContain('Tipo');
+  });
+});

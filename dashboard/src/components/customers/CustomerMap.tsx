@@ -1,9 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Layers3, MapPin, Maximize2 } from 'lucide-react';
+import { Layers3, Maximize2 } from 'lucide-react';
 import * as maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import type { CustomerMapPoint } from '@/types/domain';
 import { Button } from '@/components/ui/Button';
+import { createPinLayer, type MapPinItem, type PinLayer, type PinRisk } from '@/components/maps/pinLayer';
+import { MapLegend } from '@/components/maps/MapLegend';
+import { inspectionType } from '@/lib/inspectionTypes';
 
 const rasterStyle: maplibregl.StyleSpecification = {
   version: 8,
@@ -25,10 +28,17 @@ const rasterStyle: maplibregl.StyleSpecification = {
 
 type LocatedPoint = CustomerMapPoint & { latitude: number; longitude: number };
 
-export function CustomerMap({ points }: { points: CustomerMapPoint[] }) {
+const RISKS: Record<string, PinRisk> = { r1: 'r1', r2: 'r2', r3: 'r3', r4: 'r4', baixo: 'r1', medio: 'r2', alto: 'r3', critico: 'r4' };
+
+export function CustomerMap({ points, forms, codes }: {
+  points: CustomerMapPoint[];
+  /** Formulário de cada vistoria, pelo id dela. */
+  forms?: ReadonlyMap<string, string | null>;
+  codes?: ReadonlyMap<string, string>;
+}) {
   const node = useRef<HTMLDivElement>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
-  const markersRef = useRef(new Map<string, maplibregl.Marker>());
+  const pinsRef = useRef<PinLayer | null>(null);
   const [mapError, setMapError] = useState(false);
   const [mapReady, setMapReady] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -42,11 +52,20 @@ export function CustomerMap({ points }: { points: CustomerMapPoint[] }) {
     [points],
   );
   const hasLocated = located.length > 0;
+  const pins = useMemo<MapPinItem[]>(() => located.map((point) => ({
+    id: point.id,
+    lng: point.longitude,
+    lat: point.latitude,
+    type: inspectionType(forms?.get(point.id), codes),
+    risk: RISKS[point.risk ?? ''] ?? null,
+    protocol: point.protocol || null,
+    date: point.occurred_at,
+    address: point.address || 'Endereço protegido',
+  })), [codes, forms, located]);
 
   useEffect(() => {
     if (!node.current || !hasLocated || mapRef.current) return;
     const firstPoint = located[0];
-    const markers = markersRef.current;
     const map = new maplibregl.Map({
       container: node.current,
       style: rasterStyle,
@@ -69,8 +88,8 @@ export function CustomerMap({ points }: { points: CustomerMapPoint[] }) {
 
     return () => {
       resizeObserver.disconnect();
-      markers.forEach((marker) => marker.remove());
-      markers.clear();
+      pinsRef.current?.destroy();
+      pinsRef.current = null;
       mapRef.current = null;
       map.remove();
     };
@@ -81,25 +100,9 @@ export function CustomerMap({ points }: { points: CustomerMapPoint[] }) {
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
-    const currentIds = new Set(located.map((point) => point.id));
-    markersRef.current.forEach((marker, id) => {
-      if (!currentIds.has(id)) {
-        marker.remove();
-        markersRef.current.delete(id);
-      }
-    });
-    located.forEach((point) => {
-      const position: [number, number] = [point.longitude, point.latitude];
-      const popup = new maplibregl.Popup({ offset: 18, closeButton: false }).setDOMContent(markerPopup(point));
-      const existing = markersRef.current.get(point.id);
-      if (existing) {
-        existing.setLngLat(position).setPopup(popup);
-      } else {
-        markersRef.current.set(point.id, new maplibregl.Marker({ color: riskColor(point.risk), scale: 0.86 })
-          .setLngLat(position).setPopup(popup).addTo(map));
-      }
-    });
-  }, [located]);
+    pinsRef.current ??= createPinLayer(map);
+    pinsRef.current.update(pins, selectedId);
+  }, [pins, selectedId]);
 
   function fitAll() {
     const map = mapRef.current;
@@ -118,8 +121,7 @@ export function CustomerMap({ points }: { points: CustomerMapPoint[] }) {
   function selectPoint(point: LocatedPoint) {
     setSelectedId(point.id);
     mapRef.current?.jumpTo({ center: [point.longitude, point.latitude] });
-    const marker = markersRef.current.get(point.id);
-    if (marker && !marker.getPopup().isOpen()) marker.togglePopup();
+    pinsRef.current?.showDetails(point.id);
   }
 
   if (!located.length) {
@@ -158,10 +160,7 @@ export function CustomerMap({ points }: { points: CustomerMapPoint[] }) {
             <span className="rounded-full border bg-card px-4 py-2 text-xs font-semibold shadow-sm">Carregando mapa…</span>
           </div>
         )}
-        <div className="pointer-events-none absolute bottom-4 left-4 flex items-center gap-2 rounded-lg border bg-background/95 px-3 py-2 text-[11px] shadow-sm">
-          <MapPin className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
-          Selecione um marcador ou use a lista textual
-        </div>
+        <MapLegend types={pins.map((pin) => pin.type)} className="absolute bottom-4 left-4 z-10" />
         {mapError && (
           <div className="absolute inset-x-4 top-4 rounded-xl border border-warning/30 bg-warning-soft p-3 text-sm text-foreground" role="alert">
             O mapa-base não respondeu. Use a lista textual de pontos abaixo.
@@ -189,26 +188,4 @@ export function CustomerMap({ points }: { points: CustomerMapPoint[] }) {
       </div>
     </section>
   );
-}
-
-function markerPopup(point: CustomerMapPoint) {
-  const popup = document.createElement('div');
-  popup.className = 'space-y-1 p-1 text-xs';
-  const title = document.createElement('strong');
-  title.className = 'block text-sm';
-  title.textContent = point.protocol || 'Vistoria';
-  const risk = document.createElement('p');
-  risk.textContent = `Risco: ${point.risk?.toUpperCase() || 'não informado'}`;
-  const address = document.createElement('p');
-  address.className = 'max-w-64 text-muted-foreground';
-  address.textContent = point.address || 'Endereço protegido';
-  popup.append(title, risk, address);
-  return popup;
-}
-
-function riskColor(risk: string | null) {
-  if (risk === 'r4' || risk === 'critico') return '#dc2626';
-  if (risk === 'r3' || risk === 'alto') return '#ea580c';
-  if (risk === 'r2' || risk === 'medio') return '#ca8a04';
-  return '#16a34a';
 }

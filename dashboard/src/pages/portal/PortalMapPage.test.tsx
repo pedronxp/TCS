@@ -14,7 +14,8 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('@tanstack/react-query', () => ({
   useQuery: (options: { queryKey: readonly unknown[]; enabled?: boolean }) => (
-    options.queryKey[1] === 'inspection-facts' ? (options.enabled ? mocks.facts : {}) : mocks.query
+    options.queryKey[1] === 'inspection-facts' ? (options.enabled ? mocks.facts : {})
+      : options.queryKey[1] === 'form-codes' ? {} : mocks.query
   ),
 }));
 vi.mock('@/contexts/PortalAuthContext', () => ({ usePortalAuth: () => ({ access: mocks.access }) }));
@@ -60,7 +61,8 @@ describe('mapa operacional do portal', () => {
     mocks.facts = { data: new Map([[id, { risk: null, agentName: null, neighborhood: 'Centro', score: null, formularioId: null }]]) };
     renderPage();
     fireEvent.click(screen.getByRole('button', { name: /Rua A/ }));
-    expect(screen.getByText('Centro · Bueiro e drenagem')).toBeVisible();
+    expect(screen.getByText('Centro')).toBeVisible();
+    expect(screen.getAllByText('Bueiro e drenagem').length).toBeGreaterThan(1);
   });
 
   it.each(['r4', 'crítico'])('apresenta %s como R4 Risco alto e mantém o filtro funcional', (risk) => {
@@ -82,12 +84,15 @@ describe('mapa operacional do portal', () => {
     expect(screen.getByTestId('location')).toHaveTextContent('status=pendente&busca=Rua+B');
   });
 
-  it('filtra mapa e lista pelo formulário selecionado', () => {
-    renderPage('/portal/municipal/mapa?formulario=inspecao_bueiro_drenagem_v1');
-    expect(screen.getByLabelText('Filtrar mapa por formulário')).toHaveTextContent('Bueiro e drenagem');
+  it('filtra por um ou mais tipos de vistoria e limpa', () => {
+    renderPage('/portal/municipal/mapa?tipo=inspecao_bueiro_drenagem');
     expect(screen.getByLabelText('Mapa de vistorias')).toHaveTextContent('TCS-001');
     expect(screen.queryByText('TCS-002')).not.toBeInTheDocument();
-    expect(screen.getByTestId('location')).toHaveTextContent('formulario=inspecao_bueiro_drenagem_v1');
+    fireEvent.click(screen.getByRole('button', { name: 'Tipo de vistoria (1)' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: /Alagamento e inundação/ }));
+    expect(screen.getByLabelText('Mapa de vistorias')).toHaveTextContent('TCS-001, TCS-002');
+    fireEvent.click(screen.getByRole('button', { name: 'Limpar' }));
+    expect(screen.getByTestId('location')).not.toHaveTextContent('tipo=');
   });
 
   it('diferencia vazio real de filtro sem resultado', () => {

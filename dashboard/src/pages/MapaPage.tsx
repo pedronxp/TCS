@@ -2,22 +2,19 @@ import { useEffect, useMemo, useRef, useState, useCallback } from 'react';
 import * as maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { Layers, MapPin, Calendar, RotateCcw, Loader2, Search, X, Navigation, Download } from 'lucide-react';
-import { useMapaDados, type PinVistoria, type PinAgendamento } from '@/hooks/useMapaDados';
+import { useMapaDados } from '@/hooks/useMapaDados';
 import { cn } from '@/lib/utils';
 import { riskLabel } from '@/lib/riskLevels';
 import { coordenadaValida, gerarKml } from '@/lib/kml';
+import { createPinLayer, RISK_FILL, type MapPinItem, type PinLayer, type PinType } from '@/components/maps/pinLayer';
+import { TypeFilter } from '@/components/maps/TypeFilter';
+import { MapLegend } from '@/components/maps/MapLegend';
+import { countTypes, INSPECTION_TYPES, type InspectionTypeKey } from '@/lib/inspectionTypes';
 
 // ─── Constantes ───────────────────────────────────────────────────────────────
 
 const CENTER_PADRAO: [number, number] = [-48.5044, -1.4558]; // Belém-PA
 const ZOOM = 13;
-
-const RISCO_COR: Record<string, string> = {
-  r1: 'hsl(var(--risk-r1))',
-  r2: 'hsl(var(--risk-r2))',
-  r3: 'hsl(var(--risk-r3))',
-  r4: 'hsl(var(--risk-r4))',
-};
 
 const RISCO_LABEL: Record<string, string> = {
   r1: riskLabel('r1'),
@@ -53,79 +50,12 @@ async function geocodificarNominatim(query: string): Promise<[number, number] | 
   return [parseFloat(data[0].lon), parseFloat(data[0].lat)];
 }
 
-// ─── Popup HTML ───────────────────────────────────────────────────────────────
-
-function popupVistoria(v: PinVistoria): string {
-  const cor = RISCO_COR[v.nivelRisco] ?? 'hsl(var(--muted-foreground))';
-  const risco = escapeHtml(RISCO_LABEL[v.nivelRisco] ?? v.nivelRisco);
-  const endereco = escapeHtml(v.endereco ?? '—');
-  const municipio = escapeHtml(v.municipio ?? '');
-  const agenteNome = escapeHtml(v.agenteNome ?? '');
-  const protocolo = escapeHtml(v.protocolo ?? '');
-  return `
-    <div style="font-family:system-ui;min-width:200px;padding:4px">
-      <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px">
-        <span style="width:10px;height:10px;border-radius:50%;background:${cor};flex-shrink:0"></span>
-        <strong style="font-size:13px">${risco}</strong>
-      </div>
-      <p style="font-size:12px;color:hsl(var(--muted-foreground));margin:0 0 4px">${endereco}</p>
-      ${municipio ? `<p style="font-size:11px;color:hsl(var(--muted-foreground));margin:0 0 4px">${municipio}</p>` : ''}
-      ${agenteNome ? `<p style="font-size:11px;color:hsl(var(--muted-foreground));margin:0 0 4px">Agente: ${agenteNome}</p>` : ''}
-      ${v.dataVistoria ? `<p style="font-size:11px;color:hsl(var(--muted-foreground)/0.7);margin:0">${new Date(v.dataVistoria).toLocaleDateString('pt-BR')}</p>` : ''}
-      ${protocolo ? `<p style="font-size:10px;color:hsl(var(--muted-foreground)/0.7);margin:4px 0 0;font-family:monospace">${protocolo}</p>` : ''}
-    </div>`;
-}
-
-function popupAgendamento(a: PinAgendamento): string {
-  const titulo = escapeHtml(a.titulo ?? 'Agendamento');
-  const endereco = escapeHtml(a.endereco ?? '—');
-  const municipio = escapeHtml(a.municipio ?? '');
-  const agenteNome = escapeHtml(a.agente_nome ?? '');
-  return `
-    <div style="font-family:system-ui;min-width:200px;padding:4px">
-      <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px">
-        <span style="width:10px;height:10px;border-radius:50%;background:hsl(var(--info));flex-shrink:0"></span>
-        <strong style="font-size:13px">${titulo}</strong>
-      </div>
-      <p style="font-size:12px;color:hsl(var(--muted-foreground));margin:0 0 4px">${endereco}</p>
-      ${municipio ? `<p style="font-size:11px;color:hsl(var(--muted-foreground));margin:0 0 4px">${municipio}</p>` : ''}
-      ${agenteNome ? `<p style="font-size:11px;color:hsl(var(--muted-foreground));margin:0 0 4px">Agente: ${agenteNome}</p>` : ''}
-      ${a.data_agendada ? `<p style="font-size:11px;color:hsl(var(--muted-foreground)/0.7);margin:0">${new Date(a.data_agendada).toLocaleString('pt-BR')}</p>` : ''}
-    </div>`;
-}
-
-function escapeHtml(value: string) {
-  return value.replace(/[&<>"']/g, (char) => {
-    const entities: Record<string, string> = {
-      '&': '&amp;',
-      '<': '&lt;',
-      '>': '&gt;',
-      '"': '&quot;',
-      "'": '&#39;',
-    };
-    return entities[char];
-  });
-}
-
-// ─── Marker SVG ───────────────────────────────────────────────────────────────
-
-function criarElementoMarker(cor: string): HTMLElement {
-  const el = document.createElement('div');
-  el.style.cssText = 'width:28px;height:36px;cursor:pointer;filter:drop-shadow(0 2px 4px rgba(0,0,0,.3))';
-  el.innerHTML = `
-    <svg viewBox="0 0 28 36" fill="none" xmlns="http://www.w3.org/2000/svg">
-      <path d="M14 0C6.268 0 0 6.268 0 14c0 9.333 14 22 14 22S28 23.333 28 14C28 6.268 21.732 0 14 0z" fill="${cor}"/>
-      <circle cx="14" cy="14" r="6" fill="white" fill-opacity="0.9"/>
-    </svg>`;
-  return el;
-}
-
 // ─── Página ───────────────────────────────────────────────────────────────────
 
 export function MapaPage() {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
-  const markersRef = useRef<maplibregl.Marker[]>([]);
+  const pinsRef = useRef<PinLayer | null>(null);
   const geoMarkerRef = useRef<maplibregl.Marker | null>(null);
 
   const [mostrarVistorias, setMostrarVistorias] = useState(true);
@@ -142,6 +72,7 @@ export function MapaPage() {
   const [filtroResponsavel, setFiltroResponsavel] = useState('all');
   const [filtroInicio, setFiltroInicio] = useState('');
   const [filtroFim, setFiltroFim] = useState('');
+  const [filtroTipos, setFiltroTipos] = useState<InspectionTypeKey[]>([]);
 
   const { vistorias, agendamentos } = useMapaDados();
 
@@ -156,21 +87,41 @@ export function MapaPage() {
     const date = value.slice(0, 10);
     return (!filtroInicio || date >= filtroInicio) && (!filtroFim || date <= filtroFim);
   }, [filtroFim, filtroInicio]);
-  const vistoriasFiltradas = useMemo(() => (vistorias.data ?? []).filter((item) => {
+  // Tudo menos o tipo: é a base das contagens de cada tipo.
+  const vistoriasSemTipo = useMemo(() => (vistorias.data ?? []).filter((item) => {
     const text = [item.protocolo, item.endereco, item.municipio, item.agenteNome].filter(Boolean).join(' ').toLocaleLowerCase('pt-BR');
     return (!textoNormalizado || text.includes(textoNormalizado))
       && (filtroRisco === 'all' || item.nivelRisco === filtroRisco)
       && (filtroResponsavel === 'all' || item.agenteNome === filtroResponsavel)
       && dentroDoPeriodo(item.dataVistoria);
   }), [dentroDoPeriodo, filtroResponsavel, filtroRisco, textoNormalizado, vistorias.data]);
+  const tiposMarcados = useMemo(() => new Set(filtroTipos), [filtroTipos]);
+  const vistoriasFiltradas = useMemo(
+    () => vistoriasSemTipo.filter((item) => !tiposMarcados.size || tiposMarcados.has(item.tipo ?? 'generico')),
+    [tiposMarcados, vistoriasSemTipo],
+  );
+  // Agendamento não tem risco nem tipo de vistoria: esses filtros o deixam de fora.
   const agendamentosFiltrados = useMemo(() => (agendamentos.data ?? []).filter((item) => {
     const text = [item.titulo, item.endereco, item.municipio, item.agente_nome].filter(Boolean).join(' ').toLocaleLowerCase('pt-BR');
     return (!textoNormalizado || text.includes(textoNormalizado))
       && filtroRisco === 'all'
+      && !filtroTipos.length
       && (filtroResponsavel === 'all' || item.agente_nome === filtroResponsavel)
       && dentroDoPeriodo(item.data_agendada);
-  }), [agendamentos.data, dentroDoPeriodo, filtroResponsavel, filtroRisco, textoNormalizado]);
-  const filtrosAtivos = Boolean(filtroTexto || filtroRisco !== 'all' || filtroResponsavel !== 'all' || filtroInicio || filtroFim);
+  }), [agendamentos.data, dentroDoPeriodo, filtroResponsavel, filtroRisco, filtroTipos, textoNormalizado]);
+  const filtrosAtivos = Boolean(filtroTexto || filtroRisco !== 'all' || filtroResponsavel !== 'all' || filtroInicio || filtroFim || filtroTipos.length);
+
+  const pontos = useMemo<MapPinItem[]>(() => [
+    ...(mostrarVistorias ? vistoriasFiltradas.filter((v) => coordenadaValida(v.lat, v.lng)).map((v) => ({
+      id: v.id, lat: v.lat, lng: v.lng, type: (v.tipo ?? 'generico') as PinType,
+      risk: v.riscoClassificado ? v.nivelRisco : null, protocol: v.protocolo, date: v.dataVistoria,
+      responsible: v.agenteNome, address: [v.endereco, v.municipio].filter(Boolean).join(' · ') || null,
+    })) : []),
+    ...(mostrarAgendamentos ? agendamentosFiltrados.filter((a) => coordenadaValida(a.lat, a.lng)).map((a) => ({
+      id: a.id, lat: a.lat, lng: a.lng, type: 'agendamento' as const, risk: null, protocol: a.titulo,
+      date: a.data_agendada, responsible: a.agente_nome, address: [a.endereco, a.municipio].filter(Boolean).join(' · ') || null,
+    })) : []),
+  ], [agendamentosFiltrados, mostrarAgendamentos, mostrarVistorias, vistoriasFiltradas]);
 
   // Inicializa o mapa
   useEffect(() => {
@@ -201,42 +152,19 @@ export function MapaPage() {
     mapRef.current = map;
 
     return () => {
+      pinsRef.current?.destroy();
+      pinsRef.current = null;
       map.remove();
       mapRef.current = null;
     };
   }, []);
 
-  // Atualiza markers de dados
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !mapPronto) return;
-
-    markersRef.current.forEach((m) => m.remove());
-    markersRef.current = [];
-
-    const popup = (html: string) =>
-      new maplibregl.Popup({ offset: 28, closeButton: true, maxWidth: '280px' }).setHTML(html);
-
-    if (mostrarVistorias) {
-      vistoriasFiltradas.forEach((v) => {
-        const marker = new maplibregl.Marker({ element: criarElementoMarker(RISCO_COR[v.nivelRisco] ?? '#94a3b8') })
-          .setLngLat([v.lng, v.lat])
-          .setPopup(popup(popupVistoria(v)))
-          .addTo(map);
-        markersRef.current.push(marker);
-      });
-    }
-
-    if (mostrarAgendamentos) {
-      agendamentosFiltrados.forEach((a) => {
-        const marker = new maplibregl.Marker({ element: criarElementoMarker('hsl(var(--info))') })
-          .setLngLat([a.lng, a.lat])
-          .setPopup(popup(popupAgendamento(a)))
-          .addTo(map);
-        markersRef.current.push(marker);
-      });
-    }
-  }, [agendamentosFiltrados, mapPronto, mostrarAgendamentos, mostrarVistorias, vistoriasFiltradas]);
+    pinsRef.current ??= createPinLayer(map);
+    pinsRef.current.update(pontos);
+  }, [mapPronto, pontos]);
 
   // Busca cidade / CEP
   const handleBusca = useCallback(async (e: React.FormEvent) => {
@@ -302,7 +230,7 @@ export function MapaPage() {
 
   const exportarKml = () => {
     const { kml } = gerarKml({
-      vistorias: vistoriasFiltradas.map((v) => ({ ...v, nivelRisco: v.riscoClassificado ? v.nivelRisco : null })),
+      vistorias: vistoriasFiltradas.map((v) => ({ ...v, nivelRisco: v.riscoClassificado ? v.nivelRisco : null, tipo: INSPECTION_TYPES[v.tipo ?? 'generico'] })),
       agendamentos: mostrarAgendamentos
         ? agendamentosFiltrados.map((a) => ({ lat: a.lat, lng: a.lng, endereco: a.endereco, municipio: a.municipio, agenteNome: a.agente_nome, dataAgendada: a.data_agendada }))
         : undefined,
@@ -362,17 +290,18 @@ export function MapaPage() {
         <p className="text-xs text-destructive -mt-2">{erroBusca}</p>
       )}
 
-      <section className="grid gap-2 rounded-xl border border-border bg-card p-3 sm:grid-cols-2 xl:grid-cols-[minmax(240px,1.5fr)_repeat(4,minmax(150px,1fr))_auto]" aria-label="Filtros dos registros do mapa">
+      <section className="grid gap-2 rounded-xl border border-border bg-card p-3 sm:grid-cols-2 xl:grid-cols-[minmax(220px,1.5fr)_repeat(5,minmax(130px,1fr))_auto]" aria-label="Filtros dos registros do mapa">
         <label className="relative">
           <span className="sr-only">Pesquisar registros</span>
           <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <input value={filtroTexto} onChange={(event) => setFiltroTexto(event.target.value)} placeholder="Protocolo, endereço ou usuário" className="h-10 w-full rounded-lg border border-border bg-background pl-9 pr-3 text-sm focus:outline-none focus:ring-2 focus:ring-ring" />
         </label>
         <label><span className="sr-only">Filtrar por risco</span><select value={filtroRisco} onChange={(event) => setFiltroRisco(event.target.value)} className="h-10 w-full rounded-lg border border-border bg-background px-3 text-sm"><option value="all">Todos os riscos</option>{Object.entries(RISCO_LABEL).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
+        <TypeFilter counts={countTypes(vistoriasSemTipo.map((v) => v.tipo ?? 'generico'))} value={tiposMarcados} onChange={setFiltroTipos} />
         <label><span className="sr-only">Filtrar por responsável</span><select value={filtroResponsavel} onChange={(event) => setFiltroResponsavel(event.target.value)} className="h-10 w-full rounded-lg border border-border bg-background px-3 text-sm"><option value="all">Todos os usuários</option>{responsaveis.map((name) => <option key={name} value={name}>{name}</option>)}</select></label>
         <label><span className="sr-only">Data inicial</span><input type="date" value={filtroInicio} onChange={(event) => setFiltroInicio(event.target.value)} className="h-10 w-full rounded-lg border border-border bg-background px-3 text-sm" /></label>
         <label><span className="sr-only">Data final</span><input type="date" value={filtroFim} onChange={(event) => setFiltroFim(event.target.value)} className="h-10 w-full rounded-lg border border-border bg-background px-3 text-sm" /></label>
-        <button type="button" disabled={!filtrosAtivos} onClick={() => { setFiltroTexto(''); setFiltroRisco('all'); setFiltroResponsavel('all'); setFiltroInicio(''); setFiltroFim(''); }} className="inline-flex h-10 items-center justify-center gap-2 rounded-lg px-3 text-sm font-medium text-muted-foreground hover:bg-secondary disabled:opacity-40"><X className="h-4 w-4" />Limpar</button>
+        <button type="button" disabled={!filtrosAtivos} onClick={() => { setFiltroTexto(''); setFiltroRisco('all'); setFiltroResponsavel('all'); setFiltroInicio(''); setFiltroFim(''); setFiltroTipos([]); }} className="inline-flex h-10 items-center justify-center gap-2 rounded-lg px-3 text-sm font-medium text-muted-foreground hover:bg-secondary disabled:opacity-40"><X className="h-4 w-4" />Limpar</button>
       </section>
 
       <div className="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-3">
@@ -392,6 +321,8 @@ export function MapaPage() {
         {/* Mapa */}
         <div className="flex-1 rounded-lg overflow-hidden border border-border relative" style={{ minHeight: 0 }}>
           <div ref={containerRef} className="w-full h-[55vw] sm:h-[420px] lg:h-[calc(100vh-220px)]" />
+
+          <MapLegend types={pontos.map((p) => p.type)} className="absolute bottom-8 left-3 z-10" />
 
           {/* Camadas */}
           <div className="absolute top-3 left-3 z-10 bg-card rounded-lg border border-border p-3 space-y-2 shadow-sm">
@@ -419,7 +350,7 @@ export function MapaPage() {
             <h3 className="text-xs font-semibold text-foreground mb-3">Vistorias por risco</h3>
             {statsRisco.map((s) => (
               <div key={s.nivel} className="flex items-center gap-2 mb-2">
-                <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ background: RISCO_COR[s.nivel] }} />
+                <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ background: RISK_FILL[s.nivel as keyof typeof RISK_FILL] }} />
                 <span className="text-xs text-muted-foreground flex-1 hidden sm:block">{RISCO_LABEL[s.nivel]}</span>
                 <span className="text-xs text-muted-foreground flex-1 sm:hidden">{s.nivel.toUpperCase()}</span>
                 <span className="text-xs font-bold text-foreground">{s.count}</span>

@@ -35,6 +35,7 @@ import { OrganizationFormDialog } from '@/components/customers/OrganizationFormD
 import { IndividualEditDialog } from '@/components/customers/IndividualEditDialog';
 import { BrazilMunicipalityPicker, BrazilStateSelect } from '@/components/BrazilMunicipalityPicker';
 import { CustomerMap } from '@/components/customers/CustomerMap';
+import { fetchFormCodes } from '@/lib/formCodes';
 import { AccountPermissionBadge, StatusBadge } from '@/components/domain/Badges';
 import { AsyncBoundary, AsyncEmpty, AsyncError, AsyncLoading } from '@/components/states/AsyncBoundary';
 import { Button } from '@/components/ui/Button';
@@ -1895,11 +1896,18 @@ function Appointments({ operations, detail }: { operations: CustomerOperations; 
 }
 
 function MapSection({ operations }: { operations: CustomerOperations }) {
+  // O tipo de cada ponto vem dos relatórios, que listam as mesmas vistorias com o formulário.
+  const forms = useMemo(() => new Map(operations.reports.map((report) => [report.id, report.form_id])), [operations.reports]);
+  const codes = useQuery({
+    queryKey: ['form-codes', Array.from(forms.values())],
+    queryFn: () => fetchFormCodes(Array.from(forms.values())),
+    enabled: forms.size > 0,
+  });
   const located = operations.mapPoints.filter((item) => item.latitude !== null && item.longitude !== null);
   if (!located.length) {
     return <AsyncEmpty title="Mapa indisponível" description="Não há coordenadas autorizadas para este cliente." />;
   }
-  return <CustomerMap points={located} />;
+  return <CustomerMap points={located} forms={forms} codes={codes.data instanceof Map ? codes.data : undefined} />;
 }
 
 function Documents({ operations, customerId }: { operations: CustomerOperations; customerId: string }) {

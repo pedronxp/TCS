@@ -9,19 +9,23 @@ import { Skeleton } from '@/components/ui/Skeleton';
 import { ToolbarActions } from '@/components/layout/Toolbar';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/Popover';
 import { PortalMap, type PortalMapPoint } from '@/components/portal/PortalMap';
+import { TypeFilter } from '@/components/maps/TypeFilter';
+import { TypeSymbol } from '@/components/maps/TypeSymbol';
+import { fetchFormCodes } from '@/lib/formCodes';
+import { countTypes, INSPECTION_TYPES, inspectionType, type InspectionTypeKey } from '@/lib/inspectionTypes';
 import { usePortalAuth } from '@/contexts/PortalAuthContext';
 import { fetchPortalWorkspace, portalHome } from '@/lib/portal';
 import { cn } from '@/lib/utils';
 import { useAsyncTimeout } from '@/pages/portal/useAsyncTimeout';
 import { fetchInspectionFacts, isUuid } from '@/pages/portal/portalInspectionReads';
 import { PortalState, RetryButton, RiskTag, StatusPill } from '@/pages/portal/PortalParts';
-import { RISK_CODES, RISK_LABELS, formularioLabel, normalizeRisk, officialProtocol, shortDate, shortTime, statusLabel, type RiskCode } from '@/pages/portal/portalPresentation';
+import { RISK_CODES, RISK_LABELS, normalizeRisk, officialProtocol, shortDate, shortTime, statusLabel, type RiskCode } from '@/pages/portal/portalPresentation';
 
 function coordinateOrNull(value: unknown, minimum: number, maximum: number) {
   return typeof value === 'number' && Number.isFinite(value) && value >= minimum && value <= maximum ? value : null;
 }
 
-type FilterableMapPoint = PortalMapPoint & { risk: RiskCode | null; agentUserId: string | null; agentName: string | null; occurredAt: string | null; municipality: string };
+type FilterableMapPoint = PortalMapPoint & { type: InspectionTypeKey; risk: RiskCode | null; agentUserId: string | null; agentName: string | null; occurredAt: string | null; municipality: string };
 
 export function PortalMapPage() {
   const { access } = usePortalAuth();
@@ -36,17 +40,27 @@ export function PortalMapPage() {
   const root = portalHome(access?.accountKind);
   const search = searchParams.get('busca') ?? '';
   const status = searchParams.get('status') ?? 'all';
-  const formulario = searchParams.get('formulario') ?? 'all';
+  const typeParam = searchParams.get('tipo') ?? '';
+  const types = useMemo(() => new Set(typeParam.split(',').filter(Boolean) as InspectionTypeKey[]), [typeParam]);
   const risk = searchParams.get('risco') ?? 'all';
   const agent = searchParams.get('usuario') ?? 'all';
   const from = searchParams.get('de') ?? '';
   const to = searchParams.get('ate') ?? '';
+  const formIds = useMemo(() => (query.data?.items ?? []).map((item) => (typeof item.formulario_id === 'string' ? item.formulario_id : null)), [query.data?.items]);
+  const formCodes = useQuery({
+    queryKey: ['portal', 'form-codes', access?.userId, formIds],
+    queryFn: () => fetchFormCodes(formIds),
+    enabled: Boolean(access && formIds.length),
+  });
+  const codes = formCodes.data instanceof Map ? formCodes.data : undefined;
   const points: FilterableMapPoint[] = useMemo(() => (query.data?.items ?? []).map((item) => ({
     id: String(item.id),
     protocol: officialProtocol(item.protocol ?? item.title),
     status: String(item.status ?? ''),
     address: String(item.address ?? item.subtitle ?? 'Endereço não informado'),
     formularioId: typeof item.formulario_id === 'string' ? item.formulario_id : null,
+    type: inspectionType(typeof item.formulario_id === 'string' ? item.formulario_id : null, codes),
+    date: typeof item.occurred_at === 'string' ? item.occurred_at : null,
     risk: normalizeRisk(item.risk_level),
     agentUserId: typeof item.agent_user_id === 'string' ? item.agent_user_id : null,
     agentName: typeof item.agent_name === 'string' && item.agent_name ? item.agent_name : null,
@@ -54,22 +68,22 @@ export function PortalMapPage() {
     municipality: String(item.municipality ?? ''),
     latitude: coordinateOrNull(item.latitude, -90, 90),
     longitude: coordinateOrNull(item.longitude, -180, 180),
-  })), [query.data?.items]);
+  })), [codes, query.data?.items]);
   const statusOptions = useMemo(() => Array.from(new Set(points.map((point) => point.status))).filter(Boolean), [points]);
-  const formularioOptions = useMemo(() => Array.from(new Set(points.map((point) => point.formularioId).filter((value): value is string => Boolean(value)))), [points]);
   const agentOptions = useMemo(() => Array.from(new Map(points.filter((point) => point.agentUserId).map((point) => [point.agentUserId as string, point.agentName ?? 'Usuário não identificado'])).entries()), [points]);
   const term = search.trim().toLocaleLowerCase('pt-BR');
   const matchesOtherFilters = (point: FilterableMapPoint) => {
     const date = point.occurredAt?.slice(0, 10) ?? '';
     return `${point.protocol} ${point.address} ${point.municipality} ${point.agentName ?? ''}`.toLocaleLowerCase('pt-BR').includes(term)
       && (status === 'all' || point.status === status)
-      && (formulario === 'all' || point.formularioId === formulario)
       && (agent === 'all' || point.agentUserId === agent)
       && (!from || Boolean(date && date >= from))
       && (!to || Boolean(date && date <= to));
   };
-  const riskCounts = RISK_CODES.map((code) => [code, points.filter((point) => point.risk === code && matchesOtherFilters(point)).length] as const);
-  const visiblePoints = points.filter((point) => matchesOtherFilters(point) && (risk === 'all' || point.risk === risk));
+  const matchesType = (point: FilterableMapPoint) => !types.size || types.has(point.type);
+  const riskCounts = RISK_CODES.map((code) => [code, points.filter((point) => point.risk === code && matchesType(point) && matchesOtherFilters(point)).length] as const);
+  const typeCounts = countTypes(points.filter((point) => matchesOtherFilters(point) && (risk === 'all' || point.risk === risk)).map((point) => point.type));
+  const visiblePoints = points.filter((point) => matchesType(point) && matchesOtherFilters(point) && (risk === 'all' || point.risk === risk));
   const locatedCount = visiblePoints.filter((point) => point.latitude !== null && point.longitude !== null).length;
   const selected = visiblePoints.find((point) => point.id === selectedId) ?? null;
   // Bairro do ponto selecionado: leitura direta de `vistorias` pela RLS do portal (sem ela, fica fora).
@@ -81,14 +95,14 @@ export function PortalMapPage() {
   const selectedNeighborhood = selected && selectedFactsQuery.data instanceof Map ? selectedFactsQuery.data.get(selected.id)?.neighborhood ?? null : null;
   const timedOut = useAsyncTimeout(query.isLoading);
   const moreFilters = [status !== 'all', Boolean(from), Boolean(to)].filter(Boolean).length || null;
-  const hasFilters = Boolean(location.search && Array.from(searchParams.keys()).some((key) => ['busca', 'status', 'formulario', 'risco', 'usuario', 'de', 'ate'].includes(key)));
+  const hasFilters = Boolean(location.search && Array.from(searchParams.keys()).some((key) => ['busca', 'status', 'tipo', 'risco', 'usuario', 'de', 'ate'].includes(key)));
   const returnTo = `${location.pathname}${location.search}`;
   const canSchedule = access?.creationAllowed === true;
 
-  function updateFilter(key: 'busca' | 'status' | 'formulario' | 'risco' | 'usuario' | 'de' | 'ate', value: string) {
+  function updateFilter(key: 'busca' | 'status' | 'tipo' | 'risco' | 'usuario' | 'de' | 'ate', value: string) {
     setSearchParams((current) => {
       const next = new URLSearchParams(current);
-      if (!value || (['status', 'formulario', 'risco', 'usuario'].includes(key) && value === 'all')) next.delete(key);
+      if (!value || (['status', 'risco', 'usuario'].includes(key) && value === 'all')) next.delete(key);
       else next.set(key, value);
       return next;
     }, { replace: true });
@@ -128,14 +142,11 @@ export function PortalMapPage() {
           );
         })}
       </div>
+      <TypeFilter counts={typeCounts} value={types} onChange={(value) => updateFilter('tipo', value.join(','))} className="h-[30px] w-full text-[13px] max-lg:h-11" />
       <div className="flex items-center gap-1.5">
         <MapSelect label="Filtrar mapa por agente" value={agent} onChange={(value) => updateFilter('usuario', value)}>
           <option value="all">Agente</option>
           {agentOptions.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
-        </MapSelect>
-        <MapSelect label="Filtrar mapa por formulário" value={formulario} onChange={(value) => updateFilter('formulario', value)}>
-          <option value="all">Formulário</option>
-          {formularioOptions.map((option) => <option key={option} value={option}>{formularioLabel(option)}</option>)}
         </MapSelect>
         <Popover>
           <PopoverTrigger asChild>
@@ -166,10 +177,11 @@ export function PortalMapPage() {
             <RiskTag risk={selected.risk} />
             {selected.status && <StatusPill value={selected.status} />}
           </div>
-          <p className="mt-2 text-xs text-muted-foreground">{selected.protocol}</p>
+          <p className="mt-2 flex items-center gap-1.5 text-[13px] font-medium"><TypeSymbol type={selected.type} />{INSPECTION_TYPES[selected.type]}</p>
+          <p className="mt-1 text-xs text-muted-foreground">{selected.protocol}</p>
           <h3 className="text-[17px] font-semibold leading-[22px]">{selected.address}</h3>
           <p className="mt-1 text-[13px] text-muted-foreground">
-            {[selectedNeighborhood, selected.formularioId ? formularioLabel(selected.formularioId) : null].filter(Boolean).join(' · ') || null}
+            {selectedNeighborhood}
           </p>
           <p className="text-[13px] text-muted-foreground">
             {[selected.agentName, selected.occurredAt ? `${shortDate(selected.occurredAt)} às ${shortTime(selected.occurredAt)}` : null].filter(Boolean).join(' · ')}
@@ -224,6 +236,7 @@ export function PortalMapPage() {
                       <RiskTag risk={point.risk} showLabel={false} tile />
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-sm font-medium">{point.address}</span>
+                        <span className="flex items-center gap-1 text-xs text-muted-foreground"><TypeSymbol type={point.type} className="h-3.5 w-3.5" /><span className="truncate">{INSPECTION_TYPES[point.type]}</span></span>
                         <span className="block truncate text-xs text-muted-foreground">{[point.protocol, point.agentName].filter(Boolean).join(' · ')}</span>
                         {!located && <span className="block text-xs text-warning-foreground">Sem coordenadas · aparece só na lista</span>}
                       </span>

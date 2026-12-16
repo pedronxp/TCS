@@ -17,6 +17,8 @@ export type KmlVistoria = {
   municipio: string | null;
   agenteNome: string | null;
   dataVistoria: string | null;
+  /** Nome do tipo de vistoria. */
+  tipo?: string | null;
 };
 
 export type KmlAgendamento = {
@@ -116,7 +118,8 @@ export function gerarKml(entrada: {
     if (!coordenadaValida(item.lat, item.lng)) { semCoordenada += 1; continue; }
     const nivel = item.nivelRisco ?? 'sem';
     const lista = porNivel.get(nivel) ?? [];
-    lista.push(ponto(nomeProtocolo(item.protocolo), nivel, balao([
+    lista.push(ponto([nomeProtocolo(item.protocolo), item.tipo].filter(Boolean).join(' · '), nivel, balao([
+      ['Tipo', item.tipo ?? null],
       ['Risco', riskLabel(item.nivelRisco)],
       ['Endereço', item.endereco],
       ['Município', item.municipio],

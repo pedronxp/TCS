@@ -1,6 +1,8 @@
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/contexts/AuthContext';
+import { fetchFormCodes } from '@/lib/formCodes';
+import { inspectionType, type InspectionTypeKey } from '@/lib/inspectionTypes';
 
 export type PinVistoria = {
   id: string;
@@ -14,6 +16,7 @@ export type PinVistoria = {
   agenteNome: string | null;
   dataVistoria: string | null;
   protocolo: string | null;
+  tipo: InspectionTypeKey;
 };
 
 export type PinAgendamento = {
@@ -69,14 +72,16 @@ export function useMapaDados() {
       const data = await buscarTodas((de, ate) => {
         let q = supabase
           .from('vistorias')
-          .select('id, latitude, longitude, "nivelRisco", endereco, municipio, "agenteNome", "dataVistoria", protocolo', { count: 'exact' })
+          .select('id, latitude, longitude, "nivelRisco", endereco, municipio, "agenteNome", "dataVistoria", protocolo, "formularioId"', { count: 'exact' })
           .not('latitude', 'is', null)
           .not('longitude', 'is', null);
         if (profile?.role !== 'master_admin' && municipio) q = q.eq('municipio', municipio);
         return q.order('id').range(de, ate);
       });
 
+      const codigos = await fetchFormCodes(data.map((v) => v.formularioId));
       return data.map((v) => ({
+        tipo: inspectionType(v.formularioId, codigos),
         id: v.id,
         lat: v.latitude as number,
         lng: v.longitude as number,

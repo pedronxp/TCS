@@ -548,3 +548,23 @@ body {
   border-radius: 0 3px 3px 0;
   background: hsl(var(--primary));
 }
+
+/* Balão dos mapas acompanha o tema (seletor mais específico que o do maplibre-gl.css, que carrega depois). */
+.maplibregl-popup .maplibregl-popup-content {
+  background: hsl(var(--card));
+  color: hsl(var(--foreground));
+  border-radius: 10px;
+}
+.maplibregl-popup .maplibregl-popup-close-button {
+  min-width: 28px;
+  min-height: 28px;
+  color: hsl(var(--foreground));
+}
+.maplibregl-popup.maplibregl-popup-anchor-bottom .maplibregl-popup-tip,
+.maplibregl-popup.maplibregl-popup-anchor-bottom-left .maplibregl-popup-tip,
+.maplibregl-popup.maplibregl-popup-anchor-bottom-right .maplibregl-popup-tip { border-top-color: hsl(var(--card)); }
+.maplibregl-popup.maplibregl-popup-anchor-top .maplibregl-popup-tip,
+.maplibregl-popup.maplibregl-popup-anchor-top-left .maplibregl-popup-tip,
+.maplibregl-popup.maplibregl-popup-anchor-top-right .maplibregl-popup-tip { border-bottom-color: hsl(var(--card)); }
+.maplibregl-popup.maplibregl-popup-anchor-left .maplibregl-popup-tip { border-right-color: hsl(var(--card)); }
+.maplibregl-popup.maplibregl-popup-anchor-right .maplibregl-popup-tip { border-left-color: hsl(var(--card)); }

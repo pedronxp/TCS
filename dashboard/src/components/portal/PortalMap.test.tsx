@@ -2,7 +2,7 @@
 import '@testing-library/jest-dom/vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { getPortalFormMarkerSymbol, PortalMap, type PortalMapPoint } from './PortalMap';
+import { PortalMap, type PortalMapPoint } from './PortalMap';
 
 const mapMocks = vi.hoisted(() => ({
   construct: vi.fn(),
@@ -82,13 +82,5 @@ describe('PortalMap', () => {
     render(<PortalMap points={[{ ...points[0], latitude: 91 }]} />);
     expect(screen.getByText('Nenhuma vistoria com coordenadas neste escopo.')).toBeVisible();
     expect(mapMocks.construct).not.toHaveBeenCalled();
-  });
-
-  it('identifica os formulários operacionais com os símbolos aprovados', () => {
-    expect(getPortalFormMarkerSymbol('inspecao_bueiro_drenagem_v1')).toBe('▦');
-    expect(getPortalFormMarkerSymbol('risco_incendio_vegetacao_v1')).toBe('🔥');
-    expect(getPortalFormMarkerSymbol('risco_inundacao_v1')).toBe('💧');
-    expect(getPortalFormMarkerSymbol('avaliacao_arvore_cbmmg_v1')).toBe('♣');
-    expect(getPortalFormMarkerSymbol('risco_edificio_v1')).toBeNull();
   });
 });

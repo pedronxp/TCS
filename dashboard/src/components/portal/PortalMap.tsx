@@ -4,6 +4,9 @@ import { Maximize2 } from 'lucide-react';
 import * as maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { Button } from '@/components/ui/Button';
+import { createPinLayer, type MapPinItem, type PinLayer, type PinRisk } from '@/components/maps/pinLayer';
+import { MapLegend } from '@/components/maps/MapLegend';
+import type { InspectionTypeKey } from '@/lib/inspectionTypes';
 
 export interface PortalMapPoint {
   id: string;
@@ -11,26 +14,31 @@ export interface PortalMapPoint {
   status: string;
   address: string;
   formularioId: string | null;
+  /** Tipo já resolvido; sem ele o pino usa o desenho genérico. */
+  type?: InspectionTypeKey;
+  date?: string | null;
+  agentName?: string | null;
   latitude: number | null;
   longitude: number | null;
   /** R1–R4 já normalizado; define a cor do marcador. */
   risk?: 'R1' | 'R2' | 'R3' | 'R4' | null;
 }
 
-// Preenchimento oficial da escala R1–R4 (00-fonte-de-verdade §3).
-const RISK_FILL = { R1: '#1E7A4A', R2: '#F2C230', R3: '#DF6510', R4: '#C62A21' } as const;
-const RISK_ON = { R1: '#FFFFFF', R2: '#2B2000', R3: '#1F0E00', R4: '#FFFFFF' } as const;
-const RISK_LEGEND = [
-  ['R4', 'Risco alto'],
-  ['R3', 'Risco médio'],
-  ['R2', 'Risco baixo'],
-  ['R1', 'Sem risco'],
-] as const;
-
 type SelectionProps = { selectedId?: string | null; onSelect?: (id: string) => void };
 
 type LocatedPortalMapPoint = PortalMapPoint & { latitude: number; longitude: number };
-type MarkerEntry = { marker: maplibregl.Marker; signature: string };
+
+const toPin = (point: LocatedPortalMapPoint): MapPinItem => ({
+  id: point.id,
+  lng: point.longitude,
+  lat: point.latitude,
+  type: point.type ?? 'generico',
+  risk: (point.risk?.toLowerCase() ?? null) as PinRisk,
+  protocol: point.protocol,
+  date: point.date ?? null,
+  responsible: point.agentName,
+  address: point.address,
+});
 
 const rasterStyle: maplibregl.StyleSpecification = {
   version: 8,
@@ -73,7 +81,7 @@ function PortalMapCanvas({ points, selectedId, onSelect, fill = false }: { point
   }, [onSelect]);
   const container = useRef<HTMLDivElement>(null);
   const map = useRef<maplibregl.Map | null>(null);
-  const markers = useRef(new Map<string, MarkerEntry>());
+  const pins = useRef<PinLayer | null>(null);
   const latestPoints = useRef(points);
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -103,11 +111,10 @@ function PortalMapCanvas({ points, selectedId, onSelect, fill = false }: { point
     instance.on('error', () => setFailed(true));
     const observer = new ResizeObserver(() => instance.resize());
     observer.observe(container.current);
-    const markerEntries = markers.current;
     return () => {
       observer.disconnect();
-      markerEntries.forEach(({ marker }) => marker.remove());
-      markerEntries.clear();
+      pins.current?.destroy();
+      pins.current = null;
       instance.remove();
       map.current = null;
     };
@@ -116,23 +123,8 @@ function PortalMapCanvas({ points, selectedId, onSelect, fill = false }: { point
   useEffect(() => {
     const instance = map.current;
     if (!instance) return;
-    const visibleIds = new Set(points.map((point) => point.id));
-    markers.current.forEach(({ marker }, id) => {
-      if (visibleIds.has(id)) return;
-      marker.remove();
-      markers.current.delete(id);
-    });
-    points.forEach((point) => {
-      const selected = point.id === selectedId;
-      const signature = `${markerSignature(point)}|${selected}|${latestSelect.current ? 'select' : 'popup'}`;
-      const current = markers.current.get(point.id);
-      if (current?.signature === signature) return;
-      current?.marker.remove();
-      markers.current.set(point.id, {
-        marker: createMarker(point, selected, latestSelect.current ? (id) => latestSelect.current?.(id) : undefined).addTo(instance),
-        signature,
-      });
-    });
+    pins.current ??= createPinLayer(instance);
+    pins.current.update(points.map(toPin), selectedId, latestSelect.current ? { onSelect: (id) => latestSelect.current?.(id) } : {});
   }, [points, selectedId]);
 
   function fit() {
@@ -146,72 +138,10 @@ function PortalMapCanvas({ points, selectedId, onSelect, fill = false }: { point
         {!ready && !failed && <div className="pointer-events-none absolute inset-0 grid place-items-center bg-background/60"><span className="rounded-full border border-border bg-card px-4 py-2 text-xs font-semibold">Carregando mapa…</span></div>}
         {failed && <p className="absolute inset-x-4 top-4 rounded-md border border-warning/30 bg-warning-soft p-3 text-sm text-foreground">O mapa-base não respondeu. Use a lista de vistorias.</p>}
         <Button variant="secondary" size="sm" className="absolute right-[52px] top-3 bg-card shadow-card" onClick={fit}><Maximize2 aria-hidden="true" />Enquadrar</Button>
-        <div className="pointer-events-none absolute left-3 top-3 rounded-[10px] bg-card/95 px-3 py-2 text-xs shadow-card">
-          <p className="mb-1 font-semibold">Risco</p>
-          <ul className="space-y-1">
-            {RISK_LEGEND.map(([code, label]) => (
-              <li key={code} className="flex items-center gap-2">
-                <span className="h-2.5 w-2.5 rounded-full" style={{ background: RISK_FILL[code] }} aria-hidden="true" />
-                {code} · {label}
-              </li>
-            ))}
-          </ul>
-        </div>
+        <MapLegend types={points.map((point) => point.type ?? 'generico')} className="absolute left-3 top-3 z-10" />
       </div>
     </section>
   );
-}
-
-function createMarker(point: LocatedPortalMapPoint, selected = false, onSelect?: (id: string) => void) {
-  const symbol = getPortalFormMarkerSymbol(point.formularioId);
-  const risk = point.risk ?? null;
-  const element = risk || symbol || onSelect ? createRiskMarkerElement(point, risk, symbol, selected, onSelect) : undefined;
-  const marker = new maplibregl.Marker(element ? { element } : { color: '#2F708E', scale: 0.85 })
-    .setLngLat([point.longitude, point.latitude]);
-  if (onSelect) return marker;
-  const popup = document.createElement('div');
-  const title = document.createElement('strong');
-  const detail = document.createElement('p');
-  title.textContent = point.protocol;
-  detail.textContent = `${point.status} · ${point.address}`;
-  popup.append(title, detail);
-  return marker.setPopup(new maplibregl.Popup({ offset: 18 }).setDOMContent(popup));
-}
-
-function createRiskMarkerElement(point: LocatedPortalMapPoint, risk: LocatedPortalMapPoint['risk'], symbol: string | null, selected: boolean, onSelect?: (id: string) => void) {
-  const element = document.createElement(onSelect ? 'button' : 'span');
-  const size = selected ? 'h-9 min-w-9' : 'h-7 min-w-7';
-  element.className = `grid ${size} place-items-center rounded-full border-2 px-1 text-[11px] font-bold shadow-md`;
-  element.style.background = risk ? RISK_FILL[risk] : 'hsl(var(--card))';
-  element.style.color = risk ? RISK_ON[risk] : 'hsl(var(--foreground))';
-  element.style.borderColor = selected ? 'hsl(var(--foreground))' : '#FFFFFF';
-  element.textContent = risk ?? symbol ?? '•';
-  if (onSelect && element instanceof HTMLButtonElement) {
-    element.type = 'button';
-    element.setAttribute('aria-label', `Marcador ${point.protocol}${risk ? `, ${risk}` : ''}`);
-    element.setAttribute('aria-pressed', String(selected));
-    element.addEventListener('click', (event) => {
-      event.stopPropagation();
-      onSelect(point.id);
-    });
-  } else {
-    element.setAttribute('aria-hidden', 'true');
-  }
-  return element;
-}
-
-function markerSignature(point: LocatedPortalMapPoint) {
-  return [point.latitude, point.longitude, point.protocol, point.status, point.address, point.formularioId, point.risk ?? ''].join('|');
-}
-
-export function getPortalFormMarkerSymbol(formularioId: string | null | undefined) {
-  switch (formularioId) {
-    case 'inspecao_bueiro_drenagem_v1': return '▦';
-    case 'risco_incendio_vegetacao_v1': return '🔥';
-    case 'risco_inundacao_v1': return '💧';
-    case 'avaliacao_arvore_cbmmg_v1': return '♣';
-    default: return null;
-  }
 }
 
 function fitMapToPoints(instance: maplibregl.Map, points: LocatedPortalMapPoint[]) {
