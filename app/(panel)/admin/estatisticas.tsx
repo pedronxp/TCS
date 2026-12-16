@@ -31,6 +31,8 @@ function getDias(periodo: Periodo): number {
 
 interface BarData {
   label: string;
+  /** Data completa para leitores de tela. */
+  dia: string;
   value: number;
   max: number;
   color: string;
@@ -42,7 +44,7 @@ export default function EstatisticasScreen() {
   const bottomPad = useBottomTabPadding();
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
-  const [periodo, setPeriodo] = useState<Periodo>('30d');
+  const [periodo, setPeriodo] = useState<Periodo>('7d');
   const [municipio, setMunicipio] = useState('');
   const [vistorias, setVistorias] = useState<any[]>([]);
 
@@ -105,11 +107,10 @@ export default function EstatisticasScreen() {
   const barData: BarData[] = Array.from({ length: diasGrafico }, (_, i) => {
     const d = new Date();
     d.setDate(d.getDate() - (diasGrafico - 1 - i));
-    const label = diasGrafico <= 7
-      ? String(d.getDate()).padStart(2, '0')
-      : `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}`;
+    // Só o dia; com 14 barras, um rótulo sim e outro não (o mais recente sempre aparece).
+    const label = diasGrafico <= 7 || (diasGrafico - 1 - i) % 2 === 0 ? String(d.getDate()).padStart(2, '0') : '';
     const value = vistorias.filter(v => v.dataVistoria?.startsWith(diaIso(d))).length;
-    return { label, value, max: 0, color: theme.primary };
+    return { label, dia: d.toLocaleDateString('pt-BR', { day: 'numeric', month: 'long' }), value, max: 0, color: theme.primary };
   });
   const maxBar = Math.max(...barData.map(b => b.value), 1);
   const mediaDia = total / dias;
@@ -194,7 +195,7 @@ export default function EstatisticasScreen() {
                     {'média '}<Text style={[TabularNums, { color: theme.text, fontWeight: '700' }]}>{fmt1(mediaDia)}</Text>{' por dia'}
                   </Text>
                 </View>
-                <View style={styles.barsContainer} accessible accessibilityLabel={barData.map(b => `${b.label}: ${b.value}`).join(', ')}>
+                <View style={styles.barsContainer} accessible accessibilityLabel={barData.map(b => `${b.dia}: ${b.value}`).join(', ')}>
                   <View pointerEvents="none" style={[styles.linhaMedia, { bottom: 18 + (Math.min(mediaDia / maxBar, 1) * BARRA_ALTURA), borderColor: theme.textSecondary }]} />
                   {barData.map((b, i) => (
                     <View key={i} style={styles.barCol}>
