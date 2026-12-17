@@ -1,3 +1,4 @@
+import { SignedFileLink } from '@/components/domain/SignedFileLink';
 import { csvCell } from '@/lib/csv';
 import { useMemo, useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
@@ -460,7 +461,7 @@ function DocumentInspector({ row, root, returnTo, canOpen, canReadDocument, onCl
           <div className="rounded-md border border-success/30 bg-success-soft p-3" role="status">
             <p className="text-sm">Link temporário autorizado.</p>
             <Button asChild className="mt-2" size="sm">
-              <a href={authorized.url} target="_blank" rel="noopener noreferrer">{authorized.mode === 'download' ? 'Baixar arquivo autorizado' : 'Abrir laudo autorizado'}</a>
+              {authorized.mode === 'download' ? <a href={authorized.url} target="_blank" rel="noopener noreferrer">Baixar arquivo autorizado</a> : <SignedFileLink href={authorized.url}>Abrir laudo autorizado</SignedFileLink>}
             </Button>
           </div>
         )}

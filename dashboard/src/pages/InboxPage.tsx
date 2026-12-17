@@ -144,7 +144,7 @@ export function InboxPage({ workspace }: { workspace: InboxWorkspace }) {
           </div>
           <SegmentedFilter label="Filtrar mensagens" value={filter} options={FILTERS} onChange={setFilter} />
         </div>
-        <div className="min-h-0 flex-1 overflow-y-auto">
+        <div className="relative min-h-0 flex-1 overflow-y-auto">
           <AsyncBoundary loading={query.isLoading} error={query.error} onRetry={() => void query.refetch()} loadingLabel="Carregando mensagens…">
             {threads.length === 0 ? (
               <div className="px-6 py-12 text-center">
@@ -211,7 +211,7 @@ function ThreadView({ thread, workspace, onBack, onOpen }: { thread: Thread; wor
   const severity = SEVERITY[thread.latest.severity];
   return (
     <>
-      <div className="min-h-0 flex-1 overflow-y-auto px-5 py-6 sm:px-10 sm:py-7">
+      <div className="relative min-h-0 flex-1 overflow-y-auto px-5 py-6 sm:px-10 sm:py-7">
         <header className="flex items-start gap-3">
           <Button variant="ghost" size="icon" className="-ml-2 h-8 w-8 shrink-0 lg:hidden" onClick={onBack} aria-label="Voltar para a lista">
             <ArrowLeft className="h-4 w-4" aria-hidden="true" />

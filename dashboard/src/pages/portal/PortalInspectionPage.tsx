@@ -1,3 +1,4 @@
+import { SignedFileLink } from '@/components/domain/SignedFileLink';
 import { useState, type ReactNode } from 'react';
 import { ToolbarActions, useToolbarCrumb } from '@/components/layout/Toolbar';
 import { useQuery } from '@tanstack/react-query';
@@ -168,9 +169,9 @@ export function PortalInspectionPage() {
                   <div className="rounded-md border border-success/30 bg-success-soft p-3" role="status">
                     <p className="text-sm">Link temporário autorizado. Abra-o em uma nova aba para manter esta vistoria disponível.</p>
                     <Button asChild className="mt-3" size="sm">
-                      <a href={authorized.url} target="_blank" rel="noopener noreferrer">
-                        {authorized.mode === 'download' ? 'Baixar arquivo autorizado' : 'Abrir laudo autorizado'}
-                      </a>
+                      {authorized.mode === 'download'
+                        ? <a href={authorized.url} target="_blank" rel="noopener noreferrer">Baixar arquivo autorizado</a>
+                        : <SignedFileLink href={authorized.url}>Abrir laudo autorizado</SignedFileLink>}
                     </Button>
                   </div>
                 )}

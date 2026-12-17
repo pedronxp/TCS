@@ -353,7 +353,7 @@ function PublicResponseTimeline({ ticketId, userId, description, openedAt, canRe
   const shared = Array.isArray(query.data) ? query.data.filter((event) => event.visibility === 'shared') : null;
   return (
     <div className="flex min-h-0 flex-1 flex-col" aria-label="Conversa do chamado">
-      <ol className="flex-1 space-y-3 overflow-y-auto px-5 py-4" role="list">
+      <ol className="relative flex-1 space-y-3 overflow-y-auto px-5 py-4" role="list">
         <li className="flex flex-col items-end">
           <p className="mb-1 text-[11px] text-muted-foreground">Abertura do chamado · {openedAt}</p>
           <p className="max-w-[88%] whitespace-pre-wrap rounded-[14px] rounded-br-[4px] bg-primary px-3 py-2 text-sm leading-5 text-primary-foreground">{description}</p>

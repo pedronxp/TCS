@@ -1,3 +1,4 @@
+import { SignedFileLink } from '@/components/domain/SignedFileLink';
 import { useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Download, ExternalLink, Eye, Lock, Pencil, ShieldAlert } from 'lucide-react';
@@ -210,7 +211,7 @@ function InspectionWorkspace({ inspection, onUpdated }: { inspection: Inspection
                 action={<Button asChild size="sm" variant="tinted"><Link to={`/app/protocolos/${inspection.id}/termo`}>Gerar Termo</Link></Button>}
               />
               <LaudoVersions inspectionId={inspection.id} />
-              {authorizedLaudo && <div className="mt-3 rounded-lg border border-success/30 bg-success-soft/30 p-3 text-sm" role="status"><p>Link temporário autorizado. Ele expira em breve para proteger o documento.</p><Button asChild size="sm" className="mt-3"><a href={authorizedLaudo.url} target="_blank" rel="noopener noreferrer"><ExternalLink aria-hidden="true" />{resource?.mode === 'download' ? 'Baixar laudo autorizado' : 'Abrir laudo autorizado'}</a></Button></div>}
+              {authorizedLaudo && <div className="mt-3 rounded-lg border border-success/30 bg-success-soft/30 p-3 text-sm" role="status"><p>Link temporário autorizado. Ele expira em breve para proteger o documento.</p><Button asChild size="sm" className="mt-3">{resource?.mode === 'download' ? <a href={authorizedLaudo.url} target="_blank" rel="noopener noreferrer"><ExternalLink aria-hidden="true" />Baixar laudo autorizado</a> : <SignedFileLink href={authorizedLaudo.url}><ExternalLink aria-hidden="true" />Abrir laudo autorizado</SignedFileLink>}</Button></div>}
               {resourceError && <p className="mt-3 text-sm text-destructive" role="alert">{resourceError}</p>}
             </CardContent>
           </Card>
@@ -246,7 +247,7 @@ function InspectionWorkspace({ inspection, onUpdated }: { inspection: Inspection
             <DialogDescription>As imagens são acessadas por links temporários e não ficam expostas no histórico público.</DialogDescription>
           </DialogHeader>
           <div className="grid max-h-[65vh] gap-3 overflow-y-auto sm:grid-cols-2">
-            {authorizedPhotos.map((photo, index) => <a key={photo.url} href={photo.url} target="_blank" rel="noopener noreferrer" className="overflow-hidden rounded-lg border bg-muted focus:outline-none focus:ring-2 focus:ring-ring"><img src={photo.url} alt={`Foto registrada ${index + 1}`} className="h-56 w-full object-cover" /><span className="flex items-center justify-between gap-2 p-3 text-sm font-medium">Foto {index + 1}<ExternalLink className="h-4 w-4" aria-hidden="true" /></span></a>)}
+            {authorizedPhotos.map((photo, index) => <SignedFileLink key={photo.url} href={photo.url} className="overflow-hidden rounded-lg border bg-muted focus:outline-none focus:ring-2 focus:ring-ring"><img src={photo.url} alt={`Foto registrada ${index + 1}`} className="h-56 w-full object-cover" /><span className="flex items-center justify-between gap-2 p-3 text-sm font-medium">Foto {index + 1}<ExternalLink className="h-4 w-4" aria-hidden="true" /></span></SignedFileLink>)}
           </div>
         </DialogContent>
       </Dialog>

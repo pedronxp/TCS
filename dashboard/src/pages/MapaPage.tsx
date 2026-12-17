@@ -119,6 +119,7 @@ export function MapaPage() {
       id: v.id, lat: v.lat, lng: v.lng, type: (v.tipo ?? 'generico') as PinType,
       risk: v.riscoClassificado ? v.nivelRisco : null, protocol: v.protocolo, date: v.dataVistoria,
       responsible: v.agenteNome, address: [v.endereco, v.municipio].filter(Boolean).join(' · ') || null,
+      href: `/app/protocolos/${v.id}`,
     })) : []),
     ...(mostrarAgendamentos ? agendamentosFiltrados.filter((a) => coordenadaValida(a.lat, a.lng)).map((a) => ({
       id: a.id, lat: a.lat, lng: a.lng, type: 'agendamento' as const, risk: null, protocol: a.titulo,

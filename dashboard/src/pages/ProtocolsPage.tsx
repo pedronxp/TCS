@@ -10,6 +10,7 @@ import { Segmented } from '@/components/ui/Segmented';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/Table';
 import { AsyncBoundary } from '@/components/states/AsyncBoundary';
 import { PageHeader } from '@/components/domain/PageHeader';
+import { TrashInspectionButton } from '@/components/inspectionTrash/TrashInspectionButton';
 import { TrashPanel } from '@/components/inspectionTrash/TrashPanel';
 import { RiskBadge, StatusBadge } from '@/components/domain/Badges';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/Dialog';
@@ -271,7 +272,7 @@ export function ProtocolsPage() {
             <div className="hidden overflow-hidden rounded-lg bg-card shadow-card md:block">
               <Table style={{ minWidth: 760 }}>
                 <TableHeader>
-                  <TableRow>{['Protocolo', 'Município', 'Responsável', 'Risco', 'Estado', 'Data'].map((header) => <TableHead key={header} scope="col">{header}</TableHead>)}</TableRow>
+                  <TableRow>{['Protocolo', 'Município', 'Responsável', 'Risco', 'Estado', 'Data'].map((header) => <TableHead key={header} scope="col">{header}</TableHead>)}{canRotate && <TableHead scope="col"><span className="sr-only">Ações</span></TableHead>}</TableRow>
                 </TableHeader>
                 <TableBody>
                   {records.map((record) => (
@@ -290,12 +291,13 @@ export function ProtocolsPage() {
                       <TableCell><RiskBadge risk={asRisk(record.riskLevel)} /></TableCell>
                       <TableCell><StatusBadge value={record.status} /></TableCell>
                       <TableCell className="whitespace-nowrap text-muted-foreground">{record.inspectedAt ? shortDate(record.inspectedAt) : 'Sem data'}</TableCell>
+                      {canRotate && <TableCell className="w-10 text-right" onClick={(event) => event.stopPropagation()}><TrashInspectionButton compact inspectionId={record.id} protocol={record.protocol} /></TableCell>}
                     </TableRow>
                   ))}
                 </TableBody>
               </Table>
             </div>
-            <ul className="divide-y rounded-lg bg-card shadow-card md:hidden">{records.map((record) => <li key={record.id} className="space-y-3 p-4"><div className="flex items-start justify-between gap-3"><div><p className="font-mono text-xs font-semibold">{record.protocol}</p><p className="mt-1 text-sm font-medium">{record.city}</p></div><StatusBadge value={record.status} /></div><dl className="grid grid-cols-2 gap-2 text-xs"><div><dt className="text-muted-foreground">Responsável</dt><dd className="mt-1 font-medium">{record.agentName || '—'}</dd></div><div><dt className="text-muted-foreground">Vistoria</dt><dd className="mt-1">{record.inspectedAt ? dateFormat.format(new Date(record.inspectedAt)) : 'Sem data'}</dd></div></dl><Button asChild size="sm" variant="secondary" className="w-full"><Link to={`/app/protocolos/${record.id}`}>Ver vistoria<ArrowRight /></Link></Button></li>)}</ul>
+            <ul className="divide-y rounded-lg bg-card shadow-card md:hidden">{records.map((record) => <li key={record.id} className="space-y-3 p-4"><div className="flex items-start justify-between gap-3"><div><p className="font-mono text-xs font-semibold">{record.protocol}</p><p className="mt-1 text-sm font-medium">{record.city}</p></div><StatusBadge value={record.status} /></div><dl className="grid grid-cols-2 gap-2 text-xs"><div><dt className="text-muted-foreground">Responsável</dt><dd className="mt-1 font-medium">{record.agentName || '—'}</dd></div><div><dt className="text-muted-foreground">Vistoria</dt><dd className="mt-1">{record.inspectedAt ? dateFormat.format(new Date(record.inspectedAt)) : 'Sem data'}</dd></div></dl><div className="flex items-center gap-2"><Button asChild size="sm" variant="secondary" className="flex-1"><Link to={`/app/protocolos/${record.id}`}>Ver vistoria<ArrowRight /></Link></Button><TrashInspectionButton compact inspectionId={record.id} protocol={record.protocol} /></div></li>)}</ul>
           </>
         )}
       </AsyncBoundary>

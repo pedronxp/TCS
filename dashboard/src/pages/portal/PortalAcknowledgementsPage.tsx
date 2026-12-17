@@ -1,3 +1,4 @@
+import { SignedFileLink } from '@/components/domain/SignedFileLink';
 import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import {
@@ -513,7 +514,7 @@ function AcknowledgementInspector({
           </div>
           {authorizedEvidence?.eventId === eventId && authorizedEvidence.asset === 'signature' && authorizedEvidence.mode === 'view' && <SignaturePreview url={authorizedEvidence.url} />}
           {authorizedEvidence?.eventId === eventId && (
-            <Button asChild size="sm"><a href={authorizedEvidence.url} target="_blank" rel="noopener noreferrer">{authorizedEvidence.mode === 'download' ? 'Baixar arquivo autorizado' : 'Abrir arquivo autorizado'}</a></Button>
+            <Button asChild size="sm">{authorizedEvidence.mode === 'download' ? <a href={authorizedEvidence.url} target="_blank" rel="noopener noreferrer">Baixar arquivo autorizado</a> : <SignedFileLink href={authorizedEvidence.url}>Abrir arquivo autorizado</SignedFileLink>}</Button>
           )}
         </InspectorSection>
       )}
