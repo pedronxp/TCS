@@ -6,7 +6,20 @@ const solidTile = Buffer.from(
   'base64',
 );
 
+const fixedStyle = {
+  version: 8,
+  sources: {
+    fixo: { type: 'raster', tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'], tileSize: 256, attribution: '© OpenStreetMap' },
+  },
+  layers: [{ id: 'fixo', type: 'raster', source: 'fixo' }],
+};
+
 export async function installMapTilesFixture(page: Page) {
+  await page.route('https://tiles.openfreemap.org/**', (route) => route.fulfill({
+    status: 200,
+    headers: { 'access-control-allow-origin': '*' },
+    json: fixedStyle,
+  }));
   await page.route(/^https:\/\/([a-c]\.)?tile\.openstreetmap\.org\//, (route) => route.fulfill({
     status: 200,
     contentType: 'image/png',

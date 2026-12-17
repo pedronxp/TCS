@@ -1,3 +1,4 @@
+import { cn } from '@/lib/utils';
 import { csvCell } from '@/lib/csv';
 import { useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
@@ -160,7 +161,7 @@ export function AnalyticsPage() {
       </div>
 
       {/* KPI cards */}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className={cn('grid gap-4 sm:grid-cols-2', billingActive && 'lg:grid-cols-4')}>
         {billingActive && <Card><CardContent className="p-4">
           <p className="text-xs font-semibold text-muted-foreground">MRR</p>
           <p className="mt-1 text-2xl font-bold">{fmt(data.mrr_centavos)}</p>
@@ -185,8 +186,8 @@ export function AnalyticsPage() {
         </CardContent></Card>
       </div>
 
-      {/* Gráficos em barras */}
-      <div className="grid gap-4 lg:grid-cols-2">
+      {/* Gráficos em barras; sem cobrança só há um, que ocupa a linha toda */}
+      <div className={cn('grid gap-4', billingActive && 'lg:grid-cols-2')}>
         {billingActive && <Card>
           <CardHeader><h2 className="text-sm font-semibold">Receita (últimos 6 meses)</h2></CardHeader>
           <CardContent className="h-64">

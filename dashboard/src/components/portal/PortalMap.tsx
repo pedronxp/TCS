@@ -5,6 +5,7 @@ import * as maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { Button } from '@/components/ui/Button';
 import { createPinLayer, type MapPinItem, type PinLayer, type PinRisk } from '@/components/maps/pinLayer';
+import { BASE_MAP_STYLE, watchBaseMap } from '@/components/maps/baseMap';
 import { MapLegend } from '@/components/maps/MapLegend';
 import type { InspectionTypeKey } from '@/lib/inspectionTypes';
 
@@ -39,20 +40,6 @@ const toPin = (point: LocatedPortalMapPoint): MapPinItem => ({
   responsible: point.agentName,
   address: point.address,
 });
-
-const rasterStyle: maplibregl.StyleSpecification = {
-  version: 8,
-  sources: {
-    openstreetmap: {
-      type: 'raster',
-      tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'],
-      tileSize: 256,
-      attribution: '© OpenStreetMap contributors',
-      maxzoom: 19,
-    },
-  },
-  layers: [{ id: 'openstreetmap', type: 'raster', source: 'openstreetmap' }],
-};
 
 export function PortalMap({ points, selectedId = null, onSelect, fill = false }: { points: PortalMapPoint[]; fill?: boolean } & SelectionProps) {
   const located = useMemo(
@@ -95,7 +82,7 @@ function PortalMapCanvas({ points, selectedId, onSelect, fill = false }: { point
     const firstPoint = latestPoints.current[0];
     const instance = new maplibregl.Map({
       container: container.current,
-      style: rasterStyle,
+      style: BASE_MAP_STYLE,
       center: [firstPoint.longitude, firstPoint.latitude],
       zoom: 12,
       attributionControl: false,
@@ -108,7 +95,7 @@ function PortalMapCanvas({ points, selectedId, onSelect, fill = false }: { point
       setReady(true);
       setFailed(false);
     });
-    instance.on('error', () => setFailed(true));
+    watchBaseMap(instance, () => setFailed(true));
     const observer = new ResizeObserver(() => instance.resize());
     observer.observe(container.current);
     return () => {
@@ -146,12 +133,12 @@ function PortalMapCanvas({ points, selectedId, onSelect, fill = false }: { point
 
 function fitMapToPoints(instance: maplibregl.Map, points: LocatedPortalMapPoint[]) {
   if (points.length === 1) {
-    instance.jumpTo({ center: [points[0].longitude, points[0].latitude], zoom: 12 });
+    instance.jumpTo({ center: [points[0].longitude, points[0].latitude], zoom: 16 });
     return;
   }
   const bounds = points.reduce(
     (next, point) => next.extend([point.longitude, point.latitude]),
     new maplibregl.LngLatBounds(),
   );
-  instance.fitBounds(bounds, { padding: 64, maxZoom: 15, duration: 0 });
+  instance.fitBounds(bounds, { padding: 64, maxZoom: 16, duration: 0 });
 }
