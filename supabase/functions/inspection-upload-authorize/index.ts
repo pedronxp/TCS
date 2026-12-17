@@ -1,4 +1,5 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.100.0';
+import { storageFolder } from '../_shared/storagePath.ts';
 
 const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
 const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
@@ -42,7 +43,7 @@ Deno.serve(async (request) => {
     .maybeSingle();
   if (!inspection) return json({ error: 'forbidden' }, 403);
 
-  const inspectionMunicipio = inspection.municipio || inspection.municipio_agente || 'geral';
+  const inspectionMunicipio = storageFolder(inspection.municipio || inspection.municipio_agente);
 
   let bucket: 'fotos' | 'laudos' | 'document-evidence';
   let path: string;
