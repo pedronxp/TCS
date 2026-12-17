@@ -30,6 +30,7 @@ import { supabase } from '../../../utils/supabase';
 import { notificarDocumentoGerado } from '../../../services/NotificationService';
 import { allowPdfGeneration, findPreservedDocument, issueDocument, preservedPdfUri, withDocumentLock } from '../../../services/InspectionDocumentService';
 import { syncPendentes } from '../../../services/SyncService';
+import { salvarTecnico } from '../../../services/InspectionTechnicianService';
 import { documentReleaseMessage, resolveDocumentRelease } from '../../../services/DocumentReleaseWorkflow';
 import { DOCUMENT_TEMPLATE_VERSIONS, GeneratedDocumentType, isAcknowledgementEnabled } from '../../../types/documentAcknowledgement';
 import { vistoriaClassificadaPeloVistoriador,
@@ -203,6 +204,28 @@ export default function RelatorioScreen() {
   const [edicao, setEdicao] = useState<{ campo: CampoEditavel; titulo: string; texto: string; multiline: boolean; dica: string } | null>(null);
   const abrirEdicao = (campo: CampoEditavel, titulo: string, multiline: boolean, dica: string) =>
     setEdicao({ campo, titulo, texto: String(draft?.[campo] ?? ''), multiline, dica });
+  /** Nome e cargo valem para todos os documentos da vistoria, no app e no site. */
+  const concluirEdicao = async () => {
+    if (!edicao || !draft) return;
+    const { campo, texto } = edicao;
+    const anterior = draft[campo];
+    setEdicao(null);
+    updateField(campo, texto);
+    if (isTrainingReport || !draft.vistoriaId || (campo !== 'agenteNome' && campo !== 'cargo') || texto === anterior) return;
+    const resultado = await salvarTecnico(draft.vistoriaId, {
+      nome: campo === 'agenteNome' ? texto : draft.agenteNome,
+      cargo: campo === 'cargo' ? texto : draft.cargo,
+    }).catch(() => 'recusado' as const);
+    if (resultado === 'recusado') {
+      updateField(campo, anterior);
+      Alert.alert('Alteração não salva', 'O nome anterior foi mantido. Confira o nome (de 3 a 120 letras). Só quem fez a vistoria ou a gestão da organização pode trocar o técnico.');
+      return;
+    }
+    Alert.alert(
+      resultado === 'salvo' ? 'Técnico atualizado' : 'Técnico salvo no aparelho',
+      `${resultado === 'salvo' ? 'O app e o site passam a usar este nome e cargo.' : 'Sem resposta do servidor. O site passa a usar este nome e cargo na próxima sincronização.'} Documentos já gerados não mudam: gere de novo.`,
+    );
+  };
   const terms = useDocumentTerms();
   const exigirCpf = terms.interdiction_term.requireCpf;
   const [cpfErro, setCpfErro] = useState<string>();
@@ -475,6 +498,7 @@ export default function RelatorioScreen() {
         dataVistoria: draft.dataVistoria || new Date().toISOString(),
         municipio: draft.municipio || '—',
         agenteNome: draft.agenteNome || '—',
+        cargo: draft.cargo,
         nivelRisco: draft.nivelRisco || 'r1',
         pontuacaoTotal: draft.pontuacaoTotal || 0,
         endereco: draft.endereco || '—',
@@ -795,7 +819,7 @@ export default function RelatorioScreen() {
         visible={edicao !== null}
         title={edicao?.titulo ?? ''}
         onCancel={() => setEdicao(null)}
-        onSubmit={() => { if (edicao) updateField(edicao.campo, edicao.texto); setEdicao(null); }}
+        onSubmit={() => void concluirEdicao()}
       >
         {edicao ? (
           <FormField

@@ -18,8 +18,10 @@ export function resolveInspectionDocumentPolicy(input: {
   mediaPending: number | null;
   mediaKnown: boolean;
   mediaWaived?: boolean;
+  /** O documento sai com o nome de outro técnico: quem emite não assina no lugar dele. */
+  otherTechnician?: boolean;
 }): { canSignAsAuthor: boolean; documentStatus: 'preliminary' | 'final' } {
-  const canSignAsAuthor = Boolean(input.authorId && input.actorId && input.authorId === input.actorId);
+  const canSignAsAuthor = Boolean(input.authorId && input.actorId && input.authorId === input.actorId && !input.otherTechnician);
   return {
     canSignAsAuthor,
     documentStatus: canSignAsAuthor && ((input.mediaKnown && input.mediaPending === 0) || input.mediaWaived === true) ? 'final' : 'preliminary',

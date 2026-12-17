@@ -1,8 +1,19 @@
 import { supabase } from '@/lib/supabase';
+import { formularioLabel } from '@/pages/portal/portalPresentation';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 type CodeRow = { id: string; codigo?: string | null; codigoSistema?: string | null };
+
+/** Nome do modelo para mostrar na tela, nunca o código interno. */
+export async function fetchFormName(formId: string): Promise<string | null> {
+  if (!UUID.test(formId)) return formularioLabel(formId);
+  const { data } = await supabase.from('formularios').select('titulo').eq('id', formId).maybeSingle();
+  const title = (data as { titulo?: string | null } | null)?.titulo?.trim();
+  if (title) return title;
+  const code = (await fetchFormCodes([formId])).get(formId);
+  return code ? formularioLabel(code) : null;
+}
 
 /** Código de cada formulário gravado por UUID. O que não der para ler fica como "Outro tipo". */
 export async function fetchFormCodes(formularioIds: Array<string | null | undefined>): Promise<Map<string, string>> {

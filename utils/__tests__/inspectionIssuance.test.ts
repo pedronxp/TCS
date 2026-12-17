@@ -16,6 +16,11 @@ describe('document issuance', () => {
   ])('rejects strokes that cannot render actual normalized signature ink: %j', stroke => {
     expect(() => resolveInspectionIssuance({ requested:'final', actorId:'pedro',agentId:'pedro',media:{expected_count:0,available_count:0,pending_count:0},signature:[stroke] })).toThrow('technical_signature_required');
   });
+  it('refuses a final document issued in the name of another technician', () => {
+    const base = { actorId: 'pedro', agentId: 'pedro', media: { expected_count: 0, available_count: 0, pending_count: 0 }, signature: null, otherTechnician: true };
+    expect(() => resolveInspectionIssuance({ ...base, requested: 'final' })).toThrow();
+    expect(resolveInspectionIssuance({ ...base, requested: 'preliminary' })).toBe('preliminary');
+  });
   it('preserves canonical snapshot order for cross-device integrity checks', () => {
     expect(canonicalInspectionSnapshot({ z: 1, a: { y: 2, b: 3 } })).toBe('{"a":{"b":3,"y":2},"z":1}');
   });

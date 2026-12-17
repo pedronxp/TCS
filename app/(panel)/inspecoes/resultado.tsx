@@ -17,6 +17,7 @@ import { useReport } from '../../../context/ReportContext';
 import { supabase } from '../../../utils/supabase';
 import { getOfficialVistoriaById, getTrainingVistoriaById, queueLaudoUpload, updateLaudoUrl } from '../../../utils/database';
 import { forceSyncAll, syncPendentes } from '../../../services/SyncService';
+import { carregarTecnico, lerTecnicoLocal, tecnicoEhOutraPessoa, type TecnicoVistoria } from '../../../services/InspectionTechnicianService';
 import { getSignedUrl } from '../../../services/StorageService';
 import { buildLaudoHtml, buildTermoInterdicaoHtml, LaudoData, LaudoLayout, LAUDO_LAYOUTS, TermoInterdicaoData } from '../../../utils/laudoPdfBuilder';
 import { comIdentidade } from '../../../utils/comIdentidade';
@@ -216,7 +217,7 @@ export default function ResultadoScreen() {
   // A geração começa no mesmo toque da escolha do modelo, antes do re-render.
   const layoutRef = useRef(laudoLayout);
   layoutRef.current = laudoLayout;
-  const [lastPdfUri, setLastPdfUri] = useState<string | null>(null);
+  const [lastPdf, setLastPdf] = useState<{ uri: string; tecnico: string } | null>(null);
 
   useEffect(() => {
     void (async () => {
@@ -311,7 +312,7 @@ export default function ResultadoScreen() {
     setVistoria(null);
     setAgentSignature([]);
     setAgentSignatureImage(null);
-    setLastPdfUri(null);
+    setLastPdf(null);
     setAcknowledgementHistory([]);
     loadDados();
     return () => { mountedRef.current = false; };
@@ -325,7 +326,7 @@ export default function ResultadoScreen() {
     setAcknowledgementHistory(listAcknowledgementHistory(vistoria.id));
   }, [vistoria?.id]);
 
-  const populateReport = (v: ReturnType<typeof normalizar>, nome: string) => {
+  const populateReport = (v: ReturnType<typeof normalizar>, nome: string, tecnico?: TecnicoVistoria | null) => {
     if (!v) return;
     let respostas: Record<string, string> = {};
     try { respostas = JSON.parse(v.respostasJson || '{}'); } catch { /* noop */ }
@@ -334,7 +335,7 @@ export default function ResultadoScreen() {
       protocolo: protocolDisplay(v.protocolo).value,
       endereco: v.endereco || '',
       municipio: v.municipio || '',
-      agenteNome: nome,
+      agenteNome: tecnico?.nome || nome,
       dataVistoria: v.dataVistoria || new Date().toISOString(),
       formularioId: v.formularioId || 'Padrão',
       nivelRisco: v.nivelRisco || 'r1',
@@ -351,6 +352,7 @@ export default function ResultadoScreen() {
       observacoesTecnicas: '',
       cargo: 'Agente de Defesa Civil',
     });
+    if (tecnico?.cargo) updateReportField('cargo', tecnico.cargo);
   };
 
   const refreshEvidenceMedia = useCallback(async () => {
@@ -427,11 +429,13 @@ export default function ResultadoScreen() {
         if (!mountedRef.current || request !== loadRequestRef.current) return;
         const norm = await resolverMidias(normalizar(data));
         if (!mountedRef.current || request !== loadRequestRef.current) return;
+        const tecnico = await carregarTecnico(norm.id);
+        if (!mountedRef.current || request !== loadRequestRef.current) return;
         const localSync = getOfficialVistoriaById(id as string);
         norm.sincronizado = localSync?.sincronizado ?? 1;
         norm.erro_sync = localSync?.erro_sync ?? null;
         setVistoria(norm);
-        populateReport(norm, norm.agenteNome || activeProfile?.name || '—');
+        populateReport(norm, norm.agenteNome || activeProfile?.name || '—', tecnico);
         prefillTermoForm(norm);
         if (profile?.uid && !isolatedMode) {
           registrarAuditoria({
@@ -453,7 +457,7 @@ export default function ResultadoScreen() {
         const norm = await resolverMidias(normalizar(local));
         if (!mountedRef.current || request !== loadRequestRef.current) return;
         setVistoria(norm);
-        populateReport(norm, norm.agenteNome || activeProfile?.name || '—');
+        populateReport(norm, norm.agenteNome || activeProfile?.name || '—', lerTecnicoLocal(norm.id));
         prefillTermoForm(norm);
         return;
       }
@@ -483,6 +487,14 @@ export default function ResultadoScreen() {
     }));
   };
 
+  const tecnicoNome = (draft && draft.vistoriaId === vistoria?.id ? draft.agenteNome : '') || vistoria?.agenteNome || activeProfile?.name || '';
+  // Na Vistoria Geral cada assinatura já sai com o nome de quem assinou.
+  const outroTecnico = !vistoriaClassificadaPeloVistoriador(vistoria?.formularioId, vistoria?.calculoRisco)
+    && tecnicoEhOutraPessoa(tecnicoNome, vistoria?.agenteNome, activeProfile?.name);
+
+  // Trocou o técnico depois de gerar: o arquivo desta tela já não vale.
+  const lastPdfUri = lastPdf && lastPdf.tecnico === (tecnicoNome || '—') ? lastPdf.uri : null;
+
   const buildDados = (agentSignatureStrokes: SignatureStroke[] | null = agentSignature): LaudoData => {
     // O rascunho do relatório guarda tanto o solicitante quanto os textos
     // revisados pelo agente ("Revisar relatório técnico"). Sem ele, o PDF
@@ -494,6 +506,7 @@ export default function ResultadoScreen() {
       mediaPending: mediaStatus?.pending_count ?? null,
       mediaKnown: mediaStatus?.expected_count != null,
       mediaWaived: Boolean(mediaStatus?.waiver_reason?.trim()),
+      otherTechnician: outroTecnico,
     });
     return {
       id: vistoria?.id || '',
@@ -503,7 +516,7 @@ export default function ResultadoScreen() {
       endereco: vistoria?.endereco || '—',
       municipio: vistoria?.municipio || '—',
       dataVistoria: vistoria?.dataVistoria || null,
-      agenteNome: vistoria?.agenteNome || activeProfile?.name || '—',
+      agenteNome: tecnicoNome || '—',
       formularioId: vistoria?.formularioId || 'Padrão',
       respostasJson: vistoria?.respostasJson || '{}',
       calculoRisco: vistoria?.calculoRisco ?? null,
@@ -672,7 +685,7 @@ export default function ResultadoScreen() {
       await liberarDocumento(emitido, async () => {});
       return null;
     }
-    setLastPdfUri(emitido.pdfUri);
+    setLastPdf({ uri: emitido.pdfUri, tecnico: dados.agenteNome });
 
     // O PDF completo do app é a cópia oficial enviada ao Storage.
     salvarLaudoNoStorage(emitido.pdfUri).catch(() => null);
@@ -778,7 +791,7 @@ export default function ResultadoScreen() {
           formularioTitulo: vistoria?.formularioId === 'avaliacao_arvore_cbmmg_v1' ? 'Avaliação de Árvore de Risco' : undefined,
           pontuacaoTotal: vistoria?.pontuacaoTotal,
           calculoRisco: vistoria?.calculoRisco,
-          agenteNome: vistoria?.agenteNome || activeProfile?.name || 'Agente',
+          agenteNome: tecnicoNome || 'Agente',
           dataVistoria: vistoria?.dataVistoria || new Date().toISOString(),
         });
         await Share.share({ message: mensagem, title: 'TCS — Relatório de Risco' });
@@ -854,6 +867,14 @@ export default function ResultadoScreen() {
       Alert.alert('Preparar relatório preliminar', 'Só quem fez a vistoria emite o documento final. Este sai marcado como PRELIMINAR, e você pode coletar a ciência desta versão. A assinatura técnica do autor não é substituída pela sua.', [
         { text: 'Cancelar', style: 'cancel' },
         { text: 'Preparar', onPress: () => { void executarAcaoDocumento(action, []); } },
+      ]);
+      return;
+    }
+    // Com o nome de outro técnico, a linha sai em branco para ele assinar no papel.
+    if (outroTecnico) {
+      Alert.alert('Documento em nome de outro técnico', `O documento sai com o nome de ${tecnicoNome} e a linha de assinatura em branco, para ele assinar. A sua assinatura não entra no lugar da dele${action === 'term' ? '.' : ', e o relatório sai marcado como PRELIMINAR.'}`, [
+        { text: 'Cancelar', style: 'cancel' },
+        { text: 'Continuar', onPress: () => { void executarAcaoDocumento(action, []); } },
       ]);
       return;
     }
@@ -1259,7 +1280,7 @@ export default function ResultadoScreen() {
           )}
           <Text style={[styles.summaryTitle, { color: theme.text }]}>Coleta concluída</Text>
           <Text style={[styles.summaryMeta, { color: theme.textSecondary }]}>
-            {(vistoria?.agenteNome || activeProfile?.name || 'Agente responsável')}
+            {tecnicoNome || 'Agente responsável'}
             {' · '}
             {formatarDataCurta(vistoria?.dataVistoria ?? null)} às {formatarHora(vistoria?.dataVistoria ?? null)}
           </Text>

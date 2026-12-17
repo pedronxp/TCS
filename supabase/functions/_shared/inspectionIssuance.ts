@@ -5,9 +5,10 @@ export function inspectionPhotoSources(inspection: Record<string, unknown>): str
   return [...new Set([primary, ...(Array.isArray(extras) ? extras : [])].filter((p): p is string => typeof p === 'string' && p.length > 0))];
 }
 
-export function resolveInspectionIssuance(input: { requested: unknown; actorId: string; agentId: string | null; media: IssuanceMedia; signature: unknown; waiverReason?: string | null }): 'preliminary' | 'final' {
+export function resolveInspectionIssuance(input: { requested: unknown; actorId: string; agentId: string | null; media: IssuanceMedia; signature: unknown; waiverReason?: string | null; otherTechnician?: boolean }): 'preliminary' | 'final' {
   if (input.requested !== 'final') return 'preliminary';
-  if (input.actorId !== input.agentId) throw new Error('technical_responsibility_required');
+  // Com o nome de outro técnico, a assinatura de quem emite não entra no lugar da dele.
+  if (input.actorId !== input.agentId || input.otherTechnician) throw new Error('technical_responsibility_required');
   if (!hasRenderableTechnicalStrokes(input.signature)) throw new Error('technical_signature_required');
   if ((input.media.expected_count === null || input.media.pending_count !== 0) && !input.waiverReason) throw new Error('inspection_evidence_pending');
   return 'final';
