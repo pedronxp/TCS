@@ -246,9 +246,17 @@ describe('Formulários versionados', () => {
   it('grava e remove o nível mínimo de uma resposta', async () => {
     mutateAsync.mockResolvedValue({ ok: true });
     renderForms();
-    const floor = screen.getAllByLabelText('Nível mínimo com esta resposta')[0];
-    expect(floor).toHaveValue('');
-    fireEvent.change(floor, { target: { value: 'r4' } });
+    const user = userEvent.setup();
+    // O jsdom não implementa scrollIntoView, usado pela lista de seleção.
+    Element.prototype.scrollIntoView = vi.fn();
+    const choose = async (name: string) => {
+      screen.getByRole('combobox', { name: 'Nível mínimo do card 1' }).focus();
+      await user.keyboard('{Enter}');
+      screen.getByRole('option', { name }).focus();
+      await user.keyboard('{Enter}');
+    };
+    expect(screen.getByRole('combobox', { name: 'Nível mínimo do card 1' })).toHaveTextContent('Nenhum');
+    await choose('R4 Risco alto');
     fireEvent.change(screen.getByLabelText('Justificativa auditada'), { target: { value: 'Resposta crítica' } });
     fireEvent.click(screen.getAllByRole('button', { name: 'Salvar rascunho' })[0]);
 
@@ -256,7 +264,7 @@ describe('Formulários versionados', () => {
     const option = () => mutateAsync.mock.calls.at(-1)![0].payload.phases[0].perguntas[0].opcoes[0];
     expect(option()).toMatchObject({ svgKey: 'licenciamento_conforme', nivelMinimo: 'r4' });
 
-    fireEvent.change(screen.getAllByLabelText('Nível mínimo com esta resposta')[0], { target: { value: '' } });
+    await choose('Nenhum');
     fireEvent.change(screen.getByLabelText('Justificativa auditada'), { target: { value: 'Sem piso agora' } });
     fireEvent.click(screen.getAllByRole('button', { name: 'Salvar rascunho' })[0]);
     await waitFor(() => expect(mutateAsync).toHaveBeenCalledTimes(2));

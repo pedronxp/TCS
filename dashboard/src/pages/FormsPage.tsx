@@ -1088,22 +1088,23 @@ function QuestionEditor({
                       <Button type="button" variant="ghost" size="icon" className="h-8 w-8" aria-label={`Remover card ${optionIndex + 1}`} onClick={() => onChange({ ...question, opcoes: question.opcoes.filter((_, index) => index !== optionIndex) })}><Trash2 /></Button>
                     </div>
                     <div className="ml-6 flex items-center gap-2">
-                      <Label className="text-xs font-normal text-muted-foreground" htmlFor={`option-floor-${option.id}`}>Nível mínimo com esta resposta</Label>
-                      <select
-                        id={`option-floor-${option.id}`}
-                        className="h-9 rounded-lg border border-input bg-background px-2 text-xs"
-                        value={jsonString(option.extra?.nivelMinimo) || ''}
-                        onChange={(event) => {
+                      <span className="text-xs text-muted-foreground" aria-hidden="true">Nível mínimo com esta resposta</span>
+                      <Select
+                        value={jsonString(option.extra?.nivelMinimo) || 'nenhum'}
+                        onValueChange={(value) => {
                           const extra = preservedFields(option.extra, ['nivelMinimo']) ?? {};
-                          const next = event.target.value ? { ...extra, nivelMinimo: event.target.value } : extra;
+                          const next = value === 'nenhum' ? extra : { ...extra, nivelMinimo: value };
                           onChange({ ...question, opcoes: question.opcoes.map((current, index) => index === optionIndex ? { ...current, extra: next } : current) });
                         }}
                       >
-                        <option value="">Nenhum</option>
-                        <option value="r2">R2 Risco baixo</option>
-                        <option value="r3">R3 Risco médio</option>
-                        <option value="r4">R4 Risco alto</option>
-                      </select>
+                        <SelectTrigger aria-label={`Nível mínimo do card ${optionIndex + 1}`} className="h-9 w-40 bg-card text-xs"><SelectValue /></SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="nenhum">Nenhum</SelectItem>
+                          <SelectItem value="r2">R2 Risco baixo</SelectItem>
+                          <SelectItem value="r3">R3 Risco médio</SelectItem>
+                          <SelectItem value="r4">R4 Risco alto</SelectItem>
+                        </SelectContent>
+                      </Select>
                     </div>
                     {jsonString(option.extra?.svgKey) ? <p className="ml-6 flex items-center gap-1 text-[10px] font-semibold text-info-foreground"><Code2 className="h-3 w-3" />SVG: {jsonString(option.extra?.svgKey)}</p> : null}
                     {jsonString(option.extra?.icon) || jsonString(option.extra?.icone) ? <p className="ml-6 flex items-center gap-1 text-[10px] font-semibold text-info-foreground"><Layers3 className="h-3 w-3" />Ícone: {jsonString(option.extra?.icon) || jsonString(option.extra?.icone)}</p> : null}
