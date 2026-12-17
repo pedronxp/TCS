@@ -5,6 +5,13 @@ export function inspectionPhotoSources(inspection: Record<string, unknown>): str
   return [...new Set([primary, ...(Array.isArray(extras) ? extras : [])].filter((p): p is string => typeof p === 'string' && p.length > 0))];
 }
 
+const comparableName = (value: unknown) => (typeof value === 'string' ? value : '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim().toLowerCase();
+
+/** Mesma regra do app e do site: só acento ou caixa diferente não é outra pessoa. */
+export function isOtherTechnician(technician: unknown, registeredBy: unknown): boolean {
+  return Boolean(comparableName(technician)) && comparableName(technician) !== comparableName(registeredBy);
+}
+
 export function resolveInspectionIssuance(input: { requested: unknown; actorId: string; agentId: string | null; media: IssuanceMedia; signature: unknown; waiverReason?: string | null; otherTechnician?: boolean }): 'preliminary' | 'final' {
   if (input.requested !== 'final') return 'preliminary';
   // Com o nome de outro técnico, a assinatura de quem emite não entra no lugar da dele.

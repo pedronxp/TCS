@@ -20,7 +20,7 @@ import { DEFESA_CIVIL_LOGO_BASE64 } from '../_shared/defesaCivilLogo.ts';
 import { formatGeoForDocument, readExifGeo } from '../_shared/exifGps.ts';
 import { protocolDisplay, protocolLabel } from '../_shared/protocolDisplay.ts';
 import { isMissingFunction, isModelDisabled, stripCpf } from '../_shared/documentTerms.ts';
-import { canonicalInspectionSnapshot, inspectionPhotoSources, resolveInspectionIssuance } from '../_shared/inspectionIssuance.ts';
+import { canonicalInspectionSnapshot, inspectionPhotoSources, isOtherTechnician, resolveInspectionIssuance } from '../_shared/inspectionIssuance.ts';
 
 const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
 const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
@@ -696,7 +696,7 @@ async function issuePreservedDocument(caller: typeof admin, actorId: string, bod
   if (technicianError) return json({ ok: false, error: 'technician_unavailable' }, 503);
   let issuance: 'preliminary' | 'final';
   try {
-    issuance = resolveInspectionIssuance({ requested: body.issuance_status, actorId, agentId: inspection.agenteUid, media, otherTechnician: Boolean(technician?.name),
+    issuance = resolveInspectionIssuance({ requested: body.issuance_status, actorId, agentId: inspection.agenteUid, media, otherTechnician: isOtherTechnician(technician?.name, inspection.agenteNome),
       signature: body.technical_signature_strokes, waiverReason: typeof body.media_waiver_reason === 'string' ? body.media_waiver_reason : null });
   } catch (e) { return json({ ok: false, error: e instanceof Error ? e.message : 'invalid_issuance' }, 422); }
   const notes = typeof body.notes === 'string' ? body.notes.trim().slice(0, 20000) : '';

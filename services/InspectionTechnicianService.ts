@@ -84,14 +84,16 @@ export async function salvarTecnico(id: string, dados: TecnicoVistoria): Promise
 }
 
 /** A troca ainda não enviada vale sobre a do servidor; sem internet, vale a última conhecida. */
-export async function carregarTecnico(id: string): Promise<TecnicoVistoria | null> {
+export async function carregarTecnico(id: string, registradaPor?: string | null): Promise<TecnicoVistoria | null> {
   const local = lerTecnicoLocal(id);
   if (local?.pendente) return local;
   try {
     const { data, error } = await supabase.rpc('get_inspection_technician', { p_inspection_id: id });
     if (error) return local;
     const remoto = data as { name?: string | null; role?: string | null } | null;
-    const tecnico = { nome: limpo(remoto?.name), cargo: limpo(remoto?.role) };
+    // Troca desfeita: guarda o nome de quem registrou, para não reaproveitar o PDF com o nome anterior.
+    const nome = limpo(remoto?.name) || (local?.nome ? limpo(registradaPor) : '');
+    const tecnico = { nome, cargo: limpo(remoto?.role) };
     try { guardar(id, tecnico, false); } catch { /* a cópia local é só para uso sem internet */ }
     return tecnico;
   } catch {

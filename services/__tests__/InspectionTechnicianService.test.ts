@@ -48,6 +48,16 @@ describe('técnico da vistoria', () => {
     await expect(carregarTecnico('v1')).resolves.toEqual({ nome: 'Outra Técnica', cargo: '' });
   });
 
+  it('troca desfeita no site não reaproveita o PDF com o nome anterior', async () => {
+    mockRpc.mockResolvedValueOnce({ data: { name: 'Outra Técnica', role: null }, error: null });
+    await carregarTecnico('v1', 'José Exemplo');
+    mockRpc.mockResolvedValue({ data: null, error: null });
+    await carregarTecnico('v1', 'José Exemplo');
+    await carregarTecnico('v1', 'José Exemplo');
+    expect(documentoAnteriorATroca(lerTecnicoLocal('v1'), JSON.stringify({ payload: { agenteNome: 'Outra Técnica' } }))).toBe(true);
+    await expect(carregarTecnico('v2', 'José Exemplo')).resolves.toEqual({ nome: '', cargo: '' });
+  });
+
   it('não reaproveita o PDF emitido com o nome ou o cargo anterior', () => {
     const pdf = (agenteNome: string, cargo?: string) => JSON.stringify({ payload: { agenteNome, cargo } });
     const tecnico = { nome: 'Outra Técnica', cargo: 'Coordenadora' };

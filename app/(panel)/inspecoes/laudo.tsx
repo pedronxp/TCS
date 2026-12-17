@@ -173,7 +173,7 @@ export default function LaudoScreen() {
       if (Array.isArray(data.fotosUrls)) {
         data.fotosUrls = await Promise.all(data.fotosUrls.map(async (u: string) => await getSignedUrl(u) ?? u));
       }
-      const tecnico = await carregarTecnico(data.id);
+      const tecnico = await carregarTecnico(data.id, data.agenteNome);
       setVistoria({ ...data, agenteNome: tecnico?.nome || data.agenteNome, tecnicoCargo: tecnico?.cargo || undefined });
     } catch (e) {
       Alert.alert('Erro', 'Não foi possível carregar o laudo.');

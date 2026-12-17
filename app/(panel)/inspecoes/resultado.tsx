@@ -429,7 +429,7 @@ export default function ResultadoScreen() {
         if (!mountedRef.current || request !== loadRequestRef.current) return;
         const norm = await resolverMidias(normalizar(data));
         if (!mountedRef.current || request !== loadRequestRef.current) return;
-        const tecnico = await carregarTecnico(norm.id);
+        const tecnico = await carregarTecnico(norm.id, norm.agenteNome);
         if (!mountedRef.current || request !== loadRequestRef.current) return;
         const localSync = getOfficialVistoriaById(id as string);
         norm.sincronizado = localSync?.sincronizado ?? 1;

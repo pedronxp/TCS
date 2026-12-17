@@ -1,4 +1,4 @@
-import { canonicalInspectionSnapshot, inspectionPhotoSources, resolveInspectionIssuance } from '../../supabase/functions/_shared/inspectionIssuance';
+import { canonicalInspectionSnapshot, inspectionPhotoSources, isOtherTechnician, resolveInspectionIssuance } from '../../supabase/functions/_shared/inspectionIssuance';
 describe('document issuance', () => {
   const media = { expected_count: 3, available_count: 1, pending_count: 2 };
   const signature = [{ points: [{ x: 0, y: 0 }, { x: 1, y: 1 }] }];
@@ -27,5 +27,11 @@ describe('document issuance', () => {
   it('includes and deduplicates the primary image alongside one or two extras', () => {
     expect(inspectionPhotoSources({fotoUrl:'a',fotosUrls:['b']})).toEqual(['a','b']);
     expect(inspectionPhotoSources({fotoUrl:'a',fotosUrls:['a','b','c']})).toEqual(['a','b','c']);
+  });
+
+  it('accent or case alone is the same technician', () => {
+    expect(isOtherTechnician('JOSE  exemplo', 'José Exemplo')).toBe(false);
+    expect(isOtherTechnician(null, 'José Exemplo')).toBe(false);
+    expect(isOtherTechnician('Outra Técnica', 'José Exemplo')).toBe(true);
   });
 });
