@@ -1,4 +1,5 @@
 import type { Page, Route } from '@playwright/test';
+import { installMapTilesFixture } from './map-tiles-fixture';
 
 export type InternalRole = 'owner' | 'developer';
 
@@ -570,4 +571,5 @@ export async function installAuthenticatedFixture(page: Page, role: InternalRole
     window.localStorage.setItem('tcs-dashboard-auth', JSON.stringify(storedSession));
   }, session());
   await page.route(`${apiOrigin}/**`, (route) => fulfillApi(route, role));
+  await installMapTilesFixture(page);
 }

@@ -1,4 +1,5 @@
 import type { Page, Route } from '@playwright/test';
+import { installMapTilesFixture } from './map-tiles-fixture';
 
 export type PortalFixtureKind = 'individual' | 'organization';
 
@@ -410,4 +411,5 @@ export async function installPortalFixture(
   }
   await page.route('**/auth/v1/**', (route) => fulfillApi(page, route, kind, options));
   await page.route('**/rest/v1/**', (route) => fulfillApi(page, route, kind, options));
+  await installMapTilesFixture(page);
 }
