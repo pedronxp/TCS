@@ -250,9 +250,11 @@ export function MapaPage() {
   const totalAgendados = agendamentosFiltrados.length;
   const isLoading = vistorias.isLoading || agendamentos.isLoading;
 
-  // Com carga incompleta o arquivo sairia faltando registros sem aviso.
-  const exportacaoIndisponivel = isLoading || vistorias.isError || agendamentos.isError
-    || !(vistoriasFiltradas.some((v) => coordenadaValida(v.lat, v.lng)) || agendamentosFiltrados.some((a) => coordenadaValida(a.lat, a.lng)));
+  // Com carga incompleta o arquivo sairia faltando registros sem aviso. Com a camada de
+  // agendamentos desligada, o erro deles não impede exportar as vistorias.
+  const agendamentosExportaveis = agendamentos.isError ? [] : agendamentosFiltrados;
+  const exportacaoIndisponivel = isLoading || vistorias.isError || (mostrarAgendamentos && agendamentos.isError)
+    || !(vistoriasFiltradas.some((v) => coordenadaValida(v.lat, v.lng)) || agendamentosExportaveis.some((a) => coordenadaValida(a.lat, a.lng)));
 
   return (
     <div className="flex flex-col gap-4">
@@ -326,7 +328,7 @@ export function MapaPage() {
       {exportando && (
         <ExportKmlDialog
           vistorias={vistoriasFiltradas.map((v) => ({ ...v, nivelRisco: v.riscoClassificado ? v.nivelRisco : null, tipo: INSPECTION_TYPES[v.tipo ?? 'generico'] }))}
-          agendamentos={agendamentosFiltrados.map((a) => ({ lat: a.lat, lng: a.lng, endereco: a.endereco, municipio: a.municipio, agenteNome: a.agente_nome, dataAgendada: a.data_agendada }))}
+          agendamentos={agendamentosExportaveis.map((a) => ({ lat: a.lat, lng: a.lng, endereco: a.endereco, municipio: a.municipio, agenteNome: a.agente_nome, dataAgendada: a.data_agendada }))}
           incluirAgendamentos={mostrarAgendamentos}
           filtrosAtivos={filtrosAtivos}
           onClose={() => setExportando(false)}

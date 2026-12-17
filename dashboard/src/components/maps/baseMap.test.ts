@@ -7,6 +7,7 @@ function fakeMap() {
   const map = {
     on: (name: string, fn: () => void) => { handlers[name] = fn; },
     setStyle: vi.fn(),
+    areTilesLoaded: vi.fn(() => false),
     setLayoutProperty: vi.fn(),
     getStyle: () => ({
       layers: [
@@ -37,7 +38,7 @@ describe('watchBaseMap', () => {
     expect(onFail).not.toHaveBeenCalled();
     emit('style.load');
     expect(map.setLayoutProperty).not.toHaveBeenCalled();
-    emit('error', { error: new Error('sem resposta') });
+    emit('error', { error: new Error('sem resposta'), sourceId: 'openstreetmap' });
     expect(map.setStyle).toHaveBeenCalledOnce();
     expect(onFail).toHaveBeenCalledOnce();
   });
@@ -46,10 +47,40 @@ describe('watchBaseMap', () => {
     const { map, emit } = fakeMap();
     watchBaseMap(map as unknown as maplibregl.Map);
     emit('style.load');
+    emit('data', { tile: {}, sourceId: 'openmaptiles' });
     emit('error', { tile: {}, sourceId: 'openmaptiles' });
+    emit('idle');
     emit('error', { error: new Error('ícone') });
     expect(map.setStyle).not.toHaveBeenCalled();
     emit('error', { sourceId: 'openmaptiles' });
+    expect(map.setStyle).toHaveBeenCalledOnce();
+  });
+
+  it('troca quando o estilo abre mas nenhum bloco responde, e avisa se o reserva também não abrir', () => {
+    const { map, emit } = fakeMap();
+    const onFail = vi.fn();
+    watchBaseMap(map as unknown as maplibregl.Map, onFail);
+    emit('style.load');
+    emit('error', { tile: {}, sourceId: 'openmaptiles' });
+    expect(map.setStyle).not.toHaveBeenCalled();
+    emit('idle');
+    expect(map.setStyle).toHaveBeenCalledOnce();
+    emit('idle');
+    expect(onFail).not.toHaveBeenCalled();
+    emit('error', { tile: {}, sourceId: 'openstreetmap' });
+    emit('idle');
+    expect(onFail).toHaveBeenCalledOnce();
+  });
+
+  it('troca quando o serviço cai no meio do uso', () => {
+    const { map, emit } = fakeMap();
+    watchBaseMap(map as unknown as maplibregl.Map);
+    emit('style.load');
+    emit('data', { tile: {}, sourceId: 'openmaptiles' });
+    for (let i = 0; i < 3; i += 1) emit('error', { tile: {}, sourceId: 'openmaptiles' });
+    map.areTilesLoaded.mockReturnValue(true);
+    expect(map.setStyle).not.toHaveBeenCalled();
+    emit('error', { tile: {}, sourceId: 'openmaptiles' });
     expect(map.setStyle).toHaveBeenCalledOnce();
   });
 });

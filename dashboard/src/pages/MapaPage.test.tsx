@@ -124,4 +124,16 @@ describe('MapaPage — exportar para Google Earth', () => {
     render(<MapaPage />);
     expect((screen.getByRole('button', { name: 'Exportar para o Google Earth' }) as HTMLButtonElement).disabled).toBe(true);
   });
+
+  it('erro nos agendamentos só impede exportar com a camada ligada', () => {
+    dados = { ...dados, agendamentos: { data: [agenda], isLoading: false, isError: true } };
+    render(<MapaPage />);
+    const botao = screen.getByRole('button', { name: 'Exportar para o Google Earth' }) as HTMLButtonElement;
+    expect(botao.disabled).toBe(true);
+    fireEvent.click(screen.getByLabelText('Agendamentos'));
+    expect(botao.disabled).toBe(false);
+    abrirExportacao();
+    expect((screen.getByLabelText(/Agendamentos pendentes/) as HTMLInputElement).disabled).toBe(true);
+    expect(screen.getByRole('status').textContent).toBe('2 vistorias');
+  });
 });
