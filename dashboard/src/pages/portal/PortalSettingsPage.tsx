@@ -167,7 +167,7 @@ export function PortalSettingsPage() {
                   <span className={cn('grid h-7 w-7 shrink-0 place-items-center rounded-[7px] text-white', active ? 'bg-white/20' : entry.tile)} aria-hidden="true"><Icon className="h-4 w-4" /></span>
                   <span className="min-w-0">
                     <span className="block text-sm font-semibold leading-[18px]">{entry.title}</span>
-                    <span className={cn('block text-xs leading-4', active ? 'text-primary-foreground/80' : 'text-muted-foreground')}>{entry.hint}</span>
+                    <span className={cn('block text-xs leading-4', active ? 'text-primary-foreground' : 'text-muted-foreground')}>{entry.hint}</span>
                   </span>
                 </button>
               );

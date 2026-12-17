@@ -291,9 +291,9 @@ const EVENT_PX = 46;
 
 type EventTone = 'blue' | 'orange' | 'green' | 'gray';
 const EVENT_TONE: Record<EventTone, { block: string; bar: string }> = {
-  blue: { block: 'bg-[color-mix(in_srgb,var(--tile-blue)_13%,hsl(var(--card)))] text-tile-blue', bar: 'bg-tile-blue' },
-  orange: { block: 'bg-[color-mix(in_srgb,var(--tile-orange)_13%,hsl(var(--card)))] text-tile-orange', bar: 'bg-tile-orange' },
-  green: { block: 'bg-[color-mix(in_srgb,var(--tile-green)_13%,hsl(var(--card)))] text-tile-green', bar: 'bg-tile-green' },
+  blue: { block: 'bg-[color-mix(in_srgb,var(--tile-blue)_13%,hsl(var(--card)))] text-[color:color-mix(in_srgb,var(--tile-blue)_75%,hsl(var(--foreground)))]', bar: 'bg-tile-blue' },
+  orange: { block: 'bg-[color-mix(in_srgb,var(--tile-orange)_13%,hsl(var(--card)))] text-[color:color-mix(in_srgb,var(--tile-orange)_75%,hsl(var(--foreground)))]', bar: 'bg-tile-orange' },
+  green: { block: 'bg-[color-mix(in_srgb,var(--tile-green)_13%,hsl(var(--card)))] text-[color:color-mix(in_srgb,var(--tile-green)_75%,hsl(var(--foreground)))]', bar: 'bg-tile-green' },
   gray: { block: 'bg-fill/[0.1] text-muted-foreground line-through', bar: 'bg-tile-gray' },
 };
 
@@ -399,7 +399,7 @@ function TimeGrid({ days, events, selectedEventId, onSelectEvent }: { days: Date
                       style={{ top: top + 1, height: EVENT_PX }}
                     >
                       <span className="block truncate font-semibold">{event.title}</span>
-                      <span className="block truncate opacity-80">{[shortTime(event.at!.toISOString()), event.subtitle].filter(Boolean).join(' · ')}</span>
+                      <span className="block truncate">{[shortTime(event.at!.toISOString()), event.subtitle].filter(Boolean).join(' · ')}</span>
                     </button>
                   );
                 })}

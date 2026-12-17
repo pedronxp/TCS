@@ -263,7 +263,7 @@ export function PortalMapPage() {
 const RISK_COUNT_CHIP: Record<RiskCode, string> = {
   R1: 'bg-risk-r1/[0.12] text-tile-green',
   R2: 'bg-risk-r2/20 text-warning',
-  R3: 'bg-risk-r3/[0.10] text-tile-orange',
+  R3: 'bg-risk-r3/[0.10] text-[color:color-mix(in_srgb,var(--tile-orange)_75%,hsl(var(--foreground)))]',
   R4: 'bg-risk-r4/[0.12] text-destructive-ink',
 };
 const RISK_DOT: Record<RiskCode, string> = { R1: 'bg-risk-r1', R2: 'bg-risk-r2', R3: 'bg-risk-r3', R4: 'bg-risk-r4' };

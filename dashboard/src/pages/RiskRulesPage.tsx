@@ -526,7 +526,7 @@ function MunicipalityPanel({
               onClick={() => onSelect(item)}
             >
               {item.municipality}
-              <span className={cn('ml-2 text-[11px] font-normal', active ? 'text-primary-foreground/80' : 'text-muted-foreground')}>
+              <span className={cn('ml-2 text-[11px] font-normal', active ? 'text-primary-foreground' : 'text-muted-foreground')}>
                 {draft ? `rascunho v${draft.version}` : published ? `publicada v${published.version}` : `${item.versions.length} ${item.versions.length === 1 ? 'versão' : 'versões'}`}
               </span>
             </Button>

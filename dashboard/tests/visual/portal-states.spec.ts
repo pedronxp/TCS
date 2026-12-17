@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { expectPortalAccessibility } from './portal-accessibility';
 import {
+  fixedNow,
   installPortalFixture,
   type PortalFixtureKind,
   type PortalFixtureOptions,
@@ -11,6 +12,8 @@ type PortalState = {
   path: string;
   expectedText?: string;
   expectedSelector?: string;
+  /** Selo da barra superior: o desenho o esconde em telas menores que 640 px. */
+  hiddenOnMobile?: boolean;
   kind?: PortalFixtureKind;
   authenticated?: boolean;
   options?: PortalFixtureOptions;
@@ -59,7 +62,7 @@ const states: PortalState[] = [
   {
     id: 'module-empty',
     path: '/portal/individual/vistorias',
-    expectedText: 'Nenhum item encontrado',
+    expectedText: 'Nenhuma vistoria no escopo',
     options: { emptyWorkspaceSections: ['vistorias'] },
   },
   {
@@ -77,13 +80,13 @@ const states: PortalState[] = [
   {
     id: 'portal-access-unavailable',
     path: '/portal/individual',
-    expectedText: 'Defina como você usará a TCS',
+    expectedText: 'Defina como você usará o TCS',
     options: { accessUnavailable: true },
   },
   {
     id: 'permission-denied',
     path: '/portal/individual/relatorios',
-    expectedText: 'Olá, Ana',
+    expectedText: 'Vistorias fora do seu acesso',
     options: {
       accessOverrides: {
         permissions: ['dashboard.read'],
@@ -105,19 +108,22 @@ const states: PortalState[] = [
     id: 'subscription-trial',
     path: '/portal/individual',
     expectedText: 'Período de teste',
-    options: { accessOverrides: { subscription_status: 'trial' } },
+    hiddenOnMobile: true,
+    options: { billingActive: true, accessOverrides: { subscription_status: 'trial' } },
   },
   {
     id: 'subscription-grace',
     path: '/portal/individual',
     expectedText: 'Em carência',
-    options: { accessOverrides: { subscription_status: 'grace' } },
+    hiddenOnMobile: true,
+    options: { billingActive: true, accessOverrides: { subscription_status: 'grace' } },
   },
   {
     id: 'subscription-past-due',
     path: '/portal/individual',
     expectedText: 'Há uma pendência de pagamento.',
     options: {
+      billingActive: true,
       accessOverrides: {
         subscription_status: 'past_due',
         creation_allowed: false,
@@ -129,13 +135,16 @@ const states: PortalState[] = [
     id: 'subscription-cancel-at-period-end',
     path: '/portal/individual',
     expectedText: 'Cancelamento agendado',
-    options: { accessOverrides: { cancel_at_period_end: true } },
+    hiddenOnMobile: true,
+    options: { billingActive: true, accessOverrides: { cancel_at_period_end: true } },
   },
   {
     id: 'subscription-canceled',
     path: '/portal/individual',
     expectedText: 'Cancelada',
+    hiddenOnMobile: true,
     options: {
+      billingActive: true,
       accessOverrides: {
         subscription_status: 'canceled',
         creation_allowed: false,
@@ -147,7 +156,9 @@ const states: PortalState[] = [
     id: 'subscription-expired',
     path: '/portal/individual',
     expectedText: 'Expirada',
+    hiddenOnMobile: true,
     options: {
+      billingActive: true,
       accessOverrides: {
         subscription_status: 'expired',
         creation_allowed: false,
@@ -158,7 +169,7 @@ const states: PortalState[] = [
   {
     id: 'invite-error',
     path: `/convite/${inviteToken}`,
-    expectedText: 'Confirme o convite antes de entrar',
+    expectedText: 'Convite inválido',
     authenticated: false,
     options: { errorRpcs: ['portal_get_invite_preview'] },
   },
@@ -166,19 +177,19 @@ const states: PortalState[] = [
     id: 'checkout-pending',
     path: `/checkout/retorno?checkout=${checkoutId}`,
     expectedText: 'Aguardando o provedor de pagamento',
-    options: { checkoutStatus: 'pending' },
+    options: { billingActive: true, checkoutStatus: 'pending' },
   },
   {
     id: 'checkout-failed',
     path: `/checkout/retorno?checkout=${checkoutId}`,
     expectedText: 'Não foi possível confirmar o checkout',
-    options: { checkoutStatus: 'failed' },
+    options: { billingActive: true, checkoutStatus: 'failed' },
   },
   {
     id: 'checkout-expired',
     path: `/checkout/retorno?checkout=${checkoutId}`,
     expectedText: 'O prazo deste checkout expirou',
-    options: { checkoutStatus: 'expired' },
+    options: { billingActive: true, checkoutStatus: 'expired' },
   },
 ];
 
@@ -211,24 +222,24 @@ const asyncRoutes: AsyncRouteState[] = [
     kind: 'organization',
     loadingSelector: 'main .animate-pulse',
     errorText: 'Não foi possível carregar o panorama',
-    emptyText: 'Nenhuma vistoria neste escopo',
+    emptyText: 'Nenhuma vistoria R3 ou R4 nos últimos 7 dias',
     emptyOptions: { emptyDashboard: true },
   },
   ...[
-    ['individual-vistorias', '/portal/individual/vistorias', 'vistorias'],
-    ['individual-documentos', '/portal/individual/documentos', 'documentos'],
-    ['individual-consumo', '/portal/individual/consumo', 'consumo'],
-    ['municipal-vistorias', '/portal/municipal/vistorias', 'vistorias'],
-    ['municipal-documentos', '/portal/municipal/documentos', 'documentos'],
-    ['municipal-consumo', '/portal/municipal/consumo', 'consumo'],
-  ].map(([id, path, section]) => ({
+    ['individual-vistorias', '/portal/individual/vistorias', 'vistorias', 'Nenhuma vistoria no escopo'],
+    ['individual-documentos', '/portal/individual/documentos', 'documentos', 'Nenhum documento disponível'],
+    ['individual-consumo', '/portal/individual/consumo', 'consumo', 'Nenhum consumo registrado'],
+    ['municipal-vistorias', '/portal/municipal/vistorias', 'vistorias', 'Nenhuma vistoria no escopo'],
+    ['municipal-documentos', '/portal/municipal/documentos', 'documentos', 'Nenhum documento disponível'],
+    ['municipal-consumo', '/portal/municipal/consumo', 'consumo', 'Nenhum consumo registrado'],
+  ].map(([id, path, section, emptyText]) => ({
     id,
     path,
     rpc: 'portal_get_workspace',
     kind: id.startsWith('municipal-') ? 'organization' as const : 'individual' as const,
     loadingSelector: 'main .animate-pulse',
     errorText: 'Não foi possível carregar este módulo',
-    emptyText: 'Nenhum item encontrado',
+    emptyText,
     emptyOptions: { emptyWorkspaceSections: [section] },
   })),
   ...[
@@ -240,7 +251,7 @@ const asyncRoutes: AsyncRouteState[] = [
     rpc: 'portal_get_reporting',
     kind: id.startsWith('municipal-') ? 'organization' as const : 'individual' as const,
     loadingSelector: '[role="status"]',
-    errorText: 'Relatórios em integração',
+    errorText: 'Não foi possível carregar os relatórios',
   })),
   ...[
     ['individual-mapa', '/portal/individual/mapa'],
@@ -265,7 +276,7 @@ const asyncRoutes: AsyncRouteState[] = [
     kind: id.startsWith('municipal-') ? 'organization' as const : 'individual' as const,
     loadingText: 'Carregando agenda',
     errorText: 'Não foi possível carregar a agenda',
-    emptyText: 'Nenhum compromisso agendado',
+    emptyText: 'Nenhum compromisso',
     emptyOptions: { emptyWorkspaceSections: ['agenda'] },
   })),
   {
@@ -275,7 +286,7 @@ const asyncRoutes: AsyncRouteState[] = [
     kind: 'organization',
     loadingText: 'Carregando equipe',
     errorText: 'Não foi possível carregar a equipe.',
-    emptyText: 'Nenhuma pessoa corresponde aos filtros.',
+    emptyText: 'Ninguém nesta situação',
     emptyOptions: { emptyWorkspaceSections: ['equipe'] },
   },
   {
@@ -283,9 +294,9 @@ const asyncRoutes: AsyncRouteState[] = [
     path: '/portal/municipal/convites',
     rpc: 'portal_get_workspace',
     kind: 'organization',
-    loadingSelector: 'main p:text-is("Carregando…")',
+    loadingText: 'Carregando convites…',
     errorText: 'Não foi possível carregar os convites.',
-    emptyText: 'Nenhum convite emitido.',
+    emptyText: 'Nenhum convite emitido',
     emptyOptions: { emptyWorkspaceSections: ['convites'] },
   },
   ...[
@@ -298,7 +309,7 @@ const asyncRoutes: AsyncRouteState[] = [
     kind: id.startsWith('municipal-') ? 'organization' as const : 'individual' as const,
     loadingText: 'Carregando chamados',
     errorText: 'Não foi possível carregar os chamados.',
-    emptyText: 'Nenhum chamado aberto.',
+    emptyText: 'Nenhum chamado aberto',
     emptyOptions: { emptyWorkspaceSections: ['suporte'] },
   })),
   {
@@ -419,13 +430,15 @@ for (const state of [
     path: '/portal/municipal',
     kind: 'organization',
     expectedText: state.expectedText,
-    options: { accessOverrides: state.overrides },
+    hiddenOnMobile: state.id !== 'past-due',
+    options: { billingActive: true, accessOverrides: state.overrides },
   });
 }
 
 for (const state of states) {
   test(`${state.id} mantém o estado alternativo aprovado`, async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.clock.setFixedTime(new Date(fixedNow));
     await installPortalFixture(
       page,
       state.kind ?? 'individual',
@@ -434,7 +447,10 @@ for (const state of states) {
     );
     await page.goto(state.path, { waitUntil: 'domcontentloaded' });
     if (state.expectedText) {
-      await expect(page.getByText(state.expectedText, { exact: false }).first()).toBeVisible();
+      const target = page.getByText(state.expectedText, { exact: false }).first();
+      const hidden = state.hiddenOnMobile && (page.viewportSize()?.width ?? 0) < 640;
+      await (hidden ? expect(target).toBeHidden() : expect(target).toBeVisible());
+      await expect(target).toBeAttached();
     }
     if (state.expectedSelector) {
       await expect(page.locator(state.expectedSelector).first()).toBeVisible();

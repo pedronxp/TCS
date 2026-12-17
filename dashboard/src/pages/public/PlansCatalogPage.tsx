@@ -67,7 +67,7 @@ export function PlansCatalogPage() {
 
       <section id={audience.id} className="mt-10" aria-labelledby="planos-titulo">
         <h2 id="planos-titulo" className="sr-only">{audience.title}</h2>
-        <div className={cn('grid gap-5', plans.length === 2 ? 'mx-auto max-w-[820px] md:grid-cols-2' : 'md:grid-cols-2 xl:grid-cols-3')}>
+        <div className={cn('grid grid-cols-1 gap-5', plans.length === 2 ? 'mx-auto max-w-[820px] md:grid-cols-2' : 'md:grid-cols-2 xl:grid-cols-3')}>
           {plans.map((plan) => <PlanCard key={plan.id} plan={plan} billingActive={billingActive} />)}
         </div>
       </section>
@@ -120,7 +120,7 @@ function PlanCard({ plan, billingActive }: { plan: PublicPlan; billingActive: bo
   const badge = billingActive ? null : planBadge(plan);
   return (
     <article className={cn('flex flex-col rounded-[18px] border bg-card p-6 text-card-foreground', plan.highlighted ? 'border-primary ring-1 ring-primary' : 'border-border/70')}>
-      <div className="flex min-h-6 items-start justify-between gap-3">
+      <div className="flex min-h-6 flex-wrap items-start justify-between gap-x-3 gap-y-1">
         <h3 className="text-[21px] font-semibold leading-[26px]">{plan.name}</h3>
         {badge && <span className="shrink-0 rounded-md bg-primary/10 px-2 py-0.5 text-xs font-semibold text-primary">{badge}</span>}
       </div>
@@ -188,7 +188,7 @@ function CompareTable({ audience, plans }: { audience: PublicPlanAudience; plans
     ...(audience === 'individual' ? [{ label: 'Suporte', values: plans.map((plan) => { const value = limitValue(plan, /^Suporte/i, /^Suporte (por )?/i); return value.charAt(0).toUpperCase() + value.slice(1); }) }] : []),
   ];
   return (
-    <div className="mt-8 overflow-x-auto rounded-[18px] border border-border/70 bg-card outline-none focus-visible:ring-2 focus-visible:ring-ring" tabIndex={0} role="region" aria-label="Tabela de comparação dos planos">
+    <div className="relative mt-8 overflow-x-auto rounded-[18px] border border-border/70 bg-card outline-none focus-visible:ring-2 focus-visible:ring-ring" tabIndex={0} role="region" aria-label="Tabela de comparação dos planos">
       <table className="w-full min-w-[520px] text-left text-sm">
         <caption className="sr-only">Recursos dos planos {audience === 'municipal' ? 'municipais' : 'individuais'}</caption>
         <thead>

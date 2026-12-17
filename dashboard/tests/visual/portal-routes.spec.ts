@@ -5,50 +5,52 @@ import {
   expectPortalScreenReaderStructure,
   expectPortalTextZoom,
 } from './portal-accessibility';
-import { installPortalFixture, type PortalFixtureKind } from './portal-authenticated-fixture';
+import { fixedNow, installPortalFixture, type PortalFixtureKind } from './portal-authenticated-fixture';
 
 type PortalRoute = {
   id: string;
   path: string;
-  heading: string;
+  heading: string | RegExp;
   kind: PortalFixtureKind;
   authenticated?: boolean;
+  /** Liga a cobrança só nas telas que existem por causa dela. */
+  billingActive?: boolean;
   readySelector?: string;
 };
 
 const routes: PortalRoute[] = [
-  { id: 'public-plans', path: '/planos', heading: 'Escolha o plano ideal para a sua operação.', kind: 'individual', authenticated: false },
+  { id: 'public-plans', path: '/planos', heading: 'Escolha o plano da sua operação.', kind: 'individual', authenticated: false },
   { id: 'portal-login', path: '/entrar', heading: 'Acesse seu portal', kind: 'individual', authenticated: false },
   { id: 'portal-sign-up', path: '/criar-conta', heading: 'Crie seu acesso', kind: 'individual', authenticated: false },
   { id: 'portal-invite-acceptance', path: `/convite/${'a'.repeat(48)}`, heading: 'Confirme o convite antes de entrar', kind: 'organization', authenticated: false },
-  { id: 'portal-checkout-return', path: '/checkout/retorno?checkout=65000000-0000-4000-8000-000000000001', heading: 'Pagamento confirmado pelo servidor', kind: 'individual' },
+  { id: 'portal-checkout-return', path: '/checkout/retorno?checkout=65000000-0000-4000-8000-000000000001', heading: 'Pagamento confirmado pelo servidor', kind: 'individual', billingActive: true },
 
-  { id: 'portal-individual-dashboard', path: '/portal/individual', heading: 'Olá, Ana', kind: 'individual' },
+  { id: 'portal-individual-dashboard', path: '/portal/individual', heading: 'Início', kind: 'individual' },
   { id: 'portal-individual-vistorias', path: '/portal/individual/vistorias', heading: 'Vistorias', kind: 'individual' },
-  { id: 'portal-individual-inspection-detail', path: '/portal/individual/vistorias/63000000-0000-4000-8000-000000000001', heading: 'TCS-2026-041', kind: 'individual' },
-  { id: 'portal-individual-mapa', path: '/portal/individual/mapa', heading: 'Mapa de vistorias', kind: 'individual' },
-  { id: 'portal-individual-agenda', path: '/portal/individual/agenda', heading: 'Agenda', kind: 'individual' },
+  { id: 'portal-individual-inspection-detail', path: '/portal/individual/vistorias/63000000-0000-4000-8000-000000000001', heading: 'Praça Central, 100', kind: 'individual' },
+  { id: 'portal-individual-mapa', path: '/portal/individual/mapa', heading: 'Mapa', kind: 'individual' },
+  { id: 'portal-individual-agenda', path: '/portal/individual/agenda', heading: /^Agenda · /, kind: 'individual' },
   { id: 'portal-individual-documentos', path: '/portal/individual/documentos', heading: 'Documentos', kind: 'individual' },
-  { id: 'portal-individual-relatorios', path: '/portal/individual/relatorios', heading: 'Relatórios e estatísticas', kind: 'individual', readySelector: '[aria-label="Indicadores do recorte"]' },
+  { id: 'portal-individual-relatorios', path: '/portal/individual/relatorios', heading: 'Relatórios', kind: 'individual', readySelector: '[aria-label="Indicadores do recorte"]' },
   { id: 'portal-individual-consumo', path: '/portal/individual/consumo', heading: 'Consumo', kind: 'individual' },
-  { id: 'portal-individual-assinatura', path: '/portal/individual/assinatura', heading: 'Assinatura', kind: 'individual' },
+  { id: 'portal-individual-assinatura', path: '/portal/individual/assinatura', heading: 'Assinatura', kind: 'individual', billingActive: true },
   { id: 'portal-individual-suporte', path: '/portal/individual/suporte', heading: 'Suporte', kind: 'individual' },
-  { id: 'portal-individual-perfil', path: '/portal/individual/perfil', heading: 'Perfil e segurança', kind: 'individual' },
+  { id: 'portal-individual-perfil', path: '/portal/individual/perfil', heading: 'Ana Cliente', kind: 'individual' },
 
-  { id: 'portal-municipal-dashboard', path: '/portal/municipal', heading: 'Operação de Prefeitura de Aurora', kind: 'organization' },
+  { id: 'portal-municipal-dashboard', path: '/portal/municipal', heading: 'Início', kind: 'organization' },
   { id: 'portal-municipal-vistorias', path: '/portal/municipal/vistorias', heading: 'Vistorias', kind: 'organization' },
-  { id: 'portal-municipal-inspection-detail', path: '/portal/municipal/vistorias/63000000-0000-4000-8000-000000000001', heading: 'TCS-2026-041', kind: 'organization' },
-  { id: 'portal-municipal-mapa', path: '/portal/municipal/mapa', heading: 'Mapa de vistorias', kind: 'organization' },
-  { id: 'portal-municipal-agenda', path: '/portal/municipal/agenda', heading: 'Agenda', kind: 'organization' },
+  { id: 'portal-municipal-inspection-detail', path: '/portal/municipal/vistorias/63000000-0000-4000-8000-000000000001', heading: 'Praça Central, 100', kind: 'organization' },
+  { id: 'portal-municipal-mapa', path: '/portal/municipal/mapa', heading: 'Mapa', kind: 'organization' },
+  { id: 'portal-municipal-agenda', path: '/portal/municipal/agenda', heading: /^Agenda · /, kind: 'organization' },
   { id: 'portal-municipal-documentos', path: '/portal/municipal/documentos', heading: 'Documentos', kind: 'organization' },
-  { id: 'portal-municipal-relatorios', path: '/portal/municipal/relatorios', heading: 'Relatórios e estatísticas', kind: 'organization', readySelector: '[aria-label="Indicadores do recorte"]' },
+  { id: 'portal-municipal-relatorios', path: '/portal/municipal/relatorios', heading: 'Relatórios', kind: 'organization', readySelector: '[aria-label="Indicadores do recorte"]' },
   { id: 'portal-municipal-equipe', path: '/portal/municipal/equipe', heading: 'Equipe', kind: 'organization' },
   { id: 'portal-municipal-convites', path: '/portal/municipal/convites', heading: 'Convites', kind: 'organization' },
   { id: 'portal-municipal-consumo', path: '/portal/municipal/consumo', heading: 'Consumo', kind: 'organization' },
-  { id: 'portal-municipal-assinatura', path: '/portal/municipal/assinatura', heading: 'Assinatura', kind: 'organization' },
+  { id: 'portal-municipal-assinatura', path: '/portal/municipal/assinatura', heading: 'Assinatura', kind: 'organization', billingActive: true },
   { id: 'portal-municipal-suporte', path: '/portal/municipal/suporte', heading: 'Suporte', kind: 'organization' },
   { id: 'portal-municipal-configuracoes', path: '/portal/municipal/configuracoes', heading: 'Configurações', kind: 'organization' },
-  { id: 'portal-municipal-perfil', path: '/portal/municipal/perfil', heading: 'Perfil e segurança', kind: 'organization' },
+  { id: 'portal-municipal-perfil', path: '/portal/municipal/perfil', heading: 'Marina Coordenadora', kind: 'organization' },
 ];
 
 for (const route of routes) {
@@ -60,7 +62,8 @@ for (const route of routes) {
     });
     page.on('pageerror', (error) => runtimeErrors.push(error.message));
 
-    await installPortalFixture(page, route.kind, route.authenticated !== false);
+    await page.clock.setFixedTime(new Date(fixedNow));
+    await installPortalFixture(page, route.kind, route.authenticated !== false, { billingActive: route.billingActive });
     await page.goto(route.path, { waitUntil: 'domcontentloaded' });
     await expect(page.getByRole('heading', { name: route.heading, exact: true })).toBeVisible();
     if (route.readySelector) {

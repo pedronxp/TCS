@@ -17,8 +17,8 @@ export function StatusBadge({ value, fallback = 'Sem status' }: { value: string 
 export function RiskBadge({ risk }: { risk: 'R1' | 'R2' | 'R3' | 'R4' | null | undefined }) {
   if (!risk) return <Badge variant="secondary">Sem classificação</Badge>;
   // Prancha: fundo claro, quadradinho com o código na cor da faixa e o nome na tinta da faixa (AA nos dois temas).
-  const classes = { R1: 'bg-risk-r1/[0.12] text-tile-green', R2: 'bg-risk-r2/20 text-warning', R3: 'bg-risk-r3/[0.10] text-tile-orange', R4: 'bg-risk-r4/[0.12] text-destructive-ink' };
-  const chip = { R1: 'bg-risk-r1 text-white', R2: 'bg-risk-r2 text-black', R3: 'bg-risk-r3 text-white', R4: 'bg-risk-r4 text-white' };
+  const classes = { R1: 'bg-risk-r1/[0.12] text-tile-green', R2: 'bg-risk-r2/20 text-warning', R3: 'bg-risk-r3/[0.10] text-[color:color-mix(in_srgb,var(--tile-orange)_75%,hsl(var(--foreground)))]', R4: 'bg-risk-r4/[0.12] text-destructive-ink' };
+  const chip = { R1: 'bg-risk-r1 text-white', R2: 'bg-risk-r2 text-black', R3: 'bg-risk-r3 text-[#1F0E00]', R4: 'bg-risk-r4 text-white' };
   return (
     <Badge className={cn('gap-1.5 pl-1', classes[risk])}>
       <span className={cn('grid h-4 min-w-4 place-items-center rounded-[4px] px-[3px] text-[10px] font-bold leading-none', chip[risk])}>{risk}</span>

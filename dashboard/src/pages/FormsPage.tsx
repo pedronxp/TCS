@@ -230,7 +230,7 @@ export function FormsPage() {
         emptyDescription="Crie o primeiro formulário como rascunho."
       >
         {query.data && (forms.length > 0 || creating) && (
-          <div className="flex min-h-[560px] flex-col lg:h-[calc(100dvh-52px)] lg:flex-row">
+          <div className="flex min-h-[560px] flex-col xl:h-[calc(100dvh-52px)] xl:flex-row">
             <Segmented
               className="m-3 xl:hidden"
               label="Painel do formulário"
@@ -245,7 +245,7 @@ export function FormsPage() {
 
             <aside
               aria-label="Catálogo de formulários"
-              className={cn('flex min-h-0 w-full shrink-0 flex-col border-hairline bg-card lg:w-72 lg:border-r', panel !== 'list' && 'max-xl:hidden')}
+              className={cn('flex min-h-0 w-full shrink-0 flex-col border-hairline bg-card xl:w-72 xl:border-r', panel !== 'list' && 'max-xl:hidden')}
             >
               <div className="space-y-3 px-3 pb-3 pt-5">
                 <div className="flex items-center justify-between gap-2">
@@ -319,7 +319,7 @@ export function FormsPage() {
               )}
             </div>
 
-            <div className={cn('min-h-0 w-full shrink-0 overflow-y-auto border-hairline px-5 pb-8 pt-5 lg:w-[300px] lg:border-l xl:w-[320px]', panel !== 'phone' && 'max-xl:hidden')}>
+            <div className={cn('min-h-0 w-full shrink-0 overflow-y-auto border-hairline px-5 pb-8 pt-5 xl:w-[320px] xl:border-l', panel !== 'phone' && 'max-xl:hidden')}>
               <PhonePreview
                 phases={live?.phases ?? (selected && !creating ? phonePhasesFor(selected) : [])}
                 activeIndex={live?.activeIndex ?? 0}

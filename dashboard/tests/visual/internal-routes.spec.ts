@@ -9,7 +9,7 @@ type InternalRoute = {
 };
 
 const routes: InternalRoute[] = [
-  { id: 'dashboard-owner', path: '/app', heading: 'O que exige decisão agora', role: 'owner' },
+  { id: 'dashboard-owner', path: '/app', heading: 'Visão geral', role: 'owner' },
   { id: 'customers', path: '/app/clientes', heading: 'Clientes', role: 'owner' },
   { id: 'customer-detail', path: '/app/clientes/organizacoes/aurora/resumo', heading: 'Prefeitura de Aurora', role: 'owner' },
   { id: 'customer-appointments', path: '/app/clientes/organizacoes/aurora/agendamentos', heading: 'Prefeitura de Aurora', role: 'owner' },
@@ -29,9 +29,9 @@ const routes: InternalRoute[] = [
   { id: 'dashboard-developer', path: '/app', heading: 'O que exige investigação agora', role: 'developer' },
   { id: 'versions', path: '/app/desenvolvimento/versoes', heading: 'Versões', role: 'developer' },
   { id: 'builds', path: '/app/desenvolvimento/builds', heading: 'Builds', role: 'developer' },
-  { id: 'forms', path: '/app/desenvolvimento/formularios', heading: 'Formulários', role: 'developer' },
+  { id: 'forms', path: '/app/desenvolvimento/formularios', heading: 'Vistoria padrão', role: 'developer' },
   { id: 'risk-rules', path: '/app/desenvolvimento/regras-risco', heading: 'Regras de risco', role: 'developer' },
-  { id: 'sync', path: '/app/desenvolvimento/sincronizacao', heading: 'Sincronização', role: 'developer' },
+  { id: 'sync', path: '/app/desenvolvimento/sincronizacao', heading: 'Saúde técnica', role: 'developer' },
   { id: 'storage', path: '/app/desenvolvimento/armazenamento', heading: 'Armazenamento', role: 'developer' },
   { id: 'logs', path: '/app/desenvolvimento/logs', heading: 'Logs e erros', role: 'developer' },
 ];

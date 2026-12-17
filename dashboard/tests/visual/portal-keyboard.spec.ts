@@ -8,6 +8,7 @@ function mobileOnly(projectName: string) {
 test('skip link público move o foco para o conteúdo', async ({ page }, testInfo) => {
   mobileOnly(testInfo.project.name);
   await page.goto('/planos', { waitUntil: 'domcontentloaded' });
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
 
   await page.keyboard.press('Tab');
   const skipLink = page.getByRole('link', { name: 'Pular para o conteúdo' });
@@ -26,13 +27,12 @@ test('login mantém ordem de foco lógica no mobile', async ({ page }, testInfo)
 
   const focusOrder = [
     page.getByRole('link', { name: 'Pular para o conteúdo' }),
-    page.getByRole('link', { name: 'TCS', exact: true }),
     page.getByRole('link', { name: 'Voltar ao site' }),
     page.getByRole('textbox', { name: 'E-mail' }),
     page.getByLabel('Senha', { exact: true }),
     page.getByRole('button', { name: 'Mostrar senha' }),
-    page.getByRole('button', { name: 'Entrar no portal', exact: true }),
     page.getByRole('link', { name: 'Esqueci minha senha' }),
+    page.getByRole('button', { name: 'Entrar no portal', exact: true }),
     page.getByRole('button', { name: 'Continuar com Google' }),
   ];
 
@@ -52,14 +52,14 @@ test('skip link da autenticação move o foco para o conteúdo principal', async
   const skipLink = page.getByRole('link', { name: 'Pular para o conteúdo' });
   await expect(skipLink).toBeFocused();
   await page.keyboard.press('Enter');
-  await expect(page.locator('#auth-content')).toBeFocused();
+  await expect(page.locator('#entrada-conteudo')).toBeFocused();
 });
 
 test('menu móvel gerencia foco, Escape e retorno ao acionador', async ({ page }, testInfo) => {
   mobileOnly(testInfo.project.name);
   await installPortalFixture(page, 'individual');
   await page.goto('/portal/individual', { waitUntil: 'domcontentloaded' });
-  await expect(page.getByRole('heading', { name: 'Olá, Ana' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Início', level: 1 })).toBeVisible();
 
   await page.keyboard.press('Tab');
   await expect(page.getByRole('link', { name: 'Pular para o conteúdo' })).toBeFocused();
@@ -93,10 +93,12 @@ test('vínculo municipal inativo oferece saída por teclado', async ({ page }, t
   await page.keyboard.press('Tab');
   const skipLink = page.getByRole('link', { name: 'Pular para o conteúdo' });
   await expect(skipLink).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('link', { name: 'Voltar ao site' })).toBeFocused();
+  await page.keyboard.press('Shift+Tab');
+  await expect(skipLink).toBeFocused();
   await page.keyboard.press('Enter');
-  await expect(page.locator('#auth-content')).toBeFocused();
+  await expect(page.locator('#entrada-conteudo')).toBeFocused();
   await page.keyboard.press('Tab');
   await expect(page.getByRole('button', { name: 'Sair e usar outra conta' })).toBeFocused();
-  await page.keyboard.press('Tab');
-  await expect(page.getByRole('link', { name: 'Voltar ao site' }).last()).toBeFocused();
 });

@@ -13,10 +13,12 @@ export type PortalFixtureOptions = {
   delayedRpcs?: string[];
   rpcDelayMs?: number;
   errorRpcs?: string[];
+  /** Interruptor de cobrança. Desligado por padrão, como no produto. */
+  billingActive?: boolean;
   checkoutStatus?: 'pending' | 'completed' | 'failed' | 'expired';
 };
 
-const fixedNow = '2026-07-29T15:00:00.000Z';
+export const fixedNow = '2026-07-29T15:00:00.000Z';
 const userId = '61000000-0000-4000-8000-000000000001';
 const organizationId = '62000000-0000-4000-8000-000000000001';
 
@@ -286,7 +288,9 @@ export function rpcResponse(
     case 'get_portal_access_context':
       return options.accessUnavailable
         ? null
-        : { ...accessContext(kind), ...options.accessOverrides };
+        : { ...accessContext(kind), billing_active: options.billingActive ?? false, ...options.accessOverrides };
+    case 'billing_is_active':
+      return options.billingActive ?? false;
     case 'portal_get_dashboard':
       return options.emptyDashboard
         ? { metrics: [], upcoming: [], recent_inspections: [] }

@@ -9,7 +9,7 @@ test('cliente exporta o recorte autorizado em CSV e PDF', async ({ page, context
     window.print = () => { document.documentElement.dataset.printRequested = 'true'; };
   });
   await page.goto('/portal/individual/relatorios');
-  await page.getByLabel(/Período/).first().selectOption('this_year');
+  await page.getByRole('radiogroup', { name: 'Período' }).getByRole('radio', { name: 'Este ano' }).click();
   const csvButton = page.getByRole('button', { name: 'Exportar CSV', exact: true });
   await expect(csvButton).toBeEnabled();
   const rows = await page.locator('table tbody tr').count();
