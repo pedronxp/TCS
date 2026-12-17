@@ -33,6 +33,8 @@ O motor arredonda **cada peso** para uma casa antes de somar: 0,27 vira 0,3; 0,5
 
 ## 2. Propostas de novos modelos
 
+> **Situação em 17/12/2026:** os cinco modelos estão montados em `assets/formularios/` com `aguardandoValidacaoTecnica: true`, fora da lista do app. O piso por resposta (`nivelMinimo`, item 2.6) já funciona no cálculo e nos editores. Falta a aprovação de um responsável técnico (`validacao-tecnica-formularios-propostos.pdf`). Para liberar um modelo aprovado: tirar a marca, incluir em `FORMULARIOS_BUILTIN` e publicar no console depois do APK novo.
+
 Regras comuns, para funcionar no motor atual sem ajuste:
 
 - `soma_total`, soma máxima 10, faixas R1 até 2,0 · R2 até 3,9 · R3 até 6,9 · R4 até 10.

@@ -127,7 +127,9 @@ export default function EditorPerguntasScreen() {
 
       const raw = data?.perguntas;
       const lista: PerguntaModel[] = Array.isArray(raw)
+        // Mantém os campos que esta tela não edita (piso, condição, desenho).
         ? raw.map((p: any) => ({
+            ...p,
             id: p.id ?? gerarId(),
             texto: p.texto ?? '',
             tipo: p.tipo ?? 'cards',
@@ -135,6 +137,7 @@ export default function EditorPerguntasScreen() {
             grupo: p.grupo ?? '',
             opcoes: Array.isArray(p.opcoes)
               ? p.opcoes.map((o: any) => ({
+                  ...o,
                   id: o.id ?? gerarId(),
                   texto: o.texto ?? '',
                   pesoRisco: typeof o.pesoRisco === 'number' ? o.pesoRisco : 0,

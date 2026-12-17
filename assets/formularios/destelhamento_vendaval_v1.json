@@ -1,0 +1,400 @@
+{
+  "id": "destelhamento_vendaval_v1",
+  "titulo": "Destelhamento e Danos por Vendaval ou Granizo",
+  "versao": 1,
+  "ativo": false,
+  "aguardandoValidacaoTecnica": true,
+  "featureCode": "inspection_standard",
+  "tipoCalculo": "soma_total",
+  "observacaoCondicionalRisco": {
+    "ativo": true,
+    "pesoMinimo": 0.3,
+    "titulo": "Evidência do dano na edificação",
+    "descricao": "Descreva o que foi observado, o local exato e a medida recomendada."
+  },
+  "descricao": "Vistoria visual de imóveis atingidos por vento forte ou granizo: cobertura, estrutura, instalação elétrica e condição dos moradores.",
+  "classificacao": {
+    "limites": [
+      {
+        "max": 2.0,
+        "nivel": "r1",
+        "label": "R1 — Sem risco",
+        "cor": "verde"
+      },
+      {
+        "max": 3.9,
+        "nivel": "r2",
+        "label": "R2 — Risco baixo",
+        "cor": "amarelo"
+      },
+      {
+        "max": 6.9,
+        "nivel": "r3",
+        "label": "R3 — Risco médio",
+        "cor": "laranja"
+      },
+      {
+        "max": 10.0,
+        "nivel": "r4",
+        "label": "R4 — Risco alto",
+        "cor": "vermelho"
+      }
+    ]
+  },
+  "fases": [
+    {
+      "id": "dest_fase_1",
+      "titulo": "Cobertura e estrutura",
+      "instrucao": "Registre somente o que é visível no local, sem se expor ao risco.",
+      "perguntas": [
+        {
+          "id": "dest_foto_1",
+          "texto": "Foto geral da cobertura",
+          "tipo": "foto",
+          "obrigatoria": false,
+          "auxiliarCalculo": true,
+          "opcoes": []
+        },
+        {
+          "id": "dest_q1",
+          "texto": "Quanto da cobertura foi perdido?",
+          "tipo": "cards",
+          "obrigatoria": true,
+          "opcoes": [
+            {
+              "id": "nada",
+              "texto": "Nada",
+              "pesoRisco": 0
+            },
+            {
+              "id": "telhas_pontuais",
+              "texto": "Telhas pontuais",
+              "pesoRisco": 0.5
+            },
+            {
+              "id": "trecho_de_um_comodo_ou",
+              "texto": "Trecho de um cômodo ou mais",
+              "pesoRisco": 1.0
+            },
+            {
+              "id": "a_maior_parte",
+              "texto": "A maior parte",
+              "pesoRisco": 1.5
+            }
+          ]
+        },
+        {
+          "id": "dest_q2",
+          "texto": "Como está a estrutura do telhado?",
+          "tipo": "cards",
+          "obrigatoria": true,
+          "opcoes": [
+            {
+              "id": "integra",
+              "texto": "Íntegra",
+              "pesoRisco": 0
+            },
+            {
+              "id": "pecas_deslocadas",
+              "texto": "Peças deslocadas",
+              "pesoRisco": 0.5
+            },
+            {
+              "id": "pecas_quebradas",
+              "texto": "Peças quebradas",
+              "pesoRisco": 1.0
+            },
+            {
+              "id": "colapso_ou_queda_iminente",
+              "texto": "Colapso ou queda iminente",
+              "pesoRisco": 1.5,
+              "nivelMinimo": "r4",
+              "requerJustificativaTecnica": true
+            }
+          ]
+        },
+        {
+          "id": "dest_q3",
+          "texto": "As paredes sofreram dano?",
+          "tipo": "cards",
+          "obrigatoria": true,
+          "opcoes": [
+            {
+              "id": "nao",
+              "texto": "Não",
+              "pesoRisco": 0
+            },
+            {
+              "id": "trincas_leves",
+              "texto": "Trincas leves",
+              "pesoRisco": 0.3
+            },
+            {
+              "id": "trincas_abertas",
+              "texto": "Trincas abertas",
+              "pesoRisco": 0.6
+            },
+            {
+              "id": "deslocamento_ou_queda",
+              "texto": "Deslocamento ou queda",
+              "pesoRisco": 1.0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "dest_fase_2",
+      "titulo": "Perigos no local",
+      "instrucao": "Considere a situação no momento da vistoria.",
+      "perguntas": [
+        {
+          "id": "dest_foto_2",
+          "texto": "Foto dos danos e dos objetos soltos",
+          "tipo": "foto",
+          "obrigatoria": false,
+          "auxiliarCalculo": true,
+          "opcoes": []
+        },
+        {
+          "id": "dest_q4",
+          "texto": "Há objetos soltos com risco de queda?",
+          "tipo": "cards",
+          "obrigatoria": true,
+          "opcoes": [
+            {
+              "id": "nao",
+              "texto": "Não",
+              "pesoRisco": 0
+            },
+            {
+              "id": "pequenos",
+              "texto": "Pequenos",
+              "pesoRisco": 0.3
+            },
+            {
+              "id": "sobre_area_de_uso",
+              "texto": "Sobre área de uso",
+              "pesoRisco": 0.6
+            },
+            {
+              "id": "sobre_passagem_publica",
+              "texto": "Sobre passagem pública",
+              "pesoRisco": 1.0
+            }
+          ]
+        },
+        {
+          "id": "dest_q5",
+          "texto": "Como está a instalação elétrica?",
+          "tipo": "cards",
+          "obrigatoria": true,
+          "opcoes": [
+            {
+              "id": "sem_dano",
+              "texto": "Sem dano",
+              "pesoRisco": 0
+            },
+            {
+              "id": "umida",
+              "texto": "Úmida",
+              "pesoRisco": 0.3
+            },
+            {
+              "id": "fiacao_exposta",
+              "texto": "Fiação exposta",
+              "pesoRisco": 0.6
+            },
+            {
+              "id": "cabo_rompido_ou_energizado_ao",
+              "texto": "Cabo rompido ou energizado ao alcance",
+              "pesoRisco": 1.0,
+              "nivelMinimo": "r4",
+              "requerJustificativaTecnica": true
+            }
+          ]
+        },
+        {
+          "id": "dest_q6",
+          "texto": "Há árvore ou poste atingindo o imóvel?",
+          "tipo": "cards",
+          "obrigatoria": true,
+          "opcoes": [
+            {
+              "id": "nao",
+              "texto": "Não",
+              "pesoRisco": 0
+            },
+            {
+              "id": "proximo",
+              "texto": "Próximo",
+              "pesoRisco": 0.2
+            },
+            {
+              "id": "apoiado_no_imovel",
+              "texto": "Apoiado no imóvel",
+              "pesoRisco": 0.3
+            },
+            {
+              "id": "sobre_a_cobertura",
+              "texto": "Sobre a cobertura",
+              "pesoRisco": 0.5
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "dest_fase_3",
+      "titulo": "Moradores e proteção",
+      "instrucao": "Avalie quem pode ser atingido e o que já foi feito.",
+      "perguntas": [
+        {
+          "id": "dest_foto_3",
+          "texto": "Foto do interior atingido",
+          "tipo": "foto",
+          "obrigatoria": false,
+          "auxiliarCalculo": true,
+          "opcoes": []
+        },
+        {
+          "id": "dest_q7",
+          "texto": "Há entrada de água?",
+          "tipo": "cards",
+          "obrigatoria": true,
+          "opcoes": [
+            {
+              "id": "nao",
+              "texto": "Não",
+              "pesoRisco": 0
+            },
+            {
+              "id": "goteiras",
+              "texto": "Goteiras",
+              "pesoRisco": 0.3
+            },
+            {
+              "id": "comodos_molhados",
+              "texto": "Cômodos molhados",
+              "pesoRisco": 0.6
+            },
+            {
+              "id": "casa_inabitavel",
+              "texto": "Casa inabitável",
+              "pesoRisco": 1.0
+            }
+          ]
+        },
+        {
+          "id": "dest_acao_imediata",
+          "texto": "Medida imediata adotada ou recomendada",
+          "tipo": "texto",
+          "obrigatoria": true,
+          "auxiliarCalculo": true,
+          "placeholder": "Ex.: isolar a área, orientar os moradores e acionar apoio.",
+          "mostrarQuando": {
+            "perguntaId": "dest_q7",
+            "respostaIds": [
+              "comodos_molhados",
+              "casa_inabitavel"
+            ]
+          },
+          "opcoes": []
+        },
+        {
+          "id": "dest_q8",
+          "texto": "Quem ocupa o imóvel?",
+          "tipo": "cards",
+          "obrigatoria": true,
+          "opcoes": [
+            {
+              "id": "desocupado",
+              "texto": "Desocupado",
+              "pesoRisco": 0
+            },
+            {
+              "id": "somente_adultos",
+              "texto": "Somente adultos",
+              "pesoRisco": 0.3
+            },
+            {
+              "id": "com_criancas_ou_idosos",
+              "texto": "Com crianças ou idosos",
+              "pesoRisco": 0.6
+            },
+            {
+              "id": "pessoa_acamada_ou_com_mobilidade",
+              "texto": "Pessoa acamada ou com mobilidade reduzida",
+              "pesoRisco": 1.0
+            }
+          ]
+        },
+        {
+          "id": "dest_q9",
+          "texto": "Há proteção provisória?",
+          "tipo": "cards",
+          "obrigatoria": true,
+          "opcoes": [
+            {
+              "id": "cobertura_ja_resolvida",
+              "texto": "Cobertura já resolvida",
+              "pesoRisco": 0
+            },
+            {
+              "id": "lona_instalada",
+              "texto": "Lona instalada",
+              "pesoRisco": 0.3
+            },
+            {
+              "id": "lona_insuficiente",
+              "texto": "Lona insuficiente",
+              "pesoRisco": 0.6
+            },
+            {
+              "id": "nenhuma_com_previsao_de_chuva",
+              "texto": "Nenhuma, com previsão de chuva",
+              "pesoRisco": 1.0
+            }
+          ]
+        },
+        {
+          "id": "dest_q10",
+          "texto": "Há alternativa de moradia?",
+          "tipo": "cards",
+          "obrigatoria": true,
+          "opcoes": [
+            {
+              "id": "sim",
+              "texto": "Sim",
+              "pesoRisco": 0
+            },
+            {
+              "id": "parentes_proximos",
+              "texto": "Parentes próximos",
+              "pesoRisco": 0.2
+            },
+            {
+              "id": "precaria",
+              "texto": "Precária",
+              "pesoRisco": 0.3
+            },
+            {
+              "id": "nenhuma",
+              "texto": "Nenhuma",
+              "pesoRisco": 0.5
+            }
+          ]
+        },
+        {
+          "id": "dest_observacoes",
+          "texto": "Observações técnicas adicionais",
+          "tipo": "texto",
+          "obrigatoria": false,
+          "auxiliarCalculo": true,
+          "placeholder": "Registre referências, relatos e recomendações.",
+          "opcoes": []
+        }
+      ]
+    }
+  ]
+}

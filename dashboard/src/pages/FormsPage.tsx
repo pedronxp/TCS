@@ -1087,6 +1087,24 @@ function QuestionEditor({
                       <span className="hidden text-xs text-muted-foreground sm:inline">pts</span>
                       <Button type="button" variant="ghost" size="icon" className="h-8 w-8" aria-label={`Remover card ${optionIndex + 1}`} onClick={() => onChange({ ...question, opcoes: question.opcoes.filter((_, index) => index !== optionIndex) })}><Trash2 /></Button>
                     </div>
+                    <div className="ml-6 flex items-center gap-2">
+                      <Label className="text-xs font-normal text-muted-foreground" htmlFor={`option-floor-${option.id}`}>Nível mínimo com esta resposta</Label>
+                      <select
+                        id={`option-floor-${option.id}`}
+                        className="h-9 rounded-lg border border-input bg-background px-2 text-xs"
+                        value={jsonString(option.extra?.nivelMinimo) || ''}
+                        onChange={(event) => {
+                          const extra = preservedFields(option.extra, ['nivelMinimo']) ?? {};
+                          const next = event.target.value ? { ...extra, nivelMinimo: event.target.value } : extra;
+                          onChange({ ...question, opcoes: question.opcoes.map((current, index) => index === optionIndex ? { ...current, extra: next } : current) });
+                        }}
+                      >
+                        <option value="">Nenhum</option>
+                        <option value="r2">R2 Risco baixo</option>
+                        <option value="r3">R3 Risco médio</option>
+                        <option value="r4">R4 Risco alto</option>
+                      </select>
+                    </div>
                     {jsonString(option.extra?.svgKey) ? <p className="ml-6 flex items-center gap-1 text-[10px] font-semibold text-info-foreground"><Code2 className="h-3 w-3" />SVG: {jsonString(option.extra?.svgKey)}</p> : null}
                     {jsonString(option.extra?.icon) || jsonString(option.extra?.icone) ? <p className="ml-6 flex items-center gap-1 text-[10px] font-semibold text-info-foreground"><Layers3 className="h-3 w-3" />Ícone: {jsonString(option.extra?.icon) || jsonString(option.extra?.icone)}</p> : null}
                     <div className="ml-6"><ImageControl id={`option-image-${option.id}`} label={`Imagem do card ${optionIndex + 1}`} value={option.imagemLocal || ''} uploading={uploading === `option-${option.id}`} onChange={(url) => onChange({ ...question, opcoes: question.opcoes.map((current, index) => index === optionIndex ? { ...current, imagemLocal: url || null } : current) })} onUpload={(file) => onUpload(file, `option-${option.id}`, (url) => onChange({ ...question, opcoes: question.opcoes.map((current, index) => index === optionIndex ? { ...current, imagemLocal: url } : current) }))} /></div>

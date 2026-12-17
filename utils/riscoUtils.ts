@@ -46,6 +46,7 @@ export interface OpcaoRiscoCalculo {
   id: string;
   texto?: string;
   pesoRisco?: number;
+  nivelMinimo?: string;
 }
 
 export interface PerguntaRiscoCalculo {
@@ -543,6 +544,7 @@ export function calcularRiscoFormulario(params: {
   versaoRegra?: string;
 }): CalculoRiscoSnapshot {
   const itens: CalculoRiscoItem[] = [];
+  const pisosDasOpcoes: CalculoRiscoRegraCondicional[] = [];
   let total = 0;
 
   // As regras condicionais e a metodologia são definidas por código de
@@ -578,6 +580,24 @@ export function calcularRiscoFormulario(params: {
       observacao: observacao || undefined,
       observacaoPerguntaId: observacao ? observacaoKey : undefined,
     });
+
+    // Só códigos exatos: um valor desconhecido não pode virar piso por engano.
+    const piso = (['r2', 'r3', 'r4'] as const).find(nivel => nivel === opcao.nivelMinimo);
+    if (piso) {
+      pisosDasOpcoes.push({
+        id: `piso_${pergunta.id}`,
+        label: pergunta.texto || pergunta.id,
+        descricao: 'Esta resposta define um nível mínimo para o resultado.',
+        perguntaId: pergunta.id,
+        respostaId: String(respostaId),
+        resposta: opcao.texto || String(respostaId),
+        efeito: `Classifica o resultado em no mínimo ${piso.toUpperCase()}.`,
+        nivelMinimo: piso,
+        pontuacaoMinima: PONTUACAO_MINIMA_NIVEL[piso],
+        justificativaPerguntaId: observacao ? observacaoKey : undefined,
+        justificativa: observacao || undefined,
+      });
+    }
   }
 
   const limites = params.limites && params.limites.length > 0 ? params.limites : RISCO_0_10_LIMITES;
@@ -591,6 +611,7 @@ export function calcularRiscoFormulario(params: {
       formularioId: formularioRef,
       respostas: params.respostas,
     }),
+    ...pisosDasOpcoes,
   ];
   const configuracao = getConfiguracaoFormulario(formularioRef);
   const metodologia = configuracao?.metodologia;

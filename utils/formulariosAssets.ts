@@ -10,6 +10,11 @@ import formDeslizamentoV2 from '../assets/formularios/vistoria_deslizamento_v2.j
 import formEstruturalV2 from '../assets/formularios/risco_estrutural_novo_v2.json';
 import formEstruturalV1 from '../assets/formularios/risco_estrutural_novo_v1.json';
 import formVistoriaGeralV1 from '../assets/formularios/vistoria_geral_v1.json';
+import formDestelhamentoV1 from '../assets/formularios/destelhamento_vendaval_v1.json';
+import formMuroV1 from '../assets/formularios/muro_contencao_v1.json';
+import formBlocosV1 from '../assets/formularios/queda_blocos_v1.json';
+import formPosIncendioV1 from '../assets/formularios/edificacao_pos_incendio_v1.json';
+import formAbrigoV1 from '../assets/formularios/abrigo_temporario_v1.json';
 import { lerSelecaoMultipla } from './respostaMultipla';
 
 export const ASSETS: Record<string, any> = {
@@ -23,6 +28,12 @@ export const ASSETS: Record<string, any> = {
   'risco_estrutural_novo_v2': formEstruturalV2,
   'risco_estrutural_novo_v1': formEstruturalV1,
   'vistoria_geral_v1': formVistoriaGeralV1,
+  // Propostas (aguardandoValidacaoTecnica): ficam fora de FORMULARIOS_BUILTIN até um responsável técnico aprovar.
+  'destelhamento_vendaval_v1': formDestelhamentoV1,
+  'muro_contencao_v1': formMuroV1,
+  'queda_blocos_v1': formBlocosV1,
+  'edificacao_pos_incendio_v1': formPosIncendioV1,
+  'abrigo_temporario_v1': formAbrigoV1,
 };
 
 export interface OpcaoModel {
@@ -32,6 +43,8 @@ export interface OpcaoModel {
   imagemLocal?: string | null;
   svgKey?: string | null;
   pesoRisco: number;
+  /** Piso: com esta resposta o resultado nunca fica abaixo deste nível. */
+  nivelMinimo?: 'r2' | 'r3' | 'r4';
   requerJustificativaTecnica?: boolean;
   justificativaTitulo?: string;
   justificativaDescricao?: string;
@@ -202,6 +215,7 @@ export function flattenPerguntas(json: any): PerguntaModel[] {
           imagemLocal: o.imagemKey || o.imagemLocal || null,
           svgKey: o.svgKey || null,
           pesoRisco: Number(o.pesoRisco ?? 0),
+          ...(/^r[2-4]$/.test(String(o.nivelMinimo)) ? { nivelMinimo: o.nivelMinimo } : {}),
           requerJustificativaTecnica: Boolean(o.requerJustificativaTecnica),
           justificativaTitulo: o.justificativaTitulo,
           justificativaDescricao: o.justificativaDescricao,

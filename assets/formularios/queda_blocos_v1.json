@@ -1,0 +1,398 @@
+{
+  "id": "queda_blocos_v1",
+  "titulo": "Queda ou Rolamento de Blocos Rochosos",
+  "versao": 1,
+  "ativo": false,
+  "aguardandoValidacaoTecnica": true,
+  "featureCode": "inspection_standard",
+  "tipoCalculo": "soma_total",
+  "observacaoCondicionalRisco": {
+    "ativo": true,
+    "pesoMinimo": 0.3,
+    "titulo": "Evidência da instabilidade do bloco",
+    "descricao": "Descreva o que foi observado, o local exato e a medida recomendada."
+  },
+  "descricao": "Vistoria visual de blocos de rocha: apoio, fraturas, sinais de queda, trajetória provável e o que pode ser atingido.",
+  "classificacao": {
+    "limites": [
+      {
+        "max": 2.0,
+        "nivel": "r1",
+        "label": "R1 — Sem risco",
+        "cor": "verde"
+      },
+      {
+        "max": 3.9,
+        "nivel": "r2",
+        "label": "R2 — Risco baixo",
+        "cor": "amarelo"
+      },
+      {
+        "max": 6.9,
+        "nivel": "r3",
+        "label": "R3 — Risco médio",
+        "cor": "laranja"
+      },
+      {
+        "max": 10.0,
+        "nivel": "r4",
+        "label": "R4 — Risco alto",
+        "cor": "vermelho"
+      }
+    ]
+  },
+  "fases": [
+    {
+      "id": "bloco_fase_1",
+      "titulo": "Condição do bloco",
+      "instrucao": "Registre somente o que é visível no local, sem se expor ao risco.",
+      "perguntas": [
+        {
+          "id": "bloco_foto_1",
+          "texto": "Foto geral do bloco",
+          "tipo": "foto",
+          "obrigatoria": false,
+          "auxiliarCalculo": true,
+          "opcoes": []
+        },
+        {
+          "id": "bloco_q1",
+          "texto": "Qual a condição de apoio do bloco?",
+          "tipo": "cards",
+          "obrigatoria": true,
+          "opcoes": [
+            {
+              "id": "bem_encaixado",
+              "texto": "Bem encaixado",
+              "pesoRisco": 0
+            },
+            {
+              "id": "apoio_parcial",
+              "texto": "Apoio parcial",
+              "pesoRisco": 0.5
+            },
+            {
+              "id": "apoio_em_solo",
+              "texto": "Apoio em solo",
+              "pesoRisco": 1.0
+            },
+            {
+              "id": "em_balanco_ou_com_base",
+              "texto": "Em balanço ou com base erodida",
+              "pesoRisco": 1.5,
+              "nivelMinimo": "r4",
+              "requerJustificativaTecnica": true
+            }
+          ]
+        },
+        {
+          "id": "bloco_q2",
+          "texto": "Há fraturas na rocha?",
+          "tipo": "cards",
+          "obrigatoria": true,
+          "opcoes": [
+            {
+              "id": "nao",
+              "texto": "Não",
+              "pesoRisco": 0
+            },
+            {
+              "id": "fechadas",
+              "texto": "Fechadas",
+              "pesoRisco": 0.3
+            },
+            {
+              "id": "abertas",
+              "texto": "Abertas",
+              "pesoRisco": 0.6
+            },
+            {
+              "id": "abertas_com_bloco_destacado",
+              "texto": "Abertas, com bloco destacado",
+              "pesoRisco": 1.0
+            }
+          ]
+        },
+        {
+          "id": "bloco_q3",
+          "texto": "Qual o maior diâmetro do bloco?",
+          "tipo": "cards",
+          "obrigatoria": true,
+          "opcoes": [
+            {
+              "id": "ate_0_5_m",
+              "texto": "Até 0,5 m",
+              "pesoRisco": 0
+            },
+            {
+              "id": "de_0_5_a_1",
+              "texto": "De 0,5 a 1 m",
+              "pesoRisco": 0.3
+            },
+            {
+              "id": "de_1_a_2_m",
+              "texto": "De 1 a 2 m",
+              "pesoRisco": 0.6
+            },
+            {
+              "id": "acima_de_2_m",
+              "texto": "Acima de 2 m",
+              "pesoRisco": 1.0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "bloco_fase_2",
+      "titulo": "Sinais e agravantes",
+      "instrucao": "Considere a situação no momento da vistoria.",
+      "perguntas": [
+        {
+          "id": "bloco_foto_2",
+          "texto": "Foto das fendas e da base",
+          "tipo": "foto",
+          "obrigatoria": false,
+          "auxiliarCalculo": true,
+          "opcoes": []
+        },
+        {
+          "id": "bloco_q4",
+          "texto": "Há registro de queda no local?",
+          "tipo": "cards",
+          "obrigatoria": true,
+          "opcoes": [
+            {
+              "id": "nao",
+              "texto": "Não",
+              "pesoRisco": 0
+            },
+            {
+              "id": "queda_antiga",
+              "texto": "Queda antiga",
+              "pesoRisco": 0.3
+            },
+            {
+              "id": "no_ultimo_ano",
+              "texto": "No último ano",
+              "pesoRisco": 0.6
+            },
+            {
+              "id": "nos_ultimos_dias",
+              "texto": "Nos últimos dias",
+              "pesoRisco": 1.0
+            }
+          ]
+        },
+        {
+          "id": "bloco_q5",
+          "texto": "Há raízes ou água nas fendas?",
+          "tipo": "cards",
+          "obrigatoria": true,
+          "opcoes": [
+            {
+              "id": "nao",
+              "texto": "Não",
+              "pesoRisco": 0
+            },
+            {
+              "id": "vegetacao_rasa",
+              "texto": "Vegetação rasa",
+              "pesoRisco": 0.3
+            },
+            {
+              "id": "raizes_abrindo_fendas",
+              "texto": "Raízes abrindo fendas",
+              "pesoRisco": 0.6
+            },
+            {
+              "id": "agua_saindo",
+              "texto": "Água saindo",
+              "pesoRisco": 1.0
+            }
+          ]
+        },
+        {
+          "id": "bloco_q6",
+          "texto": "Há previsão de chuva?",
+          "tipo": "cards",
+          "obrigatoria": true,
+          "opcoes": [
+            {
+              "id": "nao",
+              "texto": "Não",
+              "pesoRisco": 0
+            },
+            {
+              "id": "leve",
+              "texto": "Leve",
+              "pesoRisco": 0.2
+            },
+            {
+              "id": "acumulada",
+              "texto": "Acumulada",
+              "pesoRisco": 0.3
+            },
+            {
+              "id": "intensa",
+              "texto": "Intensa",
+              "pesoRisco": 0.5
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "bloco_fase_3",
+      "titulo": "Trajetória e exposição",
+      "instrucao": "Avalie quem pode ser atingido e o que já foi feito.",
+      "perguntas": [
+        {
+          "id": "bloco_foto_3",
+          "texto": "Foto da trajetória provável até o alvo",
+          "tipo": "foto",
+          "obrigatoria": false,
+          "auxiliarCalculo": true,
+          "opcoes": []
+        },
+        {
+          "id": "bloco_q7",
+          "texto": "Como é a declividade até o alvo?",
+          "tipo": "cards",
+          "obrigatoria": true,
+          "opcoes": [
+            {
+              "id": "plana",
+              "texto": "Plana",
+              "pesoRisco": 0
+            },
+            {
+              "id": "suave",
+              "texto": "Suave",
+              "pesoRisco": 0.3
+            },
+            {
+              "id": "acentuada",
+              "texto": "Acentuada",
+              "pesoRisco": 0.6
+            },
+            {
+              "id": "quase_vertical",
+              "texto": "Quase vertical",
+              "pesoRisco": 1.0
+            }
+          ]
+        },
+        {
+          "id": "bloco_q8",
+          "texto": "Há anteparo entre o bloco e o alvo?",
+          "tipo": "cards",
+          "obrigatoria": true,
+          "opcoes": [
+            {
+              "id": "eficaz",
+              "texto": "Eficaz",
+              "pesoRisco": 0
+            },
+            {
+              "id": "parcial",
+              "texto": "Parcial",
+              "pesoRisco": 0.3
+            },
+            {
+              "id": "fragil",
+              "texto": "Frágil",
+              "pesoRisco": 0.6
+            },
+            {
+              "id": "nenhum",
+              "texto": "Nenhum",
+              "pesoRisco": 1.0
+            }
+          ]
+        },
+        {
+          "id": "bloco_q9",
+          "texto": "Qual a distância até o alvo?",
+          "tipo": "cards",
+          "obrigatoria": true,
+          "opcoes": [
+            {
+              "id": "mais_de_30_m",
+              "texto": "Mais de 30 m",
+              "pesoRisco": 0
+            },
+            {
+              "id": "de_15_a_30_m",
+              "texto": "De 15 a 30 m",
+              "pesoRisco": 0.2
+            },
+            {
+              "id": "de_5_a_15_m",
+              "texto": "De 5 a 15 m",
+              "pesoRisco": 0.3
+            },
+            {
+              "id": "menos_de_5_m",
+              "texto": "Menos de 5 m",
+              "pesoRisco": 0.5
+            }
+          ]
+        },
+        {
+          "id": "bloco_q10",
+          "texto": "O que está na trajetória provável?",
+          "tipo": "cards",
+          "obrigatoria": true,
+          "opcoes": [
+            {
+              "id": "nada",
+              "texto": "Nada",
+              "pesoRisco": 0
+            },
+            {
+              "id": "area_sem_uso",
+              "texto": "Área sem uso",
+              "pesoRisco": 0.5
+            },
+            {
+              "id": "via_ou_quintal",
+              "texto": "Via ou quintal",
+              "pesoRisco": 1.0
+            },
+            {
+              "id": "moradia_ou_equipamento_publico",
+              "texto": "Moradia ou equipamento público",
+              "pesoRisco": 1.5
+            }
+          ]
+        },
+        {
+          "id": "bloco_acao_imediata",
+          "texto": "Medida imediata adotada ou recomendada",
+          "tipo": "texto",
+          "obrigatoria": true,
+          "auxiliarCalculo": true,
+          "placeholder": "Ex.: isolar a área, orientar os moradores e acionar apoio.",
+          "mostrarQuando": {
+            "perguntaId": "bloco_q10",
+            "respostaIds": [
+              "via_ou_quintal",
+              "moradia_ou_equipamento_publico"
+            ]
+          },
+          "opcoes": []
+        },
+        {
+          "id": "bloco_observacoes",
+          "texto": "Observações técnicas adicionais",
+          "tipo": "texto",
+          "obrigatoria": false,
+          "auxiliarCalculo": true,
+          "placeholder": "Registre referências, relatos e recomendações.",
+          "opcoes": []
+        }
+      ]
+    }
+  ]
+}

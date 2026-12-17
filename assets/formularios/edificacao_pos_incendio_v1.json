@@ -1,0 +1,402 @@
+{
+  "id": "edificacao_pos_incendio_v1",
+  "titulo": "Edificação Após Incêndio",
+  "versao": 1,
+  "ativo": false,
+  "aguardandoValidacaoTecnica": true,
+  "featureCode": "inspection_standard",
+  "tipoCalculo": "soma_total",
+  "observacaoCondicionalRisco": {
+    "ativo": true,
+    "pesoMinimo": 0.3,
+    "titulo": "Evidência do dano causado pelo fogo",
+    "descricao": "Descreva o que foi observado, o local exato e a medida recomendada."
+  },
+  "descricao": "Vistoria visual de edificação atingida por fogo: estrutura, partes com risco de queda, instalações e presença de pessoas.",
+  "classificacao": {
+    "limites": [
+      {
+        "max": 2.0,
+        "nivel": "r1",
+        "label": "R1 — Sem risco",
+        "cor": "verde"
+      },
+      {
+        "max": 3.9,
+        "nivel": "r2",
+        "label": "R2 — Risco baixo",
+        "cor": "amarelo"
+      },
+      {
+        "max": 6.9,
+        "nivel": "r3",
+        "label": "R3 — Risco médio",
+        "cor": "laranja"
+      },
+      {
+        "max": 10.0,
+        "nivel": "r4",
+        "label": "R4 — Risco alto",
+        "cor": "vermelho"
+      }
+    ]
+  },
+  "fases": [
+    {
+      "id": "inc_fase_1",
+      "titulo": "Estrutura",
+      "instrucao": "Registre somente o que é visível no local, sem se expor ao risco.",
+      "perguntas": [
+        {
+          "id": "inc_foto_1",
+          "texto": "Foto geral da edificação",
+          "tipo": "foto",
+          "obrigatoria": false,
+          "auxiliarCalculo": true,
+          "opcoes": []
+        },
+        {
+          "id": "inc_q1",
+          "texto": "Como estão pilares, vigas e lajes?",
+          "tipo": "cards",
+          "obrigatoria": true,
+          "opcoes": [
+            {
+              "id": "sem_dano",
+              "texto": "Sem dano",
+              "pesoRisco": 0
+            },
+            {
+              "id": "com_fuligem",
+              "texto": "Com fuligem",
+              "pesoRisco": 0.5
+            },
+            {
+              "id": "concreto_destacado",
+              "texto": "Concreto destacado",
+              "pesoRisco": 1.0
+            },
+            {
+              "id": "deformacao_ou_armadura_exposta",
+              "texto": "Deformação ou armadura exposta",
+              "pesoRisco": 1.5,
+              "nivelMinimo": "r4",
+              "requerJustificativaTecnica": true
+            }
+          ]
+        },
+        {
+          "id": "inc_q2",
+          "texto": "Há risco de queda de partes?",
+          "tipo": "cards",
+          "obrigatoria": true,
+          "opcoes": [
+            {
+              "id": "nao",
+              "texto": "Não",
+              "pesoRisco": 0
+            },
+            {
+              "id": "revestimento",
+              "texto": "Revestimento",
+              "pesoRisco": 0.5
+            },
+            {
+              "id": "paredes_ou_cobertura",
+              "texto": "Paredes ou cobertura",
+              "pesoRisco": 1.0
+            },
+            {
+              "id": "queda_iminente",
+              "texto": "Queda iminente",
+              "pesoRisco": 1.5,
+              "nivelMinimo": "r4",
+              "requerJustificativaTecnica": true
+            }
+          ]
+        },
+        {
+          "id": "inc_q3",
+          "texto": "Como está a cobertura?",
+          "tipo": "cards",
+          "obrigatoria": true,
+          "opcoes": [
+            {
+              "id": "integra",
+              "texto": "Íntegra",
+              "pesoRisco": 0
+            },
+            {
+              "id": "chamuscada",
+              "texto": "Chamuscada",
+              "pesoRisco": 0.3
+            },
+            {
+              "id": "parcialmente_destruida",
+              "texto": "Parcialmente destruída",
+              "pesoRisco": 0.6
+            },
+            {
+              "id": "destruida",
+              "texto": "Destruída",
+              "pesoRisco": 1.0
+            }
+          ]
+        },
+        {
+          "id": "inc_q4",
+          "texto": "As paredes têm trincas ou inclinação?",
+          "tipo": "cards",
+          "obrigatoria": true,
+          "opcoes": [
+            {
+              "id": "nao",
+              "texto": "Não",
+              "pesoRisco": 0
+            },
+            {
+              "id": "trincas_capilares",
+              "texto": "Trincas capilares",
+              "pesoRisco": 0.3
+            },
+            {
+              "id": "trincas_abertas",
+              "texto": "Trincas abertas",
+              "pesoRisco": 0.6
+            },
+            {
+              "id": "inclinacao_visivel",
+              "texto": "Inclinação visível",
+              "pesoRisco": 1.0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "inc_fase_2",
+      "titulo": "Instalações e fogo",
+      "instrucao": "Considere a situação no momento da vistoria.",
+      "perguntas": [
+        {
+          "id": "inc_foto_2",
+          "texto": "Foto das instalações e dos focos",
+          "tipo": "foto",
+          "obrigatoria": false,
+          "auxiliarCalculo": true,
+          "opcoes": []
+        },
+        {
+          "id": "inc_q5",
+          "texto": "Como está a instalação elétrica?",
+          "tipo": "cards",
+          "obrigatoria": true,
+          "opcoes": [
+            {
+              "id": "desligada_e_integra",
+              "texto": "Desligada e íntegra",
+              "pesoRisco": 0
+            },
+            {
+              "id": "nao_verificada",
+              "texto": "Não verificada",
+              "pesoRisco": 0.3
+            },
+            {
+              "id": "danificada",
+              "texto": "Danificada",
+              "pesoRisco": 0.6
+            },
+            {
+              "id": "energizada_e_exposta",
+              "texto": "Energizada e exposta",
+              "pesoRisco": 1.0
+            }
+          ]
+        },
+        {
+          "id": "inc_q6",
+          "texto": "Há vazamento de gás ou produto perigoso?",
+          "tipo": "cards",
+          "obrigatoria": true,
+          "opcoes": [
+            {
+              "id": "nao",
+              "texto": "Não",
+              "pesoRisco": 0
+            },
+            {
+              "id": "recipientes_integros",
+              "texto": "Recipientes íntegros",
+              "pesoRisco": 0.3
+            },
+            {
+              "id": "recipientes_aquecidos",
+              "texto": "Recipientes aquecidos",
+              "pesoRisco": 0.6
+            },
+            {
+              "id": "vazamento_ou_odor",
+              "texto": "Vazamento ou odor",
+              "pesoRisco": 1.0,
+              "nivelMinimo": "r4",
+              "requerJustificativaTecnica": true
+            }
+          ]
+        },
+        {
+          "id": "inc_q7",
+          "texto": "Há focos ativos ou fumaça?",
+          "tipo": "cards",
+          "obrigatoria": true,
+          "opcoes": [
+            {
+              "id": "nao",
+              "texto": "Não",
+              "pesoRisco": 0
+            },
+            {
+              "id": "cheiro_de_queimado",
+              "texto": "Cheiro de queimado",
+              "pesoRisco": 0.2
+            },
+            {
+              "id": "fumaca",
+              "texto": "Fumaça",
+              "pesoRisco": 0.3
+            },
+            {
+              "id": "chama",
+              "texto": "Chama",
+              "pesoRisco": 0.5
+            }
+          ]
+        },
+        {
+          "id": "inc_q8",
+          "texto": "Quem controlou o fogo?",
+          "tipo": "cards",
+          "obrigatoria": true,
+          "opcoes": [
+            {
+              "id": "bombeiros_com_laudo",
+              "texto": "Bombeiros, com laudo",
+              "pesoRisco": 0
+            },
+            {
+              "id": "bombeiros",
+              "texto": "Bombeiros",
+              "pesoRisco": 0.2
+            },
+            {
+              "id": "moradores",
+              "texto": "Moradores",
+              "pesoRisco": 0.3
+            },
+            {
+              "id": "nao_se_sabe",
+              "texto": "Não se sabe",
+              "pesoRisco": 0.5
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "inc_fase_3",
+      "titulo": "Pessoas e vizinhança",
+      "instrucao": "Avalie quem pode ser atingido e o que já foi feito.",
+      "perguntas": [
+        {
+          "id": "inc_foto_3",
+          "texto": "Foto dos imóveis vizinhos",
+          "tipo": "foto",
+          "obrigatoria": false,
+          "auxiliarCalculo": true,
+          "opcoes": []
+        },
+        {
+          "id": "inc_q9",
+          "texto": "Há imóveis vizinhos afetados?",
+          "tipo": "cards",
+          "obrigatoria": true,
+          "opcoes": [
+            {
+              "id": "nao",
+              "texto": "Não",
+              "pesoRisco": 0
+            },
+            {
+              "id": "com_fuligem",
+              "texto": "Com fuligem",
+              "pesoRisco": 0.3
+            },
+            {
+              "id": "dano_na_parede_comum",
+              "texto": "Dano na parede comum",
+              "pesoRisco": 0.6
+            },
+            {
+              "id": "risco_de_desabar_sobre_eles",
+              "texto": "Risco de desabar sobre eles",
+              "pesoRisco": 1.0
+            }
+          ]
+        },
+        {
+          "id": "inc_q10",
+          "texto": "Há pessoas voltando ao local?",
+          "tipo": "cards",
+          "obrigatoria": true,
+          "opcoes": [
+            {
+              "id": "local_isolado",
+              "texto": "Local isolado",
+              "pesoRisco": 0
+            },
+            {
+              "id": "acesso_controlado",
+              "texto": "Acesso controlado",
+              "pesoRisco": 0.3
+            },
+            {
+              "id": "entrando_para_retirar_bens",
+              "texto": "Entrando para retirar bens",
+              "pesoRisco": 0.6
+            },
+            {
+              "id": "morando_no_local",
+              "texto": "Morando no local",
+              "pesoRisco": 1.0
+            }
+          ]
+        },
+        {
+          "id": "inc_acao_imediata",
+          "texto": "Medida imediata adotada ou recomendada",
+          "tipo": "texto",
+          "obrigatoria": true,
+          "auxiliarCalculo": true,
+          "placeholder": "Ex.: isolar a área, orientar os moradores e acionar apoio.",
+          "mostrarQuando": {
+            "perguntaId": "inc_q10",
+            "respostaIds": [
+              "entrando_para_retirar_bens",
+              "morando_no_local"
+            ]
+          },
+          "opcoes": []
+        },
+        {
+          "id": "inc_observacoes",
+          "texto": "Observações técnicas adicionais",
+          "tipo": "texto",
+          "obrigatoria": false,
+          "auxiliarCalculo": true,
+          "placeholder": "Registre referências, relatos e recomendações.",
+          "opcoes": []
+        }
+      ]
+    }
+  ]
+}
