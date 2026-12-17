@@ -1,3 +1,4 @@
+import { documentoAnteriorATroca, lerTecnicoLocal } from './InspectionTechnicianService';
 import { Alert } from 'react-native';
 import * as FileSystem from 'expo-file-system/legacy';
 import {
@@ -37,8 +38,10 @@ export function findPreservedDocument(
   vistoriaId: string,
   types: GeneratedDocumentType[] = REPORT_DOCUMENT_TYPES,
 ): LocalGeneratedDocument | null {
+  const tecnico = lerTecnicoLocal(vistoriaId);
   const active = listAcknowledgementHistory(vistoriaId).filter(
-    item => item.document.status !== 'superseded' && types.includes(item.document.documentType),
+    item => item.document.status !== 'superseded' && types.includes(item.document.documentType)
+      && !documentoAnteriorATroca(tecnico, item.document.contentSnapshot),
   );
   return (active.find(item => item.event) ?? active[0])?.document ?? null;
 }

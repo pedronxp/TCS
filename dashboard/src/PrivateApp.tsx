@@ -38,6 +38,7 @@ const RiskRulesPage = lazy(() => import('@/pages/RiskRulesPage').then((module) =
 const StaffPage = lazy(() => import('@/pages/StaffPage').then((module) => ({ default: module.StaffPage })));
 const StyleGuidePage = lazy(() => import('@/pages/StyleGuidePage').then((module) => ({ default: module.StyleGuidePage })));
 const CommercialMetricsPage = lazy(() => import('@/pages/CommercialMetricsPage').then((module) => ({ default: module.CommercialMetricsPage })));
+const TrashPage = lazy(() => import('@/pages/TrashPage').then((module) => ({ default: module.TrashPage })));
 const ProtocolsPage = lazy(() => import('@/pages/ProtocolsPage').then((module) => ({ default: module.ProtocolsPage })));
 const ProtocolInspectionPage = lazy(() => import('@/pages/ProtocolInspectionPage').then((module) => ({ default: module.ProtocolInspectionPage })));
 const ProtocolDocumentWorkspacePage = lazy(() => import('@/pages/ProtocolDocumentWorkspacePage').then((module) => ({ default: module.ProtocolDocumentWorkspacePage })));
@@ -123,6 +124,7 @@ export default function PrivateApp() {
             <Route path="assinaturas" element={<ProtectedRoute requirePermission="commercial.read"><BillingGate title="Assinaturas"><SubscriptionsPage /></BillingGate></ProtectedRoute>} />
             <Route path="faturas" element={<ProtectedRoute requirePermission="commercial.read"><BillingGate title="Faturas"><FaturasPage /></BillingGate></ProtectedRoute>} />
             <Route path="analytics" element={<ProtectedRoute requirePermission="commercial.read"><AnalyticsPage /></ProtectedRoute>} />
+            <Route path="lixeira" element={<ProtectedRoute requirePermission="protocol.read"><TrashPage /></ProtectedRoute>} />
             <Route path="protocolos" element={<ProtectedRoute requirePermission="protocol.read"><ProtocolsPage /></ProtectedRoute>} />
             <Route path="protocolos/:inspectionId/laudo" element={<ProtectedRoute requirePermission="protocol.read"><ProtocolDocumentWorkspacePage kind="laudo" /></ProtectedRoute>} />
             <Route path="protocolos/:inspectionId/relatorio" element={<ProtectedRoute requirePermission="protocol.read"><ProtocolDocumentWorkspacePage kind="relatorio" /></ProtectedRoute>} />

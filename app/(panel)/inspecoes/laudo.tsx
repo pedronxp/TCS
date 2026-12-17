@@ -24,6 +24,7 @@ import { notificarDocumentoGerado } from '../../../services/NotificationService'
 import { getSignedUrl, uploadLaudoPdf } from '../../../services/StorageService';
 import { allowPdfGeneration, issueDocument, withDocumentLock } from '../../../services/InspectionDocumentService';
 import { syncPendentes } from '../../../services/SyncService';
+import { carregarTecnico } from '../../../services/InspectionTechnicianService';
 import { documentReleaseMessage, resolveDocumentRelease } from '../../../services/DocumentReleaseWorkflow';
 import { DOCUMENT_TEMPLATE_VERSIONS, GeneratedDocumentType, isAcknowledgementEnabled } from '../../../types/documentAcknowledgement';
 import { vistoriaClassificadaPeloVistoriador,
@@ -172,7 +173,8 @@ export default function LaudoScreen() {
       if (Array.isArray(data.fotosUrls)) {
         data.fotosUrls = await Promise.all(data.fotosUrls.map(async (u: string) => await getSignedUrl(u) ?? u));
       }
-      setVistoria(data);
+      const tecnico = await carregarTecnico(data.id, data.agenteNome);
+      setVistoria({ ...data, agenteNome: tecnico?.nome || data.agenteNome, tecnicoCargo: tecnico?.cargo || undefined });
     } catch (e) {
       Alert.alert('Erro', 'Não foi possível carregar o laudo.');
       router.back();
@@ -271,6 +273,7 @@ export default function LaudoScreen() {
         municipio: vistoria.municipio || '—',
         dataVistoria: vistoria.dataVistoria,
         agenteNome: vistoria.agenteNome || profile?.name || '—',
+        cargo: vistoria.tecnicoCargo,
         formularioId: vistoria.formularioId || 'Padrão',
         respostasJson: typeof vistoria.respostasJson === 'string'
           ? vistoria.respostasJson
@@ -359,6 +362,7 @@ export default function LaudoScreen() {
         dataVistoria: vistoria.dataVistoria || new Date().toISOString(),
         municipio: vistoria.municipio || '—',
         agenteNome: vistoria.agenteNome || profile?.name || '—',
+        cargo: vistoria.tecnicoCargo,
         nivelRisco: vistoria.nivelRisco || 'r1',
         pontuacaoTotal: vistoria.pontuacaoTotal || 0,
         endereco: vistoria.endereco || '—',

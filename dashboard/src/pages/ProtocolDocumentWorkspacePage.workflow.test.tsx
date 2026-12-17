@@ -48,7 +48,7 @@ describe('owner inspection web workflow', () => {
       : base(name));
     mocks.issued = [{ id: 'doc-1', document_version: 1, status: 'available', storage_path: 'pedro/inspection-1/doc.pdf', issuance_status: 'preliminary', payload_status: 'final' }];
     mocks.sign.mockResolvedValue({ data: { signedUrl: 'https://example.test/app.pdf' }, error: null });
-    const popup = { opener: null, location: { href: '' }, close: vi.fn() };
+    const popup = { document: { title: '' }, opener: null, location: { href: '' }, close: vi.fn() };
     const open = vi.spyOn(window, 'open').mockReturnValue(popup as unknown as Window);
     setup('relatorio');
     expect(await screen.findByText('Gere este documento pelo aplicativo.')).toBeInTheDocument();
@@ -81,5 +81,26 @@ describe('owner inspection web workflow', () => {
     await userEvent.upload(screen.getByLabelText('Selecionar evidência fotográfica'), file);
     await waitFor(() => expect(mocks.rpc).toHaveBeenCalledWith('update_inspection_media', expect.objectContaining({ p_media_manifest: expect.objectContaining({ expected: 3, available: 2, base_revision: 10 }) })));
     expect(mocks.invoke).not.toHaveBeenCalledWith('generate-inspection-laudo', expect.anything());
+  });
+  it('grava o técnico trocado antes de gerar, e a versão final fica bloqueada para quem registrou', async () => {
+    setup('relatorio');
+    const name = await screen.findByLabelText('Técnico responsável');
+    expect(name).toHaveValue('Pedro');
+    await userEvent.clear(name);
+    await userEvent.type(name, 'Técnica Exemplo');
+    expect(screen.getByText(/linha de assinatura em branco/)).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: /Final —/ })).toBeDisabled();
+    await userEvent.click(screen.getByRole('button', { name: /Gerar e preservar versão PDF/i }));
+    expect(mocks.rpc).toHaveBeenCalledWith('set_inspection_technician', { p_inspection_id: 'inspection-1', p_name: 'Técnica Exemplo', p_role: '' });
+    expect(mocks.invoke).toHaveBeenCalledWith('generate-inspection-laudo', expect.anything());
+  });
+  it('não gera o documento quando a conta não pode trocar o técnico', async () => {
+    const base = mocks.rpc.getMockImplementation()!;
+    mocks.rpc.mockImplementation(async (name: string) => name === 'set_inspection_technician' ? { data: null, error: { code: '42501' } } : base(name));
+    setup('relatorio');
+    await userEvent.type(await screen.findByLabelText('Técnico responsável'), ' Outro');
+    await userEvent.click(screen.getByRole('button', { name: /Gerar e preservar versão PDF/i }));
+    expect(await screen.findByText(/não pode trocar o técnico/)).toBeInTheDocument();
+    expect(mocks.invoke).not.toHaveBeenCalled();
   });
 });

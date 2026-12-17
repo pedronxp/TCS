@@ -1,5 +1,7 @@
 import { SignedFileLink } from '@/components/domain/SignedFileLink';
 import { openFileTab, showSignedFile } from '@/lib/openSignedFile';
+import { openPreservedPdf } from '@/lib/inspectionDocuments';
+import { isOtherTechnician, parseInspectionTechnician, saveInspectionTechnician, type InspectionTechnician } from '@/lib/inspectionTechnician';
 import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowLeft, Download, ExternalLink, Eye, FileCheck2, Image, PenLine, Printer, ShieldAlert } from 'lucide-react';
@@ -29,7 +31,7 @@ import { useSignatureCanvas } from '@/hooks/useSignatureCanvas';
 type WorkspaceKind = 'laudo' | 'relatorio' | 'termo' | 'fotos';
 type Inspection = {
   id: string; protocol: string; risk: string | null; score: number | null; occurredAt: string | null;
-  municipality: string | null; organization: string | null; responsible: string | null; address: string | null;
+  municipality: string | null; organization: string | null; technician: InspectionTechnician | null; address: string | null;
   canViewSensitive: boolean; documents: { laudo: boolean; report: boolean; term: boolean }; photoCount: number;
   formId: string | null; agentName: string | null; requesterName: string | null; answers: unknown; riskSnapshot: unknown; photoUrls: string[];
   agentUid: string | null; mediaStatus: unknown; photoPaths: string[];
@@ -79,6 +81,8 @@ function DocumentWorkspace({ kind, inspection, onUpdated }: { kind: WorkspaceKin
   // A função do servidor ainda não sabe montar a Vistoria Geral: esse PDF sai pelo aplicativo.
   const reportFromAppOnly = vistoriaClassificadaPeloVistoriador(inspection.formId, inspection.riskSnapshot ?? snapshotLookup.data);
   const ownTechnicalInspection = Boolean(user?.id && user.id === inspection.agentUid);
+  const savedTechnician = inspection.technician?.name ?? inspection.agentName ?? '';
+  const savedRole = inspection.technician?.role ?? '';
   const media = parseInspectionMediaStatus(inspection.mediaStatus, inspection.photoCount);
   const mediaWaiverReason = inspection.mediaStatus && typeof inspection.mediaStatus === 'object' && typeof (inspection.mediaStatus as { waiver_reason?: unknown }).waiver_reason === 'string' ? (inspection.mediaStatus as { waiver_reason: string }).waiver_reason : null;
   const operationId = useRef<string | null>(null);
@@ -96,21 +100,38 @@ function DocumentWorkspace({ kind, inspection, onUpdated }: { kind: WorkspaceKin
     ?? answerField(inspection.answers, ['Responsável', 'Nome do Responsável', 'Solicitante'])
     ?? '',
   );
-  const [techName] = useState(inspection.agentName ?? inspection.responsible ?? '');
-  const [techRole, setTechRole] = useState('');
+  const [techName, setTechName] = useState(savedTechnician);
+  const [techRole, setTechRole] = useState(savedRole);
+  const technicianChanged = techName.trim() !== savedTechnician || techRole.trim() !== savedRole;
+  // Com o nome de outro técnico, a linha sai em branco para ele assinar.
+  const otherTechnician = isOtherTechnician(techName, inspection.agentName);
+  const canIssueFinal = ownTechnicalInspection && !otherTechnician && (media.complete || Boolean(mediaWaiverReason));
   const [baseLegal, setBaseLegal] = useState(BASE_LEGAL_PADRAO);
   const [signature, setSignature] = useState<SignatureStroke[]>([]);
   const [signatureModal, setSignatureModal] = useState<'relatorio' | 'termo' | null>(null);
   const [term, setTerm] = useState({ name: '', cpf: '', street: '', number: '', complement: '', district: '', city: inspection.municipality ?? '', phone: '' });
   const available = kind === 'laudo' ? inspection.documents.laudo : kind === 'relatorio' ? Boolean(latestDocument) || inspection.documents.report || inspection.documents.laudo : kind === 'termo' ? inspection.documents.term : inspection.photoCount > 0;
+  const saveTechnician = async () => {
+    if (operationLock.current) return;
+    operationLock.current = true; setLoading(true); setMessage(null);
+    try {
+      await saveInspectionTechnician(inspection.id, techName, techRole);
+      if (!techName.trim()) setTechName(inspection.agentName ?? '');
+      onUpdated();
+      setMessage('Técnico salvo. O aplicativo e o site passam a usar este nome e cargo. Documentos já emitidos não mudam: gere uma nova versão.');
+    } catch (e) { setMessage(e instanceof Error ? e.message : 'Não foi possível salvar o técnico.'); }
+    finally { operationLock.current = false; setLoading(false); }
+  };
   const generatePreservedReport = async () => {
     if (operationLock.current || loadingRules) return;
     if (!rules.report) { setMessage(MODELO_DESATIVADO); return; }
     if (issuance === 'final' && !ownTechnicalInspection) { setMessage('A emissão final exige o responsável técnico autorizado. Você pode preparar uma versão preliminar.'); return; }
+    if (issuance === 'final' && otherTechnician) { setMessage('O documento está em nome de outro técnico. Prepare a versão preliminar, com a linha em branco para ele assinar.'); return; }
     if (issuance === 'final' && !media.complete && !mediaWaiverReason) { setMessage('Complete as fotos antes da emissão final ou solicite uma dispensa justificada ao revisor.'); return; }
     operationLock.current = true; setLoading(true); setMessage(null); setScienceUrl(null);
     operationId.current ??= crypto.randomUUID();
     try {
+      if (technicianChanged) await saveInspectionTechnician(inspection.id, techName, techRole);
       const { data, error } = await supabase.functions.invoke('generate-inspection-laudo', { body: {
         inspection_id: inspection.id, document_id: operationId.current, issuance_status: issuance,
         notes: reportNotes, requester_name: requesterName, technical_signature_strokes: issuance === 'final' ? signature : null,
@@ -157,7 +178,7 @@ function DocumentWorkspace({ kind, inspection, onUpdated }: { kind: WorkspaceKin
     endereco: inspection.address ?? '',
     municipio: inspection.municipality ?? inspection.organization ?? '',
     dataVistoria: inspection.occurredAt,
-    agenteNome: techName || inspection.agentName || inspection.responsible || '',
+    agenteNome: techName.trim() || inspection.agentName || '',
     cargo: techRole || undefined,
     responsavelNome: requesterName || undefined,
     formularioId: inspection.formId ?? undefined,
@@ -167,7 +188,7 @@ function DocumentWorkspace({ kind, inspection, onUpdated }: { kind: WorkspaceKin
     calculoRisco: (inspection.riskSnapshot ?? null) as LaudoData['calculoRisco'],
     observacoesTecnicas: reportNotes,
     baseLegal,
-    agentSignatureStrokes: signature.length ? signature : null,
+    agentSignatureStrokes: signature.length && !otherTechnician ? signature : null,
     fotosUrls: inspection.photoUrls,
     foto_url: inspection.photoUrls[0] ?? null,
   });
@@ -184,7 +205,7 @@ function DocumentWorkspace({ kind, inspection, onUpdated }: { kind: WorkspaceKin
     if (type === 'termo' && !inspection.canViewSensitive) { setMessage('O Termo exige acesso a dados sensíveis da vistoria.'); return; }
     if (type === 'termo' && !term.name.trim()) { setMessage('Informe o nome do notificado para gerar o Termo.'); return; }
     if (rules.requireCpf && !cpfValido(term.cpf)) { setMessage(term.cpf.trim() ? 'CPF inválido.' : 'Informe o CPF do notificado.'); return; }
-    if (signature.length === 0) { setSignatureModal(type); setMessage(null); return; }
+    if (signature.length === 0 && !otherTechnician) { setSignatureModal(type); setMessage(null); return; }
     void print(type);
   };
 
@@ -249,7 +270,7 @@ function DocumentWorkspace({ kind, inspection, onUpdated }: { kind: WorkspaceKin
   if (kind === 'relatorio' && snapshotLookup.isLoading) return <p className="text-sm text-muted-foreground" role="status">Carregando documento…</p>;
   if (kind === 'relatorio' && snapshotLookup.isError) return <BlockError message="Não foi possível identificar o modelo desta vistoria." onRetry={() => void snapshotLookup.refetch()} busy={snapshotLookup.isFetching} />;
   if (kind === 'relatorio' && reportFromAppOnly) return <AppIssuedReport inspection={inspection} />;
-  if (kind === 'relatorio') return <><DocumentCard title="Gerar e editar relatório" available={available} description="Revise e edite os campos antes de imprimir ou salvar o relatório em PDF. A edição é aplicada somente à emissão atual."><div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,.9fr)]"><div className="space-y-2"><Label htmlFor="report-notes">Observações técnicas do vistoriador</Label><Textarea id="report-notes" rows={8} value={reportNotes} onChange={(event) => setReportNotes(event.target.value)} placeholder="Registre observações que devem constar nesta emissão…" /><p className="text-xs leading-5 text-muted-foreground">Os dados-base da vistoria permanecem imutáveis. Para alterar respostas da vistoria, utilize o fluxo operacional de correção.</p></div><DocumentFacts inspection={inspection} /></div><div className="mt-5 space-y-2"><Label htmlFor="base-legal">Base Legal</Label><Textarea id="base-legal" rows={4} value={baseLegal} onChange={(event) => setBaseLegal(event.target.value)} /><p className="text-xs leading-5 text-muted-foreground">Texto pré-preenchido com a base legal padrão do relatório. Edite apenas se houver norma específica para esta emissão.</p></div><div className="mt-5 grid gap-4 sm:grid-cols-2"><Field label="Solicitante ou responsável" value={requesterName} onChange={setRequesterName} /><div className="text-sm"><p className="font-medium">Autor técnico da vistoria</p><p className="mt-2 text-muted-foreground">{inspection.agentName ?? "Não informado"}</p></div><Field label="Cargo / função" value={techRole} onChange={setTechRole} /></div><div className="mt-5 flex flex-wrap items-center gap-3 rounded-xl border bg-muted/30 p-4"><PenLine className="h-4 w-4 text-primary" /><p className="flex-1 text-sm"><span className="font-semibold">{signature.length ? `Assinatura capturada (${signature.length} traço${signature.length > 1 ? 's' : ''})` : 'Documento sem assinatura'}</span><span className="text-muted-foreground"> — a versão final exige assinatura técnica; a preliminar pode ser preparada sem ela.</span></p>{signature.length > 0 && <Button variant="outline" onClick={() => setSignature([])}>Limpar assinatura</Button>}</div><div className="mt-5 rounded-xl border p-4 text-sm"><p>{inspectionMediaLabel(media)}</p><p className="mt-2 text-muted-foreground">A versão preliminar permite continuar o atendimento com pendências explícitas. O proprietário não assina como o autor técnico da vistoria.</p><label className="mt-3 block font-medium" htmlFor="issuance-status">Tipo de emissão</label><select id="issuance-status" className="mt-2 w-full min-w-0 max-w-full rounded-lg border bg-background p-2" value={issuance} onChange={e => setIssuance(e.target.value as 'preliminary' | 'final')}><option value="preliminary">Versão preliminar</option><option value="final" disabled={!ownTechnicalInspection || (!media.complete && !mediaWaiverReason)}>Final — responsável técnico e evidências completas</option></select></div>{rules.report ? <Button className="mt-5" disabled={loading || loadingRules} onClick={() => requestPrint('relatorio')}><Printer />Gerar e preservar versão PDF</Button> : <Message text={MODELO_DESATIVADO} />}{latestDocument && <div className="mt-4 space-y-3 rounded-xl border p-4 text-sm"><p>Versão {latestDocument.version} · {latestDocument.issuance === 'final' ? 'Final' : 'Preliminar'}</p><div className="flex flex-wrap gap-2"><Button asChild variant="outline"><SignedFileLink href={latestDocument.url}>Abrir PDF preservado</SignedFileLink></Button>{scienceUrl ? <Button asChild><a href={scienceUrl} target="_blank" rel="noopener noreferrer">Abrir coleta com morador</a></Button> : rules.receipt && <Button disabled={loading} onClick={() => void prepareScience()}>Coletar ciência desta versão</Button>}</div></div>}{message && <Message text={message} />}</DocumentCard>{signatureGateModal}</>;
+  if (kind === 'relatorio') return <><DocumentCard title="Gerar e editar relatório" available={available} description="Revise e edite os campos antes de imprimir ou salvar o relatório em PDF. O técnico fica salvo na vistoria; as observações e a base legal valem só para esta emissão."><div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,.9fr)]"><div className="space-y-2"><Label htmlFor="report-notes">Observações técnicas do vistoriador</Label><Textarea id="report-notes" rows={8} value={reportNotes} onChange={(event) => setReportNotes(event.target.value)} placeholder="Registre observações que devem constar nesta emissão…" /><p className="text-xs leading-5 text-muted-foreground">Os dados-base da vistoria permanecem imutáveis. Para alterar respostas da vistoria, utilize o fluxo operacional de correção.</p></div><DocumentFacts inspection={inspection} technician={techName.trim() || inspection.agentName} role={techRole.trim()} requester={requesterName.trim()} /></div><div className="mt-5 space-y-2"><Label htmlFor="base-legal">Base Legal</Label><Textarea id="base-legal" rows={4} value={baseLegal} onChange={(event) => setBaseLegal(event.target.value)} /><p className="text-xs leading-5 text-muted-foreground">Texto pré-preenchido com a base legal padrão do relatório. Edite apenas se houver norma específica para esta emissão.</p></div><div className="mt-5 grid gap-4 sm:grid-cols-2"><Field label="Técnico responsável" value={techName} onChange={setTechName} /><Field label="Cargo / função" value={techRole} onChange={setTechRole} /><Field label="Solicitante" value={requesterName} onChange={setRequesterName} /></div><div className="mt-3 flex flex-wrap items-center gap-3 text-xs leading-5 text-muted-foreground"><p className="min-w-0 flex-1">{otherTechnician ? `Registrada por ${inspection.agentName ?? 'outra conta'}. O documento sai com o nome de ${techName.trim()} e a linha de assinatura em branco.` : 'Troque o nome se outra pessoa fez a vistoria. Vale para o aplicativo e o site.'}</p>{technicianChanged && <Button size="sm" variant="secondary" disabled={loading} onClick={() => void saveTechnician()}>Salvar técnico</Button>}</div><div className="mt-5 flex flex-wrap items-center gap-3 rounded-xl border bg-muted/30 p-4"><PenLine className="h-4 w-4 text-primary" /><p className="flex-1 text-sm"><span className="font-semibold">{signature.length ? `Assinatura capturada (${signature.length} traço${signature.length > 1 ? 's' : ''})` : 'Documento sem assinatura'}</span><span className="text-muted-foreground"> — a versão final exige assinatura técnica; a preliminar pode ser preparada sem ela.</span></p>{signature.length > 0 && <Button variant="outline" onClick={() => setSignature([])}>Limpar assinatura</Button>}</div><div className="mt-5 rounded-xl border p-4 text-sm"><p>{inspectionMediaLabel(media)}</p><p className="mt-2 text-muted-foreground">A versão preliminar permite continuar o atendimento com pendências explícitas. O proprietário não assina como o autor técnico da vistoria.</p><label className="mt-3 block font-medium" htmlFor="issuance-status">Tipo de emissão</label><select id="issuance-status" className="mt-2 w-full min-w-0 max-w-full rounded-lg border bg-background p-2" value={issuance} onChange={e => setIssuance(e.target.value as 'preliminary' | 'final')}><option value="preliminary">Versão preliminar</option><option value="final" disabled={!canIssueFinal}>Final — responsável técnico e evidências completas</option></select></div>{rules.report ? <Button className="mt-5" disabled={loading || loadingRules} onClick={() => requestPrint('relatorio')}><Printer />Gerar e preservar versão PDF</Button> : <Message text={MODELO_DESATIVADO} />}{latestDocument && <div className="mt-4 space-y-3 rounded-xl border p-4 text-sm"><p>Versão {latestDocument.version} · {latestDocument.issuance === 'final' ? 'Final' : 'Preliminar'}</p><div className="flex flex-wrap gap-2"><Button asChild variant="outline"><SignedFileLink href={latestDocument.url}>Abrir PDF preservado</SignedFileLink></Button>{scienceUrl ? <Button asChild><a href={scienceUrl} target="_blank" rel="noopener noreferrer">Abrir coleta com morador</a></Button> : rules.receipt && <Button disabled={loading} onClick={() => void prepareScience()}>Coletar ciência desta versão</Button>}</div></div>}{message && <Message text={message} />}</DocumentCard>{signatureGateModal}</>;
   const mayGenerateTerm = ['r3', 'r4'].includes((inspection.risk ?? '').toLowerCase());
   return <><DocumentCard title="Gerar Termo de Interdição" available={available || mayGenerateTerm} description={!rules.term ? MODELO_DESATIVADO : mayGenerateTerm ? 'Preencha os dados do notificado e gere o termo no padrão operacional.' : 'O Termo de Interdição só pode ser emitido para vistorias classificadas como R3 ou R4.'}>{mayGenerateTerm && rules.term && <><div className="grid gap-4 sm:grid-cols-2"><Field label="Nome do notificado" value={term.name} onChange={(name) => setTerm({ ...term, name })} />{rules.requireCpf && <Field label="CPF" value={term.cpf} onChange={(cpf) => setTerm({ ...term, cpf })} />}<Field label="Rua" value={term.street} onChange={(street) => setTerm({ ...term, street })} /><Field label="Número" value={term.number} onChange={(number) => setTerm({ ...term, number })} /><Field label="Complemento" value={term.complement} onChange={(complement) => setTerm({ ...term, complement })} /><Field label="Bairro" value={term.district} onChange={(district) => setTerm({ ...term, district })} /><Field label="Cidade" value={term.city} onChange={(city) => setTerm({ ...term, city })} /><Field label="Telefone" value={term.phone} onChange={(phone) => setTerm({ ...term, phone })} /></div><div className="mt-5 flex flex-wrap items-center gap-3 rounded-xl border bg-muted/30 p-4"><PenLine className="h-4 w-4 text-primary" /><p className="flex-1 text-sm"><span className="font-semibold">{signature.length ? `Assinatura capturada (${signature.length} traço${signature.length > 1 ? 's' : ''})` : 'Documento sem assinatura'}</span><span className="text-muted-foreground"> — a assinatura do agente é solicitada antes da emissão.</span></p>{signature.length > 0 && <Button variant="outline" onClick={() => setSignature([])}>Limpar assinatura</Button>}</div><Button className="mt-5" disabled={!inspection.canViewSensitive || loadingRules} onClick={() => requestPrint('termo')}><Printer />Gerar Termo / salvar PDF</Button></>}{message && <Message text={message} />}</DocumentCard>{signatureGateModal}</>;
 }
@@ -272,13 +293,7 @@ function AppIssuedReport({ inspection }: { inspection: Inspection }) {
   });
   const open = async (path: string) => {
     setMessage(null);
-    // A aba abre no clique; depois do await o navegador a bloquearia.
-    const popup = window.open('', '_blank');
-    if (popup) popup.opener = null;
-    const { data, error } = await supabase.storage.from('document-evidence').createSignedUrl(path, 300);
-    if (popup && data?.signedUrl && !error) { await showSignedFile(popup, data.signedUrl); return; }
-    popup?.close();
-    setMessage(popup ? 'Não foi possível abrir o PDF. Verifique o acesso e tente novamente.' : 'O navegador bloqueou a nova janela. Libere pop-ups para abrir o PDF.');
+    setMessage(await openPreservedPdf(path));
   };
   const versions = issued.data ?? [];
   return <DocumentCard title="Relatório de vistoria" available={versions.length > 0 || inspection.documents.report || inspection.documents.laudo} description="Gere este documento pelo aplicativo.">
@@ -294,7 +309,7 @@ function AppIssuedReport({ inspection }: { inspection: Inspection }) {
 }
 
 function DocumentCard({ title, available, description, children }: { title: string; available: boolean; description: string; children: ReactNode }) { return <Card><CardHeader><div className="flex flex-wrap items-center justify-between gap-3"><CardTitle className="flex items-center gap-2"><FileCheck2 className="h-5 w-5 text-primary" />{title}</CardTitle><Badge variant={available ? 'success' : 'secondary'}>{available ? 'Disponível' : 'Não gerado'}</Badge></div><p className="text-sm leading-6 text-muted-foreground">{description}</p></CardHeader><CardContent>{children}</CardContent></Card>; }
-function DocumentFacts({ inspection }: { inspection: Inspection }) { return <div className="rounded-xl border bg-muted/30 p-4"><p className="text-sm font-semibold">Dados que constarão no documento</p><dl className="mt-4 space-y-3 text-sm"><Fact label="Protocolo" value={inspection.protocol} /><Fact label="Risco" value={inspection.risk?.toUpperCase() ?? 'Não informado'} /><Fact label="Solicitante ou responsável" value={inspection.requesterName ?? 'Não informado'} /><Fact label="Agente" value={inspection.responsible ?? 'Não informado'} /><Fact label="Data" value={formatDate(inspection.occurredAt)} /></dl></div>; }
+function DocumentFacts({ inspection, technician, role, requester }: { inspection: Inspection; technician: string | null; role: string; requester: string }) { return <div className="rounded-xl border bg-muted/30 p-4"><p className="text-sm font-semibold">Dados que constarão no documento</p><dl className="mt-4 space-y-3 text-sm"><Fact label="Protocolo" value={inspection.protocol} /><Fact label="Risco" value={inspection.risk?.toUpperCase() ?? 'Não informado'} /><Fact label="Técnico responsável" value={technician || 'Não informado'} />{role && <Fact label="Cargo / função" value={role} />}<Fact label="Solicitante" value={requester || 'Não informado'} /><Fact label="Data" value={formatDate(inspection.occurredAt)} /></dl></div>; }
 function Fact({ label, value }: { label: string; value: string }) { return <div className="flex min-w-0 flex-wrap items-start justify-between gap-3"><dt className="text-muted-foreground">{label}</dt><dd className="min-w-0 break-words text-right font-medium">{value}</dd></div>; }
 function Field({ label, value, onChange }: { label: string; value: string; onChange: (value: string) => void }) { const id = useMemo(() => `term-${label.toLowerCase().replace(/[^a-z]+/g, '-')}`, [label]); return <div className="space-y-2"><Label htmlFor={id}>{label}</Label><Input id={id} value={value} onChange={(event) => onChange(event.target.value)} /></div>; }
 
@@ -317,7 +332,7 @@ function SignaturePad({ strokes, onChange }: { strokes: SignatureStroke[]; onCha
 }
 function Message({ text }: { text: string }) { return <Alert className="mt-5"><ShieldAlert className="h-4 w-4" /><AlertTitle>Emissão</AlertTitle><AlertDescription>{text}</AlertDescription></Alert>; }
 
-function parseInspection(value: unknown): Inspection | null { if (!value || typeof value !== 'object' || Array.isArray(value)) return null; const row = value as Record<string, unknown>; const documents = row.documents && typeof row.documents === 'object' && !Array.isArray(row.documents) ? row.documents as Record<string, unknown> : null; if (typeof row.id !== 'string' || typeof row.protocol !== 'string' || !documents) return null; const photoUrls = Array.isArray(row.photo_urls) ? row.photo_urls.filter((u): u is string => typeof u === 'string' && /^https?:\/\//.test(u)) : []; return { id: row.id, protocol: row.protocol, risk: stringValue(row.risk_level), score: numberValue(row.score), occurredAt: stringValue(row.occurred_at), municipality: stringValue(row.municipality), organization: stringValue(row.organization), responsible: stringValue(row.responsible_name) ?? stringValue(row.agent_name), address: stringValue(row.address), canViewSensitive: row.can_view_sensitive === true, documents: { laudo: documents.laudo === true, report: documents.report === true, term: documents.term === true }, photoCount: Math.max(0, Math.trunc(numberValue(row.photo_count) ?? 0)), formId: stringValue(row.form_id), agentName: stringValue(row.agent_name), requesterName: stringValue(row.responsible_name), answers: row.answers ?? null, riskSnapshot: row.risk_snapshot ?? null, photoUrls, agentUid: stringValue(row.agent_uid), mediaStatus: row.media_status ?? null, photoPaths: Array.isArray(row.photo_urls) ? row.photo_urls.filter((p): p is string => typeof p === 'string' && p.startsWith('fotos:')) : [] }; }
+function parseInspection(value: unknown): Inspection | null { if (!value || typeof value !== 'object' || Array.isArray(value)) return null; const row = value as Record<string, unknown>; const documents = row.documents && typeof row.documents === 'object' && !Array.isArray(row.documents) ? row.documents as Record<string, unknown> : null; if (typeof row.id !== 'string' || typeof row.protocol !== 'string' || !documents) return null; const photoUrls = Array.isArray(row.photo_urls) ? row.photo_urls.filter((u): u is string => typeof u === 'string' && /^https?:\/\//.test(u)) : []; return { id: row.id, protocol: row.protocol, risk: stringValue(row.risk_level), score: numberValue(row.score), occurredAt: stringValue(row.occurred_at), municipality: stringValue(row.municipality), organization: stringValue(row.organization), technician: parseInspectionTechnician(row.technician), address: stringValue(row.address), canViewSensitive: row.can_view_sensitive === true, documents: { laudo: documents.laudo === true, report: documents.report === true, term: documents.term === true }, photoCount: Math.max(0, Math.trunc(numberValue(row.photo_count) ?? 0)), formId: stringValue(row.form_id), agentName: stringValue(row.agent_name), requesterName: stringValue(row.responsible_name), answers: row.answers ?? null, riskSnapshot: row.risk_snapshot ?? null, photoUrls, agentUid: stringValue(row.agent_uid), mediaStatus: row.media_status ?? null, photoPaths: Array.isArray(row.photo_urls) ? row.photo_urls.filter((p): p is string => typeof p === 'string' && p.startsWith('fotos:')) : [] }; }
 function parseResources(value: unknown, kind: 'laudo' | 'photo'): AuthorizedResource[] { if (!value || typeof value !== 'object' || Array.isArray(value)) return []; const row = value as Record<string, unknown>; if (row.ok !== true || row.kind !== kind || !Array.isArray(row.resources)) return []; return row.resources.flatMap((item): AuthorizedResource[] => { if (!item || typeof item !== 'object' || Array.isArray(item)) return []; const resource = item as Record<string, unknown>; return typeof resource.url === 'string' && resource.url.startsWith('https://') ? [{ url: resource.url, filename: typeof resource.filename === 'string' ? resource.filename : 'arquivo' }] : []; }); }
 function stringValue(value: unknown): string | null { return typeof value === 'string' ? value : null; }
 /** Busca um texto de resposta do formulário por chaves possíveis (ex.: nome do solicitante). */

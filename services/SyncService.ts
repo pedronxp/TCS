@@ -1,5 +1,6 @@
 import { DELETED_INSPECTION_NOTICE, isDeletedInspection } from './DeletedInspections';
 import { refreshOwnDocumentIdentity } from './DocumentIdentityService';
+import { enviarTecnicosPendentes } from './InspectionTechnicianService';
 import { File } from 'expo-file-system';
 import { AppState, AppStateStatus } from 'react-native';
 import * as TaskManager from 'expo-task-manager';
@@ -302,6 +303,12 @@ export async function syncPendentes(isRetry = false): Promise<{ sucesso: number;
       falha += remotePhotos.failed;
     } catch (error) {
       logger.warn('sync', 'Não foi possível verificar fotos pendentes de vistorias remotas', { erro: error instanceof Error ? error.message : String(error) });
+    }
+
+    try {
+      await enviarTecnicosPendentes();
+    } catch (error) {
+      logger.warn('sync', 'Não foi possível enviar trocas de técnico', { erro: error instanceof Error ? error.message : String(error) });
     }
 
     // Publica toda versão imutável preparada após garantir que sua vistoria já

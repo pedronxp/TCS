@@ -26,6 +26,8 @@ interface InspectionDetail {
   address: string | null;
   municipality: string | null;
   agent_name: string | null;
+  /** Técnico que sai nos documentos, quando não é quem registrou. */
+  technician_name?: string | null;
   latitude: number | null;
   longitude: number | null;
   document_available: boolean;
@@ -90,7 +92,7 @@ export function PortalInspectionPage() {
   const review = extra?.review ?? null;
   const formulario = extra?.formularioId ? formularioLabel(extra.formularioId) : null;
   const place = [extra?.neighborhood, inspection.municipality].filter(Boolean).join(', ');
-  const context = [formulario, place, inspection.agent_name, longDateTime(inspection.occurred_at, '')].filter(Boolean).join(' · ');
+  const context = [formulario, place, inspection.technician_name ?? inspection.agent_name, longDateTime(inspection.occurred_at, '')].filter(Boolean).join(' · ');
 
   async function copyProtocol() {
     try {
@@ -144,7 +146,7 @@ export function PortalInspectionPage() {
             <dl className="grid grid-cols-2 gap-2 lg:grid-cols-4">
               <Info label="Risco">{risk ? <RiskTag risk={risk} /> : 'Não classificado'}</Info>
               <Info label="Pontuação">{inspection.score?.toLocaleString('pt-BR') ?? '—'}</Info>
-              <Info label="Responsável">{inspection.agent_name ?? 'Não informado'}</Info>
+              <Info label="Técnico responsável">{inspection.technician_name ?? inspection.agent_name ?? 'Não informado'}</Info>
               <Info label="Município">{inspection.municipality ?? 'Não informado'}</Info>
               {formulario && <Info label="Formulário">{extra?.formularioVersion ? `${formulario} v${extra.formularioVersion}` : formulario}</Info>}
               <Info label="Data">{longDateTime(inspection.occurred_at)}</Info>
@@ -257,6 +259,7 @@ function isInspectionDetail(value: unknown): value is InspectionDetail {
     && nullableString(item.address)
     && nullableString(item.municipality)
     && nullableString(item.agent_name)
+    && (item.technician_name === undefined || nullableString(item.technician_name))
     && nullableCoordinate(item.latitude, -90, 90)
     && nullableCoordinate(item.longitude, -180, 180)
     && (item.document_available === true || item.document_available === false);

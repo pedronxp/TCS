@@ -29,12 +29,13 @@ const inspection = {
   timeline: [{ kind: 'laudo_emitido', label: 'Laudo versão 2 emitido', occurred_at: '2026-12-13T10:02:00Z' }],
 };
 
+const state = vi.hoisted(() => ({ inspection: null as unknown, docs: [] as unknown[] }));
 vi.mock('@/lib/supabase', () => {
-  const empty = { select: () => empty, eq: () => empty, in: () => empty, order: () => Promise.resolve({ data: [], error: null }) };
+  const table = (rows: () => unknown[]) => { const query = { select: () => query, eq: () => query, in: () => query, order: () => Promise.resolve({ data: rows(), error: null }) }; return query; };
   return {
     supabase: {
-      rpc: () => Promise.resolve({ data: inspection, error: null }),
-      from: () => empty,
+      rpc: () => Promise.resolve({ data: state.inspection ?? inspection, error: null }),
+      from: (name: string) => table(() => name === 'generated_documents' ? state.docs : []),
       functions: { invoke: vi.fn().mockResolvedValue({ data: null, error: null }) },
     },
   };
@@ -43,7 +44,7 @@ vi.mock('@/lib/supabase', () => {
 // A lixeira só aparece para o dono; aqui quem consulta é o suporte.
 vi.mock('@/contexts/AuthContext', () => ({ useAuth: () => ({ profile: { role: 'support' } }) }));
 
-afterEach(cleanup);
+afterEach(() => { cleanup(); state.inspection = null; state.docs = []; });
 
 function Where() {
   return <p data-testid="where">{useLocation().pathname}</p>;
@@ -89,5 +90,22 @@ describe('Vistoria do protocolo', () => {
     expect(screen.queryByRole('button', { name: /justificativa/i })).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Mais ações do relatório' }));
     expect(screen.getByRole('menuitem', { name: 'Gerar ou editar' })).toBeVisible();
+  });
+  it('separa técnico, quem registrou e solicitante, e mostra o nome do formulário e o técnico de cada versão', async () => {
+    state.inspection = { ...inspection, can_view_sensitive: true, responsible_name: 'Moradora Exemplo', form_id: 'risco_inundacao_v1', form_version: 2,
+      technician: { name: 'Técnica Exemplo', role: 'Coordenadora', changed_at: '2026-12-14T10:00:00Z', changed_by_name: 'Ana Souza' },
+      risk_snapshot: { itens: [{ grupo: 'Estrutura', pergunta: 'Laje', resposta: 'Bom' }] } };
+    state.docs = [{ id: 'd1', document_type: 'report', document_version: 3, status: 'available', training_mode: false, created_at: '2026-12-13T10:02:00Z', storage_path: 'x.pdf', technician: 'Ana Souza' }];
+    await settle(renderPage());
+
+    expect(screen.getByText('Técnica Exemplo · Coordenadora')).toBeVisible();
+    expect(screen.getByText('Registrada por').nextElementSibling).toHaveTextContent('Ana Souza');
+    expect(screen.getByText('Solicitante').nextElementSibling).toHaveTextContent('Moradora Exemplo');
+    expect(await screen.findByText('Alagamento e inundação · versão 2')).toBeVisible();
+    expect(screen.getByText('Relatório v3')).toBeVisible();
+    expect(screen.getByText(/O técnico da vistoria agora é Técnica Exemplo/)).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Abrir PDF' })).toBeVisible();
+    expect(screen.getByText('Respostas do formulário (1)')).toBeVisible();
+    expect(screen.getByText('Técnico dos documentos alterado')).toBeVisible();
   });
 });

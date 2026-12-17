@@ -32,4 +32,8 @@ describe('inspection document authorship', () => {
     expect(resolveInspectionDocumentPolicy({ authorId: 'pedro', actorId: 'pedro', mediaPending: 2, mediaKnown: true, mediaWaived: true }).documentStatus).toBe('final');
     expect(resolveInspectionDocumentPolicy({ authorId: 'pedro', actorId: 'owner', mediaPending: 2, mediaKnown: true, mediaWaived: true }).documentStatus).toBe('preliminary');
   });
+  it('author never signs a document issued in the name of another technician', () => {
+    expect(resolveInspectionDocumentPolicy({ authorId: 'pedro', actorId: 'pedro', mediaPending: 0, mediaKnown: true, otherTechnician: true }))
+      .toEqual({ canSignAsAuthor: false, documentStatus: 'preliminary' });
+  });
 });
