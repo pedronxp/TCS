@@ -221,7 +221,7 @@ jobs:
           }))
           PY
 
-          curl -fsS -X POST "$SUPABASE_URL/rest/v1/app_update_config" \
+          curl -fsS -X POST "${SUPABASE_URL%%/rest/v1*}/rest/v1/app_update_config" \
             -H "apikey: $SUPABASE_SERVICE_KEY" \
             -H "Authorization: Bearer $SUPABASE_SERVICE_KEY" \
             -H "Content-Type: application/json" \
@@ -256,7 +256,7 @@ jobs:
           }))
           PY
 
-          curl -sS -X POST "$SUPABASE_URL/rest/v1/builds" \
+          curl -sS -X POST "${SUPABASE_URL%%/rest/v1*}/rest/v1/builds" \
             -H "apikey: $SUPABASE_SERVICE_KEY" \
             -H "Authorization: Bearer $SUPABASE_SERVICE_KEY" \
             -H "Content-Type: application/json" \
@@ -275,7 +275,7 @@ jobs:
             exit 0
           fi
 
-          curl -fsS "$SUPABASE_URL/rest/v1/users?select=fcmToken&isApproved=eq.true&fcmToken=not.is.null" \
+          curl -fsS "${SUPABASE_URL%%/rest/v1*}/rest/v1/users?select=fcmToken&isApproved=eq.true&fcmToken=not.is.null" \
             -H "apikey: $SUPABASE_SERVICE_KEY" \
             -H "Authorization: Bearer $SUPABASE_SERVICE_KEY" \
             > push-users.json
