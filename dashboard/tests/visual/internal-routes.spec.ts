@@ -50,6 +50,8 @@ for (const route of routes) {
     if (route.id === 'customer-map') {
       await expect(page.getByTestId('customer-map')).toHaveAttribute('data-map-ready', 'true');
     }
+    // A fonte monoespaçada padrão depende do que cada máquina tem instalado; Courier New existe em todo Windows.
+    await page.addStyleTag({ content: '.font-mono { font-family: "Courier New", monospace !important; }' });
     await page.evaluate(() => document.fonts.ready);
 
     const geometry = await page.evaluate(() => ({
