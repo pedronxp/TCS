@@ -95,7 +95,7 @@ jobs:
           STATUS="success"
           if [ "$JOB_STATUS" != "success" ]; then STATUS="failed"; fi
 
-          curl -s -X POST "$SUPABASE_URL/rest/v1/builds" \
+          curl -s -X POST "${SUPABASE_URL%%/rest/v1*}/rest/v1/builds" \
             -H "apikey: $SUPABASE_SERVICE_KEY" \
             -H "Authorization: Bearer $SUPABASE_SERVICE_KEY" \
             -H "Content-Type: application/json" \

@@ -30,6 +30,20 @@ export type KmlAgendamento = {
   dataAgendada: string | null;
 };
 
+/** Informações que a pessoa pode ligar ou desligar em cada ponto. */
+export const KML_CAMPOS = {
+  protocolo: 'Protocolo',
+  tipo: 'Tipo de vistoria',
+  risco: 'Nível de risco',
+  endereco: 'Endereço',
+  municipio: 'Município',
+  data: 'Data',
+  vistoriador: 'Vistoriador',
+} as const;
+export type KmlCampo = keyof typeof KML_CAMPOS;
+export type KmlAgrupamento = 'risco' | 'tipo' | 'municipio';
+const TODOS: ReadonlySet<KmlCampo> = new Set(Object.keys(KML_CAMPOS) as KmlCampo[]);
+
 /** Cores dos tokens de risco do painel (--risk-r1…r4). */
 const COR_HEX: Record<KmlRisco | 'sem' | 'agenda', string> = {
   r1: '#1E7A4A',
@@ -81,10 +95,31 @@ function formatarData(valor: string | null, comHora = false): string | null {
   return comHora ? data.toLocaleString('pt-BR') : data.toLocaleDateString('pt-BR');
 }
 
+type Linha = [KmlCampo, string, string | null];
+
+function linhasVisiveis(linhas: Linha[], campos: ReadonlySet<KmlCampo>): Array<[string, string]> {
+  return linhas.flatMap(([campo, rotulo, valor]): Array<[string, string]> => (campos.has(campo) && valor?.trim() ? [[rotulo, valor]] : []));
+}
+
+/** Nome do alfinete. Sem protocolo e sem tipo, fica só "Vistoria". */
+export function nomeVistoria(item: KmlVistoria, campos: ReadonlySet<KmlCampo> = TODOS): string {
+  return [campos.has('protocolo') ? nomeProtocolo(item.protocolo) : null, campos.has('tipo') ? item.tipo : null].filter(Boolean).join(' · ') || 'Vistoria';
+}
+
+export function detalhesVistoria(item: KmlVistoria, campos: ReadonlySet<KmlCampo> = TODOS): Array<[string, string]> {
+  return linhasVisiveis([
+    ['tipo', 'Tipo', item.tipo ?? null],
+    ['risco', 'Risco', riskLabel(item.nivelRisco)],
+    ['endereco', 'Endereço', item.endereco],
+    ['municipio', 'Município', item.municipio],
+    ['data', 'Data', formatarData(item.dataVistoria)],
+    ['vistoriador', 'Vistoriador', item.agenteNome],
+  ], campos);
+}
+
 /** O balão é HTML; o conjunto é escapado de novo para entrar no XML. */
-function balao(linhas: Array<[string, string | null]>): string {
+function balao(linhas: Array<[string, string]>): string {
   const html = linhas
-    .filter((linha): linha is [string, string] => Boolean(linha[1]?.trim()))
     .map(([rotulo, valor]) => `<b>${rotulo}:</b> ${escaparXml(valor)}`)
     .join('<br/>');
   return escaparXml(html);
@@ -110,23 +145,22 @@ export function gerarKml(entrada: {
   vistorias: KmlVistoria[];
   /** Omitido quando a camada de agendamentos está oculta. */
   agendamentos?: KmlAgendamento[];
+  /** Omitido: todas as informações. */
+  campos?: ReadonlySet<KmlCampo>;
+  agrupar?: KmlAgrupamento;
 }): { kml: string; vistorias: number; agendamentos: number; semCoordenada: number } {
+  const { campos = TODOS, agrupar = 'risco' } = entrada;
   let semCoordenada = 0;
-  const porNivel = new Map<KmlRisco | 'sem', string[]>();
+  const grupos = new Map<string, string[]>();
   let vistorias = 0;
   for (const item of entrada.vistorias) {
     if (!coordenadaValida(item.lat, item.lng)) { semCoordenada += 1; continue; }
-    const nivel = item.nivelRisco ?? 'sem';
-    const lista = porNivel.get(nivel) ?? [];
-    lista.push(ponto([nomeProtocolo(item.protocolo), item.tipo].filter(Boolean).join(' · '), nivel, balao([
-      ['Tipo', item.tipo ?? null],
-      ['Risco', riskLabel(item.nivelRisco)],
-      ['Endereço', item.endereco],
-      ['Município', item.municipio],
-      ['Data', formatarData(item.dataVistoria)],
-      ['Vistoriador', item.agenteNome],
-    ]), item.lat, item.lng));
-    porNivel.set(nivel, lista);
+    const grupo = agrupar === 'tipo' ? item.tipo?.trim() || 'Outro tipo'
+      : agrupar === 'municipio' ? item.municipio?.trim() || 'Sem município'
+        : riskLabel(item.nivelRisco);
+    const lista = grupos.get(grupo) ?? [];
+    lista.push(ponto(nomeVistoria(item, campos), item.nivelRisco ?? 'sem', balao(detalhesVistoria(item, campos)), item.lat, item.lng));
+    grupos.set(grupo, lista);
     vistorias += 1;
   }
 
@@ -134,18 +168,16 @@ export function gerarKml(entrada: {
   for (const item of entrada.agendamentos ?? []) {
     if (!coordenadaValida(item.lat, item.lng)) { semCoordenada += 1; continue; }
     // O título do agendamento é texto livre e pode citar o solicitante: fica de fora.
-    agenda.push(ponto('Agendamento', 'agenda', balao([
-      ['Endereço', item.endereco],
-      ['Município', item.municipio],
-      ['Data', formatarData(item.dataAgendada, true)],
-      ['Vistoriador', item.agenteNome],
-    ]), item.lat, item.lng));
+    agenda.push(ponto('Agendamento', 'agenda', balao(linhasVisiveis([
+      ['endereco', 'Endereço', item.endereco],
+      ['municipio', 'Município', item.municipio],
+      ['data', 'Data', formatarData(item.dataAgendada, true)],
+      ['vistoriador', 'Vistoriador', item.agenteNome],
+    ], campos)), item.lat, item.lng));
   }
 
-  const pastas = (['r1', 'r2', 'r3', 'r4'] as const)
-    .filter((nivel) => porNivel.has(nivel))
-    .map((nivel) => pasta(riskLabel(nivel), porNivel.get(nivel)!));
-  if (porNivel.has('sem')) pastas.push(pasta('Sem classificação', porNivel.get('sem')!));
+  // Por risco, a ordem alfabética já é R1, R2, R3, R4 e "Sem classificação".
+  const pastas = Array.from(grupos).sort(([a], [b]) => a.localeCompare(b, 'pt-BR')).map(([nome, itens]) => pasta(nome, itens));
   if (agenda.length) pastas.push(pasta('Agendamentos', agenda));
 
   const kml = '<?xml version="1.0" encoding="UTF-8"?>\n'

@@ -5,8 +5,10 @@ import { Layers, MapPin, Calendar, RotateCcw, Loader2, Search, X, Navigation, Do
 import { useMapaDados } from '@/hooks/useMapaDados';
 import { cn } from '@/lib/utils';
 import { riskLabel } from '@/lib/riskLevels';
-import { coordenadaValida, gerarKml } from '@/lib/kml';
+import { coordenadaValida } from '@/lib/kml';
 import { createPinLayer, RISK_FILL, type MapPinItem, type PinLayer, type PinType } from '@/components/maps/pinLayer';
+import { BASE_MAP_STYLE, watchBaseMap } from '@/components/maps/baseMap';
+import { ExportKmlDialog } from '@/components/maps/ExportKmlDialog';
 import { TypeFilter } from '@/components/maps/TypeFilter';
 import { MapLegend } from '@/components/maps/MapLegend';
 import { countTypes, INSPECTION_TYPES, type InspectionTypeKey } from '@/lib/inspectionTypes';
@@ -17,6 +19,8 @@ import { countTypes, INSPECTION_TYPES, type InspectionTypeKey } from '@/lib/insp
 const CENTRO_BRASIL: [number, number] = [-54, -14.5];
 const ZOOM_BRASIL = 3;
 const ZOOM = 13;
+// Uma vistoria só: perto o bastante para ler o nome da rua.
+const ZOOM_PONTO = 16;
 
 const RISCO_LABEL: Record<string, string> = {
   r1: riskLabel('r1'),
@@ -63,6 +67,7 @@ export function MapaPage() {
 
   const [mostrarVistorias, setMostrarVistorias] = useState(true);
   const [mostrarAgendamentos, setMostrarAgendamentos] = useState(true);
+  const [exportando, setExportando] = useState(false);
   const [mapPronto, setMapPronto] = useState(false);
 
   const [busca, setBusca] = useState('');
@@ -131,12 +136,12 @@ export function MapaPage() {
     const map = mapRef.current;
     if (!map) return;
     if (!pontos.length) { map.jumpTo({ center: CENTRO_BRASIL, zoom: ZOOM_BRASIL }); return; }
-    if (pontos.length === 1) { map.jumpTo({ center: [pontos[0].lng, pontos[0].lat], zoom: ZOOM }); return; }
+    if (pontos.length === 1) { map.jumpTo({ center: [pontos[0].lng, pontos[0].lat], zoom: ZOOM_PONTO }); return; }
     const area = pontos.reduce((caixa, p) => caixa.extend([p.lng, p.lat]), new maplibregl.LngLatBounds());
     // No celular o quadro de camadas cobre a esquerda do mapa: os pontos vão para a área livre.
     const largura = containerRef.current?.clientWidth ?? 0;
     const padding = largura && largura < 640 ? { top: 56, bottom: 40, left: 180, right: 40 } : 64;
-    map.fitBounds(area, { padding, maxZoom: 15, duration: 0 });
+    map.fitBounds(area, { padding, maxZoom: 16, duration: 0 });
   }, [pontos]);
 
   // Inicializa o mapa
@@ -145,24 +150,16 @@ export function MapaPage() {
 
     const map = new maplibregl.Map({
       container: containerRef.current,
-      style: {
-        version: 8,
-        sources: {
-          osm: {
-            type: 'raster',
-            tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'],
-            tileSize: 256,
-            attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
-          },
-        },
-        layers: [{ id: 'osm', type: 'raster', source: 'osm' }],
-      },
+      style: BASE_MAP_STYLE,
       center: CENTRO_BRASIL,
       zoom: ZOOM_BRASIL,
+      attributionControl: false,
     });
 
+    watchBaseMap(map);
     map.addControl(new maplibregl.NavigationControl(), 'top-right');
     map.addControl(new maplibregl.ScaleControl(), 'bottom-left');
+    map.addControl(new maplibregl.AttributionControl({ compact: true }), 'bottom-right');
     map.on('load', () => setMapPronto(true));
 
     mapRef.current = map;
@@ -253,28 +250,11 @@ export function MapaPage() {
   const totalAgendados = agendamentosFiltrados.length;
   const isLoading = vistorias.isLoading || agendamentos.isLoading;
 
-  const agendamentosExportados = mostrarAgendamentos ? agendamentosFiltrados : [];
-  const totalExportavel = vistoriasFiltradas.filter((v) => coordenadaValida(v.lat, v.lng)).length;
-  const agendaExportavel = agendamentosExportados.filter((a) => coordenadaValida(a.lat, a.lng)).length;
-  const semCoordenada = vistoriasFiltradas.length + agendamentosExportados.length - totalExportavel - agendaExportavel;
-  // Com carga incompleta o arquivo sairia faltando registros sem aviso.
+  // Com carga incompleta o arquivo sairia faltando registros sem aviso. Com a camada de
+  // agendamentos desligada, o erro deles não impede exportar as vistorias.
+  const agendamentosExportaveis = agendamentos.isError ? [] : agendamentosFiltrados;
   const exportacaoIndisponivel = isLoading || vistorias.isError || (mostrarAgendamentos && agendamentos.isError)
-    || totalExportavel + agendaExportavel === 0;
-
-  const exportarKml = () => {
-    const { kml } = gerarKml({
-      vistorias: vistoriasFiltradas.map((v) => ({ ...v, nivelRisco: v.riscoClassificado ? v.nivelRisco : null, tipo: INSPECTION_TYPES[v.tipo ?? 'generico'] })),
-      agendamentos: mostrarAgendamentos
-        ? agendamentosFiltrados.map((a) => ({ lat: a.lat, lng: a.lng, endereco: a.endereco, municipio: a.municipio, agenteNome: a.agente_nome, dataAgendada: a.data_agendada }))
-        : undefined,
-    });
-    const url = URL.createObjectURL(new Blob([kml], { type: 'application/vnd.google-earth.kml+xml;charset=utf-8' }));
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `tcs-vistorias-${new Date().toISOString().slice(0, 10)}.kml`;
-    link.click();
-    URL.revokeObjectURL(url);
-  };
+    || !(vistoriasFiltradas.some((v) => coordenadaValida(v.lat, v.lng)) || agendamentosExportaveis.some((a) => coordenadaValida(a.lat, a.lng)));
 
   return (
     <div className="flex flex-col gap-4">
@@ -338,16 +318,22 @@ export function MapaPage() {
       </section>
 
       <div className="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-3">
-        <button type="button" onClick={exportarKml} disabled={exportacaoIndisponivel}
+        <button type="button" onClick={() => setExportando(true)} disabled={exportacaoIndisponivel}
           className="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-lg border border-border bg-card px-4 text-sm font-medium hover:bg-secondary disabled:opacity-50">
           <Download className="h-4 w-4" />
-          Exportar para Google Earth ({totalExportavel} {totalExportavel === 1 ? 'vistoria' : 'vistorias'}{agendaExportavel > 0 ? ` e ${agendaExportavel} ${agendaExportavel === 1 ? 'agendamento' : 'agendamentos'}` : ''})
+          Exportar para o Google Earth
         </button>
-        <p className="text-xs text-muted-foreground">
-          O arquivo .kml segue os filtros acima. No Google Earth na web, use Importar arquivo KML; no computador, basta abrir o arquivo.
-          {semCoordenada > 0 ? <strong className="block text-foreground">{semCoordenada} {semCoordenada === 1 ? 'registro fica' : 'registros ficam'} de fora por coordenada inválida.</strong> : null}
-        </p>
+        <p className="text-xs text-muted-foreground">Leva estes pontos para o Google Earth em um arquivo .kml. Antes de baixar, você vê e escolhe o que vai nele.</p>
       </div>
+      {exportando && (
+        <ExportKmlDialog
+          vistorias={vistoriasFiltradas.map((v) => ({ ...v, nivelRisco: v.riscoClassificado ? v.nivelRisco : null, tipo: INSPECTION_TYPES[v.tipo ?? 'generico'] }))}
+          agendamentos={agendamentosExportaveis.map((a) => ({ lat: a.lat, lng: a.lng, endereco: a.endereco, municipio: a.municipio, agenteNome: a.agente_nome, dataAgendada: a.data_agendada }))}
+          incluirAgendamentos={mostrarAgendamentos}
+          filtrosAtivos={filtrosAtivos}
+          onClose={() => setExportando(false)}
+        />
+      )}
 
       {/* Corpo: mapa + painel — coluna no mobile, linha no desktop */}
       <div className="flex flex-col lg:flex-row gap-4">
@@ -359,7 +345,7 @@ export function MapaPage() {
             <Maximize2 className="h-4 w-4" aria-hidden="true" /><span className="sr-only sm:not-sr-only">Enquadrar</span>
           </button>
 
-          <MapLegend types={pontos.map((p) => p.type)} className="absolute bottom-8 left-3 z-10" />
+          <MapLegend types={pontos.map((p) => p.type)} className="absolute bottom-8 left-3 z-10 max-sm:bottom-12" />
 
           {/* Camadas */}
           <div className="absolute top-3 left-3 z-10 bg-card rounded-lg border border-border p-3 space-y-2 shadow-sm">

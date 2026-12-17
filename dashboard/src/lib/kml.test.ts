@@ -86,3 +86,21 @@ describe('tipo da vistoria no .kml', () => {
     expect(xml).toContain('Tipo');
   });
 });
+
+describe('escolhas da exportação', () => {
+  const outra = { ...base, tipo: 'Deslizamento', municipio: null, nivelRisco: 'r1' as const };
+
+  it('leva só as informações marcadas', () => {
+    const { kml } = gerarKml({ vistorias: [{ ...base, tipo: 'Vistoria geral' }], campos: new Set(['risco']) });
+    const doc = ler(kml);
+    expect(doc.querySelector('Placemark > name')?.textContent).toBe('Vistoria');
+    expect(doc.querySelector('Placemark > description')?.textContent).toBe('<b>Risco:</b> R3 — Risco médio');
+    for (const oculto of ['TCS-CAT', 'Flores', 'Belém', 'Fictício', '2026', 'Vistoria geral']) expect(kml).not.toContain(oculto);
+  });
+
+  it('separa as pastas por tipo ou por município', () => {
+    const vistorias = [{ ...base, tipo: 'Vistoria geral' }, outra];
+    expect(pastas(ler(gerarKml({ vistorias, agrupar: 'tipo' }).kml))).toEqual(['Deslizamento (1)', 'Vistoria geral (1)']);
+    expect(pastas(ler(gerarKml({ vistorias, agrupar: 'municipio' }).kml))).toEqual(['Belém (1)', 'Sem município (1)']);
+  });
+});

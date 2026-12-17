@@ -11,7 +11,7 @@ vi.mock('maplibre-gl', () => {
     fitBounds = enquadre.fitBounds; jumpTo = enquadre.jumpTo; extend() { return this; } setLngLat() { return this; } setPopup() { return this; } addTo() { return this; }
     setHTML() { return this; } setText() { return this; } flyTo() {}
   }
-  return { Map: Falso, Marker: Falso, Popup: Falso, NavigationControl: Falso, ScaleControl: Falso, LngLatBounds: Falso };
+  return { Map: Falso, Marker: Falso, Popup: Falso, NavigationControl: Falso, ScaleControl: Falso, AttributionControl: Falso, LngLatBounds: Falso };
 });
 
 let dados: Record<string, unknown>;
@@ -32,6 +32,8 @@ beforeEach(() => {
 afterEach(cleanup);
 vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
 
+const abrirExportacao = () => fireEvent.click(screen.getByRole('button', { name: 'Exportar para o Google Earth' }));
+
 describe('MapaPage — exportar para Google Earth', () => {
   it('mostra a quantidade, avisa a coordenada inválida e baixa o .kml', () => {
     const blobs: Blob[] = [];
@@ -40,11 +42,14 @@ describe('MapaPage — exportar para Google Earth', () => {
     const nomes: string[] = [];
     const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) { nomes.push(this.download); });
     render(<MapaPage />);
-    const botao = screen.getByRole('button', { name: /Exportar para Google Earth \(2 vistorias e 1 agendamento\)/ });
+    abrirExportacao();
+    expect(screen.getByRole('status').textContent).toBe('2 vistorias e 1 agendamento');
     expect(screen.getByText(/1 registro fica de fora/)).toBeTruthy();
-    fireEvent.click(botao);
-    expect(nomes[0]).toMatch(/\.kml$/);
+    fireEvent.change(screen.getByLabelText('Nome do arquivo'), { target: { value: 'Belém/centro.kml' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Baixar arquivo' }));
+    expect(nomes).toEqual(['Belém-centro.kml']);
     expect(blobs).toHaveLength(1);
+    expect(screen.queryByRole('dialog')).toBeNull();
     click.mockRestore();
   });
 
@@ -52,7 +57,22 @@ describe('MapaPage — exportar para Google Earth', () => {
     render(<MapaPage />);
     fireEvent.click(screen.getByLabelText('Agendamentos'));
     fireEvent.change(screen.getByLabelText('Filtrar por responsável'), { target: { value: 'Beltrano' } });
-    expect(screen.getByRole('button', { name: /\(1 vistoria\)/ })).toBeTruthy();
+    abrirExportacao();
+    expect(screen.getByRole('status').textContent).toBe('1 vistoria');
+    expect(screen.getByText(/Os filtros ativos no mapa valem aqui/)).toBeTruthy();
+  });
+
+  it('a janela liga e desliga pontos e informações, com o exemplo acompanhando', () => {
+    render(<MapaPage />);
+    abrirExportacao();
+    const exemplo = () => screen.getByRole('region', { name: 'Exemplo de ponto' }).textContent;
+    expect(exemplo()).toContain('Rua A');
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Endereço' }));
+    expect(exemplo()).not.toContain('Rua A');
+    fireEvent.click(screen.getByRole('checkbox', { name: /Agendamentos pendentes/ }));
+    expect(screen.getByRole('status').textContent).toBe('2 vistorias');
+    fireEvent.click(screen.getByRole('checkbox', { name: /R1 — Sem risco/ }));
+    expect((screen.getByRole('button', { name: 'Baixar arquivo' }) as HTMLButtonElement).disabled).toBe(true);
   });
 
   it('filtra por tipo: o .kml segue o filtro e traz o tipo, e Limpar desfaz', async () => {
@@ -64,12 +84,15 @@ describe('MapaPage — exportar para Google Earth', () => {
     render(<MapaPage />);
     fireEvent.click(screen.getByRole('button', { name: 'Tipo de vistoria' }));
     fireEvent.click(screen.getByRole('checkbox', { name: /Alagamento e inundação/ }));
-    fireEvent.click(screen.getByRole('button', { name: /\(1 vistoria\)/ }));
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' });
+    abrirExportacao();
+    fireEvent.click(screen.getByRole('button', { name: 'Baixar arquivo' }));
     const xml = await new Promise<string>((resolve) => { const reader = new FileReader(); reader.onload = () => resolve(String(reader.result)); reader.readAsText(blobs[0]); });
     expect(xml).toContain('Alagamento e inundação');
     expect(xml).not.toContain('Vistoria geral');
     fireEvent.click(screen.getByRole('button', { name: 'Limpar' }));
-    expect(screen.getByRole('button', { name: /\(2 vistorias e 1 agendamento\)/ })).toBeTruthy();
+    abrirExportacao();
+    expect(screen.getByRole('status').textContent).toBe('2 vistorias e 1 agendamento');
     click.mockRestore();
   });
 
@@ -79,7 +102,7 @@ describe('MapaPage — exportar para Google Earth', () => {
     render(<MapaPage />);
     expect(enquadre.fitBounds).toHaveBeenCalledOnce();
     fireEvent.change(screen.getByLabelText('Filtrar por responsável'), { target: { value: 'Beltrano' } });
-    expect(enquadre.jumpTo).toHaveBeenCalledWith({ center: [-48.5, -1.4], zoom: 13 });
+    expect(enquadre.jumpTo).toHaveBeenCalledWith({ center: [-48.5, -1.4], zoom: 16 });
     enquadre.jumpTo.mockClear();
     fireEvent.pointerDown(document.querySelector('.lg\\:h-\\[calc\\(100vh-220px\\)\\]')!);
     fireEvent.change(screen.getByLabelText('Filtrar por responsável'), { target: { value: 'all' } });
@@ -99,6 +122,18 @@ describe('MapaPage — exportar para Google Earth', () => {
   it('não exporta com a carga incompleta', () => {
     dados = { ...dados, vistorias: { data: undefined, isLoading: false, isError: true } };
     render(<MapaPage />);
-    expect((screen.getByRole('button', { name: /Exportar para Google Earth/ }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole('button', { name: 'Exportar para o Google Earth' }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it('erro nos agendamentos só impede exportar com a camada ligada', () => {
+    dados = { ...dados, agendamentos: { data: [agenda], isLoading: false, isError: true } };
+    render(<MapaPage />);
+    const botao = screen.getByRole('button', { name: 'Exportar para o Google Earth' }) as HTMLButtonElement;
+    expect(botao.disabled).toBe(true);
+    fireEvent.click(screen.getByLabelText('Agendamentos'));
+    expect(botao.disabled).toBe(false);
+    abrirExportacao();
+    expect((screen.getByLabelText(/Agendamentos pendentes/) as HTMLInputElement).disabled).toBe(true);
+    expect(screen.getByRole('status').textContent).toBe('2 vistorias');
   });
 });

@@ -5,26 +5,9 @@ import 'maplibre-gl/dist/maplibre-gl.css';
 import type { CustomerMapPoint } from '@/types/domain';
 import { Button } from '@/components/ui/Button';
 import { createPinLayer, type MapPinItem, type PinLayer, type PinRisk } from '@/components/maps/pinLayer';
+import { BASE_MAP_STYLE, watchBaseMap } from '@/components/maps/baseMap';
 import { MapLegend } from '@/components/maps/MapLegend';
 import { inspectionType } from '@/lib/inspectionTypes';
-
-const rasterStyle: maplibregl.StyleSpecification = {
-  version: 8,
-  sources: {
-    openstreetmap: {
-      type: 'raster',
-      tiles: [
-        'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-        'https://a.tile.openstreetmap.org/{z}/{x}/{y}.png',
-        'https://b.tile.openstreetmap.org/{z}/{x}/{y}.png',
-      ],
-      tileSize: 256,
-      attribution: '© OpenStreetMap contributors',
-      maxzoom: 19,
-    },
-  },
-  layers: [{ id: 'openstreetmap', type: 'raster', source: 'openstreetmap', minzoom: 0, maxzoom: 22 }],
-};
 
 type LocatedPoint = CustomerMapPoint & { latitude: number; longitude: number };
 
@@ -68,7 +51,7 @@ export function CustomerMap({ points, forms, codes }: {
     const firstPoint = located[0];
     const map = new maplibregl.Map({
       container: node.current,
-      style: rasterStyle,
+      style: BASE_MAP_STYLE,
       center: [firstPoint.longitude, firstPoint.latitude],
       zoom: 12,
       minZoom: 3,
@@ -80,9 +63,7 @@ export function CustomerMap({ points, forms, codes }: {
     map.addControl(new maplibregl.NavigationControl({ showCompass: true }), 'top-right');
     map.addControl(new maplibregl.AttributionControl({ compact: true }), 'bottom-right');
     map.once('load', () => { setMapError(false); setMapReady(true); });
-    map.on('error', (event: maplibregl.ErrorEvent) => {
-      if (event.error?.message?.toLowerCase().includes('style')) setMapError(true);
-    });
+    watchBaseMap(map, () => setMapError(true));
     const resizeObserver = new ResizeObserver(() => map.resize());
     resizeObserver.observe(node.current);
 
@@ -108,14 +89,14 @@ export function CustomerMap({ points, forms, codes }: {
     const map = mapRef.current;
     if (!map || !located.length) return;
     if (located.length === 1) {
-      map.jumpTo({ center: [located[0].longitude, located[0].latitude], zoom: 14 });
+      map.jumpTo({ center: [located[0].longitude, located[0].latitude], zoom: 16 });
       return;
     }
     const bounds = located.reduce(
       (nextBounds, point) => nextBounds.extend([point.longitude, point.latitude]),
       new maplibregl.LngLatBounds(),
     );
-    map.fitBounds(bounds, { padding: 72, maxZoom: 15, duration: 0 });
+    map.fitBounds(bounds, { padding: 72, maxZoom: 16, duration: 0 });
   }
 
   function selectPoint(point: LocatedPoint) {
