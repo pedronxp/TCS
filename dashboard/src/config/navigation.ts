@@ -78,6 +78,7 @@ export const OWNER_NAVIGATION: NavigationGroup[] = [
       { to: '/app/sessoes', label: 'Sessões e dispositivos', icon: Sym.lock, permission: 'session.read' },
       { to: '/app/dispositivo', label: 'Dispositivos', icon: Sym.phone, permission: 'session.read' },
       { to: '/app/auditoria', label: 'Auditoria', icon: Sym.shield_check, permission: 'audit.read' },
+      { to: '/app/lixeira', label: 'Lixeira', icon: Sym.trash, permission: 'protocol.read' },
     ],
   },
 ];

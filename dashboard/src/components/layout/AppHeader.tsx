@@ -53,6 +53,7 @@ const STATIC_PAGE_CONTEXTS: ReadonlyArray<{ prefix: string; context: PageContext
   { prefix: '/app/mensagens', context: { eyebrow: 'Comunicação', title: 'Caixa de mensagens' } },
   { prefix: '/app/suporte', context: { eyebrow: '', title: 'Central de atendimento' } },
   { prefix: '/app/protocolos', context: { eyebrow: '', title: 'Registro de protocolos' } },
+  { prefix: '/app/lixeira', context: { eyebrow: 'Administração', title: 'Lixeira' } },
   { prefix: '/app/staff', context: { eyebrow: 'Administração', title: 'Equipe e permissões' } },
   { prefix: '/app/auditoria', context: { eyebrow: 'Administração', title: 'Auditoria e eventos' } },
   { prefix: '/app/tokens', context: { eyebrow: 'Administração', title: 'Tokens de convite' } },
