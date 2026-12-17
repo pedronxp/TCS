@@ -221,7 +221,7 @@ export function PortalMapPage() {
         ) : (
           <section className="flex min-h-0 flex-1 flex-col" aria-labelledby="map-list-title">
             <h2 id="map-list-title" className="sr-only">Lista das vistorias exibidas</h2>
-            <ul className="max-h-[420px] min-h-0 flex-1 divide-y divide-hairline overflow-y-auto lg:max-h-none">
+            <ul className="relative max-h-[420px] min-h-0 flex-1 divide-y divide-hairline overflow-y-auto lg:max-h-none">
               {visiblePoints.map((point) => {
                 const located = point.latitude !== null && point.longitude !== null;
                 const active = point.id === selected?.id;

@@ -7,10 +7,12 @@ import { useAuth } from '@/contexts/AuthContext';
 import { listTrashedInspections, trashInspection, TrashUnavailableError } from '@/lib/inspectionTrash';
 
 /** "Excluir" da vistoria: manda para a lixeira. Visível só para o dono. */
-export function TrashInspectionButton({ inspectionId, protocol, onTrashed }: {
+export function TrashInspectionButton({ inspectionId, protocol, onTrashed, compact = false }: {
   inspectionId: string;
   protocol: string;
-  onTrashed: () => void;
+  onTrashed?: () => void;
+  /** Só o ícone, para linhas de lista. */
+  compact?: boolean;
 }) {
   const { profile } = useAuth();
   const allowed = profile?.role === 'owner';
@@ -22,10 +24,17 @@ export function TrashInspectionButton({ inspectionId, protocol, onTrashed }: {
 
   return (
     <>
-      <Button variant="secondary" disabled={availability.isLoading || Boolean(unavailable)} title={unavailable ?? undefined} onClick={() => setOpen(true)}>
-        <Trash2 aria-hidden="true" />Excluir
+      <Button
+        variant={compact ? 'ghost' : 'secondary'}
+        size={compact ? 'icon' : undefined}
+        disabled={availability.isLoading || Boolean(unavailable)}
+        title={unavailable ?? (compact ? 'Excluir vistoria' : undefined)}
+        aria-label={compact ? `Excluir a vistoria ${protocol}` : undefined}
+        onClick={() => setOpen(true)}
+      >
+        <Trash2 aria-hidden="true" />{compact ? null : 'Excluir'}
       </Button>
-      {unavailable ? <p role="status" className="basis-full text-xs text-muted-foreground">{unavailable}</p> : null}
+      {unavailable && !compact ? <p role="status" className="basis-full text-xs text-muted-foreground">{unavailable}</p> : null}
       <HighRiskDialog
         open={open}
         title={`Excluir a vistoria ${protocol}`}
@@ -35,7 +44,7 @@ export function TrashInspectionButton({ inspectionId, protocol, onTrashed }: {
         onConfirm={async (reason) => {
           await trashInspection(inspectionId, reason);
           await client.invalidateQueries();
-          onTrashed();
+          onTrashed?.();
         }}
       />
     </>

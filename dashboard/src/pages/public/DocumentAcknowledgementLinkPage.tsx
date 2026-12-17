@@ -1,3 +1,4 @@
+import { SignedFileLink } from '@/components/domain/SignedFileLink';
 import { FormEvent, KeyboardEvent, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useParams } from 'react-router-dom';
 import {
@@ -257,7 +258,7 @@ export function DocumentAcknowledgementLinkPage() {
       )}
       <div className="mt-4 flex flex-wrap gap-2">
         <button type="button" onClick={() => setShowDocument((value) => !value)} aria-expanded={showDocument} aria-controls="document-preview" className="inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-secondary px-3 text-sm font-semibold outline-none ring-ring focus-visible:ring-2 lg:min-h-8"><ChevronDown className={`h-4 w-4 transition-transform motion-reduce:transition-none ${showDocument ? 'rotate-180' : ''}`} aria-hidden="true" />{showDocument ? 'Ocultar prévia' : 'Ver prévia aqui'}</button>
-        <a href={signedUrl || '#'} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-primary/10 px-3 text-sm font-semibold text-primary outline-none ring-ring focus-visible:ring-2 lg:min-h-8"><ExternalLink className="h-4 w-4" aria-hidden="true" />Abrir documento</a>
+        <SignedFileLink href={signedUrl || '#'} className="inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-primary/10 px-3 text-sm font-semibold text-primary outline-none ring-ring focus-visible:ring-2 lg:min-h-8"><ExternalLink className="h-4 w-4" aria-hidden="true" />Abrir documento</SignedFileLink>
       </div>
       <div id="document-preview" hidden={!showDocument} className="mt-4 rounded-[10px] bg-background p-2 sm:p-4">{signedUrl && <iframe className="h-[58vh] min-h-[390px] w-full rounded-lg border bg-white lg:h-[680px]" title="Documento apresentado" src={signedUrl} />}</div>
       <p className="mt-3 text-xs leading-5 text-muted-foreground">A prévia e o formulário permanecem vinculados à mesma versão do documento durante todo o registro.</p>

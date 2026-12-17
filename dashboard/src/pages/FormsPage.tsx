@@ -230,7 +230,7 @@ export function FormsPage() {
         emptyDescription="Crie o primeiro formulário como rascunho."
       >
         {query.data && (forms.length > 0 || creating) && (
-          <div className="flex min-h-[560px] flex-col xl:h-[calc(100dvh-52px)] xl:flex-row">
+          <div className="flex min-h-[560px] flex-col xl:h-[calc(100dvh-52px)] xl:min-h-0 xl:flex-row">
             <Segmented
               className="m-3 xl:hidden"
               label="Painel do formulário"
@@ -275,7 +275,7 @@ export function FormsPage() {
                   ]}
                 />
               </div>
-              <ul className="min-h-0 flex-1 space-y-1 overflow-y-auto px-2 pb-4">
+              <ul className="relative min-h-0 flex-1 space-y-1 overflow-y-auto px-2 pb-4">
                 {filteredForms.map((form) => {
                   const questionCount = previewQuestions(form.phases, form.questions).length;
                   const current = !creating && selected?.id === form.id;
@@ -302,7 +302,7 @@ export function FormsPage() {
               </ul>
             </aside>
 
-            <div className={cn('min-h-0 min-w-0 flex-1 overflow-y-auto', panel !== 'main' && 'max-xl:hidden')}>
+            <div className={cn('relative min-h-0 min-w-0 flex-1 overflow-y-auto', panel !== 'main' && 'max-xl:hidden')}>
               {showBuilder && (
                 <FormEditor
                   form={creating ? undefined : selected || undefined}
@@ -319,7 +319,7 @@ export function FormsPage() {
               )}
             </div>
 
-            <div className={cn('min-h-0 w-full shrink-0 overflow-y-auto border-hairline px-5 pb-8 pt-5 xl:w-[320px] xl:border-l', panel !== 'phone' && 'max-xl:hidden')}>
+            <div className={cn('relative min-h-0 w-full shrink-0 overflow-y-auto border-hairline px-5 pb-8 pt-5 xl:w-[320px] xl:border-l', panel !== 'phone' && 'max-xl:hidden')}>
               <PhonePreview
                 phases={live?.phases ?? (selected && !creating ? phonePhasesFor(selected) : [])}
                 activeIndex={live?.activeIndex ?? 0}
@@ -1086,6 +1086,25 @@ function QuestionEditor({
                       <PointsStepper id={`option-score-${option.id}`} value={option.pesoRisco} onChange={(value) => onChange({ ...question, opcoes: question.opcoes.map((current, index) => index === optionIndex ? { ...current, pesoRisco: value } : current) })} />
                       <span className="hidden text-xs text-muted-foreground sm:inline">pts</span>
                       <Button type="button" variant="ghost" size="icon" className="h-8 w-8" aria-label={`Remover card ${optionIndex + 1}`} onClick={() => onChange({ ...question, opcoes: question.opcoes.filter((_, index) => index !== optionIndex) })}><Trash2 /></Button>
+                    </div>
+                    <div className="ml-6 flex items-center gap-2">
+                      <span className="text-xs text-muted-foreground" aria-hidden="true">Nível mínimo com esta resposta</span>
+                      <Select
+                        value={jsonString(option.extra?.nivelMinimo) || 'nenhum'}
+                        onValueChange={(value) => {
+                          const extra = preservedFields(option.extra, ['nivelMinimo']) ?? {};
+                          const next = value === 'nenhum' ? extra : { ...extra, nivelMinimo: value };
+                          onChange({ ...question, opcoes: question.opcoes.map((current, index) => index === optionIndex ? { ...current, extra: next } : current) });
+                        }}
+                      >
+                        <SelectTrigger aria-label={`Nível mínimo do card ${optionIndex + 1}`} className="h-9 w-40 bg-card text-xs"><SelectValue /></SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="nenhum">Nenhum</SelectItem>
+                          <SelectItem value="r2">R2 Risco baixo</SelectItem>
+                          <SelectItem value="r3">R3 Risco médio</SelectItem>
+                          <SelectItem value="r4">R4 Risco alto</SelectItem>
+                        </SelectContent>
+                      </Select>
                     </div>
                     {jsonString(option.extra?.svgKey) ? <p className="ml-6 flex items-center gap-1 text-[10px] font-semibold text-info-foreground"><Code2 className="h-3 w-3" />SVG: {jsonString(option.extra?.svgKey)}</p> : null}
                     {jsonString(option.extra?.icon) || jsonString(option.extra?.icone) ? <p className="ml-6 flex items-center gap-1 text-[10px] font-semibold text-info-foreground"><Layers3 className="h-3 w-3" />Ícone: {jsonString(option.extra?.icon) || jsonString(option.extra?.icone)}</p> : null}

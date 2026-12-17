@@ -117,7 +117,7 @@ const MESSAGES: Record<string, string> = {
   account_links_write_not_allowed: 'Sua conta pode ver, mas não alterar vínculos.',
   membership_conflict: 'Esta conta já pertence a outra organização. Faça a transferência pelo detalhe do cliente.',
   internal_staff_cannot_be_linked: 'Conta da equipe interna não entra como membro. Use "Atribuir vistorias".',
-  internal_staff_protected: 'Contas da equipe interna não podem ser bloqueadas nem arquivadas aqui.',
+  internal_staff_protected: 'Contas da equipe interna não podem ser bloqueadas, arquivadas nem excluídas aqui.',
   account_profile_required: 'A conta não concluiu o cadastro (sem perfil) e não pode ser vinculada.',
   account_flagged: 'A conta está bloqueada, arquivada ou marcada como teste. Libere antes de vincular.',
   staff_management_not_allowed: 'Somente o proprietário promove contas à equipe interna.',
@@ -126,6 +126,10 @@ const MESSAGES: Record<string, string> = {
   reason_required: 'Informe um motivo com pelo menos 8 caracteres.',
   commercial_write_not_allowed: 'Seu papel não permite conceder planos.',
   individual_plan_not_published: 'Publique o plano individual antes de gerar chaves.',
+  account_delete_not_allowed: 'Somente o proprietário exclui contas.',
+  cannot_delete_own_account: 'Você não pode excluir a própria conta.',
+  account_not_found: 'Esta conta não existe mais. Atualize a lista.',
+  account_has_linked_records: 'Esta conta tem documentos, protocolos ou atendimentos no nome dela e não pode ser apagada. Use Bloquear acesso.',
   token_management_not_allowed: 'Somente o proprietário gera chaves de acesso.',
 };
 

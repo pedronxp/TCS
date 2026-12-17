@@ -20,6 +20,8 @@ export type MapPinItem = {
   date: string | null;
   responsible?: string | null;
   address?: string | null;
+  /** Endereço da vistoria completa, mostrado como link no balão. */
+  href?: string;
 };
 
 /** Preenchimento oficial da escala e a cor do desenho sobre ele; só o R2 (amarelo) leva desenho escuro. */
@@ -108,6 +110,13 @@ export function pinDetails(item: MapPinItem) {
   if (item.address) box.append(line('p', item.address, 'text-muted-foreground'));
   // `undefined`: a origem dos dados não informa responsável.
   if (item.responsible !== undefined) box.append(line('p', `Responsável: ${item.responsible ?? 'não informado'}`, 'text-muted-foreground'));
+  if (item.href) {
+    const link = document.createElement('a');
+    link.href = item.href;
+    link.textContent = 'Abrir vistoria';
+    link.className = 'inline-block pt-1 font-semibold text-primary underline';
+    box.append(link);
+  }
   return box;
 }
 

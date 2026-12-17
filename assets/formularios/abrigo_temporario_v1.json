@@ -1,0 +1,446 @@
+{
+  "id": "abrigo_temporario_v1",
+  "titulo": "Vistoria de Abrigo Temporário",
+  "versao": 1,
+  "ativo": false,
+  "aguardandoValidacaoTecnica": true,
+  "featureCode": "inspection_standard",
+  "tipoCalculo": "soma_total",
+  "observacaoCondicionalRisco": {
+    "ativo": true,
+    "pesoMinimo": 0.3,
+    "titulo": "Evidência da condição do abrigo",
+    "descricao": "Descreva o que foi observado, o local exato e a medida recomendada."
+  },
+  "descricao": "Verifica se um local pode receber famílias: segurança, água, banheiros, instalações, espaço e acesso. A pontuação mede a inadequação do local.",
+  "classificacao": {
+    "limites": [
+      {
+        "max": 2.0,
+        "nivel": "r1",
+        "label": "Apto",
+        "cor": "verde"
+      },
+      {
+        "max": 3.9,
+        "nivel": "r2",
+        "label": "Apto com ajustes",
+        "cor": "amarelo"
+      },
+      {
+        "max": 6.9,
+        "nivel": "r3",
+        "label": "Apto só em emergência",
+        "cor": "laranja"
+      },
+      {
+        "max": 10.0,
+        "nivel": "r4",
+        "label": "Não usar",
+        "cor": "vermelho"
+      }
+    ]
+  },
+  "metodologia": {
+    "id": "abrigo_temporario_tcs",
+    "versao": "1.0",
+    "titulo": "Aptidão do abrigo temporário",
+    "fonte": "Proposta do TCS, sem fonte normativa; aguarda validação de responsável técnico.",
+    "escala": {
+      "min": 0,
+      "max": 10,
+      "teto": 10
+    },
+    "faixasResultado": [
+      {
+        "max": 2.0,
+        "codigo": "abrigo_apto",
+        "label": "Apto",
+        "nivelCompatibilidade": "r1",
+        "cor": "#1E7A4A",
+        "conduta": "O local pode receber famílias. Manter a verificação periódica das condições."
+      },
+      {
+        "max": 3.9,
+        "codigo": "abrigo_apto_com_ajustes",
+        "label": "Apto com ajustes",
+        "nivelCompatibilidade": "r2",
+        "cor": "#F2C230",
+        "conduta": "Usar depois de concluir os ajustes registrados nesta vistoria."
+      },
+      {
+        "max": 6.9,
+        "codigo": "abrigo_apto_so_em_emergencia",
+        "label": "Apto só em emergência",
+        "nivelCompatibilidade": "r3",
+        "cor": "#DF6510",
+        "conduta": "Usar só por período curto, sem alternativa melhor, com os ajustes urgentes feitos e acompanhamento diário."
+      },
+      {
+        "max": 10.0,
+        "codigo": "abrigo_nao_usar",
+        "label": "Não usar",
+        "nivelCompatibilidade": "r4",
+        "cor": "#C62A21",
+        "conduta": "Não abrigar pessoas neste local. Providenciar outro endereço e transferir quem já estiver nele."
+      }
+    ]
+  },
+  "fases": [
+    {
+      "id": "abrigo_fase_1",
+      "titulo": "Segurança do local",
+      "instrucao": "Registre somente o que é visível no local, sem se expor ao risco.",
+      "perguntas": [
+        {
+          "id": "abrigo_foto_1",
+          "texto": "Foto geral do local",
+          "tipo": "foto",
+          "obrigatoria": false,
+          "auxiliarCalculo": true,
+          "opcoes": []
+        },
+        {
+          "id": "abrigo_q1",
+          "texto": "A estrutura do local é segura?",
+          "tipo": "cards",
+          "obrigatoria": true,
+          "opcoes": [
+            {
+              "id": "sim",
+              "texto": "Sim",
+              "pesoRisco": 0
+            },
+            {
+              "id": "precisa_de_reparos_leves",
+              "texto": "Precisa de reparos leves",
+              "pesoRisco": 0.5
+            },
+            {
+              "id": "danos_relevantes",
+              "texto": "Danos relevantes",
+              "pesoRisco": 1.0
+            },
+            {
+              "id": "risco_de_colapso",
+              "texto": "Risco de colapso",
+              "pesoRisco": 1.5,
+              "nivelMinimo": "r4",
+              "requerJustificativaTecnica": true
+            }
+          ]
+        },
+        {
+          "id": "abrigo_q2",
+          "texto": "O local está em área de risco (inundação, encosta)?",
+          "tipo": "cards",
+          "obrigatoria": true,
+          "opcoes": [
+            {
+              "id": "nao",
+              "texto": "Não",
+              "pesoRisco": 0
+            },
+            {
+              "id": "no_entorno",
+              "texto": "No entorno",
+              "pesoRisco": 0.5
+            },
+            {
+              "id": "acesso_afetado",
+              "texto": "Acesso afetado",
+              "pesoRisco": 1.0
+            },
+            {
+              "id": "dentro_da_area_de_risco",
+              "texto": "Dentro da área de risco",
+              "pesoRisco": 1.5,
+              "nivelMinimo": "r4",
+              "requerJustificativaTecnica": true
+            }
+          ]
+        },
+        {
+          "id": "abrigo_acao_imediata",
+          "texto": "Medida imediata adotada ou recomendada",
+          "tipo": "texto",
+          "obrigatoria": true,
+          "auxiliarCalculo": true,
+          "placeholder": "Ex.: isolar a área, orientar os moradores e acionar apoio.",
+          "mostrarQuando": {
+            "perguntaId": "abrigo_q2",
+            "respostaIds": [
+              "no_entorno",
+              "acesso_afetado",
+              "dentro_da_area_de_risco"
+            ]
+          },
+          "opcoes": []
+        },
+        {
+          "id": "abrigo_q3",
+          "texto": "Há saídas e extintores?",
+          "tipo": "cards",
+          "obrigatoria": true,
+          "opcoes": [
+            {
+              "id": "duas_saidas_e_extintores",
+              "texto": "Duas saídas e extintores",
+              "pesoRisco": 0
+            },
+            {
+              "id": "uma_saida_e_extintores",
+              "texto": "Uma saída e extintores",
+              "pesoRisco": 0.3
+            },
+            {
+              "id": "uma_saida_sem_extintores",
+              "texto": "Uma saída, sem extintores",
+              "pesoRisco": 0.6
+            },
+            {
+              "id": "saida_obstruida",
+              "texto": "Saída obstruída",
+              "pesoRisco": 1.0
+            }
+          ]
+        },
+        {
+          "id": "abrigo_q4",
+          "texto": "Como está a instalação elétrica?",
+          "tipo": "cards",
+          "obrigatoria": true,
+          "opcoes": [
+            {
+              "id": "adequada",
+              "texto": "Adequada",
+              "pesoRisco": 0
+            },
+            {
+              "id": "improvisos_pontuais",
+              "texto": "Improvisos pontuais",
+              "pesoRisco": 0.3
+            },
+            {
+              "id": "sobrecarregada",
+              "texto": "Sobrecarregada",
+              "pesoRisco": 0.6
+            },
+            {
+              "id": "exposta",
+              "texto": "Exposta",
+              "pesoRisco": 1.0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "abrigo_fase_2",
+      "titulo": "Condições de uso",
+      "instrucao": "Considere a situação no momento da vistoria.",
+      "perguntas": [
+        {
+          "id": "abrigo_foto_2",
+          "texto": "Foto dos banheiros, da cozinha e da água",
+          "tipo": "foto",
+          "obrigatoria": false,
+          "auxiliarCalculo": true,
+          "opcoes": []
+        },
+        {
+          "id": "abrigo_q5",
+          "texto": "Há água potável?",
+          "tipo": "cards",
+          "obrigatoria": true,
+          "opcoes": [
+            {
+              "id": "rede_publica",
+              "texto": "Rede pública",
+              "pesoRisco": 0
+            },
+            {
+              "id": "reservatorio",
+              "texto": "Reservatório",
+              "pesoRisco": 0.3
+            },
+            {
+              "id": "abastecimento_irregular",
+              "texto": "Abastecimento irregular",
+              "pesoRisco": 0.6
+            },
+            {
+              "id": "nenhuma",
+              "texto": "Nenhuma",
+              "pesoRisco": 1.0
+            }
+          ]
+        },
+        {
+          "id": "abrigo_q6",
+          "texto": "Há banheiros suficientes?",
+          "tipo": "cards",
+          "obrigatoria": true,
+          "opcoes": [
+            {
+              "id": "sim_separados",
+              "texto": "Sim, separados",
+              "pesoRisco": 0
+            },
+            {
+              "id": "suficientes_sem_separacao",
+              "texto": "Suficientes, sem separação",
+              "pesoRisco": 0.3
+            },
+            {
+              "id": "insuficientes",
+              "texto": "Insuficientes",
+              "pesoRisco": 0.6
+            },
+            {
+              "id": "nenhum",
+              "texto": "Nenhum",
+              "pesoRisco": 1.0
+            }
+          ]
+        },
+        {
+          "id": "abrigo_q7",
+          "texto": "Há cozinha ou fornecimento de refeições?",
+          "tipo": "cards",
+          "obrigatoria": true,
+          "opcoes": [
+            {
+              "id": "cozinha",
+              "texto": "Cozinha",
+              "pesoRisco": 0
+            },
+            {
+              "id": "refeicoes_entregues",
+              "texto": "Refeições entregues",
+              "pesoRisco": 0.2
+            },
+            {
+              "id": "improviso",
+              "texto": "Improviso",
+              "pesoRisco": 0.3
+            },
+            {
+              "id": "nada",
+              "texto": "Nada",
+              "pesoRisco": 0.5
+            }
+          ]
+        },
+        {
+          "id": "abrigo_q8",
+          "texto": "Há ventilação e iluminação?",
+          "tipo": "cards",
+          "obrigatoria": true,
+          "opcoes": [
+            {
+              "id": "boas",
+              "texto": "Boas",
+              "pesoRisco": 0
+            },
+            {
+              "id": "regulares",
+              "texto": "Regulares",
+              "pesoRisco": 0.2
+            },
+            {
+              "id": "ruins",
+              "texto": "Ruins",
+              "pesoRisco": 0.3
+            },
+            {
+              "id": "inexistentes",
+              "texto": "Inexistentes",
+              "pesoRisco": 0.5
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "abrigo_fase_3",
+      "titulo": "Capacidade e acesso",
+      "instrucao": "Avalie o espaço para o número de famílias previsto.",
+      "perguntas": [
+        {
+          "id": "abrigo_foto_3",
+          "texto": "Foto dos espaços de dormir e do acesso",
+          "tipo": "foto",
+          "obrigatoria": false,
+          "auxiliarCalculo": true,
+          "opcoes": []
+        },
+        {
+          "id": "abrigo_q9",
+          "texto": "Há espaço para as famílias?",
+          "tipo": "cards",
+          "obrigatoria": true,
+          "opcoes": [
+            {
+              "id": "com_folga",
+              "texto": "Com folga",
+              "pesoRisco": 0
+            },
+            {
+              "id": "suficiente",
+              "texto": "Suficiente",
+              "pesoRisco": 0.3
+            },
+            {
+              "id": "apertado",
+              "texto": "Apertado",
+              "pesoRisco": 0.6
+            },
+            {
+              "id": "insuficiente",
+              "texto": "Insuficiente",
+              "pesoRisco": 1.0
+            }
+          ]
+        },
+        {
+          "id": "abrigo_q10",
+          "texto": "O local é acessível?",
+          "tipo": "cards",
+          "obrigatoria": true,
+          "opcoes": [
+            {
+              "id": "acesso_pleno",
+              "texto": "Acesso pleno",
+              "pesoRisco": 0
+            },
+            {
+              "id": "com_ajuda",
+              "texto": "Com ajuda",
+              "pesoRisco": 0.3
+            },
+            {
+              "id": "parcial",
+              "texto": "Parcial",
+              "pesoRisco": 0.6
+            },
+            {
+              "id": "inacessivel",
+              "texto": "Inacessível",
+              "pesoRisco": 1.0
+            }
+          ]
+        },
+        {
+          "id": "abrigo_observacoes",
+          "texto": "Observações técnicas adicionais",
+          "tipo": "texto",
+          "obrigatoria": false,
+          "auxiliarCalculo": true,
+          "placeholder": "Registre referências, relatos e recomendações.",
+          "opcoes": []
+        }
+      ]
+    }
+  ]
+}

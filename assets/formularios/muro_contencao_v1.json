@@ -1,0 +1,398 @@
+{
+  "id": "muro_contencao_v1",
+  "titulo": "Muro e Contenção com Risco de Colapso",
+  "versao": 1,
+  "ativo": false,
+  "aguardandoValidacaoTecnica": true,
+  "featureCode": "inspection_standard",
+  "tipoCalculo": "soma_total",
+  "observacaoCondicionalRisco": {
+    "ativo": true,
+    "pesoMinimo": 0.3,
+    "titulo": "Evidência do dano no muro",
+    "descricao": "Descreva o que foi observado, o local exato e a medida recomendada."
+  },
+  "descricao": "Vistoria visual de muros e contenções: deslocamento, trincas, drenagem, sobrecarga e o que pode ser atingido em caso de queda.",
+  "classificacao": {
+    "limites": [
+      {
+        "max": 2.0,
+        "nivel": "r1",
+        "label": "R1 — Sem risco",
+        "cor": "verde"
+      },
+      {
+        "max": 3.9,
+        "nivel": "r2",
+        "label": "R2 — Risco baixo",
+        "cor": "amarelo"
+      },
+      {
+        "max": 6.9,
+        "nivel": "r3",
+        "label": "R3 — Risco médio",
+        "cor": "laranja"
+      },
+      {
+        "max": 10.0,
+        "nivel": "r4",
+        "label": "R4 — Risco alto",
+        "cor": "vermelho"
+      }
+    ]
+  },
+  "fases": [
+    {
+      "id": "muro_fase_1",
+      "titulo": "Condição do muro",
+      "instrucao": "Registre somente o que é visível no local, sem se expor ao risco.",
+      "perguntas": [
+        {
+          "id": "muro_foto_1",
+          "texto": "Foto geral do muro",
+          "tipo": "foto",
+          "obrigatoria": false,
+          "auxiliarCalculo": true,
+          "opcoes": []
+        },
+        {
+          "id": "muro_q1",
+          "texto": "O muro apresenta deslocamento ou barriga?",
+          "tipo": "cards",
+          "obrigatoria": true,
+          "opcoes": [
+            {
+              "id": "nao",
+              "texto": "Não",
+              "pesoRisco": 0
+            },
+            {
+              "id": "leve",
+              "texto": "Leve",
+              "pesoRisco": 0.5
+            },
+            {
+              "id": "acentuado",
+              "texto": "Acentuado",
+              "pesoRisco": 1.0
+            },
+            {
+              "id": "tombamento_em_curso",
+              "texto": "Tombamento em curso",
+              "pesoRisco": 1.5,
+              "nivelMinimo": "r4",
+              "requerJustificativaTecnica": true
+            }
+          ]
+        },
+        {
+          "id": "muro_q2",
+          "texto": "Há trincas no muro?",
+          "tipo": "cards",
+          "obrigatoria": true,
+          "opcoes": [
+            {
+              "id": "nao",
+              "texto": "Não",
+              "pesoRisco": 0
+            },
+            {
+              "id": "capilares",
+              "texto": "Capilares",
+              "pesoRisco": 0.3
+            },
+            {
+              "id": "abertas",
+              "texto": "Abertas",
+              "pesoRisco": 0.6
+            },
+            {
+              "id": "com_deslocamento_entre_as_partes",
+              "texto": "Com deslocamento entre as partes",
+              "pesoRisco": 1.0
+            }
+          ]
+        },
+        {
+          "id": "muro_q3",
+          "texto": "Como está a base do muro?",
+          "tipo": "cards",
+          "obrigatoria": true,
+          "opcoes": [
+            {
+              "id": "firme",
+              "texto": "Firme",
+              "pesoRisco": 0
+            },
+            {
+              "id": "umedecida",
+              "texto": "Umedecida",
+              "pesoRisco": 0.3
+            },
+            {
+              "id": "com_erosao",
+              "texto": "Com erosão",
+              "pesoRisco": 0.6
+            },
+            {
+              "id": "solapada",
+              "texto": "Solapada",
+              "pesoRisco": 1.0
+            }
+          ]
+        },
+        {
+          "id": "muro_q4",
+          "texto": "Qual o tipo de muro?",
+          "tipo": "cards",
+          "obrigatoria": true,
+          "opcoes": [
+            {
+              "id": "concreto_armado",
+              "texto": "Concreto armado",
+              "pesoRisco": 0
+            },
+            {
+              "id": "bloco_estrutural",
+              "texto": "Bloco estrutural",
+              "pesoRisco": 0.2
+            },
+            {
+              "id": "alvenaria_comum",
+              "texto": "Alvenaria comum",
+              "pesoRisco": 0.3
+            },
+            {
+              "id": "improvisado",
+              "texto": "Improvisado",
+              "pesoRisco": 0.5
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "muro_fase_2",
+      "titulo": "Causas e agravantes",
+      "instrucao": "Considere a situação no momento da vistoria.",
+      "perguntas": [
+        {
+          "id": "muro_foto_2",
+          "texto": "Foto da base, do topo e da drenagem",
+          "tipo": "foto",
+          "obrigatoria": false,
+          "auxiliarCalculo": true,
+          "opcoes": []
+        },
+        {
+          "id": "muro_q5",
+          "texto": "Qual a altura contida?",
+          "tipo": "cards",
+          "obrigatoria": true,
+          "opcoes": [
+            {
+              "id": "ate_1_m",
+              "texto": "Até 1 m",
+              "pesoRisco": 0
+            },
+            {
+              "id": "de_1_a_2_m",
+              "texto": "De 1 a 2 m",
+              "pesoRisco": 0.3
+            },
+            {
+              "id": "de_2_a_4_m",
+              "texto": "De 2 a 4 m",
+              "pesoRisco": 0.6
+            },
+            {
+              "id": "acima_de_4_m",
+              "texto": "Acima de 4 m",
+              "pesoRisco": 1.0
+            }
+          ]
+        },
+        {
+          "id": "muro_q6",
+          "texto": "Há drenagem (barbacãs, canaletas)?",
+          "tipo": "cards",
+          "obrigatoria": true,
+          "opcoes": [
+            {
+              "id": "funcionando",
+              "texto": "Funcionando",
+              "pesoRisco": 0
+            },
+            {
+              "id": "parcial",
+              "texto": "Parcial",
+              "pesoRisco": 0.3
+            },
+            {
+              "id": "obstruida",
+              "texto": "Obstruída",
+              "pesoRisco": 0.6
+            },
+            {
+              "id": "inexistente_com_solo_saturado",
+              "texto": "Inexistente, com solo saturado",
+              "pesoRisco": 1.0
+            }
+          ]
+        },
+        {
+          "id": "muro_q7",
+          "texto": "Há sobrecarga no topo?",
+          "tipo": "cards",
+          "obrigatoria": true,
+          "opcoes": [
+            {
+              "id": "nao",
+              "texto": "Não",
+              "pesoRisco": 0
+            },
+            {
+              "id": "leve",
+              "texto": "Leve",
+              "pesoRisco": 0.3
+            },
+            {
+              "id": "entulho_ou_veiculo",
+              "texto": "Entulho ou veículo",
+              "pesoRisco": 0.6
+            },
+            {
+              "id": "construcao_na_borda",
+              "texto": "Construção na borda",
+              "pesoRisco": 1.0
+            }
+          ]
+        },
+        {
+          "id": "muro_q8",
+          "texto": "Há previsão ou registro de chuva forte?",
+          "tipo": "cards",
+          "obrigatoria": true,
+          "opcoes": [
+            {
+              "id": "nao",
+              "texto": "Não",
+              "pesoRisco": 0
+            },
+            {
+              "id": "chuva_leve",
+              "texto": "Chuva leve",
+              "pesoRisco": 0.2
+            },
+            {
+              "id": "chuva_acumulada",
+              "texto": "Chuva acumulada",
+              "pesoRisco": 0.3
+            },
+            {
+              "id": "chuva_intensa_em_curso",
+              "texto": "Chuva intensa em curso",
+              "pesoRisco": 0.5
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "muro_fase_3",
+      "titulo": "Exposição",
+      "instrucao": "Avalie quem pode ser atingido e o que já foi feito.",
+      "perguntas": [
+        {
+          "id": "muro_foto_3",
+          "texto": "Foto do que pode ser atingido",
+          "tipo": "foto",
+          "obrigatoria": false,
+          "auxiliarCalculo": true,
+          "opcoes": []
+        },
+        {
+          "id": "muro_q9",
+          "texto": "O dano está evoluindo?",
+          "tipo": "cards",
+          "obrigatoria": true,
+          "opcoes": [
+            {
+              "id": "estavel",
+              "texto": "Estável",
+              "pesoRisco": 0
+            },
+            {
+              "id": "dano_antigo",
+              "texto": "Dano antigo",
+              "pesoRisco": 0.3
+            },
+            {
+              "id": "dano_recente",
+              "texto": "Dano recente",
+              "pesoRisco": 0.6
+            },
+            {
+              "id": "evolui_desde_o_chamado",
+              "texto": "Evolui desde o chamado",
+              "pesoRisco": 1.0
+            }
+          ]
+        },
+        {
+          "id": "muro_q10",
+          "texto": "O que será atingido em caso de queda?",
+          "tipo": "cards",
+          "obrigatoria": true,
+          "opcoes": [
+            {
+              "id": "nada",
+              "texto": "Nada",
+              "pesoRisco": 0
+            },
+            {
+              "id": "area_sem_uso",
+              "texto": "Área sem uso",
+              "pesoRisco": 0.5
+            },
+            {
+              "id": "via_ou_quintal_em_uso",
+              "texto": "Via ou quintal em uso",
+              "pesoRisco": 1.0
+            },
+            {
+              "id": "comodo_habitado",
+              "texto": "Cômodo habitado",
+              "pesoRisco": 1.5
+            }
+          ]
+        },
+        {
+          "id": "muro_acao_imediata",
+          "texto": "Medida imediata adotada ou recomendada",
+          "tipo": "texto",
+          "obrigatoria": true,
+          "auxiliarCalculo": true,
+          "placeholder": "Ex.: isolar a área, orientar os moradores e acionar apoio.",
+          "mostrarQuando": {
+            "perguntaId": "muro_q10",
+            "respostaIds": [
+              "via_ou_quintal_em_uso",
+              "comodo_habitado"
+            ]
+          },
+          "opcoes": []
+        },
+        {
+          "id": "muro_observacoes",
+          "texto": "Observações técnicas adicionais",
+          "tipo": "texto",
+          "obrigatoria": false,
+          "auxiliarCalculo": true,
+          "placeholder": "Registre referências, relatos e recomendações.",
+          "opcoes": []
+        }
+      ]
+    }
+  ]
+}

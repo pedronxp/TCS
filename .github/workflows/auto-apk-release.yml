@@ -167,7 +167,8 @@ jobs:
       - name: Publish APK release
         id: release
         env:
-          GH_TOKEN: ${{ secrets.APK_RELEASE_TOKEN || github.token }}
+          # No próprio repositório o token do GitHub basta; uma chave antiga não pode atrapalhar.
+          GH_TOKEN: ${{ (vars.APK_RELEASE_REPO == github.repository && github.token) || secrets.APK_RELEASE_TOKEN || github.token }}
         run: |
           set -euo pipefail
           TAG="v${{ steps.version.outputs.version }}"

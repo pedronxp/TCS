@@ -358,7 +358,7 @@ function TimeGrid({ days, events, selectedEventId, onSelectEvent }: { days: Date
   const nowTop = (now.getHours() - firstHour + now.getMinutes() / 60) * HOUR_PX;
   const columns = { gridTemplateColumns: `56px repeat(${days.length}, minmax(0, 1fr))` };
   return (
-    <div className="min-h-0 flex-1 overflow-auto border-t-[0.5px] border-hairline" role="region" aria-label={days.length === 1 ? 'Compromissos do dia por hora' : 'Compromissos da semana por hora'} tabIndex={0}>
+    <div className="relative min-h-0 flex-1 overflow-auto border-t-[0.5px] border-hairline" role="region" aria-label={days.length === 1 ? 'Compromissos do dia por hora' : 'Compromissos da semana por hora'} tabIndex={0}>
       <div className={cn(days.length > 1 && 'min-w-[720px]')}>
         <div className="sticky top-0 z-10 grid border-b-[0.5px] border-hairline bg-card" style={columns}>
           <span aria-hidden="true" />
@@ -419,7 +419,7 @@ function MonthGrid({ month, events, selectedDay, selectedEventId, onSelectDay, o
   const cells = Array.from({ length: weeks * 7 }, (_, index) => new Date(start.getFullYear(), start.getMonth(), start.getDate() + index));
   const today = dayKey(new Date());
   return (
-    <div className="min-h-0 flex-1 overflow-auto border-t-[0.5px] border-hairline" role="region" aria-label="Compromissos do mês" tabIndex={0}>
+    <div className="relative min-h-0 flex-1 overflow-auto border-t-[0.5px] border-hairline" role="region" aria-label="Compromissos do mês" tabIndex={0}>
       <div className="grid min-w-[720px] grid-cols-7 border-b-[0.5px] border-hairline text-center text-[13px] text-muted-foreground" aria-hidden="true">
         {WEEKDAY_SHORT.map((label) => <span key={label} className="py-2">{label}</span>)}
       </div>

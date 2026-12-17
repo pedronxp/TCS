@@ -20,7 +20,7 @@ export interface NavigationGroup {
 }
 
 // Estrutura V4 (dez/2026, docs/design-system/00-fonte-de-verdade.md §6b): 5 grupos —
-// um sem título (Visão geral, Clientes, Vínculos, Suporte, Protocolos) mais
+// um sem título (Visão geral, Clientes, Usuários, Vínculos, Suporte, Protocolos, Mapa) mais
 // Negócio, Comunicação, Produto e Administração. Todas as rotas continuam
 // acessíveis, cada uma com a sua permissão. `billingOnly` tira o item do menu enquanto a
 // cobrança estiver desligada (volta sozinho ao religar); a paleta ⌘K o mantém.
@@ -30,9 +30,11 @@ export const OWNER_NAVIGATION: NavigationGroup[] = [
     items: [
       { to: '/app', label: 'Visão geral', icon: Sym.home, permission: 'dashboard.executive.read' },
       { to: '/app/clientes', label: 'Clientes', icon: Sym.building, permission: 'customer.read' },
+      { to: '/app/usuarios', label: 'Usuários', icon: Sym.person, permission: 'customer.read' },
       { to: '/app/vinculos', label: 'Vínculos', icon: Sym.person_badge, permission: 'customer.read' },
       { to: '/app/suporte', label: 'Suporte', icon: Sym.help, permission: 'support.read' },
       { to: '/app/protocolos', label: 'Protocolos', icon: Sym.doc_check, permission: 'protocol.read' },
+      { to: '/app/mapa', label: 'Mapa', icon: Sym.map, permission: 'dashboard.executive.read' },
     ],
   },
   {
@@ -41,7 +43,7 @@ export const OWNER_NAVIGATION: NavigationGroup[] = [
       { to: '/app/negocio/indicadores', label: 'Indicadores', icon: Sym.chart, permission: 'commercial.read' },
       { to: '/app/planos', label: 'Planos', icon: Sym.layers, permission: 'commercial.read' },
       { to: '/app/assinaturas', label: 'Assinaturas', icon: Sym.card, permission: 'commercial.read' },
-      { to: '/app/analytics', label: 'Analytics', icon: Sym.chart, permission: 'commercial.read', paletteOnly: true },
+      { to: '/app/analytics', label: 'Analytics', icon: Sym.chart, permission: 'commercial.read' },
       { to: '/app/faturas', label: 'Faturas', icon: Sym.doc, permission: 'commercial.read', billingOnly: true },
     ],
   },
@@ -64,8 +66,8 @@ export const OWNER_NAVIGATION: NavigationGroup[] = [
       { to: '/app/desenvolvimento/versoes', label: 'Versões e builds', icon: Sym.layers, permission: 'technical.read' },
       { to: '/app/desenvolvimento/sincronizacao', label: 'Saúde técnica', icon: Sym.gauge, permission: 'technical.read' },
       { to: '/app/desenvolvimento/builds', label: 'Builds', icon: Sym.terminal, permission: 'build.request', paletteOnly: true },
-      { to: '/app/desenvolvimento/armazenamento', label: 'Armazenamento', icon: Sym.archive, permission: 'technical.read', paletteOnly: true },
-      { to: '/app/desenvolvimento/logs', label: 'Logs e erros', icon: Sym.terminal, permission: 'technical.read', paletteOnly: true },
+      { to: '/app/desenvolvimento/armazenamento', label: 'Armazenamento', icon: Sym.archive, permission: 'technical.read' },
+      { to: '/app/desenvolvimento/logs', label: 'Logs e erros', icon: Sym.terminal, permission: 'technical.read' },
     ],
   },
   {
@@ -74,7 +76,7 @@ export const OWNER_NAVIGATION: NavigationGroup[] = [
       { to: '/app/staff', label: 'Pessoas e acessos', icon: Sym.person2, permission: 'staff.read' },
       { to: '/app/tokens', label: 'Tokens de convite', icon: Sym.key, permission: 'token.manage' },
       { to: '/app/sessoes', label: 'Sessões e dispositivos', icon: Sym.lock, permission: 'session.read' },
-      { to: '/app/dispositivo', label: 'Dispositivos', icon: Sym.phone, permission: 'session.read', paletteOnly: true },
+      { to: '/app/dispositivo', label: 'Dispositivos', icon: Sym.phone, permission: 'session.read' },
       { to: '/app/auditoria', label: 'Auditoria', icon: Sym.shield_check, permission: 'audit.read' },
     ],
   },
@@ -86,6 +88,7 @@ export const DEVELOPER_NAVIGATION: NavigationGroup[] = [
     items: [
       { to: '/app', label: 'Saúde técnica', icon: Sym.gauge, permission: 'dashboard.technical.read' },
       { to: '/app/clientes', label: 'Clientes', icon: Sym.building, permission: 'customer.read' },
+      { to: '/app/usuarios', label: 'Usuários', icon: Sym.person, permission: 'customer.read' },
       { to: '/app/vinculos', label: 'Vínculos', icon: Sym.person_badge, permission: 'customer.read' },
       { to: '/app/suporte', label: 'Suporte', icon: Sym.help, permission: 'support.read' },
       { to: '/app/protocolos', label: 'Protocolos', icon: Sym.doc_check, permission: 'protocol.read' },

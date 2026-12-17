@@ -16,6 +16,8 @@ const routes: InternalRoute[] = [
   { id: 'customer-map', path: '/app/clientes/organizacoes/aurora/mapa', heading: 'Prefeitura de Aurora', role: 'owner' },
   { id: 'customer-documents', path: '/app/clientes/organizacoes/aurora/laudos', heading: 'Prefeitura de Aurora', role: 'owner' },
   { id: 'agent-detail', path: '/app/clientes/organization%3Aaurora/usuarios/agent-7/resumo', heading: 'Prefeitura de Aurora', role: 'owner' },
+  { id: 'console-users', path: '/app/usuarios', heading: 'Usuários', role: 'owner' },
+  { id: 'console-map', path: '/app/mapa', heading: 'Mapa', role: 'owner' },
   { id: 'plans', path: '/app/planos', heading: 'Planos', role: 'owner' },
   { id: 'subscriptions', path: '/app/assinaturas', heading: 'Assinaturas', role: 'owner' },
   { id: 'faturas', path: '/app/faturas', heading: 'Faturas', role: 'owner' },
@@ -63,3 +65,15 @@ for (const route of routes) {
     await expect(page).toHaveScreenshot(`${route.id}.png`, { fullPage: true });
   });
 }
+
+test('formulário longo não cria espaço vazio no fim da página', async ({ page }) => {
+  const { width, height } = page.viewportSize()!;
+  test.skip(width < 1280, 'abaixo de 1280 px a página inteira rola, sem painéis próprios');
+  await installAuthenticatedFixture(page, 'developer');
+  await page.goto('/app/desenvolvimento/formularios');
+  await page.getByText('Tipo de construção').first().click();
+  const addOption = page.getByRole('button', { name: 'Adicionar opção' }).first();
+  for (let index = 0; index < 12; index += 1) await addOption.click();
+  // Os campos de arquivo (sr-only) não podem escapar do painel que rola e esticar a página.
+  expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBeLessThanOrEqual(height);
+});
