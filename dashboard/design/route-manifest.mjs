@@ -319,6 +319,16 @@ export const routeManifest = [
     approvalStatus: 'pending-design',
   }),
   route({
+    id: 'inspection-trash',
+    path: '/app/lixeira',
+    audience: ['owner'],
+    permission: 'protocol.read',
+    template: 'listing',
+    penpot: 'sem quadro (tela pedida em dez/2026)',
+    approvalStatus: 'pending-design',
+    automatedVisualBaselines: null,
+  }),
+  route({
     id: 'account-links',
     path: '/app/vinculos',
     audience: ['owner', 'developer'],
