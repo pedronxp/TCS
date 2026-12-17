@@ -4,6 +4,7 @@ import React, { useState, useCallback, useEffect, useMemo, useRef } from 'react'
 import { View, Text, StyleSheet, FlatList, Pressable, TextInput, Alert } from 'react-native';
 import { canDiscardUnsynchronizedInspection } from '../../../services/InspectionDocumentPolicy';
 import { OwnerInspectionArchiveAction } from '../../../components/OwnerInspectionArchiveAction';
+import { ExcluirVistoriasModal } from '../../../components/ExcluirVistoriasModal';
 import { InspectionMetadata } from '../../../components/InspectionMetadata';
 import { assessInspectionMedia } from '../../../utils/inspectionMedia';
 import { useTheme } from '../../../context/ThemeContext';
@@ -73,6 +74,9 @@ interface InspecaoCardProps {
   trainingMode?: boolean;
   /** uid de quem está usando o aparelho: o nome do agente só aparece nas vistorias de outras pessoas. */
   currentUid?: string;
+  /** Modo de seleção para excluir várias; indefinido fora dele. */
+  selecionada?: boolean;
+  onSelecionar?: (id: string) => void;
   /** Revisão de qualidade mais recente devolvida (vem do servidor; sem conexão não há). */
   devolvida?: Devolvida;
 }
@@ -86,7 +90,7 @@ function horaDaColeta(iso?: string | null): string {
   return Number.isNaN(d.getTime()) ? '' : d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
 }
 
-const InspecaoCard = React.memo(({ item, theme, onDeleteLocal, onMenu, trainingMode = false, currentUid, devolvida }: InspecaoCardProps) => {
+const InspecaoCard = React.memo(({ item, theme, onDeleteLocal, onMenu, trainingMode = false, currentUid, devolvida, selecionada, onSelecionar }: InspecaoCardProps) => {
   const reduzirMovimento = useReducedMotion();
   const apresentacao = resolverApresentacaoRisco({
     formularioId: item.formulario_id,
@@ -122,9 +126,11 @@ const InspecaoCard = React.memo(({ item, theme, onDeleteLocal, onMenu, trainingM
   return (
     <Pressable
       style={({ pressed }) => [styles.inspectionRow, pressed && { backgroundColor: theme.sunken }]}
-      onPress={openInspection}
-      accessibilityRole="button"
+      onPress={onSelecionar ? () => onSelecionar(item.id) : openInspection}
+      accessibilityRole={onSelecionar ? 'checkbox' : 'button'}
+      accessibilityState={onSelecionar ? { checked: Boolean(selecionada) } : undefined}
     >
+      {onSelecionar ? <Feather name={selecionada ? 'check-circle' : 'circle'} size={24} color={selecionada ? theme.primary : theme.textSecondary} /> : null}
       {item.formulario_id === 'avaliacao_arvore_cbmmg_v1'
         ? <IconTile icon="feather" color="green" size={36} />
         : <RiskBadge code={riskCode} />}
@@ -213,6 +219,8 @@ export default function InspecoesListScreen() {
   const [ordem, setOrdem] = useState<Ordem>('recentes');
   const [filtrosAbertos, setFiltrosAbertos] = useState(false);
   const [devolvidas, setDevolvidas] = useState<Map<string, Devolvida>>(new Map());
+  const [selecao, setSelecao] = useState<Set<string> | null>(null);
+  const [excluirIds, setExcluirIds] = useState<string[] | null>(null);
   const [deleteCandidate, setDeleteCandidate] = useState<VistoriaLocal | null>(null);
 
   // Recarregar ao voltar para esta tela (ex: após criar nova vistoria)
@@ -373,7 +381,7 @@ export default function InspecoesListScreen() {
     const current = isolatedMode ? deleteCandidate : getOfficialVistoriaById(deleteCandidate.id);
     if (!current || !canDiscardUnsynchronizedInspection(current)) {
       setDeleteCandidate(null);
-      Alert.alert('Registro já enviado', 'Preserve os anexos pendentes. Use o arquivamento administrativo para retirar uma vistoria da operação.');
+      Alert.alert('Registro já enviado', 'Preserve os anexos pendentes. Use “Excluir vistoria” para mandar para a lixeira.');
       return;
     }
     await discardLocalDocuments(deleteCandidate.id);
@@ -476,6 +484,16 @@ export default function InspecoesListScreen() {
     ? 'Histórico do treinamento'
     : `${vistorias.length} registro${vistorias.length === 1 ? '' : 's'} na operação${pendentesCount > 0 ? ` · ${pendentesCount} na fila` : ''}`;
 
+  const podeExcluir = profile?.role === 'owner' && !isolatedMode;
+  const noServidor = (item: VistoriaLocal) => item.sincronizado === 1 || Boolean(item.protocolo);
+  const alternarSelecao = useCallback((id: string) => setSelecao(atual => {
+    const nova = new Set(atual ?? []);
+    if (!nova.delete(id)) nova.add(id);
+    return nova;
+  }), []);
+  // Só o que está na tela: um filtro não pode esconder algo que será excluído.
+  const selecionadas = selecao ? filteredVistorias.filter(item => selecao.has(item.id)).map(item => item.id) : [];
+
   // Lista agrupada inset: cada célula desenha sua parte do grupo para manter a virtualização.
   const renderItem = useCallback(({ item: linha }: { item: Linha }) => {
     if (linha.tipo === 'secao') {
@@ -492,13 +510,13 @@ export default function InspecoesListScreen() {
         ]}
       >
         {!linha.primeira ? <View style={[styles.separator, { backgroundColor: theme.divider }]} /> : null}
-        <InspecaoCard item={item} theme={theme} onDeleteLocal={handleDeleteLocal} onMenu={setMenuItem} trainingMode={isolatedMode} currentUid={activeProfile?.uid} devolvida={devolvidas.get(item.id)} />
-        {profile?.role === 'owner' && !isolatedMode && (item.sincronizado === 1 || Boolean(item.protocolo)) ? (
-          <OwnerInspectionArchiveAction inspectionId={item.id} archived={Boolean(item.owner_archived_at)} onUpdated={async () => { if (activeProfile) await fetchVistorias(activeProfile); }} />
+        <InspecaoCard item={item} theme={theme} onDeleteLocal={handleDeleteLocal} onMenu={setMenuItem} trainingMode={isolatedMode} currentUid={activeProfile?.uid} devolvida={devolvidas.get(item.id)} selecionada={selecao?.has(item.id)} onSelecionar={selecao && podeExcluir && noServidor(item) ? alternarSelecao : undefined} />
+        {podeExcluir && !selecao && noServidor(item) && item.owner_archived_at ? (
+          <OwnerInspectionArchiveAction inspectionId={item.id} archived onUpdated={async () => { if (activeProfile) await fetchVistorias(activeProfile); }} />
         ) : null}
       </View>
     );
-  }, [theme, handleDeleteLocal, isolatedMode, profile?.role, activeProfile, isConnected, devolvidas]);
+  }, [theme, handleDeleteLocal, isolatedMode, profile?.role, activeProfile, isConnected, devolvidas, podeExcluir, selecao, alternarSelecao]);
 
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>
@@ -615,6 +633,21 @@ export default function InspecoesListScreen() {
                 ]}
               />
 
+              {podeExcluir && isConnected && filteredVistorias.some(noServidor) ? (
+                selecao ? (
+                  <View style={{ gap: Spacing[2] }}>
+                    <Text style={[TextStyles.subhead, { color: theme.textSecondary }]}>Toque nas vistorias que quer excluir.</Text>
+                    <Button
+                      label={selecionadas.length ? `Excluir ${selecionadas.length} ${selecionadas.length === 1 ? 'vistoria' : 'vistorias'}` : 'Nenhuma selecionada'}
+                      variant="danger" disabled={!selecionadas.length} onPress={() => setExcluirIds(selecionadas)} fullWidth
+                    />
+                    <Button label="Cancelar seleção" variant="ghost" onPress={() => setSelecao(null)} fullWidth />
+                  </View>
+                ) : (
+                  <Button label="Selecionar para excluir" variant="ghost" onPress={() => setSelecao(new Set())} iconLeft={<Feather name="trash-2" size={18} color={theme.primary} />} fullWidth />
+                )
+              ) : null}
+
               {filtrosAtivos ? (
                 <Text style={[styles.resultsLabel, { color: theme.textSecondary }]}>
                   Filtros: {[risco !== 'todos' ? (risco === 'r3r4' ? 'R3 e R4' : risco.toUpperCase()) : null, ordem !== 'recentes' ? ORDEM_LABEL[ordem].toLocaleLowerCase('pt-BR') : null].filter(Boolean).join(' · ')}
@@ -685,8 +718,27 @@ export default function InspecoesListScreen() {
           ...(menuItem.sincronizado === 0 && canDiscardUnsynchronizedInspection(menuItem)
             ? [{ key: 'excluir', label: 'Excluir registro local', icon: 'trash-2' as const, destructive: true, onPress: () => handleDeleteLocal(menuItem) }]
             : []),
+          ...(podeExcluir && isConnected && noServidor(menuItem)
+            ? [{ key: 'lixeira', label: 'Excluir vistoria', icon: 'trash-2' as const, destructive: true, onPress: () => { setMenuItem(null); setExcluirIds([menuItem.id]); } }]
+            : []),
         ] : []}
         onDismiss={() => setMenuItem(null)}
+      />
+
+      <ExcluirVistoriasModal
+        ids={excluirIds}
+        onClose={() => setExcluirIds(null)}
+        onExcluidas={async (ids) => {
+          const foram = new Set(ids);
+          setVistorias(atual => atual.filter(item => !foram.has(item.id)));
+          setSelecao(null);
+          // Sobrou alguma por falha: o aviso continua aberto só com ela.
+          setExcluirIds(atual => {
+            const resto = atual?.filter(id => !foram.has(id)) ?? [];
+            return resto.length ? resto : null;
+          });
+          if (activeProfile) await fetchVistorias(activeProfile);
+        }}
       />
 
       <ConfirmSheet
