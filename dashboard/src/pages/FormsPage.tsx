@@ -116,7 +116,8 @@ export function FormsPage() {
   const [selectedId, setSelectedId] = useState('');
   const [search, setSearch] = useState('');
   const [scope, setScope] = useState<'all' | 'global' | 'municipal'>('all');
-  const [panel, setPanel] = useState<'list' | 'main' | 'phone'>('main');
+  // Em tela estreita só cabe um painel: abrir pela lista mostra o catálogo inteiro em vez de um formulário só.
+  const [panel, setPanel] = useState<'list' | 'main' | 'phone'>(() => (typeof window !== 'undefined' && window.matchMedia?.('(max-width: 1279px)').matches ? 'list' : 'main'));
   const [live, setLive] = useState<PhoneState | null>(null);
   const canPrepare = can('configuration.prepare') || can('configuration.publish');
   const canPublish = can('configuration.publish');
@@ -155,7 +156,7 @@ export function FormsPage() {
     const normalized = search.trim().toLocaleLowerCase('pt-BR');
     return forms.filter((form) => {
       const matchesSearch = !normalized
-        || `${form.title} ${form.description || ''} ${form.municipality || 'global'} v${form.version}`
+        || `${form.title} ${form.description || ''} ${form.systemCode || ''} ${form.municipality || 'global'} v${form.version}`
           .toLocaleLowerCase('pt-BR')
           .includes(normalized);
       const matchesScope = scope === 'all'
@@ -256,6 +257,11 @@ export function FormsPage() {
                     </Button>
                   )}
                 </div>
+                <p className="text-[13px] text-muted-foreground" aria-live="polite">
+                  {filteredForms.length === forms.length
+                    ? `${forms.length} ${forms.length === 1 ? 'formulário' : 'formulários'}`
+                    : `${filteredForms.length} de ${forms.length} formulários`}
+                </p>
                 <Label className="sr-only" htmlFor="forms-search">Buscar formulários</Label>
                 <Input
                   id="forms-search"
@@ -1218,8 +1224,14 @@ function operationalStatus(form: FormRow): FormOperationalStatus {
   return 'inactive';
 }
 
+/** Rascunho ainda não foi publicado: não é o mesmo que um formulário desativado. */
+function isDraftOnly(form: FormRow) {
+  return !form.active && form.status === 'rascunho';
+}
+
 function OperationalStatusBadge({ form }: { form: FormRow }) {
   const status = operationalStatus(form);
+  if (isDraftOnly(form)) return <Badge variant="warning">Rascunho</Badge>;
   const variants = { active: 'success', maintenance: 'warning', inactive: 'secondary' } as const;
   const labels: Record<FormOperationalStatus, string> = { active: 'Ativado', maintenance: 'Em manutenção', inactive: 'Desativado' };
   return <Badge variant={variants[status]}>{labels[status]}</Badge>;
