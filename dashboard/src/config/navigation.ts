@@ -61,6 +61,7 @@ export const OWNER_NAVIGATION: NavigationGroup[] = [
     label: 'Produto',
     items: [
       { to: '/app/desenvolvimento/formularios', label: 'Formulários', icon: Sym.checklist, permission: 'technical.read' },
+      { to: '/app/modelos-de-documento', label: 'Modelos de documento', icon: Sym.doc, permission: 'technical.read' },
       { to: '/app/modelos-de-termos', label: 'Modelos de termos', icon: Sym.signature, permission: 'technical.write' },
       { to: '/app/desenvolvimento/regras-risco', label: 'Regras de risco', icon: Sym.warn, permission: 'technical.read' },
       { to: '/app/desenvolvimento/versoes', label: 'Versões e builds', icon: Sym.layers, permission: 'technical.read' },
@@ -109,6 +110,7 @@ export const DEVELOPER_NAVIGATION: NavigationGroup[] = [
     label: 'Produto',
     items: [
       { to: '/app/desenvolvimento/formularios', label: 'Formulários', icon: Sym.checklist, permission: 'technical.read' },
+      { to: '/app/modelos-de-documento', label: 'Modelos de documento', icon: Sym.doc, permission: 'technical.read' },
       { to: '/app/modelos-de-termos', label: 'Modelos de termos', icon: Sym.signature, permission: 'technical.write' },
       { to: '/app/desenvolvimento/regras-risco', label: 'Regras de risco', icon: Sym.warn, permission: 'technical.read' },
       { to: '/app/desenvolvimento/versoes', label: 'Versões', icon: Sym.layers, permission: 'technical.read' },

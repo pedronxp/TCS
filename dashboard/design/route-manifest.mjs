@@ -340,6 +340,16 @@ export const routeManifest = [
     automatedVisualBaselines: null,
   }),
   route({
+    id: 'document-models',
+    path: '/app/modelos-de-documento',
+    audience: ['owner', 'developer'],
+    permission: 'technical.read',
+    template: 'listing',
+    penpot: 'sem quadro (vitrine dos modelos de documento)',
+    approvalStatus: 'pending-design',
+    automatedVisualBaselines: null,
+  }),
+  route({
     id: 'document-term-settings',
     path: '/app/modelos-de-termos',
     audience: ['owner', 'developer'],

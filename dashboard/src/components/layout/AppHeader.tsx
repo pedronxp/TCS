@@ -45,6 +45,7 @@ const STATIC_PAGE_CONTEXTS: ReadonlyArray<{ prefix: string; context: PageContext
   { prefix: '/app/usuarios', context: { eyebrow: 'Clientes', title: 'Usuários' } },
   { prefix: '/app/mapa', context: { eyebrow: '', title: 'Mapa de vistorias' } },
   { prefix: '/app/vinculos', context: { eyebrow: 'Clientes', title: 'Vínculos' } },
+  { prefix: '/app/modelos-de-documento', context: { eyebrow: 'Produto', title: 'Modelos de documento' } },
   { prefix: '/app/modelos-de-termos', context: { eyebrow: 'Produto', title: 'Modelos de termos' } },
   { prefix: '/app/referencia-ui', context: { eyebrow: 'Referência', title: 'Interface do produto' } },
   { prefix: '/app/planos', context: { eyebrow: 'Negócio', title: 'Planos e limites' } },
