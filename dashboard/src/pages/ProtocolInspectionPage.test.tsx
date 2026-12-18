@@ -66,7 +66,7 @@ function renderPage() {
 }
 
 describe('Vistoria do protocolo', () => {
-  it('mantém todas as ações de evidência: Ver, Baixar, Área do laudo, Gerar ou editar e Gerar Termo', async () => {
+  it('mantém todas as ações de evidência: Ver, Baixar, Área do laudo, Abrir relatório e Gerar Termo', async () => {
     const user = userEvent.setup();
     await settle(renderPage());
 
@@ -82,14 +82,11 @@ describe('Vistoria do protocolo', () => {
     expect(screen.getByTestId('where')).toHaveTextContent('/app/protocolos/insp-1/laudo');
   });
 
-  it('expõe Gerar ou editar no menu do relatório e protege dados pessoais sem acesso sensível', async () => {
-    const user = userEvent.setup();
+  it('leva ao relatório pela barra e protege dados pessoais sem acesso sensível', async () => {
     await settle(renderPage());
 
     expect(screen.getByText('Dados pessoais protegidos')).toBeVisible();
     expect(screen.queryByRole('button', { name: /justificativa/i })).toBeNull();
-    await user.click(screen.getByRole('button', { name: 'Mais ações do relatório' }));
-    expect(screen.getByRole('menuitem', { name: 'Gerar ou editar' })).toBeVisible();
   });
   it('separa técnico, quem registrou e solicitante, e mostra o nome do formulário e o técnico de cada versão', async () => {
     state.inspection = { ...inspection, can_view_sensitive: true, responsible_name: 'Moradora Exemplo', form_id: 'risco_inundacao_v1', form_version: 2,
@@ -107,5 +104,11 @@ describe('Vistoria do protocolo', () => {
     expect(screen.getByRole('button', { name: 'Abrir PDF' })).toBeVisible();
     expect(screen.getByText('Respostas do formulário (1)')).toBeVisible();
     expect(screen.getByText('Técnico dos documentos alterado')).toBeVisible();
+  });
+  it('não oferece o Termo para risco baixo', async () => {
+    state.inspection = { ...inspection, risk_level: 'R1' };
+    await settle(renderPage());
+    expect(screen.getByText(/só para risco R3 ou R4/)).toBeVisible();
+    expect(screen.queryByRole('link', { name: 'Gerar Termo' })).toBeNull();
   });
 });

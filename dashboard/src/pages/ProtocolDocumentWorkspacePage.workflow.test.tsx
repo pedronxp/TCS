@@ -26,13 +26,14 @@ const detail = {
       { id: 'c', position: 2, state: 'pending', storagePath: null },
     ] } },
 };
-function setup(kind: 'relatorio' | 'fotos') {
+function setup(kind: 'relatorio' | 'fotos' | 'laudo' | 'termo') {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(<QueryClientProvider client={client}><MemoryRouter initialEntries={['/inspection/inspection-1']}><Routes><Route path="/inspection/:inspectionId" element={<ProtocolDocumentWorkspacePage kind={kind} />} /></Routes></MemoryRouter></QueryClientProvider>);
 }
 describe('owner inspection web workflow', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mocks.issued = [];
     mocks.rpc.mockImplementation(async (name: string) => name === 'get_internal_protocol_inspection' ? { data: detail, error: null }
       : name === 'create_document_acknowledgement_link' ? { data: [{ token: 'a'.repeat(64), expires_at: '2026-11-12T10:00:00Z' }], error: null } : { data: null, error: null });
     mocks.invoke.mockImplementation(async (name: string) => name === 'generate-inspection-laudo'
@@ -46,14 +47,15 @@ describe('owner inspection web workflow', () => {
     mocks.rpc.mockImplementation(async (name: string) => name === 'get_internal_protocol_inspection'
       ? { data: { ...detail, form_id: 'uuid-do-servidor', risk_snapshot: { formularioSystemCode: 'vistoria_geral_v1' } }, error: null }
       : base(name));
-    mocks.issued = [{ id: 'doc-1', document_version: 1, status: 'available', storage_path: 'pedro/inspection-1/doc.pdf', issuance_status: 'preliminary', payload_status: 'final' }];
+    mocks.issued = [{ id: 'doc-1', document_type: 'report', document_version: 1, status: 'available', storage_path: 'pedro/inspection-1/doc.pdf', issuance_status: 'preliminary', payload_status: 'final' }];
     mocks.sign.mockResolvedValue({ data: { signedUrl: 'https://example.test/app.pdf' }, error: null });
     const popup = { document: { title: '' }, opener: null, location: { href: '' }, close: vi.fn() };
     const open = vi.spyOn(window, 'open').mockReturnValue(popup as unknown as Window);
     setup('relatorio');
-    expect(await screen.findByText('Gere este documento pelo aplicativo.')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /Gerar e preservar/i })).not.toBeInTheDocument();
-    expect(await screen.findByText('Versão 1 · Final')).toBeInTheDocument();
+    expect(await screen.findByText(/Gere este documento pelo aplicativo/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Gerar versão/i })).not.toBeInTheDocument();
+    expect(await screen.findByText('Relatório v1')).toBeInTheDocument();
+    expect(screen.getByText('Final')).toBeInTheDocument();
     await userEvent.click(await screen.findByRole('button', { name: 'Abrir PDF' }));
     await waitFor(() => expect(popup.location.href).toBe('https://example.test/app.pdf'));
     expect(mocks.sign).toHaveBeenCalledWith('pedro/inspection-1/doc.pdf', 300);
@@ -62,14 +64,14 @@ describe('owner inspection web workflow', () => {
   });
   it('owner preserves a preliminary version and starts science without signing as Pedro', async () => {
     setup('relatorio');
-    await userEvent.click(await screen.findByRole('button', { name: /Gerar e preservar versão PDF/i }));
+    await userEvent.click(await screen.findByRole('button', { name: /Gerar versão preliminar em PDF/i }));
     expect(mocks.invoke).toHaveBeenCalledWith('generate-inspection-laudo', expect.objectContaining({ body: expect.objectContaining({ issuance_status: 'preliminary', technical_signature_strokes: null }) }));
-    expect(await screen.findByRole('link', { name: 'Abrir PDF preservado' })).toHaveAttribute('href', 'https://example.test/document.pdf');
+    expect(await screen.findByRole('link', { name: 'Abrir PDF' })).toHaveAttribute('href', 'https://example.test/document.pdf');
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(screen.queryByText('Não gerado')).not.toBeInTheDocument();
     expect(screen.getByText('Disponível')).toBeInTheDocument();
     expect(screen.getByRole('option', { name: /Final —/ })).toBeDisabled();
-    await userEvent.click(screen.getByRole('button', { name: 'Coletar ciência desta versão' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Coletar ciência' }));
     const link = await screen.findByRole('link', { name: 'Abrir coleta com morador' });
     expect(link.getAttribute('href')).toContain(`/ciencia/${'a'.repeat(64)}`);
   });
@@ -90,7 +92,7 @@ describe('owner inspection web workflow', () => {
     await userEvent.type(name, 'Técnica Exemplo');
     expect(screen.getByText(/linha de assinatura em branco/)).toBeInTheDocument();
     expect(screen.getByRole('option', { name: /Final —/ })).toBeDisabled();
-    await userEvent.click(screen.getByRole('button', { name: /Gerar e preservar versão PDF/i }));
+    await userEvent.click(screen.getByRole('button', { name: /Gerar versão preliminar em PDF/i }));
     expect(mocks.rpc).toHaveBeenCalledWith('set_inspection_technician', { p_inspection_id: 'inspection-1', p_name: 'Técnica Exemplo', p_role: '' });
     expect(mocks.invoke).toHaveBeenCalledWith('generate-inspection-laudo', expect.anything());
   });
@@ -99,8 +101,43 @@ describe('owner inspection web workflow', () => {
     mocks.rpc.mockImplementation(async (name: string) => name === 'set_inspection_technician' ? { data: null, error: { code: '42501' } } : base(name));
     setup('relatorio');
     await userEvent.type(await screen.findByLabelText('Técnico responsável'), ' Outro');
-    await userEvent.click(screen.getByRole('button', { name: /Gerar e preservar versão PDF/i }));
+    await userEvent.click(screen.getByRole('button', { name: /Gerar versão preliminar em PDF/i }));
     expect(await screen.findByText(/não pode trocar o técnico/)).toBeInTheDocument();
     expect(mocks.invoke).not.toHaveBeenCalled();
+  });
+  it('mostra o motivo da recusa do servidor e só repete o pedido se o conteúdo for o mesmo', async () => {
+    const refused = { data: null, error: Object.assign(new Error('non-2xx'), { context: new Response(JSON.stringify({ ok: false, error: 'inspection_not_completed' }), { status: 409 }) }) };
+    mocks.invoke.mockResolvedValue(refused);
+    setup('relatorio');
+    const generate = await screen.findByRole('button', { name: /Gerar versão preliminar/ });
+    await userEvent.click(generate);
+    expect(await screen.findByText(/ainda não foi concluída no aplicativo/)).toBeInTheDocument();
+    await userEvent.click(generate);
+    await userEvent.type(screen.getByLabelText('Observações técnicas do vistoriador'), 'x');
+    await userEvent.click(generate);
+    await waitFor(() => expect(mocks.invoke).toHaveBeenCalledTimes(3));
+    const ids = mocks.invoke.mock.calls.map(([, options]) => options.body.document_id);
+    expect(ids[1]).toBe(ids[0]);
+    expect(ids[2]).not.toBe(ids[0]);
+  });
+  it('mostra as versões já emitidas ao abrir a página, e o aviso de que a preliminar não troca a final', async () => {
+    mocks.issued = [{ id: 'f', document_type: 'report', document_version: 4, status: 'available', storage_path: 'x.pdf', issuance_status: 'final' }];
+    setup('relatorio');
+    expect(await screen.findByText('Relatório v4')).toBeInTheDocument();
+    expect(screen.getByText(/Já existe a versão 4 final/)).toBeInTheDocument();
+    expect(screen.getByText('Disponível')).toBeInTheDocument();
+  });
+  it('diz antes do clique por que o Termo não pode ser gerado, e lista o Termo emitido pelo aplicativo', async () => {
+    mocks.issued = [{ id: 't', document_type: 'interdiction_term', document_version: 1, status: 'available', storage_path: 't.pdf' }];
+    setup('termo');
+    expect(await screen.findByText(/só pode ser gerado por quem registrou a vistoria/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Gerar Termo/ })).not.toBeInTheDocument();
+    expect(await screen.findByText('Termo v1')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Coletar ciência' })).toBeInTheDocument();
+  });
+  it('sem laudo, explica onde ele é gerado', async () => {
+    setup('laudo');
+    expect(await screen.findByText(/O laudo técnico é gerado no aplicativo/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Ver laudo' })).not.toBeInTheDocument();
   });
 });
