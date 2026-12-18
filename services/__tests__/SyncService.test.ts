@@ -23,6 +23,11 @@ jest.mock('../../services/StorageService', () => ({
   uploadLaudoPdf: jest.fn().mockResolvedValue('https://storage.example.com/laudo.pdf'),
 }));
 
+jest.mock('../../services/OfficialCopyService', () => ({
+  PRELIMINARY_QUEUE_SUFFIX: '-preliminar.pdf',
+  officialCopyIsFinal: jest.fn().mockResolvedValue(false),
+}));
+
 let mockLaudoExiste = true;
 jest.mock('expo-file-system', () => ({
   File: jest.fn().mockImplementation(() => ({ get exists() { return mockLaudoExiste; }, delete: jest.fn() })),
@@ -604,6 +609,20 @@ describe('syncPendentes', () => {
     expect(vistoria.laudo_gerado_em).toBe(geradoEm);
     expect(resultado).toEqual({ sucesso: 1, falha: 0 });
     expect(mockMarkSincronizado).toHaveBeenCalledWith('v-1');
+  });
+
+  it('a preliminar da fila não troca a cópia oficial quando já existe a final', async () => {
+    const { uploadLaudoPdf } = require('../../services/StorageService');
+    const { officialCopyIsFinal } = require('../../services/OfficialCopyService');
+    mockGetVistoriasNaoSincronizadas.mockImplementation(() => [
+      makeVistoria({ laudo_local_uri: 'file:///documentos/laudos-pendentes/v-1-preliminar.pdf' }),
+    ]);
+    officialCopyIsFinal.mockResolvedValueOnce(true);
+    await syncPendentes();
+    expect(uploadLaudoPdf).not.toHaveBeenCalled();
+
+    await syncPendentes();
+    expect(uploadLaudoPdf).toHaveBeenCalledTimes(1);
   });
 
   it('falha de upsert incrementa tentativas e marca erro', async () => {

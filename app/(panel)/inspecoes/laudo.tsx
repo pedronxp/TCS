@@ -5,6 +5,7 @@ import {
   Modal, KeyboardAvoidingView, Platform
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
+import { officialCopyIsFinal } from '../../../services/OfficialCopyService';
 import { router, useLocalSearchParams } from 'expo-router';
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
@@ -139,8 +140,9 @@ export default function LaudoScreen() {
 
   const abrirModalTermo = () => {
     if (!vistoria) return;
-    const respJson = typeof vistoria.respostasJson === 'string'
-      ? JSON.parse(vistoria.respostasJson || '{}') : (vistoria.respostasJson || {});
+    let respJson: any = vistoria.respostasJson || {};
+    // Respostas ilegíveis não podem impedir o Termo: os campos só abrem vazios.
+    if (typeof respJson === 'string') { try { respJson = JSON.parse(respJson) || {}; } catch { respJson = {}; } }
 
     setTermoForm({
       nomeNotificado: vistoria.responsavelNome || respJson['Responsável'] || respJson['Nome do Responsável'] || '',
@@ -243,7 +245,7 @@ export default function LaudoScreen() {
     if (vistoria.laudo_gerado_em) {
       Alert.alert(
         'Documento já gerado',
-        `Este laudo foi gerado em ${formatarData(vistoria.laudo_gerado_em)}.\nGerar novamente criará um novo arquivo no seu dispositivo.`,
+        `Este laudo foi gerado em ${formatarData(vistoria.laudo_gerado_em)}.\nGerar novamente cria outra versão preliminar, sem assinatura. As versões anteriores não mudam.`,
         [
           { text: 'Cancelar', style: 'cancel' },
           { text: 'Gerar novamente', onPress: executarGerarPDF },
@@ -293,16 +295,19 @@ export default function LaudoScreen() {
       const acknowledgementDocument = await prepararCiencia('technical_report', dados, html, uri);
       if (acknowledgementDocument.cancelled) return;
       const agora = new Date().toISOString();
-      const laudoUrl = await uploadLaudoPdf(uri, vistoria.id, vistoria.municipio || 'geral');
-      if (!laudoUrl) throw new Error('Falha ao enviar o documento oficial.');
-      const storedPath = laudoUrl.startsWith('laudos:') ? laudoUrl.slice('laudos:'.length) : laudoUrl;
-      const { error: updateError } = await supabase.rpc('finalize_inspection_laudo_generation', {
-        p_inspection_id: vistoria.id,
-        p_storage_path: storedPath,
-        p_generated_at: agora,
-      });
-      if (updateError) throw updateError;
-      setVistoria((v: any) => v ? { ...v, laudo_url: laudoUrl, laudo_gerado_em: agora } : v);
+      // Esta tela só emite preliminar: não troca a cópia oficial se já existe a final assinada.
+      if (!(await officialCopyIsFinal(vistoria.id))) {
+        const laudoUrl = await uploadLaudoPdf(uri, vistoria.id, vistoria.municipio || 'geral');
+        if (!laudoUrl) throw new Error('Falha ao enviar o documento oficial.');
+        const storedPath = laudoUrl.startsWith('laudos:') ? laudoUrl.slice('laudos:'.length) : laudoUrl;
+        const { error: updateError } = await supabase.rpc('finalize_inspection_laudo_generation', {
+          p_inspection_id: vistoria.id,
+          p_storage_path: storedPath,
+          p_generated_at: agora,
+        });
+        if (updateError) throw updateError;
+        setVistoria((v: any) => v ? { ...v, laudo_url: laudoUrl, laudo_gerado_em: agora } : v);
+      }
       notificarDocumentoGerado('laudo', vistoria.endereco || '').catch(() => null);
       await liberarDocumento(acknowledgementDocument, 'Laudo', async () => {
         const canShare = await Sharing.isAvailableAsync();
@@ -452,9 +457,15 @@ export default function LaudoScreen() {
           <StateBanner
             variant="success"
             title="Laudo já gerado"
-            description={`${formatarData(vistoria.laudo_gerado_em)} · arquivo disponível neste dispositivo`}
+            description={`${formatarData(vistoria.laudo_gerado_em)}`}
           />
         )}
+
+        <StateBanner
+          variant="info"
+          title="Esta tela gera a versão preliminar"
+          description="Sai sem assinatura. A versão final é assinada por quem fez a vistoria, em Resultado › Laudo técnico (PDF)."
+        />
 
         {/* Folha do laudo: só dados já carregados; o que falta some. */}
         <View style={[styles.paper, { backgroundColor: theme.surface, borderColor: theme.border }]}>
@@ -569,7 +580,7 @@ export default function LaudoScreen() {
           <StateBanner
             variant="warning"
             title="Termo de interdição já gerado"
-            description={`${formatarData(vistoria.termo_gerado_em)} · arquivo disponível neste dispositivo`}
+            description={`${formatarData(vistoria.termo_gerado_em)}`}
           />
         )}
 
@@ -594,7 +605,7 @@ export default function LaudoScreen() {
       {terms.technical_report.enabled ? (
         <View style={[styles.footerBar, { backgroundColor: theme.background, borderTopColor: theme.border, paddingBottom: insets.bottom + Spacing[3] }]}>
           <Button
-            label="Gerar relatório de vistoria"
+            label="Gerar laudo preliminar (PDF)"
             onPress={gerarPDF}
             loading={gerando}
             iconLeft={<Feather name="file-text" size={20} color={theme.onPrimary} />}

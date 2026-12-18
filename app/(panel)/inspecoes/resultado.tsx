@@ -35,6 +35,7 @@ import { registrarAuditoria } from '../../../utils/auditLogger';
 import { safeBack } from '../../../utils/navigationUtils';
 import { logger } from '../../../utils/logger';
 import { loadRemoteInspectionDocuments } from '../../../services/DocumentAcknowledgementService';
+import { officialCopyIsFinal } from '../../../services/OfficialCopyService';
 import { allowPdfGeneration, findPreservedDocument, issueDocument, persistPendingLaudo, preservedPdfUri, withDocumentLock } from '../../../services/InspectionDocumentService';
 import { canReviewInspectionQuality, fetchInspectionQuality } from '../../../services/InspectionQualityService';
 import { resolveInspectionDocumentPolicy } from '../../../services/InspectionDocumentPolicy';
@@ -552,13 +553,22 @@ export default function ResultadoScreen() {
     return false;
   };
 
-  const salvarLaudoNoStorage = async (uri: string) => {
+  const salvarLaudoNoStorage = async (uri: string, preliminar: boolean) => {
     if (isolatedMode || !vistoria?.id) return;
     const agora = new Date().toISOString();
     if (!isConnected) {
-      queueLaudoUpload(vistoria.id, await persistPendingLaudo(vistoria.id, uri), agora);
+      queueLaudoUpload(vistoria.id, await persistPendingLaudo(vistoria.id, uri, preliminar), agora);
       setVistoria((prev: any) => prev ? { ...prev, laudo_gerado_em: agora } : prev);
       return;
+    }
+    if (preliminar) {
+      try {
+        // A preliminar fica no histórico de versões; a cópia oficial continua sendo a final.
+        if (await officialCopyIsFinal(vistoria.id)) return;
+      } catch {
+        queueLaudoUpload(vistoria.id, await persistPendingLaudo(vistoria.id, uri, true), agora);
+        return;
+      }
     }
     const municipio = vistoria.municipio || municipioParam || activeProfile?.municipio || 'geral';
     const laudoUrl = await uploadLaudoPdf(uri, vistoria.id, municipio);
@@ -573,7 +583,7 @@ export default function ResultadoScreen() {
       if (!error) void syncPendentes().catch(() => null);
       setVistoria((prev: any) => prev ? { ...prev, laudo_url: laudoUrl, laudo_gerado_em: agora } : prev);
     } else {
-      queueLaudoUpload(vistoria.id, await persistPendingLaudo(vistoria.id, uri), agora);
+      queueLaudoUpload(vistoria.id, await persistPendingLaudo(vistoria.id, uri, preliminar), agora);
     }
   };
 
@@ -688,7 +698,7 @@ export default function ResultadoScreen() {
     setLastPdf({ uri: emitido.pdfUri, tecnico: dados.agenteNome });
 
     // O PDF completo do app é a cópia oficial enviada ao Storage.
-    salvarLaudoNoStorage(emitido.pdfUri).catch(() => null);
+    salvarLaudoNoStorage(emitido.pdfUri, dados.documentStatus !== 'final').catch(() => null);
     return emitido;
   };
 
@@ -825,6 +835,11 @@ export default function ResultadoScreen() {
       const { uri } = await Print.printToFileAsync({ html, base64: false });
       const emitido = await prepararCiencia('interdiction_term', { ...dados, notified: notificado }, html, uri);
       if (emitido.cancelled) return;
+      if (!isolatedMode && isConnected && vistoria?.id && resolveDocumentRelease(emitido) !== 'blocked') {
+        // Sem este registro o site continuava dizendo que o Termo não foi gerado.
+        void supabase.rpc('mark_inspection_document_generated', { p_inspection_id: vistoria.id, p_document_type: 'termo' })
+          .then(({ error }) => { if (error) logger.warn('vistoria', 'Termo gerado sem registrar no servidor', { vistoriaId: vistoria.id, code: error.code }); });
+      }
       await liberarDocumento(emitido, async () => {
         if (await Sharing.isAvailableAsync()) {
           await Sharing.shareAsync(emitido.pdfUri, {
@@ -924,7 +939,9 @@ export default function ResultadoScreen() {
     const geradoEmMs = vistoria?.laudo_gerado_em ? new Date(vistoria.laudo_gerado_em).getTime() : null;
     if (geradoEmMs) {
       const liberaEm = geradoEmMs + PDF_COOLDOWN_MINUTES * 60_000;
-      if (Date.now() < liberaEm) {
+      // Depois de trocar o técnico nenhuma versão serve mais: o intervalo não pode segurar a correção.
+      const trocouTecnico = acknowledgementHistory.length > 0 && !temPdfExistente();
+      if (Date.now() < liberaEm && !trocouTecnico) {
         Alert.alert(
           'PDF recém-gerado',
           `Este documento foi gerado às ${formatarHora(vistoria?.laudo_gerado_em)}. Salve ou envie o arquivo atual antes de criar outro — a próxima geração libera às ${formatarHora(new Date(liberaEm).toISOString())}.`,
@@ -1204,7 +1221,7 @@ export default function ResultadoScreen() {
       if (vistoria.laudo_url && !laudoExpirado()) {
         opts.push({ key: 'abrir', title: 'Abrir cópia salva', subtitle: `Gerada às ${formatarHora(vistoria.laudo_gerado_em)}`, icon: 'download' });
       }
-      opts.push({ key: 'imprimir', title: 'Imprimir', subtitle: lastPdfUri ? 'Usa o arquivo gerado agora' : 'Gera e imprime', icon: 'printer' });
+      opts.push({ key: 'imprimir', title: 'Imprimir', subtitle: lastPdfUri ? 'Usa o arquivo gerado agora' : temPdfExistente() ? 'Usa a versão já gerada' : 'Gera e imprime', icon: 'printer' });
       opts.push({ key: 'compartilhar', title: 'Compartilhar', subtitle: 'WhatsApp, e-mail e outros', icon: 'share-2' });
       opts.push({ key: 'nova_versao', title: 'Gerar nova versão', subtitle: `Limite: 1 geração a cada ${PDF_COOLDOWN_MINUTES} min`, icon: 'refresh-cw' });
     }
