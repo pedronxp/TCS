@@ -19,8 +19,8 @@ export function AppUpdateBanner({ style }: { style?: ViewStyle }) {
         <StateBanner variant="success" title="Atualização pronta" description={version} actionLabel="Instalar" onAction={() => void update.install()} />
       ) : phase === 'downloadError' ? (
         <StateBanner variant="danger" title="O download não terminou" description="Confira a conexão." actionLabel="Tentar de novo" onAction={() => void update.download()} />
-      ) : phase === 'installError' ? (
-        <StateBanner variant="danger" title="O instalador não abriu" description={version} actionLabel="Ver opções" onAction={update.openSheet} />
+      ) : phase === 'notInstalled' ? (
+        <StateBanner variant="danger" title="A atualização não foi instalada" description={version} actionLabel="Ver opções" onAction={update.openSheet} />
       ) : (
         <StateBanner icon="download-cloud" title="Nova versão disponível" description={version} actionLabel="Atualizar" onAction={update.openSheet} onDismiss={update.dismissBanner} />
       )}

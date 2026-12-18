@@ -1,13 +1,13 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Notifications from 'expo-notifications';
 import React from 'react';
-import { Platform, Text } from 'react-native';
+import { AppState, Platform, Text } from 'react-native';
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 import { ForceUpdateGate } from '../components/ForceUpdateGate';
 import { AppUpdateBanner, AppUpdateProfileGroup } from '../components/update/AppUpdateBanner';
 import { AppUpdateSheet } from '../components/update/AppUpdateSheet';
 import { AppUpdateProvider } from '../context/AppUpdateContext';
-import { downloadUpdate, installUpdate, isUpdateDownloaded } from '../services/AppUpdateInstaller';
+import { cleanOldUpdates, downloadUpdate, installUpdate, isUpdateDownloaded } from '../services/AppUpdateInstaller';
 
 let mockRow: Record<string, unknown> | null = null;
 let mockFails = false;
@@ -178,6 +178,160 @@ describe('atualização do app', () => {
     mockOnline = true;
     screen.rerender(tree());
     await screen.findByText('Atualização necessária');
+  });
+
+  describe('saídas da tela obrigatória', () => {
+    const blocked = async () => {
+      mockRow = row(mandatory);
+      const screen = render(tree());
+      await screen.findByText('Atualização necessária');
+      await flush();
+      return screen;
+    };
+    /** Abre já sem resposta do servidor, com a regra salva de uma abertura anterior. A rede parece boa. */
+    const blockedFromCache = async () => {
+      (await blocked()).unmount();
+      mockFails = true;
+      return blocked();
+    };
+    /** Volta do segundo plano. */
+    const resume = () => act(async () => {
+      const listeners = (AppState.addEventListener as jest.Mock).mock.calls.filter(call => call[0] === 'change').map(call => call[1]);
+      listeners.forEach(listener => listener('background'));
+      listeners.forEach(listener => listener('active'));
+    });
+
+    it('o instalador voltou sem instalar: baixar de novo ou pelo navegador', async () => {
+      (isUpdateDownloaded as jest.Mock).mockResolvedValue(true);
+      (downloadUpdate as jest.Mock).mockReturnValue({ finished: new Promise(() => undefined), cancel: jest.fn() });
+      const screen = await blocked();
+      expect(screen.queryByText('Baixar de novo')).toBeNull();
+      await act(async () => { fireEvent.press(screen.getByText('Instalar')); });
+      expect(screen.getByText('A atualização não foi instalada')).toBeTruthy();
+      expect(screen.getByText('Baixar pelo navegador')).toBeTruthy();
+      await act(async () => { fireEvent.press(screen.getByText('Baixar de novo')); });
+      expect(downloadUpdate).toHaveBeenCalledTimes(1);
+    });
+
+    it('com o arquivo pronto e sem internet, também dá para continuar', async () => {
+      (isUpdateDownloaded as jest.Mock).mockResolvedValue(true);
+      (await blocked()).unmount();
+      mockFails = true;
+      mockOnline = false;
+      const screen = await blocked();
+      expect(screen.getByText('Instalar')).toBeTruthy();
+      expect(screen.getByText('Continuar sem internet')).toBeTruthy();
+      await act(async () => { fireEvent.press(screen.getByText('Instalar')); });
+      expect(screen.getByText('Continuar sem internet')).toBeTruthy();
+    });
+
+    it('sinal fraco: sem resposta do servidor, oferece navegador e continuar sem esperar o teste de conexão', async () => {
+      const screen = await blockedFromCache();
+      expect(screen.getByText('Conexão instável')).toBeTruthy();
+      expect(screen.getByText('Baixar pelo navegador')).toBeTruthy();
+      expect(screen.getByText('Continuar sem internet')).toBeTruthy();
+    });
+
+    it('com internet boa, não oferece continuar', async () => {
+      const screen = await blocked();
+      expect(screen.queryByText('Continuar sem internet')).toBeNull();
+    });
+
+    it('download que falhou deixa continuar', async () => {
+      (downloadUpdate as jest.Mock).mockImplementation(() => ({ finished: Promise.reject(new Error('network')), cancel: jest.fn() }));
+      const screen = await blocked();
+      await act(async () => { fireEvent.press(screen.getByText('Baixar atualização')); });
+      expect(screen.getByText('Baixar pelo navegador')).toBeTruthy();
+      fireEvent.press(screen.getByText('Continuar sem internet'));
+      expect(screen.getByText('App aberto')).toBeTruthy();
+    });
+
+    it('download parado por 10 segundos oferece as saídas, e elas somem quando ele volta a andar', async () => {
+      let onProgress: (progress: { received: number; total: number }) => void = () => undefined;
+      (downloadUpdate as jest.Mock).mockImplementation((_url, _code, _size, listener) => {
+        onProgress = listener;
+        return { finished: new Promise(() => undefined), cancel: jest.fn() };
+      });
+      const screen = await blocked();
+      jest.useFakeTimers();
+      try {
+        await act(async () => { fireEvent.press(screen.getByText('Baixar atualização')); });
+        act(() => { jest.advanceTimersByTime(9_000); });
+        expect(screen.queryByText('Continuar sem internet')).toBeNull();
+        act(() => { jest.advanceTimersByTime(1_000); });
+        expect(screen.getByText('O download parou')).toBeTruthy();
+        expect(screen.getByText('Baixar pelo navegador')).toBeTruthy();
+        expect(screen.getByText('Continuar sem internet')).toBeTruthy();
+        act(() => onProgress({ received: 1_000_000, total: 86_000_000 }));
+        expect(screen.queryByText('O download parou')).toBeNull();
+      } finally {
+        screen.unmount();
+        jest.useRealTimers();
+      }
+    });
+
+    it('a escolha de continuar vale até uma consulta dar certo, e então o bloqueio volta', async () => {
+      const screen = await blockedFromCache(); // a rede ainda parece boa, como nos segundos após a queda
+      fireEvent.press(screen.getByText('Continuar sem internet'));
+      await flush();
+      expect(screen.getByText('App aberto')).toBeTruthy();
+
+      await resume(); // consulta falha: continua liberado
+      await flush();
+      expect(screen.getByText('App aberto')).toBeTruthy();
+
+      mockFails = false;
+      await resume(); // consulta deu certo, sem o teste de conexão mudar
+      await screen.findByText('Atualização necessária');
+    });
+
+    it('a consulta se repete sozinha enquanto o servidor não responde', async () => {
+      (await blocked()).unmount();
+      mockFails = true;
+      jest.useFakeTimers();
+      const screen = render(tree());
+      try {
+        await act(async () => { await jest.advanceTimersByTimeAsync(10); });
+        fireEvent.press(screen.getByText('Continuar sem internet'));
+        expect(screen.getByText('App aberto')).toBeTruthy();
+        mockFails = false;
+        await act(async () => { await jest.advanceTimersByTimeAsync(61_000); });
+        expect(screen.getByText('Atualização necessária')).toBeTruthy();
+      } finally {
+        screen.unmount();
+        jest.useRealTimers();
+      }
+    });
+
+    it('versão nova durante o download descarta o arquivo da antiga', async () => {
+      let finish: (ok: boolean) => void = () => undefined;
+      const cancel = jest.fn();
+      (downloadUpdate as jest.Mock).mockImplementation(() => ({ finished: new Promise(resolve => { finish = resolve; }), cancel }));
+      const screen = await blocked();
+      await act(async () => { fireEvent.press(screen.getByText('Baixar atualização')); });
+      mockRow = row({ ...mandatory, latest_version: '1.3.81', latest_version_code: 87, min_required_version_code: 87 });
+      await resume();
+      await flush();
+      expect(cancel).toHaveBeenCalled();
+      await act(async () => finish(true)); // mesmo que o antigo termine antes de cancelar
+      expect(screen.queryByText('Download concluído')).toBeNull();
+      await act(async () => { fireEvent.press(screen.getByText('Baixar atualização')); });
+      expect((downloadUpdate as jest.Mock).mock.calls.map(call => call[1])).toEqual([86, 87]);
+    });
+
+    it('o download espera a limpeza em andamento terminar', async () => {
+      let cleaned: () => void = () => undefined;
+      (cleanOldUpdates as jest.Mock).mockImplementationOnce(() => new Promise<void>(resolve => { cleaned = resolve; }));
+      (downloadUpdate as jest.Mock).mockReturnValue({ finished: new Promise(() => undefined), cancel: jest.fn() });
+      const screen = await blocked();
+      expect(cleanOldUpdates).toHaveBeenCalledTimes(1);
+      await act(async () => { fireEvent.press(screen.getByText('Baixar atualização')); });
+      expect(screen.getByText('Baixando…')).toBeTruthy();
+      expect(downloadUpdate).not.toHaveBeenCalled();
+      await act(async () => cleaned());
+      expect(downloadUpdate).toHaveBeenCalledTimes(1);
+      expect(cleanOldUpdates).toHaveBeenCalledTimes(1);
+    });
   });
 
   it('sem internet e sem regra salva, o app abre normalmente', async () => {

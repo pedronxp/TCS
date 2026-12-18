@@ -5,6 +5,8 @@ import { startActivityAsync } from 'expo-intent-launcher';
 
 const PREFIX = 'tcs-update-';
 const FLAG_GRANT_READ_URI_PERMISSION = 1;
+/** Só as releases do TCS. O próprio GitHub redireciona daqui para o servidor de arquivos dele, sempre em https. */
+const RELEASE_URL = /^https:\/\/github\.com\/pedronxp\/(TCS|TCS-apk-releases)\/releases\/download\/[\w.-]+\/[\w.-]+\.apk$/;
 
 export interface DownloadProgress { received: number; total: number }
 export interface UpdateDownload {
@@ -15,9 +17,10 @@ export interface UpdateDownload {
 
 const apkUri = (versionCode: number) => `${FileSystem.cacheDirectory}${PREFIX}${versionCode}.apk`;
 
-export async function isUpdateDownloaded(versionCode: number): Promise<boolean> {
+/** O arquivo desta versão está completo? Com o tamanho declarado no banco, tem de ser exatamente ele. */
+export async function isUpdateDownloaded(versionCode: number, expectedBytes: number | null): Promise<boolean> {
   const info = await FileSystem.getInfoAsync(apkUri(versionCode));
-  return info.exists && info.size > 0;
+  return info.exists && info.size > 0 && (!expectedBytes || info.size === expectedBytes);
 }
 
 /** Apaga APKs baixados que não servem mais e restos de download interrompido. */
@@ -41,15 +44,17 @@ export function downloadUpdate(
   // Só vira .apk depois de completo: um arquivo pela metade nunca chega ao instalador.
   const partial = `${target}.part`;
   let cancelled = false;
+  // O tamanho declarado no banco manda; o informado pelo servidor só serve quando não há outro.
   let total = expectedBytes ?? 0;
   const task = FileSystem.createDownloadResumable(url, partial, {}, data => {
-    if (data.totalBytesExpectedToWrite > 0) total = data.totalBytesExpectedToWrite;
+    if (!expectedBytes && data.totalBytesExpectedToWrite > 0) total = data.totalBytesExpectedToWrite;
     if (!cancelled) onProgress({ received: data.totalBytesWritten, total });
   });
 
   const run = async (): Promise<boolean> => {
+    let finished = false;
     try {
-      if (!url.startsWith('https://')) throw new Error('update_url_not_https');
+      if (!RELEASE_URL.test(url)) throw new Error('update_url_not_allowed');
       const result = await task.downloadAsync();
       if (cancelled || !result) return false;
       if (result.status !== 200) throw new Error(`update_http_${result.status}`);
@@ -57,11 +62,13 @@ export function downloadUpdate(
       if (!info.exists || !info.size || (total > 0 && info.size !== total)) throw new Error('update_incomplete');
       await FileSystem.deleteAsync(target, { idempotent: true });
       await FileSystem.moveAsync({ from: partial, to: target });
+      finished = true;
       return true;
     } catch (error) {
-      await FileSystem.deleteAsync(partial, { idempotent: true }).catch(() => null);
       if (cancelled) return false;
       throw error;
+    } finally {
+      if (!finished) await FileSystem.deleteAsync(partial, { idempotent: true }).catch(() => null);
     }
   };
 

@@ -63,7 +63,12 @@ describe('novidades e vistoria aberta', () => {
 
   it('reconhece só as etapas da vistoria, não a lista nem o detalhe', () => {
     expect(isInspectionInProgress('/inspecoes/wizard')).toBe(true);
-    expect(isInspectionInProgress('/inspecoes/resultado')).toBe(true);
+    expect(isInspectionInProgress('/inspecoes/foto')).toBe(true);
+    expect(isInspectionInProgress('/inspecoes/ciencia')).toBe(true);
+    // Sem rascunho em andamento: quem está só começando ou já terminou é bloqueado.
+    for (const step of ['dados-iniciais', 'selecao-formulario', 'resultado', 'laudo', 'relatorio']) {
+      expect(isInspectionInProgress(`/inspecoes/${step}`)).toBe(false);
+    }
     expect(isInspectionInProgress('/inspecoes')).toBe(false);
     expect(isInspectionInProgress('/inspecoes/0b5c')).toBe(false);
   });

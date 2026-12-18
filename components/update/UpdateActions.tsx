@@ -22,18 +22,23 @@ export function UpdateActions({ mandatory = false }: { mandatory?: boolean }) {
   const { isConnected, isOnlineReal } = useConnectivity();
   const update = useAppUpdate();
   if (!update) return null;
-  const { phase, progress } = update;
+  const { phase, progress, stalled } = update;
+  const offline = !isConnected || !isOnlineReal;
 
   const browser = (
     <Button variant="ghost" fullWidth onPress={() => void update.openInBrowser()} iconLeft={<Feather name="external-link" size={17} color={theme.text} />}>
       Baixar pelo navegador
     </Button>
   );
+  // Nenhuma tela obrigatória com sinal ruim fica sem saída.
+  const goOn = mandatory ? <Button variant="ghost" fullWidth onPress={update.continueOffline}>Continuar sem internet</Button> : null;
   const note = (text: string) => <Text style={[TextStyles.footnote, styles.note, { color: theme.textSecondary }]}>{text}</Text>;
 
   if (phase === 'downloading') {
+    const stuck = stalled || offline;
     return (
       <>
+        {stuck ? <StateBanner variant="warning" title="O download parou" description="O sinal está fraco. Aguarde a conexão melhorar ou cancele." /> : null}
         <View style={styles.progress}>
           <View style={styles.progressRow}>
             <Text style={[TextStyles.subhead, styles.progressTitle, { color: theme.text }]}>Baixando…</Text>
@@ -42,7 +47,9 @@ export function UpdateActions({ mandatory = false }: { mandatory?: boolean }) {
           <ProgressBar height={6} value={progress.total ? progress.received / progress.total : 0} />
         </View>
         <Button variant="ghost" fullWidth onPress={update.cancelDownload}>Cancelar</Button>
-        {note(mandatory ? 'Deixe o app aberto até terminar.' : 'Você pode fechar esta folha e continuar usando o app.')}
+        {stuck && !offline ? browser : null}
+        {stuck ? goOn : null}
+        {stuck ? null : note(mandatory ? 'Deixe o app aberto até terminar.' : 'Você pode fechar esta folha e continuar usando o app.')}
       </>
     );
   }
@@ -52,21 +59,27 @@ export function UpdateActions({ mandatory = false }: { mandatory?: boolean }) {
       <>
         <StateBanner variant="success" title="Download concluído" description="O Android vai pedir a sua confirmação. Na primeira vez, permita a instalação pelo TCS." />
         <Button size="lg" fullWidth onPress={() => void update.install()}>Instalar</Button>
+        {offline ? goOn : null}
       </>
     );
   }
 
-  if (phase === 'installError') {
+  if (phase === 'notInstalled') {
     return (
       <>
-        <StateBanner variant="danger" title="O instalador não abriu" description="Tente de novo ou baixe pelo navegador." />
-        <Button size="lg" fullWidth onPress={() => void update.install()}>Tentar de novo</Button>
-        {browser}
+        <StateBanner variant="danger" title="A atualização não foi instalada" description="Confira o espaço livre e a permissão para instalar pelo TCS. Se continuar, baixe de novo." />
+        <Button size="lg" fullWidth onPress={() => void update.install()}>Instalar</Button>
+        {offline ? goOn : (
+          <>
+            <Button variant="ghost" fullWidth onPress={() => void update.download()} iconLeft={<Feather name="refresh-cw" size={17} color={theme.text} />}>Baixar de novo</Button>
+            {browser}
+          </>
+        )}
       </>
     );
   }
 
-  if (!isConnected || !isOnlineReal) {
+  if (offline) {
     return (
       <>
         <StateBanner
@@ -77,7 +90,7 @@ export function UpdateActions({ mandatory = false }: { mandatory?: boolean }) {
             : 'Conecte-se para baixar. Enquanto isso, pode usar o app normalmente.'}
         />
         <Button size="lg" fullWidth disabled onPress={() => undefined} iconLeft={<Feather name="download" size={18} color={theme.textTertiary} />}>Baixar atualização</Button>
-        {mandatory ? <Button variant="ghost" fullWidth onPress={update.continueOffline}>Continuar sem internet</Button> : null}
+        {goOn}
       </>
     );
   }
@@ -88,6 +101,19 @@ export function UpdateActions({ mandatory = false }: { mandatory?: boolean }) {
         <StateBanner variant="danger" title="O download não terminou" description="Confira a conexão e o espaço livre no aparelho e tente de novo." />
         <Button size="lg" fullWidth onPress={() => void update.download()} iconLeft={<Feather name="refresh-cw" size={18} color={theme.onPrimary} />}>Tentar de novo</Button>
         {browser}
+        {goOn}
+      </>
+    );
+  }
+
+  if (mandatory && update.fromCache) {
+    // A rede existe, mas o servidor não respondeu: sinal fraco ou Wi-Fi sem internet.
+    return (
+      <>
+        <StateBanner variant="warning" title="Conexão instável" description="Tente baixar agora ou continue e atualize quando o sinal melhorar." />
+        <Button size="lg" fullWidth onPress={() => void update.download()} iconLeft={<Feather name="download" size={18} color={theme.onPrimary} />}>Baixar atualização</Button>
+        {browser}
+        {goOn}
       </>
     );
   }

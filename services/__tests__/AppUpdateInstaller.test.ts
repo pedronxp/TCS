@@ -1,6 +1,6 @@
 import * as FileSystem from 'expo-file-system/legacy';
 import { startActivityAsync } from 'expo-intent-launcher';
-import { cleanOldUpdates, downloadUpdate, installUpdate } from '../AppUpdateInstaller';
+import { cleanOldUpdates, downloadUpdate, installUpdate, isUpdateDownloaded } from '../AppUpdateInstaller';
 
 jest.mock('expo-file-system/legacy', () => ({
   cacheDirectory: 'file:///cache/',
@@ -14,7 +14,7 @@ jest.mock('expo-file-system/legacy', () => ({
 jest.mock('expo-intent-launcher', () => ({ startActivityAsync: jest.fn(async () => ({ resultCode: 0 })) }));
 
 const fs = FileSystem as jest.Mocked<typeof FileSystem>;
-const URL = 'https://example.com/app.apk';
+const URL = 'https://github.com/pedronxp/TCS/releases/download/v1.3.80/TCS-Relatorio-de-Risco-1.3.80-vc86.apk';
 
 function task(result: unknown, total = 100) {
   fs.createDownloadResumable.mockImplementation(((_url: string, _file: string, _options: unknown, onData: (data: unknown) => void) => ({
@@ -56,11 +56,32 @@ describe('AppUpdateInstaller', () => {
     const download = downloadUpdate(URL, 86, null, jest.fn());
     download.cancel();
     await expect(download.finished).resolves.toBe(false);
+    expect(fs.deleteAsync).toHaveBeenCalledWith('file:///cache/tcs-update-86.apk.part', { idempotent: true });
   });
 
-  it('recusa endereço sem https', async () => {
+  it.each([
+    'http://github.com/pedronxp/TCS/releases/download/v1/a.apk',
+    'https://example.com/pedronxp/TCS/releases/download/v1/a.apk',
+    'https://github.com.example.com/pedronxp/TCS/releases/download/v1/a.apk',
+    'https://github.com/outro/TCS/releases/download/v1/a.apk',
+    'https://github.com/pedronxp/TCS/releases/download/../../../../outro/a.apk',
+  ])('só baixa das releases do TCS: recusa %s', async url => {
     task({ status: 200 });
-    await expect(downloadUpdate('http://example.com/app.apk', 86, null, jest.fn()).finished).rejects.toThrow('update_url_not_https');
+    fs.getInfoAsync.mockResolvedValue({ exists: true, size: 100 } as never);
+    await expect(downloadUpdate(url, 86, null, jest.fn()).finished).rejects.toThrow('update_url_not_allowed');
+    expect(fs.moveAsync).not.toHaveBeenCalled();
+  });
+
+  it('o tamanho declarado no banco vale mais que o informado pelo servidor', async () => {
+    task({ status: 200 }, 60);
+    fs.getInfoAsync.mockResolvedValue({ exists: true, size: 60 } as never);
+    const onProgress = jest.fn();
+    await expect(downloadUpdate(URL, 86, 100, onProgress).finished).rejects.toThrow('update_incomplete');
+    expect(onProgress).toHaveBeenCalledWith({ received: 50, total: 100 });
+    expect(fs.moveAsync).not.toHaveBeenCalled();
+    await expect(isUpdateDownloaded(86, 100)).resolves.toBe(false);
+    await expect(isUpdateDownloaded(86, 60)).resolves.toBe(true);
+    await expect(isUpdateDownloaded(86, null)).resolves.toBe(true);
   });
 
   it('apaga só os APKs antigos', async () => {

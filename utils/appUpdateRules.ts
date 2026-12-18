@@ -59,9 +59,12 @@ export function formatMegabytes(bytes: number): string {
   return `${Math.max(1, Math.round(bytes / 1_000_000))} MB`;
 }
 
-const INSPECTION_STEPS = /\/inspecoes\/(dados-iniciais|selecao-formulario|wizard|foto|resultado|ciencia|laudo|relatorio)\/?$/;
+const INSPECTION_STEPS = /\/inspecoes\/(wizard|foto|ciencia)\/?$/;
 
-/** Etapas de uma vistoria aberta: a atualização obrigatória espera a pessoa sair delas para não perder trabalho. */
+/**
+ * Etapas com trabalho em andamento: preencher o formulário, fotografar e colher a ciência.
+ * A escolha de formulário e o resultado ficam fora, senão dava para emendar vistorias sem nunca atualizar.
+ */
 export function isInspectionInProgress(pathname: string): boolean {
   return INSPECTION_STEPS.test(pathname);
 }

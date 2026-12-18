@@ -11,9 +11,18 @@ import { useConnectivity } from './ConnectivityContext';
 const UPDATE_CACHE_KEY = '@app_update_config_android_v1';
 const DISMISSED_KEY = '@app_update_dismissed_code';
 const UPDATE_CHECK_TIMEOUT_MS = 6000;
+/** Sem receber nada por este tempo, a tela avisa que o download parou e oferece outras saídas. */
+const STALLED_MS = 10_000;
+/** Nova consulta enquanto o servidor não responde. */
+const RETRY_MS = 60_000;
+/** Nova consulta quando o servidor responde, mas a pessoa seguiu porque o download não desce. */
+const CONTINUING_RETRY_MS = 5 * 60_000;
 
-/** installError: o arquivo está pronto, mas o instalador do Android não abriu. */
-export type AppUpdatePhase = 'idle' | 'downloading' | 'ready' | 'downloadError' | 'installError';
+/** notInstalled: o arquivo está pronto, mas o instalador não abriu ou voltou sem instalar. */
+export type AppUpdatePhase = 'idle' | 'downloading' | 'ready' | 'downloadError' | 'notInstalled';
+
+/** O download em andamento e a versão a que ele pertence. */
+interface DownloadJob { versionCode: number; cancelled: boolean; task: UpdateDownload | null }
 
 export interface AppUpdateContextValue {
   /** Falso até a primeira consulta terminar. */
@@ -27,7 +36,9 @@ export interface AppUpdateContextValue {
   bannerVisible: boolean;
   phase: AppUpdatePhase;
   progress: DownloadProgress;
-  /** A pessoa escolheu seguir sem internet, mesmo com atualização obrigatória. Vale até a conexão voltar. */
+  /** O download está aberto, mas não chega nada. */
+  stalled: boolean;
+  /** A pessoa escolheu seguir sem atualizar agora. Vale até a próxima consulta ao servidor que der certo. */
   continuingOffline: boolean;
   sheetOpen: boolean;
   check: () => Promise<void>;
@@ -57,11 +68,19 @@ export function AppUpdateProvider({ children }: { children: React.ReactNode }) {
   const [continuingOffline, setContinuingOffline] = useState(false);
   const [sheetOpen, setSheetOpen] = useState(false);
   const checkingRef = useRef(false);
-  const downloadRef = useRef<UpdateDownload | null>(null);
+  const [stalled, setStalled] = useState(false);
+  const stallTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(stallTimer.current), []);
+  const downloadRef = useRef<DownloadJob | null>(null);
+  /** Limpeza do cache em andamento: o download espera por ela, e ela não começa com download ativo. */
+  const cleanupRef = useRef<Promise<void>>(Promise.resolve());
+  const targetRef = useRef<number | null>(null);
 
   const config = decision?.config ?? null;
   const targetCode = config?.latestVersionCode ?? null;
+  const expectedBytes = config?.apkSizeBytes ?? null;
   const available = Boolean(decision?.hasUpdate && config?.apkUrl);
+  targetRef.current = available ? targetCode : null;
 
   const check = useCallback(async () => {
     if (!supported || checkingRef.current) return;
@@ -70,12 +89,16 @@ export function AppUpdateProvider({ children }: { children: React.ReactNode }) {
     try {
       const next = await withTimeout(checkAndroidAppUpdate(), UPDATE_CHECK_TIMEOUT_MS);
       // Erro de rede lança; config nula significa regra retirada no servidor.
-      if (next.config) await AsyncStorage.setItem(UPDATE_CACHE_KEY, JSON.stringify(next.config));
-      else await AsyncStorage.removeItem(UPDATE_CACHE_KEY);
       setDecision(next);
       setFromCache(false);
+      setContinuingOffline(false);
+      await (next.config
+        ? AsyncStorage.setItem(UPDATE_CACHE_KEY, JSON.stringify(next.config))
+        : AsyncStorage.removeItem(UPDATE_CACHE_KEY)
+      ).catch(error => logger.warn('system', 'Regra de atualização não foi salva no aparelho', { erro: String(error) }));
     } catch {
-      setDecision(await readCachedDecision());
+      const cached = await readCachedDecision();
+      setDecision(previous => cached ?? previous);
       setFromCache(true);
     } finally {
       checkingRef.current = false;
@@ -114,70 +137,102 @@ export function AppUpdateProvider({ children }: { children: React.ReactNode }) {
     return () => sub.remove();
   }, [check, supported]);
 
+  // A conexão voltou: consulta de novo. O estado inicial não conta, já há uma consulta na abertura.
+  const wasOnline = useRef(isOnlineReal);
   useEffect(() => {
-    if (!isOnlineReal || !continuingOffline) return;
-    // A conexão voltou: consulta de novo antes de voltar a bloquear.
-    void check().then(() => setContinuingOffline(false));
-  }, [check, continuingOffline, isOnlineReal]);
+    if (isOnlineReal && !wasOnline.current) void check();
+    wasOnline.current = isOnlineReal;
+  }, [check, isOnlineReal]);
+
+  // O teste de conexão pode falhar na volta da rede e não se repetir: a consulta se repete sozinha.
+  useEffect(() => {
+    if (!supported || !(fromCache || continuingOffline)) return;
+    const timer = setInterval(() => void check(), fromCache ? RETRY_MS : CONTINUING_RETRY_MS);
+    return () => clearInterval(timer);
+  }, [check, continuingOffline, fromCache, supported]);
 
   // Reaproveita um APK já baixado desta versão e apaga os antigos.
   useEffect(() => {
-    if (!supported || !checked || downloadRef.current) return;
-    let active = true;
+    if (!supported || !checked) return;
     const keep = available ? targetCode : null;
-    void (async () => {
+    const job = downloadRef.current;
+    if (job) {
+      // Saiu outra versão durante o download: este arquivo não serve mais.
+      if (job.versionCode !== keep) cancelJob(job);
+      return;
+    }
+    let active = true;
+    cleanupRef.current = cleanupRef.current.then(async () => {
+      if (!active || downloadRef.current) return;
       try {
-        const ready = keep !== null && await isUpdateDownloaded(keep);
-        if (!active || downloadRef.current) return;
-        setPhase(ready ? 'ready' : 'idle');
-        await cleanOldUpdates(keep);
+        const ready = keep !== null && await isUpdateDownloaded(keep, expectedBytes);
+        if (active && !downloadRef.current) setPhase(ready ? 'ready' : 'idle');
+        // O download que começar agora espera esta limpeza terminar.
+        await cleanOldUpdates(ready ? keep : null);
       } catch (error) {
         logger.warn('system', 'Não foi possível conferir o APK baixado', { erro: String(error) });
       }
-    })();
+    });
     return () => { active = false; };
-  }, [available, checked, supported, targetCode]);
+  }, [available, checked, expectedBytes, supported, targetCode]);
 
   const download = useCallback(async () => {
     if (!config?.apkUrl || downloadRef.current) return;
+    const { apkUrl, latestVersionCode: versionCode, apkSizeBytes } = config;
+    const job: DownloadJob = { versionCode, cancelled: false, task: null };
+    downloadRef.current = job;
     setPhase('downloading');
-    setProgress({ received: 0, total: config.apkSizeBytes ?? 0 });
+    setProgress({ received: 0, total: apkSizeBytes ?? 0 });
     let lastStep = -1;
-    const task = downloadUpdate(config.apkUrl, config.latestVersionCode, config.apkSizeBytes, next => {
+    const arrived = () => {
+      clearTimeout(stallTimer.current);
+      setStalled(false);
+      stallTimer.current = setTimeout(() => setStalled(true), STALLED_MS);
+    };
+    const onProgress = (next: DownloadProgress) => {
+      arrived();
       // O sistema avisa a cada bloco; a tela só precisa mudar a cada 1% (ou 1 MB, sem tamanho conhecido).
       const step = next.total > 0 ? Math.floor((next.received / next.total) * 100) : Math.floor(next.received / 1_000_000);
       if (step === lastStep) return;
       lastStep = step;
       setProgress(next);
-    });
-    downloadRef.current = task;
+    };
+    arrived();
     try {
-      setPhase(await task.finished ? 'ready' : 'idle');
+      await cleanupRef.current;
+      if (!job.cancelled) job.task = downloadUpdate(apkUrl, versionCode, apkSizeBytes, onProgress);
+      const done = await job.task?.finished;
+      // Pronto só se ainda for a versão oferecida.
+      setPhase(done && targetRef.current === versionCode ? 'ready' : 'idle');
     } catch (error) {
       logger.warn('system', 'Falha ao baixar a atualização', { erro: String(error) });
-      setPhase('downloadError');
+      setPhase(targetRef.current === versionCode ? 'downloadError' : 'idle');
     } finally {
+      clearTimeout(stallTimer.current);
+      setStalled(false);
       downloadRef.current = null;
     }
   }, [config]);
 
-  const cancelDownload = useCallback(() => downloadRef.current?.cancel(), []);
+  const cancelDownload = useCallback(() => {
+    if (downloadRef.current) cancelJob(downloadRef.current);
+  }, []);
 
   const install = useCallback(async () => {
     if (targetCode === null) return;
     try {
-      if (!(await isUpdateDownloaded(targetCode))) {
+      if (!(await isUpdateDownloaded(targetCode, expectedBytes))) {
         // O Android pode limpar o cache: o arquivo precisa ser baixado de novo.
         setPhase('idle');
         return;
       }
       await installUpdate(targetCode);
-      setPhase('ready');
     } catch (error) {
       logger.warn('system', 'Não foi possível abrir o instalador', { erro: String(error) });
-      setPhase('installError');
     }
-  }, [targetCode]);
+    // Instalar encerra o app. Se ele continua aberto, a versão não mudou: faltou espaço, permissão ou o arquivo está ruim.
+    if (!downloadRef.current && targetRef.current === targetCode) setPhase('notInstalled');
+  }, [expectedBytes, targetCode]);
 
   const openInBrowser = useCallback(async () => {
     if (config?.apkUrl) await Linking.openURL(config.apkUrl).catch(() => null);
@@ -197,10 +252,10 @@ export function AppUpdateProvider({ children }: { children: React.ReactNode }) {
   const closeSheet = useCallback(() => setSheetOpen(false), []);
 
   const value = useMemo<AppUpdateContextValue>(() => ({
-    checked, checking, decision, fromCache, available, phase, progress, continuingOffline, sheetOpen,
+    checked, checking, decision, fromCache, available, phase, progress, stalled, continuingOffline, sheetOpen,
     bannerVisible: available && (phase !== 'idle' || dismissedCode !== targetCode),
     check, download, cancelDownload, install, openInBrowser, dismissBanner, continueOffline, openSheet, closeSheet,
-  }), [checked, checking, decision, fromCache, available, phase, progress, continuingOffline, sheetOpen, dismissedCode, targetCode,
+  }), [checked, checking, decision, fromCache, available, phase, progress, stalled, continuingOffline, sheetOpen, dismissedCode, targetCode,
     check, download, cancelDownload, install, openInBrowser, dismissBanner, continueOffline, openSheet, closeSheet]);
 
   return <AppUpdateContext.Provider value={value}>{children}</AppUpdateContext.Provider>;
@@ -209,6 +264,11 @@ export function AppUpdateProvider({ children }: { children: React.ReactNode }) {
 /** Nulo fora do provedor (telas abertas isoladas em teste). */
 export function useAppUpdate(): AppUpdateContextValue | null {
   return useContext(AppUpdateContext);
+}
+
+function cancelJob(job: DownloadJob) {
+  job.cancelled = true;
+  job.task?.cancel();
 }
 
 async function readCachedDecision(): Promise<AppUpdateDecision | null> {
