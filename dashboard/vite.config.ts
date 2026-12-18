@@ -25,6 +25,8 @@ export default defineConfig({
   // server (maplibre-gl-worker.mjs ausente no cache), quebrando os testes
   // visuais com servidor frio. O build de produção empacota normalmente.
   optimizeDeps: { exclude: ['maplibre-gl'] },
+  // O maplibre abre o arquivo auxiliar como módulo; o padrão do Vite (iife) é outro formato.
+  worker: { format: 'es' },
   build: {
     chunkSizeWarningLimit: 2000,
     rollupOptions: {

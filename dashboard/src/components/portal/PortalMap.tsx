@@ -5,7 +5,7 @@ import * as maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { Button } from '@/components/ui/Button';
 import { createPinLayer, type MapPinItem, type PinLayer, type PinRisk } from '@/components/maps/pinLayer';
-import { BASE_MAP_STYLE, watchBaseMap } from '@/components/maps/baseMap';
+import { BASE_MAP_STYLE, watchBaseMap, setBundledMapWorker } from '@/components/maps/baseMap';
 import { MapLegend } from '@/components/maps/MapLegend';
 import type { InspectionTypeKey } from '@/lib/inspectionTypes';
 
@@ -80,6 +80,7 @@ function PortalMapCanvas({ points, selectedId, onSelect, fill = false }: { point
   useEffect(() => {
     if (!container.current) return;
     const firstPoint = latestPoints.current[0];
+    setBundledMapWorker(maplibregl);
     const instance = new maplibregl.Map({
       container: container.current,
       style: BASE_MAP_STYLE,

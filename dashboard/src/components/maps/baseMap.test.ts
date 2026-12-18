@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type * as maplibregl from 'maplibre-gl';
-import { FALLBACK_STYLE, watchBaseMap } from './baseMap';
+import { FALLBACK_STYLE, setBundledMapWorker, watchBaseMap } from './baseMap';
 
 function fakeMap() {
   const handlers: Record<string, (event?: unknown) => void> = {};
@@ -82,5 +82,18 @@ describe('watchBaseMap', () => {
     expect(map.setStyle).not.toHaveBeenCalled();
     emit('error', { tile: {}, sourceId: 'openmaptiles' });
     expect(map.setStyle).toHaveBeenCalledOnce();
+  });
+});
+
+describe('setBundledMapWorker', () => {
+  it('aponta o mapa para o arquivo auxiliar empacotado pelo build', () => {
+    const setWorkerUrl = vi.fn();
+    setBundledMapWorker({ setWorkerUrl });
+    expect(setWorkerUrl).toHaveBeenCalledTimes(1);
+    expect(setWorkerUrl.mock.calls[0][0]).toMatch(/maplibre-gl-worker/);
+  });
+
+  it('não quebra quando a biblioteca não tem essa função', () => {
+    expect(() => setBundledMapWorker({})).not.toThrow();
   });
 });

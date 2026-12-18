@@ -7,7 +7,7 @@ import { cn } from '@/lib/utils';
 import { riskLabel } from '@/lib/riskLevels';
 import { coordenadaValida } from '@/lib/kml';
 import { createPinLayer, RISK_FILL, type MapPinItem, type PinLayer, type PinType } from '@/components/maps/pinLayer';
-import { BASE_MAP_STYLE, watchBaseMap } from '@/components/maps/baseMap';
+import { BASE_MAP_STYLE, watchBaseMap, setBundledMapWorker } from '@/components/maps/baseMap';
 import { ExportKmlDialog } from '@/components/maps/ExportKmlDialog';
 import { TypeFilter } from '@/components/maps/TypeFilter';
 import { MapLegend } from '@/components/maps/MapLegend';
@@ -148,6 +148,7 @@ export function MapaPage() {
   useEffect(() => {
     if (!containerRef.current || mapRef.current) return;
 
+    setBundledMapWorker(maplibregl);
     const map = new maplibregl.Map({
       container: containerRef.current,
       style: BASE_MAP_STYLE,
