@@ -1,4 +1,5 @@
 import { Fragment, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
+import { flushSync } from 'react-dom';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { LogOut, Menu, UserRound, X } from 'lucide-react';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
@@ -12,7 +13,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/DropdownMenu';
 import { Sym } from '@/components/icons/TcsSymbols';
-import { SidebarBrand, SidebarFrame, SidebarGroupLabel, SidebarItem, SidebarAccountButton, SidebarSearch } from '@/components/layout/SidebarKit';
+import { SidebarBrand, SidebarFrame, SidebarGroupLabel, SidebarItem, SidebarAccountButton, SidebarSearch, SidebarToggle } from '@/components/layout/SidebarKit';
 import { usePortalAuth } from '@/contexts/PortalAuthContext';
 import {
   getPortalNavigation,
@@ -23,6 +24,8 @@ import {
 } from '@/config/portalNavigation';
 import { portalHome, portalRestrictionMessage, portalSubscriptionPresentation } from '@/lib/portal';
 import type { PortalAccessContext } from '@/types/portal';
+import { useScrollTopOnNavigate } from '@/hooks/useScrollTopOnNavigate';
+import { useSidebarCollapsed } from '@/hooks/useSidebarCollapsed';
 import { cn } from '@/lib/utils';
 import { InboxBell, InboxUnreadCount } from '@/components/inbox/InboxBell';
 import { ToolbarActionsOutlet, ToolbarProvider, useToolbarCrumbValue } from '@/components/layout/Toolbar';
@@ -39,23 +42,26 @@ export function PortalShell() {
   const { access, signOut } = usePortalAuth();
   const location = useLocation();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [collapsed, setCollapsed] = useSidebarCollapsed('tcs.portal.sidebar.collapsed');
+  useScrollTopOnNavigate();
   const [signOutError, setSignOutError] = useState<string | null>(null);
   const [signingOut, setSigningOut] = useState(false);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
 
-  // ⌘K / Ctrl+K leva à busca da barra lateral.
+  // ⌘K / Ctrl+K leva à busca da barra lateral (e a mostra, se estiver escondida).
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
         if (!searchRef.current || searchRef.current.offsetParent === null) return;
         event.preventDefault();
+        flushSync(() => setCollapsed(false));
         searchRef.current.focus();
       }
     }
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, []);
+  }, [setCollapsed]);
 
   if (!access) return null;
   const allNavigation = getPortalNavigation(access).filter((item) => access.billingActive || !item.billingOnly);
@@ -100,11 +106,18 @@ export function PortalShell() {
   return (
     <ToolbarProvider>
     <DialogPrimitive.Root open={mobileOpen} onOpenChange={setMobileOpen}>
-      <div className="portal-shell min-h-screen overflow-x-hidden bg-background text-foreground">
+      <div className="portal-shell min-h-screen overflow-x-clip bg-background text-foreground">
       <a href="#portal-content" className="sr-only z-[100] rounded-md bg-card px-4 py-2 shadow-sm focus:not-sr-only focus:fixed focus:left-4 focus:top-4">
         Pular para o conteúdo
       </a>
-      <SidebarFrame label="Navegação do portal" className="fixed inset-y-0 left-0 z-50 hidden lg:flex">
+      <SidebarFrame
+        id="portal-sidebar"
+        label="Navegação do portal"
+        className={cn(
+          'fixed inset-y-0 left-0 z-50 hidden duration-200 motion-reduce:transition-none lg:flex',
+          collapsed ? 'invisible -translate-x-full transition-[transform,visibility]' : 'transition-transform',
+        )}
+      >
         <PortalBrand title={workspaceTitle} audienceLabel={audienceLabel} />
         <PortalNavigation items={navigation} home={home} workspace={access.accountKind} billingActive={Boolean(access.billingActive)} searchRef={searchRef} shortcut />
         {identity()}
@@ -135,7 +148,7 @@ export function PortalShell() {
           </DialogPrimitive.Content>
         </DialogPrimitive.Portal>
 
-      <div className="lg:pl-[248px]">
+      <div className={cn('transition-[padding] duration-200 motion-reduce:transition-none', !collapsed && 'lg:pl-[248px]')}>
         <header className="sticky top-0 z-30 flex h-[52px] items-center justify-between gap-3 border-b-[0.5px] border-bar-line bg-bar px-4 backdrop-blur-xl backdrop-saturate-[1.8] sm:px-6">
           <div className="flex min-w-0 items-center gap-2">
             <DialogPrimitive.Trigger asChild>
@@ -143,6 +156,7 @@ export function PortalShell() {
                 <Menu aria-hidden="true" />
               </Button>
             </DialogPrimitive.Trigger>
+            <SidebarToggle collapsed={collapsed} onCollapsedChange={setCollapsed} controls="portal-sidebar" />
             <PortalBreadcrumbs crumbs={crumbs} />
           </div>
           <div className="flex shrink-0 items-center gap-2.5">
@@ -165,7 +179,7 @@ export function PortalShell() {
           </div>
         )}
 
-        <main id="portal-content" tabIndex={-1} className={cn(/\/(mensagens|mapa|agenda)$/.test(location.pathname.replace(/\/+$/, '')) ? 'pb-20 lg:pb-0' : 'mx-auto max-w-[1440px] px-4 pb-24 pt-5 sm:px-8 sm:pt-7 lg:pb-10')}>
+        <main id="portal-content" tabIndex={-1} className={cn('scroll-mt-[52px]', /\/(mensagens|mapa|agenda)$/.test(location.pathname.replace(/\/+$/, '')) ? 'pb-20 lg:pb-0' : 'mx-auto max-w-[1440px] px-4 pb-24 pt-5 sm:px-8 sm:pt-7 lg:pb-10')}>
           <Outlet />
         </main>
       </div>

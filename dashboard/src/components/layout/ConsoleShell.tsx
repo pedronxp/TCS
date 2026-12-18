@@ -1,4 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useScrollTopOnNavigate } from '@/hooks/useScrollTopOnNavigate';
+import { useSidebarCollapsed } from '@/hooks/useSidebarCollapsed';
 import { useTheme } from '@/hooks/useTheme';
 import { Outlet, useLocation } from 'react-router-dom';
 import { AppHeader } from './AppHeader';
@@ -33,15 +35,14 @@ const FLUSH_ROUTES = ['/app/mensagens', '/app/desenvolvimento/formularios'];
 export function ConsoleShell() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
-  const [collapsed, setCollapsed] = useState(() => localStorage.getItem('tcs.sidebar.collapsed') === 'true');
+  const [collapsed, setCollapsed] = useSidebarCollapsed('tcs.sidebar.collapsed');
+  const mobileTriggerRef = useRef<HTMLButtonElement>(null);
   const [density, setDensity] = useState<Density>(() =>
     localStorage.getItem('tcs.console.density') === 'compact' ? 'compact' : 'comfortable',
   );
   const { pathname } = useLocation();
   const { theme, setTheme } = useTheme();
-  useEffect(() => {
-    localStorage.setItem('tcs.sidebar.collapsed', String(collapsed));
-  }, [collapsed]);
+  useScrollTopOnNavigate();
 
   useEffect(() => {
     localStorage.setItem('tcs.console.density', density);
@@ -72,17 +73,28 @@ export function ConsoleShell() {
       >
         Pular para o conteúdo
       </a>
-      <div className="sticky top-0 hidden h-screen shrink-0 lg:block">
-        <AppSidebar collapsed={collapsed} onCollapsedChange={setCollapsed} theme={theme} onThemeChange={setTheme} density={density} onDensityChange={setDensity} />
+      {/* Escondido, o conteúdo usa a largura toda; `invisible` tira os links do teclado e do leitor de tela. */}
+      <div
+        id="console-sidebar"
+        className={cn(
+          'sticky top-0 hidden h-screen shrink-0 justify-end overflow-hidden duration-200 motion-reduce:transition-none lg:flex',
+          collapsed ? 'invisible w-0 transition-[width,visibility]' : 'w-[248px] transition-[width]',
+        )}
+      >
+        <AppSidebar theme={theme} onThemeChange={setTheme} density={density} onDensityChange={setDensity} />
       </div>
 
       <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
-        <SheetContent side="left" className="w-[min(248px,85vw)] border-0 p-0 [&>button]:text-sidebar-foreground">
+        <SheetContent
+          side="left"
+          className="w-[min(248px,85vw)] border-0 p-0 [&>button]:right-0.5 [&>button]:top-0.5 [&>button]:grid [&>button]:size-11 [&>button]:place-items-center [&>button]:text-sidebar-foreground"
+          onCloseAutoFocus={(event) => {
+            event.preventDefault();
+            mobileTriggerRef.current?.focus();
+          }}
+        >
           <SheetTitle className="sr-only">Navegação do console</SheetTitle>
           <AppSidebar
-            mobile
-            collapsed={false}
-            onCollapsedChange={() => undefined}
             onNavigate={() => setMobileOpen(false)}
             theme={theme}
             onThemeChange={setTheme}
@@ -95,6 +107,9 @@ export function ConsoleShell() {
       <div className="min-w-0 flex-1">
         <AppHeader
           onOpenMobile={() => setMobileOpen(true)}
+          mobileTriggerRef={mobileTriggerRef}
+          sidebarCollapsed={collapsed}
+          onSidebarCollapsedChange={setCollapsed}
           density={density}
           onDensityChange={setDensity}
           theme={theme}
@@ -103,7 +118,7 @@ export function ConsoleShell() {
         />
         <CommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} theme={theme} onThemeChange={setTheme} />
         <main id="console-content" tabIndex={-1} aria-label="Conteúdo do console" key={pathname} className={cn(
-          'view-fade w-full',
+          'view-fade w-full scroll-mt-[52px]',
           // Prancha V4 (web_kit.content/page_head): 32 px nas laterais, título 28 px abaixo da barra.
           // Páginas em colunas rentes às bordas, sem margem nem largura máxima (Mensagens, Formulários).
           FLUSH_ROUTES.some((route) => pathname === route || pathname.startsWith(`${route}/`))

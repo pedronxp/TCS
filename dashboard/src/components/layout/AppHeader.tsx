@@ -1,4 +1,4 @@
-import { Fragment } from 'react';
+import { Fragment, type RefObject } from 'react';
 import { Menu, Pencil, Plus } from 'lucide-react';
 import { Link, useLocation } from 'react-router-dom';
 import { Button } from '@/components/ui/Button';
@@ -8,10 +8,16 @@ import type { Theme } from '@/hooks/useTheme';
 import { useBillingActive } from '@/hooks/useBillingActive';
 import { navigationLabelFor } from '@/config/navigation';
 import { InboxBell } from '@/components/inbox/InboxBell';
+import { SidebarToggle } from './SidebarKit';
 import { ToolbarActionsOutlet, useToolbarCrumbValue, useToolbarHasPageSearch } from './Toolbar';
 
 type AppHeaderProps = {
   onOpenMobile: () => void;
+  /** Botão da gaveta, para o foco voltar a ele quando ela fecha. */
+  mobileTriggerRef?: RefObject<HTMLButtonElement>;
+  sidebarCollapsed?: boolean;
+  /** Sem esta função o botão de esconder o menu não aparece. */
+  onSidebarCollapsedChange?: (collapsed: boolean) => void;
   /** Tema e densidade passaram para a engrenagem do rodapé da barra lateral; mantidos por compatibilidade. */
   density?: 'comfortable' | 'compact';
   onDensityChange?: (density: 'comfortable' | 'compact') => void;
@@ -102,7 +108,7 @@ const CRUMB_LINKS: Record<string, string> = { Clientes: '/app/clientes' };
 // ("Clientes › Vínculos"), busca cinza que abre a paleta ⌘K, ações de 32 px e o sino
 // em botão cinza com ponto vermelho. Tema, densidade, senha e sair ficam na engrenagem
 // do rodapé da barra lateral.
-export function AppHeader({ onOpenMobile, onOpenPalette }: AppHeaderProps) {
+export function AppHeader({ onOpenMobile, mobileTriggerRef, sidebarCollapsed = false, onSidebarCollapsedChange, onOpenPalette }: AppHeaderProps) {
   const { pathname } = useLocation();
   const billingActive = useBillingActive();
   const { profile, can } = useAuth();
@@ -127,9 +133,10 @@ export function AppHeader({ onOpenMobile, onOpenPalette }: AppHeaderProps) {
   return (
     <header className="sticky top-0 z-30 h-[52px] border-b-[0.5px] border-bar-line bg-bar backdrop-blur-xl backdrop-saturate-[1.8]">
       <div className="flex h-full items-center gap-2.5 px-4 sm:px-6">
-        <Button variant="ghost" size="icon" className="-ml-1 lg:hidden" onClick={onOpenMobile} aria-label="Abrir navegação">
+        <Button ref={mobileTriggerRef} variant="ghost" size="icon" className="-ml-1 lg:hidden" onClick={onOpenMobile} aria-label="Abrir navegação">
           <Menu aria-hidden="true" />
         </Button>
+        {onSidebarCollapsedChange && <SidebarToggle collapsed={sidebarCollapsed} onCollapsedChange={onSidebarCollapsedChange} controls="console-sidebar" />}
 
         <nav aria-label="Caminho" className="flex min-w-0 flex-1 items-center gap-1.5">
           {crumbs.map(({ label: crumb, href: crumbHref }, index) => {
