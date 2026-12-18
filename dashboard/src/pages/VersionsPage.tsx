@@ -27,6 +27,8 @@ import { useAdministrativeMutation } from '@/hooks/useAdministrativeMutation';
 import { useAuth } from '@/contexts/AuthContext';
 import { supabase } from '@/lib/supabase';
 import { BuildsPanel } from '@/pages/BuildsPage';
+import { LatestApk, ReleaseNotesList, type LatestApkInfo } from '@/components/releases/LatestApk';
+import { compareVersions, parseReleaseNotes, type ChangeEntry, type ChangeKind } from '@/lib/releaseNotes';
 
 type VersionRow = {
   version: string;
@@ -35,11 +37,25 @@ type VersionRow = {
   published_at: string | null;
   updated_at: string;
   adoption: number;
+  version_code?: number | null;
+  apk_url?: string | null;
+  apk_size_bytes?: number | null;
+};
+
+/** O que o aplicativo oferece hoje (tabela app_update_config, plataforma Android). */
+type UpdateConfig = {
+  latest_version: string;
+  latest_version_code: number;
+  min_required_version_code: number;
+  apk_url: string | null;
+  mandatory: boolean;
+  updated_at: string | null;
 };
 
 type ReleaseCatalog = {
   settings: { published_version: string; minimum_version: string; development_version: string; updated_at: string };
   rows: VersionRow[];
+  updateConfig: UpdateConfig | null;
 };
 
 type ReleaseAction = 'set_development' | 'publish' | 'set_minimum';
@@ -63,6 +79,11 @@ export function VersionsPage() {
       if (error) throw error;
       const root = data && typeof data === 'object' && !Array.isArray(data) ? data as Record<string, unknown> : {};
       const settings = root.settings && typeof root.settings === 'object' && !Array.isArray(root.settings) ? root.settings as Record<string, unknown> : {};
+      const config = await supabase
+        .from('app_update_config')
+        .select('latest_version, latest_version_code, min_required_version_code, apk_url, mandatory, updated_at')
+        .eq('platform', 'android')
+        .maybeSingle();
       return {
         settings: {
           published_version: typeof settings.published_version === 'string' ? settings.published_version : '',
@@ -71,6 +92,8 @@ export function VersionsPage() {
           updated_at: typeof settings.updated_at === 'string' ? settings.updated_at : '',
         },
         rows: Array.isArray(root.rows) ? root.rows as VersionRow[] : [],
+        // Sem a configuração do aplicativo a tela continua com o catálogo interno.
+        updateConfig: config.error ? null : (config.data as UpdateConfig | null),
       } satisfies ReleaseCatalog;
     },
   });
@@ -95,22 +118,56 @@ export function VersionsPage() {
     invalidate: [['release-catalog'], ['internal-dashboard']],
   });
 
-  const rows = useMemo(() => query.data?.rows ?? [], [query.data]);
+  const rows = useMemo(() => {
+    const catalogRows = query.data?.rows ?? [];
+    const config = query.data?.updateConfig;
+    // A versão que o aplicativo oferece sempre aparece no catálogo, mesmo antes de ter notas registradas.
+    if (config && !catalogRows.some((row) => row.version === config.latest_version)) {
+      return [...catalogRows, { ...fallbackVersion(config.latest_version, 'published'), published_at: config.updated_at, version_code: config.latest_version_code, apk_url: config.apk_url }];
+    }
+    return catalogRows;
+  }, [query.data]);
+  // A produção é a versão que o aplicativo oferece; a mínima é a do código mínimo exigido.
+  const settings = useMemo(() => {
+    const base = query.data?.settings ?? { published_version: '', minimum_version: '', development_version: '', updated_at: '' };
+    const config = query.data?.updateConfig;
+    if (!config) return base;
+    const minimumRow = rows.find((row) => row.version_code === config.min_required_version_code);
+    const developmentIsNext = base.development_version && compareVersions(base.development_version, config.latest_version) > 0;
+    return {
+      ...base,
+      published_version: config.latest_version,
+      minimum_version: minimumRow?.version ?? '',
+      development_version: developmentIsNext ? base.development_version : '',
+    };
+  }, [query.data, rows]);
+  const minimumBuild = query.data?.updateConfig && !settings.minimum_version ? query.data.updateConfig.min_required_version_code : null;
   const totalAdoption = useMemo(() => rows.reduce((sum, row) => sum + row.adoption, 0), [rows]);
-  const published = rows.find((row) => row.version === query.data?.settings.published_version);
-  const minimum = rows.find((row) => row.version === query.data?.settings.minimum_version);
-  const development = rows.find((row) => row.version === query.data?.settings.development_version);
+  const published = rows.find((row) => row.version === settings.published_version);
+  const minimum = rows.find((row) => row.version === settings.minimum_version);
+  const development = rows.find((row) => row.version === settings.development_version);
   const adoptionPercent = totalAdoption && published
     ? Math.round(published.adoption * 100 / totalAdoption)
     : 0;
   const catalog = useMemo(() => [...rows].sort((left, right) => compareVersions(right.version, left.version)), [rows]);
   const belowMinimumCount = rows
-    .filter((row) => compareVersions(row.version, query.data?.settings.minimum_version || '') < 0)
+    .filter((row) => settings.minimum_version && compareVersions(row.version, settings.minimum_version) < 0)
     .reduce((sum, row) => sum + row.adoption, 0);
+  const latestApk: LatestApkInfo | null = published
+    ? {
+        version: published.version,
+        versionCode: published.version_code ?? query.data?.updateConfig?.latest_version_code ?? null,
+        apkUrl: published.apk_url ?? query.data?.updateConfig?.apk_url ?? null,
+        sizeBytes: published.apk_size_bytes ?? null,
+        publishedAt: published.published_at ?? query.data?.updateConfig?.updated_at ?? null,
+        mandatory: Boolean(query.data?.updateConfig?.mandatory),
+        changelog: published.changelog,
+      }
+    : null;
 
   function openEditor(preset: ReleaseAction = 'set_development') {
     setAction(preset);
-    setVersion(preset === 'set_minimum' ? query.data?.settings.minimum_version || '' : query.data?.settings.development_version || '');
+    setVersion(preset === 'set_minimum' ? settings.minimum_version : settings.development_version);
     setChangelog(preset === 'set_minimum' ? minimum?.changelog || '' : development?.changelog || '');
     setReason('');
     setError(null);
@@ -185,12 +242,14 @@ export function VersionsPage() {
         >
           {query.data && (
             <>
+              <LatestApk info={latestApk} />
+
               <KpiGrid label="Versões que orientam a operação" className="lg:grid-cols-3">
                 <KpiCard
                   label="Em produção"
                   icon={Sym.check_circle}
                   tone="green"
-                  value={<span className="font-mono text-[26px]">{query.data.settings.published_version || '—'}</span>}
+                  value={<span className="font-mono text-[26px]">{settings.published_version || '—'}</span>}
                   foot={(
                     <>
                       <span className="block">Referência em uso pela operação.</span>
@@ -207,7 +266,7 @@ export function VersionsPage() {
                   label="Mínima suportada"
                   icon={Sym.shield}
                   tone="red"
-                  value={<span className="font-mono text-[26px]">{query.data.settings.minimum_version || '—'}</span>}
+                  value={<span className="font-mono text-[26px]">{settings.minimum_version || (minimumBuild ? `Build ${minimumBuild}` : '—')}</span>}
                   foot={(
                     <>
                       <span className="block">Piso aceito para permanecer compatível.</span>
@@ -222,8 +281,8 @@ export function VersionsPage() {
                   label="Em desenvolvimento"
                   icon={Sym.terminal}
                   tone="indigo"
-                  value={<span className="font-mono text-[26px]">{query.data.settings.development_version || '—'}</span>}
-                  foot="Próxima entrega em preparação."
+                  value={<span className="font-mono text-[26px]">{settings.development_version || '—'}</span>}
+                  foot={settings.development_version ? 'Próxima entrega em preparação.' : 'Nenhuma versão em preparação.'}
                 />
               </KpiGrid>
 
@@ -242,9 +301,9 @@ export function VersionsPage() {
                   </TableHeader>
                   <TableBody>
                   {catalog.map((row) => {
-                    const channel = channelOf(row, query.data.settings);
+                    const channel = channelOf(row, settings);
                     const share = totalAdoption ? row.adoption * 100 / totalAdoption : 0;
-                    const entries = changelogEntries(row.changelog);
+                    const entries = parseReleaseNotes(row.changelog);
                     return (
                       <TableRow
                         key={row.version}
@@ -281,9 +340,11 @@ export function VersionsPage() {
                 </div>
               </section>
 
-              <CandidateChanges
-                version={development || fallbackVersion(query.data.settings.development_version, 'development')}
-              />
+              {settings.development_version ? (
+                <CandidateChanges
+                  version={development || fallbackVersion(settings.development_version, 'development')}
+                />
+              ) : null}
             </>
           )}
         </AsyncBoundary>
@@ -380,9 +441,7 @@ export function VersionsPage() {
               Mudanças registradas nesta versão.
             </DialogDescription>
           </DialogHeader>
-          <div className="whitespace-pre-wrap rounded-xl bg-secondary p-4 text-sm leading-6">
-            {notesVersion?.changelog || 'Nenhuma nota registrada.'}
-          </div>
+          <ReleaseNotesList changelog={notesVersion?.changelog ?? ''} />
         </DialogContent>
       </Dialog>
       <form
@@ -417,12 +476,12 @@ function channelOf(row: VersionRow, settings: ReleaseCatalog['settings']): { lab
   if (row.version === settings.development_version) return { label: 'Em desenvolvimento', variant: 'info' };
   if (row.version === settings.published_version) return { label: 'Em produção', variant: 'success' };
   if (row.version === settings.minimum_version) return { label: 'Mínima suportada', variant: 'warning' };
-  if (compareVersions(row.version, settings.minimum_version) < 0) return { label: 'Abaixo da mínima', variant: 'destructive' };
+  if (settings.minimum_version && compareVersions(row.version, settings.minimum_version) < 0) return { label: 'Abaixo da mínima', variant: 'destructive' };
   return { label: 'Suportada', variant: 'secondary' };
 }
 
-function changeSummary(entries: ReturnType<typeof changelogEntries>) {
-  const count = (kind: ReturnType<typeof classifyChange>) => entries.filter((entry) => entry.kind === kind).length;
+function changeSummary(entries: ChangeEntry[]) {
+  const count = (kind: ChangeKind) => entries.filter((entry) => entry.kind === kind).length;
   const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
   const parts = [
     count('new') && plural(count('new'), 'novidade', 'novidades'),
@@ -434,7 +493,7 @@ function changeSummary(entries: ReturnType<typeof changelogEntries>) {
 }
 
 function CandidateChanges({ version }: { version: VersionRow }) {
-  const entries = changelogEntries(version.changelog);
+  const entries = parseReleaseNotes(version.changelog);
   return (
     <Card className="shadow-none">
       <CardContent className="p-6">
@@ -464,7 +523,7 @@ function CandidateChanges({ version }: { version: VersionRow }) {
   );
 }
 
-function ChangeBadge({ kind }: { kind: ReturnType<typeof classifyChange> }) {
+function ChangeBadge({ kind }: { kind: ChangeKind }) {
   const variants = { new: 'info', improvement: 'secondary', fix: 'destructive', security: 'warning' } as const;
   const labels = { new: 'Novo', improvement: 'Melhoria', fix: 'Correção', security: 'Segurança' };
   return <Badge variant={variants[kind]}>{labels[kind]}</Badge>;
@@ -472,31 +531,4 @@ function ChangeBadge({ kind }: { kind: ReturnType<typeof classifyChange> }) {
 
 function fallbackVersion(version: string, status: string): VersionRow {
   return { version, status, changelog: '', published_at: null, updated_at: '', adoption: 0 };
-}
-
-function compareVersions(left: string, right: string) {
-  const parse = (value: string) => value.split(/[+-]/, 1)[0].split('.').map((part) => Number(part));
-  const leftParts = parse(left);
-  const rightParts = parse(right);
-  for (let index = 0; index < 3; index += 1) {
-    const difference = (leftParts[index] || 0) - (rightParts[index] || 0);
-    if (difference) return difference;
-  }
-  return 0;
-}
-
-function changelogEntries(changelog: string) {
-  return changelog
-    .split(/\r?\n/)
-    .map((line) => line.replace(/^[-*•]\s*/, '').trim())
-    .filter(Boolean)
-    .map((text) => ({ text, kind: classifyChange(text) }));
-}
-
-function classifyChange(text: string): 'new' | 'improvement' | 'fix' | 'security' {
-  const normalized = text.toLocaleLowerCase('pt-BR');
-  if (/seguran|mfa|auth|permiss/.test(normalized)) return 'security';
-  if (/corrig|correç|fix|falha|erro/.test(normalized)) return 'fix';
-  if (/novo|nova|adicion|inclu/.test(normalized)) return 'new';
-  return 'improvement';
 }
