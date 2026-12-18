@@ -73,6 +73,8 @@ jobs:
           # Ponta atual da branch: uma execução na fila não repete a versão anterior.
           ref: ${{ github.ref }}
           token: ${{ secrets.RELEASE_COMMIT_TOKEN || github.token }}
+          # Histórico suficiente para montar as novidades a partir dos commits.
+          fetch-depth: 100
 
       - name: Setup Node 22
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
@@ -89,6 +91,11 @@ jobs:
           APP_VERSION: ${{ env.INPUT_VERSION }}
           ANDROID_VERSION_CODE: ${{ env.INPUT_VERSION_CODE }}
         run: node scripts/bump-android-version.mjs
+
+      - name: Build release notes
+        id: notes
+        # Usa release-notes/pending.md; se estiver vazio, os títulos dos commits (feat, fix, perf).
+        run: node scripts/build-release-notes.mjs "${{ steps.version.outputs.version }}" release-notes-out.txt
 
       - name: Validate TypeScript
         run: npx tsc --noEmit
@@ -107,7 +114,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add app.json package.json package-lock.json
+          git add app.json package.json package-lock.json release-notes
           git commit -m "chore(release): publish apk v${{ steps.version.outputs.version }}" || echo "No version changes to commit"
           git pull --rebase
           git push
@@ -228,6 +235,41 @@ jobs:
             -H "Prefer: resolution=merge-duplicates" \
             --data-binary @update-config.json
 
+      - name: Register release notes in Supabase
+        # Alimenta a tela "Versões e builds" do console. Falha aqui não derruba a publicação do APK.
+        if: always() && steps.release.outputs.apk_url != ''
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY || secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          if [ -z "${SUPABASE_URL:-}" ] || [ -z "${SUPABASE_SERVICE_KEY:-}" ]; then
+            echo "::warning::Supabase secrets not configured; release notes not registered"
+            exit 0
+          fi
+
+          python3 - <<'PY' > release-notes.json
+          import json, os
+          notes = open('release-notes-out.txt', encoding='utf-8').read().strip() if os.path.exists('release-notes-out.txt') else ''
+          apk = '${{ steps.apk.outputs.file }}'
+          print(json.dumps({
+            'p_version': '${{ steps.version.outputs.version }}',
+            'p_version_code': int('${{ steps.version.outputs.version_code }}'),
+            'p_changelog': notes,
+            'p_apk_url': '${{ steps.release.outputs.apk_url }}',
+            'p_apk_size_bytes': os.path.getsize(apk) if apk and os.path.exists(apk) else None,
+          }))
+          PY
+
+          STATUS=$(curl -sS -o release-notes-response.txt -w '%{http_code}' -X POST "${SUPABASE_URL%%/rest/v1*}/rest/v1/rpc/register_app_release" \
+            -H "apikey: $SUPABASE_SERVICE_KEY" \
+            -H "Authorization: Bearer $SUPABASE_SERVICE_KEY" \
+            -H "Content-Type: application/json" \
+            --data-binary @release-notes.json || echo 000)
+          case "$STATUS" in
+            2*) echo "Release notes registered ($STATUS)" ;;
+            *) echo "::warning::Release notes were not registered (HTTP $STATUS). The console will show the version without notes."; head -c 300 release-notes-response.txt || true ;;
+          esac
+
       - name: Register build status in Supabase
         if: always()
         env:
@@ -243,12 +285,13 @@ jobs:
 
           python3 - <<'PY' > build-log.json
           import json, os
+          notes = open('release-notes-out.txt', encoding='utf-8').read().strip() if os.path.exists('release-notes-out.txt') else ''
           print(json.dumps({
             'github_run_id': '${{ github.run_id }}',
             'provider': 'github_actions',
             'version': '${{ steps.version.outputs.version }}',
             'profile': '${{ env.BUILD_PROFILE }}',
-            'changelog': 'Release automatico via GitHub Actions',
+            'changelog': notes or 'Release automatico via GitHub Actions',
             'status': '${{ job.status }}' == 'success' and 'success' or 'failed',
             'eas_build_id': '${{ steps.eas_build.outputs.eas_build_id }}',
             'apk_url': '${{ steps.release.outputs.apk_url }}',
@@ -256,12 +299,17 @@ jobs:
           }))
           PY
 
-          curl -sS -X POST "${SUPABASE_URL%%/rest/v1*}/rest/v1/builds" \
+          # Antes o erro era engolido (|| true). Agora aparece como aviso no resumo da execução.
+          STATUS=$(curl -sS -o build-log-response.txt -w '%{http_code}' -X POST "${SUPABASE_URL%%/rest/v1*}/rest/v1/builds" \
             -H "apikey: $SUPABASE_SERVICE_KEY" \
             -H "Authorization: Bearer $SUPABASE_SERVICE_KEY" \
             -H "Content-Type: application/json" \
             -H "Prefer: resolution=merge-duplicates" \
-            --data-binary @build-log.json || true
+            --data-binary @build-log.json || echo 000)
+          case "$STATUS" in
+            2*) echo "Build registered ($STATUS)" ;;
+            *) echo "::warning::Build was not registered in Supabase (HTTP $STATUS)"; head -c 300 build-log-response.txt || true ;;
+          esac
 
       - name: Notify users by Expo Push
         if: env.NOTIFY_USERS == 'true'
