@@ -7,6 +7,7 @@ import { countAgendamentosPendentes } from '../../../utils/database';
 import { Feather } from '@expo/vector-icons';
 import { router, useFocusEffect } from 'expo-router';
 import { useTheme } from '../../../context/ThemeContext';
+import { AppUpdateBanner } from '../../../components/update/AppUpdateBanner';
 import { useAuth } from '../../../context/AuthContext';
 import { useConnectivity } from '../../../context/ConnectivityContext';
 import { useSubscription } from '../../../context/SubscriptionContext';
@@ -251,6 +252,8 @@ export default function AdminDashboardScreen() {
               variant="warning"
             />
           ) : null}
+
+          <AppUpdateBanner />
 
           {layout.filter(w => w.visivel).map(item => {
             switch (item.widget) {

@@ -20,6 +20,7 @@ import { useSubscription } from '../../context/SubscriptionContext';
 import { resolveMobileOrganizationAccess } from '../../services/MobileAccessService';
 import { supabase } from '../../utils/supabase';
 import { FormField, FormSheet, IconTile, InsetGroup, InsetRow, LargeTitle, OptionSheet, Segmented, StateBanner, Switch } from '../../components/ui';
+import { AppUpdateProfileGroup } from '../../components/update/AppUpdateBanner';
 import { DashboardGuide } from '../../components/DashboardGuide';
 import { tcTile } from '../../constants/tokens';
 import { resolveInstitutionalIdentity } from '../../utils/institutionalIdentity';
@@ -472,6 +473,8 @@ export default function PerfilScreen() {
             />
           ) : null}
         </InsetGroup>
+
+        <AppUpdateProfileGroup style={styles.group} />
 
         <InsetGroup style={styles.group}>
           <InsetRow title="Sair da conta" tone="danger" onPress={handleLogout} />

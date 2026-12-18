@@ -7,6 +7,9 @@ export interface AppUpdateConfig {
   minRequiredVersionCode: number;
   apkUrl: string | null;
   message: string | null;
+  /** Novidades desta versão, uma por linha ('Novo: …'). Nulo enquanto o servidor não tiver o texto. */
+  releaseNotes: string | null;
+  apkSizeBytes: number | null;
 }
 
 export interface InstalledAppVersion {
@@ -36,4 +39,29 @@ export function hasAvailableUpdate(
 ): boolean {
   if (!config?.enabled) return false;
   return installedVersionCode < Number(config.latestVersionCode ?? 0);
+}
+
+export type ReleaseNoteKind = 'Novo' | 'Melhoria' | 'Correção';
+export interface ReleaseNote { kind: ReleaseNoteKind | null; text: string }
+
+const NOTE_KINDS: Record<string, ReleaseNoteKind> = { novo: 'Novo', melhoria: 'Melhoria', 'correção': 'Correção', correcao: 'Correção' };
+
+/** Separa 'Novo: texto' em tipo e texto. Linha sem prefixo conhecido aparece inteira, sem tipo. */
+export function parseReleaseNotes(notes: string | null | undefined): ReleaseNote[] {
+  return String(notes ?? '').split(/\r?\n/).map(line => line.trim()).filter(Boolean).map(line => {
+    const match = /^(novo|melhoria|correção|correcao)\s*:\s*(.+)$/i.exec(line);
+    const text = match ? match[2] : line;
+    return { kind: match ? NOTE_KINDS[match[1].toLowerCase()] : null, text: text.charAt(0).toUpperCase() + text.slice(1) };
+  });
+}
+
+export function formatMegabytes(bytes: number): string {
+  return `${Math.max(1, Math.round(bytes / 1_000_000))} MB`;
+}
+
+const INSPECTION_STEPS = /\/inspecoes\/(dados-iniciais|selecao-formulario|wizard|foto|resultado|ciencia|laudo|relatorio)\/?$/;
+
+/** Etapas de uma vistoria aberta: a atualização obrigatória espera a pessoa sair delas para não perder trabalho. */
+export function isInspectionInProgress(pathname: string): boolean {
+  return INSPECTION_STEPS.test(pathname);
 }

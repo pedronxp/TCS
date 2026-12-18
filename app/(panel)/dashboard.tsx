@@ -13,6 +13,7 @@ import { isInternalMobileRole } from '../../services/AppProfileService';
 import { resolveMobileOrganizationAccess } from '../../services/MobileAccessService';
 import { syncPendentes } from '../../services/SyncService';
 import { useTheme } from '../../context/ThemeContext';
+import { AppUpdateBanner } from '../../components/update/AppUpdateBanner';
 import { useAuth } from '../../context/AuthContext';
 import { useConnectivity } from '../../context/ConnectivityContext';
 import { useTraining } from '../../context/TrainingContext';
@@ -258,6 +259,8 @@ export default function DashboardScreen() {
             variant="warning"
           />
         ) : null}
+
+        <AppUpdateBanner />
 
         {/* Sem sinal e com vistorias guardadas: a fila do aparelho, como na prancha Offline. */}
         {/* Sem sinal com fila: "Nova vistoria" vem antes da fila, como na prancha Offline. */}

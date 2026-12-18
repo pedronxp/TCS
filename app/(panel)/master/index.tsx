@@ -7,6 +7,7 @@ import { countAgendamentosPendentes } from '../../../utils/database';
 import { Feather } from '@expo/vector-icons';
 import { router, useFocusEffect } from 'expo-router';
 import { useTheme } from '../../../context/ThemeContext';
+import { AppUpdateBanner } from '../../../components/update/AppUpdateBanner';
 import { useAuth } from '../../../context/AuthContext';
 import { useConnectivity } from '../../../context/ConnectivityContext';
 import { useSubscription } from '../../../context/SubscriptionContext';
@@ -228,6 +229,8 @@ export default function MasterDashboardScreen() {
             </Text>
           </View>
         </View>
+
+        <AppUpdateBanner style={styles.padded} />
 
         {access.requiresOrganizationLink || !isConnected ? (
           <View style={styles.padded}>

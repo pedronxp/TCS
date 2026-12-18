@@ -12,6 +12,8 @@ import { NotificationProvider, useNotifications } from '../context/NotificationC
 import { ReportProvider } from '../context/ReportContext';
 import { ConnectivityBanner } from '../components/ConnectivityBanner';
 import { ForceUpdateGate } from '../components/ForceUpdateGate';
+import { AppUpdateProvider } from '../context/AppUpdateContext';
+import { AppUpdateSheet } from '../components/update/AppUpdateSheet';
 import { PhotoStampHost } from '../components/PhotoStampHost';
 import { LogBox } from 'react-native';
 import { resolveRootRedirect } from '../utils/rootRouting';
@@ -198,12 +200,15 @@ export default function RootLayout() {
               <TrainingProvider>
                 <ReportProvider>
                   <NotificationProvider>
-                    <ForceUpdateGate>
-                      <ToastProvider>
-                        <RootNavigator />
-                        <PhotoStampHost />
-                      </ToastProvider>
-                    </ForceUpdateGate>
+                    <AppUpdateProvider>
+                      <ForceUpdateGate>
+                        <ToastProvider>
+                          <RootNavigator />
+                          <PhotoStampHost />
+                          <AppUpdateSheet />
+                        </ToastProvider>
+                      </ForceUpdateGate>
+                    </AppUpdateProvider>
                   </NotificationProvider>
                 </ReportProvider>
               </TrainingProvider>

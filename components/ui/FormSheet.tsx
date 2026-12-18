@@ -23,6 +23,8 @@ export interface FormSheetProps {
   error?: string;
   /** Texto de apoio cinza abaixo dos campos. */
   footer?: string;
+  /** Botões fixos abaixo da rolagem, sempre visíveis. */
+  actions?: React.ReactNode;
   children: React.ReactNode;
 }
 
@@ -41,6 +43,7 @@ export function FormSheet({
   submitting = false,
   error,
   footer,
+  actions,
   children,
 }: FormSheetProps) {
   const { theme } = useTheme();
@@ -102,11 +105,12 @@ export function FormSheet({
               </Pressable>
             )}
           </View>
-          <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content} bounces={false}>
+          <ScrollView style={styles.scroll} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content} bounces={false}>
             {children}
             {footer ? <Text style={[TextStyles.footnote, styles.footer, { color: theme.textSecondary }]}>{footer}</Text> : null}
             {error ? <Text style={[TextStyles.footnote, styles.error, { color: theme.errorText }]} accessibilityRole="alert">{error}</Text> : null}
           </ScrollView>
+          {actions ? <View style={[styles.actions, { borderTopColor: theme.border }]}>{actions}</View> : null}
         </View>
       </KeyboardAvoidingView>
     </Modal>
@@ -128,6 +132,8 @@ const styles = StyleSheet.create({
   barButtonEnd: { alignItems: 'flex-end' },
   title: { flex: 1, textAlign: 'center' },
   content: { paddingHorizontal: Spacing[4], paddingTop: Spacing[3], paddingBottom: Spacing[2], gap: Spacing[3] },
+  scroll: { flexShrink: 1 },
+  actions: { borderTopWidth: StyleSheet.hairlineWidth, paddingHorizontal: Spacing[4], paddingTop: Spacing[3], gap: Spacing[3] },
   footer: { paddingHorizontal: Spacing[1] },
   error: { paddingHorizontal: Spacing[1] },
 });

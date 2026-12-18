@@ -1,4 +1,4 @@
-import { hasAvailableUpdate, shouldForceUpdate } from '../appUpdateRules';
+import { hasAvailableUpdate, isInspectionInProgress, parseReleaseNotes, shouldForceUpdate } from '../appUpdateRules';
 
 describe('app update rules', () => {
   it('bloqueia somente quando a atualizacao obrigatoria tem apkUrl e build instalado menor que o minimo', () => {
@@ -50,5 +50,21 @@ describe('app update rules', () => {
       enabled: true,
       latestVersionCode: 10,
     })).toBe(false);
+  });
+});
+
+describe('novidades e vistoria aberta', () => {
+  it('separa o tipo do texto de cada novidade', () => {
+    expect(parseReleaseNotes('Novo: mapa.\n\ncorrecao: fotos.\nTexto solto')).toEqual([
+      { kind: 'Novo', text: 'Mapa.' }, { kind: 'Correção', text: 'Fotos.' }, { kind: null, text: 'Texto solto' },
+    ]);
+    expect(parseReleaseNotes(null)).toEqual([]);
+  });
+
+  it('reconhece só as etapas da vistoria, não a lista nem o detalhe', () => {
+    expect(isInspectionInProgress('/inspecoes/wizard')).toBe(true);
+    expect(isInspectionInProgress('/inspecoes/resultado')).toBe(true);
+    expect(isInspectionInProgress('/inspecoes')).toBe(false);
+    expect(isInspectionInProgress('/inspecoes/0b5c')).toBe(false);
   });
 });

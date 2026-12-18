@@ -6,6 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '../../../context/AuthContext';
 import { useConnectivity } from '../../../context/ConnectivityContext';
 import { useTheme } from '../../../context/ThemeContext';
+import { AppUpdateBanner } from '../../../components/update/AppUpdateBanner';
 import { IconTile, InsetGroup, InsetRow, LargeTitle, MetricCard, StateBanner, badgeText } from '../../../components/ui';
 import { tcTile, type TcTileColor } from '../../../constants/tokens';
 import { FontWeight, TextStyles } from '../../../constants/Typography';
@@ -211,6 +212,8 @@ export default function InternalDashboardScreen() {
             <StateBanner variant="warning" title="Sem conexão" description="O painel interno será atualizado quando a internet retornar." />
           </View>
         ) : null}
+
+        <AppUpdateBanner style={styles.padded} />
 
         {error && isOnlineReal ? (
           <View style={styles.padded}>

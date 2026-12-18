@@ -73,5 +73,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     const header = pendingText.match(/<!--[\s\S]*?-->/)?.[0] ?? '';
     fs.writeFileSync(pendingPath, header ? `${header}\n` : '');
   }
+  // O workflow só avisa no celular quando as notas foram escritas para quem usa (pending.md).
+  if (process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT, `source=${result.source}\n`);
   console.log(`Notas da versão ${version} (${result.source}): ${result.lines.length} linha(s)`);
 }

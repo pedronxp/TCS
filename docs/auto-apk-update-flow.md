@@ -6,7 +6,10 @@ Este fluxo transforma uma atualizacao aprovada no codigo em um APK publicado e e
 
 - O app consulta `app_update_config` no Supabase ao abrir.
 - Se `mandatory=true`, `apk_url` existir e o `versionCode` instalado for menor que `min_required_version_code`, a tela `ForceUpdateGate` bloqueia o uso.
-- O botao `Baixar atualizacao` abre o link do APK.
+- Com atualizacao opcional, o Inicio mostra a faixa "Nova versão disponível" e o Perfil mostra "Atualizar o app". O X esconde a faixa ate a proxima versao.
+- O toque na notificacao (`tipo: app_update`) abre a folha "Atualização", com o que mudou.
+- O APK e baixado dentro do app, com progresso, e o instalador do Android abre em seguida. O navegador fica como alternativa em caso de erro.
+- A tela obrigatoria espera a pessoa sair de uma vistoria aberta e, sem internet, deixa continuar ate a conexao voltar.
 - O Android exige confirmacao manual do usuario para instalar por cima. O app nao consegue instalar silenciosamente por seguranca do sistema.
 - Tokens Expo Push ja sao registrados no campo `users.fcmToken`.
 
@@ -27,7 +30,8 @@ Em push para `main` ou execucao manual:
 9. Publica o APK no repositorio de releases.
 10. Atualiza `app_update_config` no Supabase.
 11. Registra o build na tabela `builds`, se existir.
-12. Envia push Expo para usuarios com `fcmToken`, se habilitado.
+12. Grava em `app_update_config` as novidades e o tamanho do APK (colunas da migracao `20261229100000`; sem elas, so avisa no log).
+13. Envia push Expo para usuarios com `fcmToken`, exceto iPhone, se houver novidades em `release-notes/pending.md` ou se a atualizacao for obrigatoria.
 
 Se build, teste ou publicacao falhar, o Supabase nao e atualizado e os usuarios nao sao bloqueados por uma versao sem APK valido.
 
@@ -54,8 +58,8 @@ GitHub repository variables:
 5. O app instalado consulta o Supabase ao abrir.
 6. A tela obrigatoria aparece.
 7. Usuario toca em baixar.
-8. APK vai para Downloads ou abre pelo navegador.
-9. Android pede confirmacao de instalacao.
+8. O app baixa o APK e mostra o progresso.
+9. Usuario toca em instalar e o Android pede confirmacao (na primeira vez, tambem a permissao para instalar pelo TCS).
 10. Usuario instala por cima.
 11. App abre na nova versao.
 

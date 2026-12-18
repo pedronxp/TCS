@@ -37,7 +37,7 @@ on:
         default: true
         type: boolean
       notify_users:
-        description: 'Enviar push avisando sobre a atualizacao'
+        description: 'Avisar no celular (só sai se houver novidades em release-notes/pending.md ou se for obrigatória)'
         required: true
         default: true
         type: boolean
@@ -224,7 +224,7 @@ jobs:
             'latest_version_code': version_code,
             'min_required_version_code': version_code if mandatory else int('${{ steps.version.outputs.previous_version_code }}'),
             'apk_url': apk_url,
-            'message': 'Existe uma nova versao do aplicativo. Atualize para continuar usando o sistema.'
+            'message': 'Existe uma nova versão do aplicativo. Atualize para continuar usando o sistema.'
           }))
           PY
 
@@ -234,6 +234,33 @@ jobs:
             -H "Content-Type: application/json" \
             -H "Prefer: resolution=merge-duplicates" \
             --data-binary @update-config.json
+
+      - name: Add release notes and size to app update config
+        # "O que mudou" e o tamanho no app. Passo separado: sem as colunas da migração
+        # 20261229100000 ele só avisa, e o APK continua disponível.
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY || secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          python3 - <<'PY' > update-details.json
+          import json, os
+          notes = open('release-notes-out.txt', encoding='utf-8').read().strip() if os.path.exists('release-notes-out.txt') else ''
+          print(json.dumps({
+            'release_notes': notes or None,
+            'apk_size_bytes': os.path.getsize('${{ steps.apk.outputs.file }}'),
+            'details_version_code': int('${{ steps.version.outputs.version_code }}'),
+          }))
+          PY
+
+          STATUS=$(curl -sS -o update-details-response.txt -w '%{http_code}' -X PATCH "${SUPABASE_URL%%/rest/v1*}/rest/v1/app_update_config?platform=eq.android" \
+            -H "apikey: $SUPABASE_SERVICE_KEY" \
+            -H "Authorization: Bearer $SUPABASE_SERVICE_KEY" \
+            -H "Content-Type: application/json" \
+            --data-binary @update-details.json || echo 000)
+          case "$STATUS" in
+            2*) echo "Update details saved ($STATUS)" ;;
+            *) echo "::warning::Update details were not saved (HTTP $STATUS). The app will offer the version without notes."; head -c 300 update-details-response.txt || true ;;
+          esac
 
       - name: Register release notes in Supabase
         # Alimenta a tela "Versões e builds" do console. Falha aqui não derruba a publicação do APK.
@@ -312,7 +339,8 @@ jobs:
           esac
 
       - name: Notify users by Expo Push
-        if: env.NOTIFY_USERS == 'true'
+        # Só avisa quando há novidade escrita para quem usa, ou quando a atualização é obrigatória.
+        if: env.NOTIFY_USERS == 'true' && (steps.notes.outputs.source == 'pending' || env.MANDATORY_UPDATE == 'true')
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY || secrets.SUPABASE_SERVICE_ROLE_KEY }}
@@ -328,20 +356,28 @@ jobs:
             -H "Authorization: Bearer $SUPABASE_SERVICE_KEY" \
             > push-users.json
 
+          # O APK só serve para Android: tira os aparelhos que se registraram como iPhone.
+          curl -fsS "${SUPABASE_URL%%/rest/v1*}/rest/v1/notification_endpoints?select=endpoint&provider=eq.expo&platform=eq.ios" \
+            -H "apikey: $SUPABASE_SERVICE_KEY" \
+            -H "Authorization: Bearer $SUPABASE_SERVICE_KEY" \
+            > push-ios.json || echo '[]' > push-ios.json
+
           python3 - <<'PY'
           import json, os, urllib.request
           rows = json.load(open('push-users.json', encoding='utf-8'))
-          tokens = sorted({row.get('fcmToken') for row in rows if row.get('fcmToken')})
+          ios = {row.get('endpoint') for row in json.load(open('push-ios.json', encoding='utf-8'))}
+          tokens = sorted({row.get('fcmToken') for row in rows if row.get('fcmToken')} - ios)
           if not tokens:
               print('No push tokens found')
               raise SystemExit(0)
 
+          version = '${{ steps.version.outputs.version }}'
           mandatory = os.environ.get('MANDATORY_UPDATE', 'false').lower() == 'true'
           payloads = [{
               'to': token,
-              'title': 'Atualizacao obrigatoria disponivel' if mandatory else 'Nova versao disponivel',
-              'body': 'Abra o app para baixar e instalar a nova versao.',
-              'data': {'tipo': 'app_update', 'version': '${{ steps.version.outputs.version }}'},
+              'title': 'Atualização necessária' if mandatory else 'Nova versão disponível',
+              'body': f'O TCS precisa da versão {version} para continuar. Toque para baixar.' if mandatory else f'TCS {version}. Toque para ver o que mudou e atualizar.',
+              'data': {'tipo': 'app_update', 'version': version},
               'sound': 'default',
               'channelId': 'default',
               'priority': 'high',

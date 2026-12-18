@@ -22,6 +22,8 @@ export function getInstalledAppVersion(): InstalledAppVersion {
 
 function normalizeUpdateConfig(row: any): AppUpdateConfig | null {
   if (!row) return null;
+  // Novidades e tamanho são gravados num passo separado: só valem se forem desta mesma versão.
+  const detailsMatch = row.details_version_code != null && Number(row.details_version_code) === Number(row.latest_version_code);
   return {
     platform: String(row.platform || 'android'),
     enabled: Boolean(row.enabled),
@@ -31,13 +33,16 @@ function normalizeUpdateConfig(row: any): AppUpdateConfig | null {
     minRequiredVersionCode: Number(row.min_required_version_code ?? 0),
     apkUrl: row.apk_url ? String(row.apk_url) : null,
     message: row.message ? String(row.message) : null,
+    releaseNotes: detailsMatch && row.release_notes ? String(row.release_notes) : null,
+    apkSizeBytes: detailsMatch && Number(row.apk_size_bytes) > 0 ? Number(row.apk_size_bytes) : null,
   };
 }
 
 export async function fetchAndroidUpdateConfig(): Promise<AppUpdateConfig | null> {
   const { data, error } = await supabase
     .from('app_update_config')
-    .select('platform, enabled, mandatory, latest_version, latest_version_code, min_required_version_code, apk_url, message')
+    // '*' de propósito: as colunas de novidades podem ainda não existir no banco, e citá-las derrubaria a consulta.
+    .select('*')
     .eq('platform', 'android')
     .eq('enabled', true)
     .maybeSingle();

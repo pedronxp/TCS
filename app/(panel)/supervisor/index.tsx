@@ -8,6 +8,7 @@ import type { AgendamentoLocal } from '../../../types/agendamento';
 import { Feather } from '@expo/vector-icons';
 import { router, useFocusEffect } from 'expo-router';
 import { useTheme } from '../../../context/ThemeContext';
+import { AppUpdateBanner } from '../../../components/update/AppUpdateBanner';
 import { useAuth } from '../../../context/AuthContext';
 import { supabase } from '../../../utils/supabase';
 import { logger } from '../../../utils/logger';
@@ -211,6 +212,8 @@ export default function SupervisorDashboardScreen() {
             variant="warning"
           />
         ) : null}
+
+        <AppUpdateBanner />
 
         {layout.filter(w => w.visivel).map(item => {
           switch (item.widget) {
