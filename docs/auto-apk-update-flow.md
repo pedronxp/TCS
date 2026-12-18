@@ -30,7 +30,7 @@ Em push para `main` ou execucao manual:
 9. Publica o APK no repositorio de releases.
 10. Atualiza `app_update_config` no Supabase.
 11. Registra o build na tabela `builds`, se existir.
-12. Grava em `app_update_config` as novidades e o tamanho do APK (colunas da migracao `20261229100000`; sem elas, so avisa no log).
+12. Registra a versao com `register_app_release`; o gatilho da migracao `20261229100000` copia as novidades e o tamanho do APK para `app_update_config`.
 13. Envia push Expo para usuarios com `fcmToken`, exceto iPhone, se houver novidades em `release-notes/pending.md` ou se a atualizacao for obrigatoria.
 
 Se build, teste ou publicacao falhar, o Supabase nao e atualizado e os usuarios nao sao bloqueados por uma versao sem APK valido.

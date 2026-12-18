@@ -22,7 +22,7 @@ export function getInstalledAppVersion(): InstalledAppVersion {
 
 function normalizeUpdateConfig(row: any): AppUpdateConfig | null {
   if (!row) return null;
-  // Novidades e tamanho são gravados num passo separado: só valem se forem desta mesma versão.
+  // Novidades e tamanho chegam depois do endereço do APK: só valem se forem desta mesma versão.
   const detailsMatch = row.details_version_code != null && Number(row.details_version_code) === Number(row.latest_version_code);
   return {
     platform: String(row.platform || 'android'),
