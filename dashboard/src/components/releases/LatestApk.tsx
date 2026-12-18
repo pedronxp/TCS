@@ -62,10 +62,10 @@ export function LatestApk({ info }: { info: LatestApkInfo | null }) {
             </span>
             <div className="min-w-0">
               <h2 id="latest-apk-title" className="text-[17px] font-bold leading-6">Aplicativo mais recente</h2>
-              <p className="mt-1 flex flex-wrap items-center gap-2">
+              <div className="mt-1 flex flex-wrap items-center gap-2">
                 <span className="font-mono text-[22px] font-bold leading-7">{info.version}</span>
                 {info.mandatory ? <Badge variant="warning">Atualização obrigatória</Badge> : <Badge variant="success">Disponível</Badge>}
-              </p>
+              </div>
               {details ? <p className="mt-1 text-[13px] text-muted-foreground">{details}</p> : null}
             </div>
           </div>

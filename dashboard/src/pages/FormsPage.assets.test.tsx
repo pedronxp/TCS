@@ -13,11 +13,13 @@ vi.mock('@/contexts/AuthContext', () => ({ useAuth: () => ({ can: () => true, us
 vi.mock('@/hooks/useAdministrativeMutation', () => ({ useAdministrativeMutation: () => ({ mutateAsync: vi.fn(), isPending: false }) }));
 vi.mock('@/lib/supabase', () => ({ supabase: { rpc: vi.fn(), storage: { from: vi.fn() } } }));
 
+type AssetForm = { titulo: string; descricao?: string; versao: number; classificacao?: unknown; aguardandoValidacaoTecnica?: boolean } & Record<string, unknown>;
+
 afterEach(cleanup);
 
 describe('Formulários com os modelos reais do aplicativo', () => {
   function renderWithAssets() {
-    rows.value = Object.entries(ASSETS).map(([code, f]: [string, any]) => ({
+    rows.value = Object.entries(ASSETS).map(([code, f]: [string, AssetForm]) => ({
       id: code, systemCode: code, title: f.titulo, description: f.descricao, status: f.aguardandoValidacaoTecnica ? 'rascunho' : 'publicado',
       active: !f.aguardandoValidacaoTecnica, municipality: null, version: f.versao, questions: [], classification: f.classificacao,
       phases: f.fases, calculationType: f.tipoCalculo, updatedAt: '2026-12-20T00:00:00Z', versions: [],
@@ -35,7 +37,7 @@ describe('Formulários com os modelos reais do aplicativo', () => {
 
   it('mostra propostas ainda não validadas como Rascunho, não como Desativado', () => {
     const lista = renderWithAssets();
-    const propostas = Object.values(ASSETS).filter((f: any) => f.aguardandoValidacaoTecnica).length;
+    const propostas = Object.values(ASSETS).filter((f: AssetForm) => f.aguardandoValidacaoTecnica).length;
     expect(propostas).toBeGreaterThan(0);
     expect(lista.getAllByText('Rascunho')).toHaveLength(propostas);
     expect(lista.queryByText('Desativado')).not.toBeInTheDocument();
