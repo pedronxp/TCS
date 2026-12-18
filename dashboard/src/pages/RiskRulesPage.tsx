@@ -30,10 +30,10 @@ import { RISK_NAME } from '@/lib/riskLevels';
 import type { Json } from '@/types/supabase';
 
 const defaultConfig: Json = [
-  { nivel: 'r1', label: 'Sem risco', descricao: 'Monitoramento preventivo', minPontos: 0, maxPontos: 24 },
-  { nivel: 'r2', label: 'Risco baixo', descricao: 'Vistoria técnica necessária', minPontos: 25, maxPontos: 49 },
-  { nivel: 'r3', label: 'Risco médio', descricao: 'Laudo técnico obrigatório', minPontos: 50, maxPontos: 74 },
-  { nivel: 'r4', label: 'Risco alto', descricao: 'Avaliar interdição imediata', minPontos: 75, maxPontos: 9999 },
+  { nivel: 'r1', label: 'Risco baixo', descricao: 'Monitoramento preventivo', minPontos: 0, maxPontos: 24 },
+  { nivel: 'r2', label: 'Risco médio', descricao: 'Vistoria técnica necessária', minPontos: 25, maxPontos: 49 },
+  { nivel: 'r3', label: 'Risco alto', descricao: 'Laudo técnico obrigatório', minPontos: 50, maxPontos: 74 },
+  { nivel: 'r4', label: 'Risco muito alto', descricao: 'Avaliar interdição imediata', minPontos: 75, maxPontos: 9999 },
 ];
 
 interface RiskVersion {

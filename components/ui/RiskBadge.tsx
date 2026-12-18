@@ -9,7 +9,7 @@ import { FontScale, FontWeight, TabularNums } from '../../constants/Typography';
 
 export type RiskCode = 'R1' | 'R2' | 'R3' | 'R4';
 
-/** Rótulos oficiais: Sem risco · Risco baixo · Risco médio · Risco alto. */
+/** Rótulos oficiais: Risco baixo · Risco médio · Risco alto · Risco muito alto. */
 export const RISK_LABELS: Record<RiskCode, string> = {
   R1: tcRisk.r1.label,
   R2: tcRisk.r2.label,
@@ -46,7 +46,7 @@ export interface RiskBadgeProps {
   testID?: string;
 }
 
-/** Quadrado preenchido com o código (R1–R4). Lido como "R3, Risco médio". */
+/** Quadrado preenchido com o código (R1–R4). Lido como "R3, Risco alto". */
 export const RiskBadge = React.memo(function RiskBadge({ code, size = 36, style, testID }: RiskBadgeProps) {
   const { theme, isDark } = useTheme();
   const c = solid(code, theme, isDark);
@@ -75,7 +75,7 @@ export const RiskBadge = React.memo(function RiskBadge({ code, size = 36, style,
 
 export interface RiskPillProps {
   code: RiskCode;
-  /** Mostra "R3 · Risco médio" em vez de só o rótulo. */
+  /** Mostra "R3 · Risco alto" em vez de só o rótulo. */
   withCode?: boolean;
   size?: 'sm' | 'md';
   style?: ViewStyle;

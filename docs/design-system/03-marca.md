@@ -256,7 +256,7 @@ Toda pose, gerada por IA ou redesenhada, **deve** manter (padrão Duo/Octocat: s
 |---|---|---|---|
 | 1 | **Sentinela** (neutral) | Ereta, asas dobradas, olhos bem abertos calmos, peito estufado | Splash/boot, login, hero, avatar padrão, assinatura do bot |
 | 2 | **Comemorativa** | Asa erguida em "tudo certo", olhos em arcos felizes | Emissão concluída, sync finalizado, checklist completo, fatura paga |
-| 3 | **Alerta** | Olhos arregalados, penas da cabeça eriçadas, corpo 10° para frente — **atenção séria, sem pânico** | Banner offline do app, fila "Atenção agora", risco alto, prazo estourando |
+| 3 | **Alerta** | Olhos arregalados, penas da cabeça eriçadas, corpo 10° para frente — **atenção séria, sem pânico** | Banner offline do app, fila "Atenção agora", risco muito alto, prazo estourando |
 | 4 | **Sem dados** (empty state) | Cabeça inclinada para baixo/lateral, olhos semicerrados simpáticos, uma pena caindo | Listas vazias, busca sem resultado, "nada por aqui ainda" |
 | 5 | **Orientação** (extensão da Sentinela) | Uma asa apontando, olhos calmos ao espectador, leve sorriso | Onboarding do Portal, tours, dicas, empty state com CTA |
 

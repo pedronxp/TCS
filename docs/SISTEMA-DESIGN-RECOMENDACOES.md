@@ -69,9 +69,9 @@ Implementado em `dashboard/src/index.css`. Estes são os valores a referenciar v
 
 | Token | Hex | Significado |
 |---|---|---|
-| `--risk-r1` | `#2F8A5A` | Risco baixo (verde) |
-| `--risk-r2` | `#C9A21A` | Risco médio (amarelo) |
-| `--risk-r3` | `#E36B2A` | Risco alto (laranja) |
+| `--risk-r1` | `#2F8A5A` | Risco médio (verde) |
+| `--risk-r2` | `#C9A21A` | Risco alto (amarelo) |
+| `--risk-r3` | `#E36B2A` | Risco muito alto (laranja) |
 | `--risk-r4` | `#B23832` | Risco muito alto (vermelho) |
 
 ### 2.5 Dark Mode

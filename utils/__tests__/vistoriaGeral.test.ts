@@ -88,7 +88,7 @@ const corpo = (html: string) => html.slice(html.indexOf('<body>'));
 const bloco = (html: string, funcao: string) => corpo(html).match(new RegExp(`<div class="assinatura" data-funcao="${funcao}">([\\s\\S]*?)</div></div>`))?.[0] ?? '';
 
 describe('PDF da vistoria geral', () => {
-  it('segue o papel: cabeçalho, identificação, todas as ocorrências, parecer em parágrafos, sem risco', async () => {
+  it('segue o papel: cabeçalho, identificação, todas as ocorrências, parecer em parágrafos, risco baixo', async () => {
     const html = await buildLaudoHtml({
       ...base, bairro: 'Bairro Modelo', responsavelNome: 'Solicitante Exemplo', latitude: -10, longitude: -50,
       protocolo: 'TCS-XXX-2026-000001',

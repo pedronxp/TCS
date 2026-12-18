@@ -183,9 +183,9 @@ export default function EstatisticasScreen() {
         <View style={[styles.padded, styles.kpiRow]}>
           <MetricCard value={total} label="Vistorias" detail="no período" icon="file-text" tone="primary" style={styles.kpiCard} />
           {/* Soma de dois níveis: tom roxo, nunca a cor de um nível só. */}
-          <MetricCard value={r3 + r4} label="R3 e R4" detail="risco médio ou alto" icon="alert-triangle" tone="purple" style={styles.kpiCard} />
-          <MetricCard value={baixo} label="R1" detail="sem risco" icon="check-circle" tone="r1" style={styles.kpiCard} />
-          <MetricCard value={medio} label="R2" detail="risco baixo" icon="alert-circle" tone="r2" style={styles.kpiCard} />
+          <MetricCard value={r3 + r4} label="R3 e R4" detail="risco alto ou muito alto" icon="alert-triangle" tone="purple" style={styles.kpiCard} />
+          <MetricCard value={baixo} label="R1" detail="risco baixo" icon="check-circle" tone="r1" style={styles.kpiCard} />
+          <MetricCard value={medio} label="R2" detail="risco médio" icon="alert-circle" tone="r2" style={styles.kpiCard} />
         </View>
 
         {total === 0 ? (

@@ -311,7 +311,7 @@ export default function MunicipiosScreen() {
           <MetricCard value={num(totalVistorias)} label="Vistorias" tone="neutral" style={styles.metricHalf} />
           <MetricCard value={num(totalAgentes)} label="Agentes" tone="neutral" style={styles.metricHalf} />
           {/* O servidor conta R3 e R4 juntos: rótulo e cor da soma, não de um nível só. */}
-          <MetricCard value={num(totalAltoRisco)} label="R3–R4" detail="Risco médio e alto" tone="purple" style={styles.metricHalf} />
+          <MetricCard value={num(totalAltoRisco)} label="R3–R4" detail="Risco alto e muito alto" tone="purple" style={styles.metricHalf} />
         </View>
 
         {filtrados.length === 0 ? (

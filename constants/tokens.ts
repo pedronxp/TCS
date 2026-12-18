@@ -7,7 +7,7 @@
  */
 
 export const TOKENS_VERSION = "5.1.0";
-export const TOKENS_SOURCE_SHA256 = "b60d3e08d928e0ee9d003ad9f25b46b5fc13f990595de570b84f7d67a7a4ebce";
+export const TOKENS_SOURCE_SHA256 = "6a42eb370a8db975fd526475c7cfd71c336d12567840684556c4577798d4ace9";
 
 export const tcLight = {
   "canvas": "#F2F2F7",
@@ -73,7 +73,7 @@ export const tcDark = {
 
 export const tcRisk = {
   "r1": {
-    "label": "Sem risco",
+    "label": "Risco baixo",
     "fill": "#1E7A4A",
     "onFill": "#FFFFFF",
     "outline": "#1E7A4A",
@@ -87,7 +87,7 @@ export const tcRisk = {
     }
   },
   "r2": {
-    "label": "Risco baixo",
+    "label": "Risco médio",
     "fill": "#F2C230",
     "onFill": "#2B2000",
     "outline": "#A67C00",
@@ -101,7 +101,7 @@ export const tcRisk = {
     }
   },
   "r3": {
-    "label": "Risco médio",
+    "label": "Risco alto",
     "fill": "#DF6510",
     "onFill": "#1F0E00",
     "outline": "#DF6510",
@@ -115,7 +115,7 @@ export const tcRisk = {
     }
   },
   "r4": {
-    "label": "Risco alto",
+    "label": "Risco muito alto",
     "fill": "#C62A21",
     "onFill": "#FFFFFF",
     "outline": "#C62A21",

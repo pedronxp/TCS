@@ -28,7 +28,7 @@ describe('showcase da base do app', () => {
     render(<ToastProvider><ShowcaseScreen /></ToastProvider>);
     expect(screen.getByText('BASE DO APLICATIVO')).toBeTruthy();
     expect(screen.getByLabelText('Voltar para Vistorias')).toBeTruthy();
-    expect(screen.getAllByText('Risco alto').length).toBeGreaterThanOrEqual(2);
+    expect(screen.getAllByText('Risco muito alto').length).toBeGreaterThanOrEqual(2);
 
     fireEvent.press(screen.getByRole('button', { name: 'Mostrar aviso' }));
     expect(screen.getByRole('alert')).toBeTruthy();

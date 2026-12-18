@@ -56,7 +56,7 @@ describe('captura do gesto', () => {
     expect(gesto.strokes()[0].points.map(p => p.x)).toEqual([0.1, 0.2, 0.201]);
   });
 
-  it('sair da área e voltar abre outro traço, sem risco atravessado', () => {
+  it('sair da área e voltar abre outro traço, risco baixo atravessado', () => {
     const gesto = createSignatureRecorder(0);
     gesto.start({ x: 0.5, y: 0.5 });
     gesto.add({ x: 1.4, y: 0.5 });

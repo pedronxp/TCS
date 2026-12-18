@@ -65,10 +65,10 @@ describe('mapa operacional do portal', () => {
     expect(screen.getAllByText('Bueiro e drenagem').length).toBeGreaterThan(1);
   });
 
-  it.each(['r4', 'crítico'])('apresenta %s como R4 Risco alto e mantém o filtro funcional', (risk) => {
+  it.each(['r4', 'crítico'])('apresenta %s como R4 Risco muito alto e mantém o filtro funcional', (risk) => {
     mocks.query.data!.items[0].risk_level = risk;
     renderPage();
-    const riskFilter = screen.getByRole('button', { name: /R4\s*Risco alto\s*1/ });
+    const riskFilter = screen.getByRole('button', { name: /R4\s*Risco muito alto\s*1/ });
     fireEvent.click(riskFilter);
     expect(riskFilter).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByTestId('location')).toHaveTextContent('risco=R4');

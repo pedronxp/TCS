@@ -14,10 +14,10 @@
   "descricao": "Vistoria visual de bueiros, galerias, sarjetas e dispositivos de drenagem para avaliar obstrução, transbordamento, erosão e ameaça a vias ou imóveis.",
   "classificacao": {
     "limites": [
-      { "max": 2.0, "nivel": "r1", "label": "R1 — Sem risco — Drenagem em condição controlada", "cor": "verde" },
-      { "max": 3.9, "nivel": "r2", "label": "R2 — Risco baixo — Limpeza e manutenção recomendadas", "cor": "amarelo" },
-      { "max": 6.9, "nivel": "r3", "label": "R3 — Risco médio — Intervenção preventiva urgente necessária", "cor": "laranja" },
-      { "max": 10.0, "nivel": "r4", "label": "R4 — Risco alto — Transbordamento, ruptura ou ameaça grave", "cor": "vermelho" }
+      { "max": 2.0, "nivel": "r1", "label": "R1 — Risco baixo — Drenagem em condição controlada", "cor": "verde" },
+      { "max": 3.9, "nivel": "r2", "label": "R2 — Risco médio — Limpeza e manutenção recomendadas", "cor": "amarelo" },
+      { "max": 6.9, "nivel": "r3", "label": "R3 — Risco alto — Intervenção preventiva urgente necessária", "cor": "laranja" },
+      { "max": 10.0, "nivel": "r4", "label": "R4 — Risco muito alto — Transbordamento, ruptura ou ameaça grave", "cor": "vermelho" }
     ]
   },
   "fases": [

@@ -109,8 +109,8 @@ export default function AgenteVistoriasScreen() {
         {[
           { label: 'Total', value: total, tone: 'primary' as const },
           { label: 'R3 e R4', value: alto, tone: 'danger' as const },
-          { label: 'Risco baixo', value: medio, tone: 'warning' as const },
-          { label: 'Sem risco', value: baixo, tone: 'success' as const },
+          { label: 'Risco médio', value: medio, tone: 'warning' as const },
+          { label: 'Risco baixo', value: baixo, tone: 'success' as const },
         ].map(s => (
           <MetricCard key={s.label} {...s} style={styles.metricCard} />
         ))}
@@ -130,8 +130,8 @@ export default function AgenteVistoriasScreen() {
         options={[
           { value: 'todos', label: 'Todos' },
           { value: 'alto', label: 'R3 e R4' },
-          { value: 'medio', label: 'Risco baixo' },
-          { value: 'baixo', label: 'Sem risco' },
+          { value: 'medio', label: 'Risco médio' },
+          { value: 'baixo', label: 'Risco baixo' },
         ]}
       />
 

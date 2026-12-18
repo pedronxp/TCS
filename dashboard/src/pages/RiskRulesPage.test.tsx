@@ -9,9 +9,9 @@ const { rpcMock } = vi.hoisted(() => ({ rpcMock: vi.fn() }));
 
 const configs = vi.hoisted(() => {
   const configuration = [
-    { nivel: 'r1', label: 'Risco baixo', descricao: 'Monitoramento', minPontos: 0, maxPontos: 24 },
+    { nivel: 'r1', label: 'Risco médio', descricao: 'Monitoramento', minPontos: 0, maxPontos: 24 },
     { nivel: 'r2', label: 'Risco moderado', descricao: 'Vistoria', minPontos: 25, maxPontos: 49 },
-    { nivel: 'r3', label: 'Risco alto', descricao: 'Laudo', minPontos: 50, maxPontos: 74 },
+    { nivel: 'r3', label: 'Risco muito alto', descricao: 'Laudo', minPontos: 50, maxPontos: 74 },
     { nivel: 'r4', label: 'Risco crítico', descricao: 'Interdição', minPontos: 75, maxPontos: 9999 },
   ];
   return [{
@@ -59,7 +59,7 @@ describe('Regras de risco', () => {
     expect(screen.getByRole('heading', { name: 'Faixas de classificação' })).toBeVisible();
     expect(screen.getByRole('heading', { name: 'Histórico de versões' })).toBeVisible();
     expect(screen.getAllByText('R4').length).toBeGreaterThan(0);
-    expect(screen.getByText('Risco alto')).toBeVisible();
+    expect(screen.getByText('Risco muito alto')).toBeVisible();
   });
 
   it('não apresenta violações automatizadas de acessibilidade', async () => {
@@ -84,10 +84,10 @@ describe('Regras de risco', () => {
 
   it('ajusta o início da faixa sem deixar buraco nem sobreposição', () => {
     render(<RiskRulesPage />);
-    fireEvent.click(screen.getByRole('button', { name: 'Aumentar início de Risco médio' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Aumentar início de Risco alto' }));
     const json = JSON.parse((screen.getByLabelText('Configuração dos intervalos em JSON') as HTMLTextAreaElement).value) as Array<{ nivel: string; minPontos: number; maxPontos: number }>;
     expect(json.find((tier) => tier.nivel === 'r3')?.minPontos).toBe(51);
     expect(json.find((tier) => tier.nivel === 'r2')?.maxPontos).toBe(50);
-    expect(screen.getByRole('button', { name: 'Diminuir início de Risco baixo' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Diminuir início de Risco médio' })).toBeEnabled();
   });
 });

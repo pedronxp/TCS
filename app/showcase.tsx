@@ -95,13 +95,13 @@ export default function ShowcaseScreen() {
           <FlowProgress currentStep={3} totalSteps={9} label="Risco" />
           <View style={styles.metricRow}>
             <MetricCard style={styles.metric} icon="users" label="Usuários" value={24} unit="de 30" detail="2 convites" tone="primary" onPress={() => toast.show('Abre a lista de usuários')} />
-            <MetricCard style={styles.metric} icon="alert-triangle" label="Risco alto" value={4} detail="1 sem ciência" tone="danger" />
+            <MetricCard style={styles.metric} icon="alert-triangle" label="Risco muito alto" value={4} detail="1 sem ciência" tone="danger" />
           </View>
           <View style={styles.badgeRow}>
-            <Badge label="Sem risco" variant="R1" />
-            <Badge label="Risco baixo" variant="R2" />
-            <Badge label="Risco médio" variant="R3" />
-            <Badge label="Risco alto" variant="R4" />
+            <Badge label="Risco baixo" variant="R1" />
+            <Badge label="Risco médio" variant="R2" />
+            <Badge label="Risco alto" variant="R3" />
+            <Badge label="Risco muito alto" variant="R4" />
             <Badge label="Sincronizada" variant="success" />
           </View>
           <Card style={styles.demoCard}>
@@ -150,8 +150,8 @@ export default function ShowcaseScreen() {
         onConfirm={(key) => { setRisk(key); setFilter(false); }}
         options={[
           { key: 'todos', title: 'Todos os níveis', selected: risk === 'todos' },
-          { key: 'r3', title: 'Risco médio', meta: 'R3 · 9', selected: risk === 'r3' },
-          { key: 'r4', title: 'Risco alto', meta: 'R4 · 4', selected: risk === 'r4' },
+          { key: 'r3', title: 'Risco alto', meta: 'R3 · 9', selected: risk === 'r3' },
+          { key: 'r4', title: 'Risco muito alto', meta: 'R4 · 4', selected: risk === 'r4' },
         ]}
       />
     </SafeAreaView>

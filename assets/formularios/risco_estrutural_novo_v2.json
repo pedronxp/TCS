@@ -17,25 +17,25 @@
       {
         "max": 2,
         "nivel": "r1",
-        "label": "R1 — Sem risco — Condição controlada",
+        "label": "R1 — Risco baixo — Condição controlada",
         "cor": "verde"
       },
       {
         "max": 3.9,
         "nivel": "r2",
-        "label": "R2 — Risco baixo — Monitoramento e medidas preventivas",
+        "label": "R2 — Risco médio — Monitoramento e medidas preventivas",
         "cor": "amarelo"
       },
       {
         "max": 6.9,
         "nivel": "r3",
-        "label": "R3 — Risco médio — Intervenção técnica urgente necessária",
+        "label": "R3 — Risco alto — Intervenção técnica urgente necessária",
         "cor": "laranja"
       },
       {
         "max": 10,
         "nivel": "r4",
-        "label": "R4 — Risco alto — Interdição/evacuação quando aplicável",
+        "label": "R4 — Risco muito alto — Interdição/evacuação quando aplicável",
         "cor": "vermelho"
       }
     ]
@@ -109,25 +109,25 @@
           "opcoes": [
             {
               "id": "baixo",
-              "texto": "Sem risco",
+              "texto": "Risco baixo",
               "descricao": "Condição controlada, sem sinais relevantes de instabilidade associados à ausência de fundação.",
               "pesoRisco": 0
             },
             {
               "id": "medio",
-              "texto": "Risco baixo",
+              "texto": "Risco médio",
               "descricao": "Há sinais que exigem monitoramento e medidas preventivas.",
               "pesoRisco": 0
             },
             {
               "id": "alto",
-              "texto": "Risco médio",
+              "texto": "Risco alto",
               "descricao": "Há sinais relevantes de instabilidade ou dano que exigem intervenção técnica urgente.",
               "pesoRisco": 0
             },
             {
               "id": "critico",
-              "texto": "Risco alto",
+              "texto": "Risco muito alto",
               "descricao": "Há condição crítica com risco à vida, colapso ou necessidade de interdição/evacuação quando aplicável.",
               "pesoRisco": 0
             }
@@ -203,25 +203,25 @@
           "opcoes": [
             {
               "id": "baixo",
-              "texto": "Sem risco",
+              "texto": "Risco baixo",
               "descricao": "Condição controlada, sem sinais relevantes de instabilidade associados à ausência de pilares e vigas.",
               "pesoRisco": 0
             },
             {
               "id": "medio",
-              "texto": "Risco baixo",
+              "texto": "Risco médio",
               "descricao": "Há sinais que exigem monitoramento e medidas preventivas.",
               "pesoRisco": 0
             },
             {
               "id": "alto",
-              "texto": "Risco médio",
+              "texto": "Risco alto",
               "descricao": "Há sinais relevantes de instabilidade ou dano que exigem intervenção técnica urgente.",
               "pesoRisco": 0
             },
             {
               "id": "critico",
-              "texto": "Risco alto",
+              "texto": "Risco muito alto",
               "descricao": "Há condição crítica com risco à vida, colapso ou necessidade de interdição/evacuação quando aplicável.",
               "pesoRisco": 0
             }
@@ -313,6 +313,12 @@
           "obrigatoria": true,
           "opcoes": [
             {
+              "id": "inexistente",
+              "texto": "Inexistente",
+              "descricao": "Cobertura inexistente no local vistoriado; classifique o risco na etapa seguinte.",
+              "pesoRisco": 0
+            },
+            {
               "id": "q4_a",
               "texto": "Bom",
               "descricao": "Cobertura íntegra sem vazamentos",
@@ -341,6 +347,58 @@
               "pesoRisco": 0.9
             }
           ]
+        },
+        {
+          "id": "est_q4_inexistente_classificacao_risco",
+          "texto": "Classificação de risco para cobertura inexistente",
+          "descricao": "Classifique o risco observado quando a cobertura for inexistente.",
+          "tipo": "multipla_escolha",
+          "obrigatoria": true,
+          "auxiliarCalculo": true,
+          "mostrarQuando": {
+            "perguntaId": "est_q4",
+            "respostaIds": ["inexistente"]
+          },
+          "opcoes": [
+            {
+              "id": "baixo",
+              "texto": "Risco baixo",
+              "descricao": "Condição controlada, sem sinais relevantes de instabilidade associados à ausência de cobertura.",
+              "pesoRisco": 0
+            },
+            {
+              "id": "medio",
+              "texto": "Risco médio",
+              "descricao": "Há sinais que exigem monitoramento e medidas preventivas.",
+              "pesoRisco": 0
+            },
+            {
+              "id": "alto",
+              "texto": "Risco alto",
+              "descricao": "Há sinais relevantes de instabilidade ou dano que exigem intervenção técnica urgente.",
+              "pesoRisco": 0
+            },
+            {
+              "id": "critico",
+              "texto": "Risco muito alto",
+              "descricao": "Há condição crítica com risco à vida, colapso ou necessidade de interdição/evacuação quando aplicável.",
+              "pesoRisco": 0
+            }
+          ]
+        },
+        {
+          "id": "est_q4_inexistente_explicacao",
+          "texto": "Explicação técnica da cobertura inexistente",
+          "descricao": "Campo opcional para registrar evidências, contexto observado e orientação dada em campo.",
+          "placeholder": "Descreva a evidência observada e a orientação dada em campo.",
+          "tipo": "texto",
+          "obrigatoria": false,
+          "auxiliarCalculo": true,
+          "mostrarQuando": {
+            "perguntaId": "est_q4",
+            "respostaIds": ["inexistente"]
+          },
+          "opcoes": []
         },
         {
           "id": "est_q5",

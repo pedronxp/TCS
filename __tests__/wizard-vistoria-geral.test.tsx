@@ -108,7 +108,7 @@ it('reabre o rascunho com as marcas e conclui sem internet com a classificação
   proxima(); // coordenador
   proxima(); // risco
   expect(screen.getByText(/não sai no PDF/)).toBeTruthy();
-  fireEvent.press(screen.getByText('R3 — Risco médio'));
+  fireEvent.press(screen.getByText('R3 — Risco alto'));
   expect(screen.getByText('Classificação do vistoriador')).toBeTruthy();
   expect(screen.queryByText(/pontos/)).toBeNull();
   await act(async () => { fireEvent.press(screen.getByText('Ver resultado')); });

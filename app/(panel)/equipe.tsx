@@ -208,8 +208,8 @@ export default function EquipeScreen() {
   const riscoOpts: DropdownOption[] = [
     { label: 'Todos os riscos', value: 'todos' },
     { label: 'R3 e R4', value: 'alto' },
-    { label: 'Risco baixo', value: 'medio' },
-    { label: 'Sem risco', value: 'baixo' },
+    { label: 'Risco médio', value: 'medio' },
+    { label: 'Risco baixo', value: 'baixo' },
   ];
 
   const municipioOpts: DropdownOption[] = [
@@ -349,10 +349,10 @@ export default function EquipeScreen() {
                       <Text style={[styles.statText, { color: theme.riscoR4Text }]}>{agente.alto} · R3 e R4</Text>
                     </View>
                     <View style={[styles.statChip, { backgroundColor: theme.riscoR2Light }]}>
-                      <Text style={[styles.statText, { color: theme.riscoR2Text }]}>{agente.medio} · Risco baixo</Text>
+                      <Text style={[styles.statText, { color: theme.riscoR2Text }]}>{agente.medio} · Risco médio</Text>
                     </View>
                     <View style={[styles.statChip, { backgroundColor: theme.riscoR1Light }]}>
-                      <Text style={[styles.statText, { color: theme.riscoR1Text }]}>{agente.baixo} · Sem risco</Text>
+                      <Text style={[styles.statText, { color: theme.riscoR1Text }]}>{agente.baixo} · Risco baixo</Text>
                     </View>
                   </View>
                 </View>

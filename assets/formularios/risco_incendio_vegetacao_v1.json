@@ -14,10 +14,10 @@
   "descricao": "Vistoria preventiva ou emergencial de áreas com vegetação seca, fumaça ou fogo, avaliando propagação, exposição de pessoas e acesso para resposta.",
   "classificacao": {
     "limites": [
-      { "max": 2.0, "nivel": "r1", "label": "R1 — Sem risco — Condição controlada e sem ameaça imediata", "cor": "verde" },
-      { "max": 3.9, "nivel": "r2", "label": "R2 — Risco baixo — Prevenção e monitoramento recomendados", "cor": "amarelo" },
-      { "max": 6.9, "nivel": "r3", "label": "R3 — Risco médio — Acionamento e controle preventivo necessários", "cor": "laranja" },
-      { "max": 10.0, "nivel": "r4", "label": "R4 — Risco alto — Propagação ou exposição grave; acionar resposta imediata", "cor": "vermelho" }
+      { "max": 2.0, "nivel": "r1", "label": "R1 — Risco baixo — Condição controlada e sem ameaça imediata", "cor": "verde" },
+      { "max": 3.9, "nivel": "r2", "label": "R2 — Risco médio — Prevenção e monitoramento recomendados", "cor": "amarelo" },
+      { "max": 6.9, "nivel": "r3", "label": "R3 — Risco alto — Acionamento e controle preventivo necessários", "cor": "laranja" },
+      { "max": 10.0, "nivel": "r4", "label": "R4 — Risco muito alto — Propagação ou exposição grave; acionar resposta imediata", "cor": "vermelho" }
     ]
   },
   "fases": [

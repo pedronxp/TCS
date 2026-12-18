@@ -21,6 +21,14 @@ describe('respostas do formulário no painel', () => {
     expect(answers).toEqual([{ group: '', question: 'Parecer de antes', answer: 'Texto de antes', note: null }]);
   });
 
+  it('mostra o nome atual do nível gravado por versões antigas do aplicativo', () => {
+    const { answers } = inspectionAnswers(
+      { itens: [{ perguntaId: 'vg_risco', pergunta: 'Como você classifica o risco?', respostaId: 'r3', resposta: 'R3 — Risco médio' }] },
+      null, 'vistoria_geral_v1',
+    );
+    expect(answers[0].answer).toBe('R3 — Risco alto');
+  });
+
   it('conta, sem mostrar o código interno, a resposta de pergunta desconhecida', () => {
     expect(inspectionAnswers(null, { abc_123: 'sim' }, 'formulario-da-prefeitura')).toEqual({ answers: [], unknown: 1 });
     expect(inspectionAnswers('{quebrado', null, null)).toEqual({ answers: [], unknown: 0 });

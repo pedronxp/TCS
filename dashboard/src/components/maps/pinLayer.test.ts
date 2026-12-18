@@ -31,7 +31,7 @@ beforeEach(() => { mocks.markers.length = 0; mocks.popups.length = 0; map.fitBou
 
 describe('pino dos mapas', () => {
   it('diz tipo, risco, protocolo e data no rótulo; agendamento não tem risco', () => {
-    expect(pinLabel(item('1'))).toBe('Alagamento e inundação, R2 — Risco baixo, TCS-1, 02/01/2026');
+    expect(pinLabel(item('1'))).toBe('Alagamento e inundação, R2 — Risco médio, TCS-1, 02/01/2026');
     expect(pinLabel(item('2', { type: 'agendamento', risk: null }))).toBe('Agendamento, TCS-2, 02/01/2026');
   });
 

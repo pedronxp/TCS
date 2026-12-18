@@ -310,7 +310,7 @@ describe('blocos complementares do Início', () => {
     const today = screen.getByRole('link', { name: /Vistorias hoje/ });
     expect(today).toHaveTextContent('2');
     expect(today).toHaveTextContent('1 a mais que ontem');
-    expect(screen.getByRole('link', { name: /R3 e R4 em 7 dias/ })).toHaveTextContent('1 em Risco alto');
+    expect(screen.getByRole('link', { name: /R3 e R4 em 7 dias/ })).toHaveTextContent('1 em Risco muito alto');
     expect(screen.getByText('Na fila de QE').closest('div')).toHaveTextContent('Mais antiga há 2 dias');
     expect(screen.getByRole('link', { name: /Ciências pendentes/ })).toHaveTextContent('1 com link enviado');
     expect(screen.queryByText('Vistorias no escopo')).not.toBeInTheDocument();
@@ -384,7 +384,7 @@ describe('blocos complementares do Início', () => {
     extraStates.inspections = { data: { window: { items: [own], truncated: false }, display: [own] } };
     render(<MemoryRouter><PortalDashboardPage /></MemoryRouter>);
 
-    expect(screen.getByRole('link', { name: /Minhas vistorias/ })).toHaveTextContent('no mês · 1 em Risco alto');
+    expect(screen.getByRole('link', { name: /Minhas vistorias/ })).toHaveTextContent('no mês · 1 em Risco muito alto');
     const recent = screen.getByRole('region', { name: 'Minhas vistorias recentes' });
     expect(within(recent).getByText('Estrada do Glória, km 3')).toBeVisible();
     expect(within(recent).getByText('PROT-2026/0408-P')).toBeVisible();

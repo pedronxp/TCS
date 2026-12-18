@@ -45,7 +45,7 @@ const LEGAL: TextField = { key: 'legal_text', label: 'Base legal' };
 const MODELS: Record<string, Model> = {
   interdiction_term: {
     name: 'Termo de interdição', action: 'Gerar termo de interdição', tile: 'bg-tile-red',
-    when: 'Aparece em vistorias de risco médio e alto (R3 e R4), seguido da ciência do morador.',
+    when: 'Aparece em vistorias de risco alto e muito alto (R3 e R4), seguido da ciência do morador.',
     toggles: [agentSignature(true)], texts: [{ key: 'reason_text', label: 'Texto do motivo' }, LEGAL],
   },
   inspection_report: {

@@ -25,10 +25,10 @@ const comRotulosOficiais = <T extends { nivel: string }>(itens: T[]) =>
   itens.map(item => ({ ...item, label: riscoLabel(item.nivel) }));
 
 const DEFAULT_CONFIG = [
-  { nivel: 'r1', label: 'Sem risco', cor: tcRisk.r1.fill as string, descricao: 'Monitoramento preventivo', minPontos: 0, maxPontos: 24 },
-  { nivel: 'r2', label: 'Risco baixo', cor: tcRisk.r2.fill as string, descricao: 'Vistoria técnica necessária', minPontos: 25, maxPontos: 49 },
-  { nivel: 'r3', label: 'Risco médio', cor: tcRisk.r3.fill as string, descricao: 'Laudo de engenheiro obrigatório', minPontos: 50, maxPontos: 74 },
-  { nivel: 'r4', label: 'Risco alto', cor: tcRisk.r4.fill as string, descricao: 'Recomendar interdição imediata', minPontos: 75, maxPontos: 9999 },
+  { nivel: 'r1', label: 'Risco baixo', cor: tcRisk.r1.fill as string, descricao: 'Monitoramento preventivo', minPontos: 0, maxPontos: 24 },
+  { nivel: 'r2', label: 'Risco médio', cor: tcRisk.r2.fill as string, descricao: 'Vistoria técnica necessária', minPontos: 25, maxPontos: 49 },
+  { nivel: 'r3', label: 'Risco alto', cor: tcRisk.r3.fill as string, descricao: 'Laudo de engenheiro obrigatório', minPontos: 50, maxPontos: 74 },
+  { nivel: 'r4', label: 'Risco muito alto', cor: tcRisk.r4.fill as string, descricao: 'Recomendar interdição imediata', minPontos: 75, maxPontos: 9999 },
 ];
 
 export default function RiscoConfigScreen() {

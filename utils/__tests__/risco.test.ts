@@ -17,12 +17,12 @@ import {
 import { RiskFill } from '../../constants/Colors';
 
 describe('cálculos salvos na escala antiga', () => {
-  it('não lê o "Risco alto" antigo (R3) como o R4 de hoje', () => {
+  it('não lê o "Risco muito alto" antigo (R3) como o R4 de hoje', () => {
     const snapshot = parseCalculoRiscoSnapshot({
       itens: [],
-      regrasCondicionais: [{ id: 'fundacao_inexistente', respostaId: 'alto', resposta: 'Risco alto' }],
+      regrasCondicionais: [{ id: 'fundacao_inexistente', respostaId: 'alto', resposta: 'Risco muito alto' }],
     });
-    expect(snapshot?.regrasCondicionais?.[0].resposta).toBe('Risco médio');
+    expect(snapshot?.regrasCondicionais?.[0].resposta).toBe('Risco alto');
   });
 });
 
@@ -151,9 +151,9 @@ describe('calcularRiscoFormulario', () => {
       tipo: 'multipla_escolha',
       auxiliarCalculo: true,
       opcoes: [
-        { id: 'baixo', texto: 'Risco baixo', pesoRisco: 0 },
-        { id: 'medio', texto: 'Risco medio', pesoRisco: 0 },
-        { id: 'alto', texto: 'Risco alto', pesoRisco: 0 },
+        { id: 'baixo', texto: 'Risco médio', pesoRisco: 0 },
+        { id: 'medio', texto: 'Risco alto', pesoRisco: 0 },
+        { id: 'alto', texto: 'Risco muito alto', pesoRisco: 0 },
         { id: 'critico', texto: 'Risco critico', pesoRisco: 0 },
       ],
     },
@@ -169,15 +169,33 @@ describe('calcularRiscoFormulario', () => {
       tipo: 'multipla_escolha',
       auxiliarCalculo: true,
       opcoes: [
-        { id: 'baixo', texto: 'Risco baixo', pesoRisco: 0 },
-        { id: 'medio', texto: 'Risco medio', pesoRisco: 0 },
-        { id: 'alto', texto: 'Risco alto', pesoRisco: 0 },
+        { id: 'baixo', texto: 'Risco médio', pesoRisco: 0 },
+        { id: 'medio', texto: 'Risco alto', pesoRisco: 0 },
+        { id: 'alto', texto: 'Risco muito alto', pesoRisco: 0 },
         { id: 'critico', texto: 'Risco critico', pesoRisco: 0 },
       ],
     },
     {
       id: 'est_q2_inexistente_explicacao',
       texto: 'Explicacao tecnica da estrutura principal inexistente',
+      tipo: 'texto',
+      auxiliarCalculo: true,
+    },
+    {
+      id: 'est_q4_inexistente_classificacao_risco',
+      texto: 'Classificacao de risco para cobertura inexistente',
+      tipo: 'multipla_escolha',
+      auxiliarCalculo: true,
+      opcoes: [
+        { id: 'baixo', texto: 'Risco baixo', pesoRisco: 0 },
+        { id: 'medio', texto: 'Risco médio', pesoRisco: 0 },
+        { id: 'alto', texto: 'Risco alto', pesoRisco: 0 },
+        { id: 'critico', texto: 'Risco muito alto', pesoRisco: 0 },
+      ],
+    },
+    {
+      id: 'est_q4_inexistente_explicacao',
+      texto: 'Explicacao tecnica da cobertura inexistente',
       tipo: 'texto',
       auxiliarCalculo: true,
     },
@@ -387,6 +405,10 @@ describe('calcularRiscoFormulario', () => {
     ['est_q2', 'est_q2_inexistente_classificacao_risco', 'est_q2_inexistente_explicacao', 'medio', 2.1, 'r2'],
     ['est_q2', 'est_q2_inexistente_classificacao_risco', 'est_q2_inexistente_explicacao', 'alto', 4, 'r3'],
     ['est_q2', 'est_q2_inexistente_classificacao_risco', 'est_q2_inexistente_explicacao', 'critico', 7, 'r4'],
+    ['est_q4', 'est_q4_inexistente_classificacao_risco', 'est_q4_inexistente_explicacao', 'baixo', 0, 'r1'],
+    ['est_q4', 'est_q4_inexistente_classificacao_risco', 'est_q4_inexistente_explicacao', 'medio', 2.1, 'r2'],
+    ['est_q4', 'est_q4_inexistente_classificacao_risco', 'est_q4_inexistente_explicacao', 'alto', 4, 'r3'],
+    ['est_q4', 'est_q4_inexistente_classificacao_risco', 'est_q4_inexistente_explicacao', 'critico', 7, 'r4'],
   ])('aplica classificacao de %s inexistente como %s', (perguntaId, classificacaoId, explicacaoId, classificacao, pontuacao, nivel) => {
     const calculo = calcularRiscoFormulario({
       formularioId: 'risco_estrutural_novo_v2',
@@ -406,11 +428,34 @@ describe('calcularRiscoFormulario', () => {
     expect(calculo.regrasCondicionais?.[0].perguntaId).toBe(classificacaoId);
     expect(calculo.regrasCondicionais?.[0].respostaId).toBe(classificacao);
     if (classificacao === 'critico') {
-      expect(calculo.regrasCondicionais?.[0].resposta).toBe('Risco alto');
-      expect(calculo.regrasCondicionais?.[0].descricao).toContain('médio ou alto');
+      expect(calculo.regrasCondicionais?.[0].resposta).toBe('Risco muito alto');
+      expect(calculo.regrasCondicionais?.[0].descricao).toContain('alto ou muito alto');
     }
     expect(calculo.regrasCondicionais?.[0].justificativa).toContain('Evidencia opcional');
     expect(parseCalculoRiscoSnapshot(JSON.stringify(calculo))?.regrasCondicionais?.[0].nivelMinimo).toBe(nivel);
+  });
+
+  it('cobertura inexistente aparece como regra salva e vistoria antiga sem a resposta calcula igual', () => {
+    const base = {
+      formularioId: 'risco_estrutural_novo_v2',
+      formularioVersao: 2,
+      tipoCalculo: 'soma_total' as const,
+      perguntas: perguntasEstruturaisInexistente,
+    };
+    const antiga = calcularRiscoFormulario({ ...base, respostas: { est_q4: 'q4_c' } });
+    const semClassificar = calcularRiscoFormulario({ ...base, respostas: { est_q4: 'inexistente' } });
+    expect(antiga.regrasCondicionais).toHaveLength(0);
+    expect(semClassificar.regrasCondicionais).toHaveLength(0);
+    expect(semClassificar.pontuacaoTotal).toBe(0);
+
+    const salva = calcularRiscoFormulario({
+      ...base,
+      respostas: { est_q4: 'inexistente', est_q4_inexistente_classificacao_risco: 'critico' },
+    });
+    const lida = parseCalculoRiscoSnapshot(JSON.stringify(salva));
+    expect(lida?.regrasCondicionais?.[0].id).toBe('cobertura_inexistente');
+    expect(lida?.regrasCondicionais?.[0].label).toBe('Cobertura inexistente');
+    expect(lida?.regrasCondicionais?.[0].resposta).toBe('Risco muito alto');
   });
 
   it('mantem explicacao estrutural opcional quando nao preenchida', () => {
@@ -432,17 +477,50 @@ describe('calcularRiscoFormulario', () => {
   });
 });
 
+describe('resposta que e nivel de risco em calculo salvo', () => {
+  const snapshot = (resposta: string, respostaId = 'r3') => ({
+    versaoRegra: 'risco_0_10_v1', tipoCalculo: 'soma_total', pontuacaoTotal: 5, nivelRisco: 'r3',
+    itens: [{ perguntaId: 'vg_risco', pergunta: 'Como voce classifica o risco?', respostaId, resposta, pesoRisco: 5 }],
+    regrasCondicionais: [{ id: 'piso_vg_risco', label: 'Risco', perguntaId: 'vg_risco', respostaId, resposta, efeito: 'Classifica o resultado em no minimo R3.', nivelMinimo: 'r3' }],
+  });
+
+  it.each([
+    ['escala antiga (R3 — Alto)', 'R3 — Alto'],
+    ['entre 1.3.75 e 1.3.79 (R3 — Risco medio)', 'R3 — Risco médio'],
+    ['escala atual (R3 — Risco alto)', 'R3 — Risco alto'],
+  ])('mostra o nome atual do nivel para %s, nos itens e no piso', (_nome, gravado) => {
+    const lido = parseCalculoRiscoSnapshot(JSON.stringify(snapshot(gravado)))!;
+    expect(lido.itens[0].resposta).toBe('R3 — Risco alto');
+    expect(lido.regrasCondicionais?.[0].resposta).toBe('R3 — Risco alto');
+  });
+
+  it('cobre os quatro niveis pelo codigo, nao pelo texto gravado', () => {
+    const esperado = { r1: 'R1 — Risco baixo', r2: 'R2 — Risco médio', r3: 'R3 — Risco alto', r4: 'R4 — Risco muito alto' };
+    for (const [id, texto] of Object.entries(esperado)) {
+      const lido = parseCalculoRiscoSnapshot(snapshot('R9 — qualquer coisa antiga'.replace('R9', id.toUpperCase()), id))!;
+      expect(lido.itens[0].resposta).toBe(texto);
+    }
+  });
+
+  it('deixa intactos texto livre e respostas que nao sao nivel', () => {
+    for (const [respostaId, resposta] of [['r3', 'Parecer livre sobre R3 — a casa'], ['q1_a', 'R3 — Risco médio'], ['sim', 'Sim'], ['r2', 'Risco médio']] as const) {
+      const lido = parseCalculoRiscoSnapshot(snapshot(resposta, respostaId))!;
+      expect(lido.itens[0].resposta).toBe(resposta);
+    }
+  });
+});
+
 describe('normalizacao e formatacao', () => {
   it('normaliza aliases e acentos antes de exibir label/cor', () => {
     expect(normalizarNivelRisco('Medio')).toBe('r2');
     expect(normalizarNivelRisco('alto')).toBe('r3');
-    expect(riscoLabel('critico')).toBe('Risco alto');
+    expect(riscoLabel('critico')).toBe('Risco muito alto');
     expect(riscoColor('baixo')).toBe(RiskFill.R1);
   });
 
   it.each(['r4', 'critico', 'Crítico', 'muito_alto', 'Muito alto', 'risco muito alto'])('exibe %s como R4 com o rótulo oficial e a cor do token', (alias) => {
     expect(normalizarNivelRisco(alias)).toBe('r4');
-    expect(riscoLabel(alias)).toBe('Risco alto');
+    expect(riscoLabel(alias)).toBe('Risco muito alto');
     expect(riscoColor(alias)).toBe(RiskFill.R4);
   });
 
@@ -452,7 +530,7 @@ describe('normalizacao e formatacao', () => {
       pontuacaoTotal: 8, nivelRisco: 'r4', limites: [], itens: [],
       resultadoCodigo: 'r4', resultadoLabel: 'Crítico', resultadoCor: '#DC2626',
     } });
-    expect(apresentacao.label).toBe('Risco alto');
+    expect(apresentacao.label).toBe('Risco muito alto');
     expect(apresentacao.codigo).toBe('r4');
     expect(apresentacao.cor).toBe('#DC2626');
   });
@@ -465,8 +543,8 @@ describe('normalizacao e formatacao', () => {
 
 describe('riscoParaRevisao', () => {
   it('mostra o rótulo oficial dos níveis gravados, inclusive os legados', () => {
-    expect(riscoParaRevisao({ nivelRisco: 'r4' })).toEqual({ code: 'r4', label: 'Risco alto' });
-    expect(riscoParaRevisao({ nivelRisco: 'medio' })).toEqual({ code: 'r2', label: 'Risco baixo' });
+    expect(riscoParaRevisao({ nivelRisco: 'r4' })).toEqual({ code: 'r4', label: 'Risco muito alto' });
+    expect(riscoParaRevisao({ nivelRisco: 'medio' })).toEqual({ code: 'r2', label: 'Risco médio' });
   });
 
   it('não afirma nível quando nada foi gravado', () => {
