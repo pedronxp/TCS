@@ -5,6 +5,8 @@ import { axe } from 'vitest-axe';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { VersionsPage } from './VersionsPage';
 
+const state = vi.hoisted(() => ({ data: null as unknown, loading: false, error: null as Error | null }));
+
 const versionData = vi.hoisted(() => ({
   settings: {
     published_version: '2.17.0',
@@ -42,9 +44,9 @@ const versionData = vi.hoisted(() => ({
 
 vi.mock('@tanstack/react-query', () => ({
   useQuery: () => ({
-    data: versionData,
-    isLoading: false,
-    error: null,
+    data: state.data ?? versionData,
+    isLoading: state.loading,
+    error: state.error,
     refetch: vi.fn(),
   }),
 }));
@@ -61,7 +63,12 @@ vi.mock('@/lib/supabase', () => ({ supabase: {} }));
 
 vi.mock('@/pages/BuildsPage', () => ({ BuildsPanel: () => <section aria-label="Builds" /> }));
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  state.data = null;
+  state.loading = false;
+  state.error = null;
+});
 
 describe('Gestão de versões', () => {
   it('mostra os três cartões irmãos, o catálogo com canal e adoção e as mudanças em desenvolvimento', () => {
@@ -93,7 +100,7 @@ describe('Gestão de versões', () => {
     render(<VersionsPage />);
     fireEvent.click(screen.getByRole('row', { name: /2\.17\.0/ }));
     expect(screen.getByRole('dialog', { name: 'Notas da versão 2.17.0' })).toBeVisible();
-    expect(screen.getByText('Release estável', { selector: 'div' })).toBeVisible();
+    expect(screen.getByRole('region', { name: 'Melhorias' })).toHaveTextContent('Release estável');
   });
 
   it('oferece Nova versão no catálogo e Definir versão mínima já com a operação escolhida', () => {
@@ -118,5 +125,84 @@ describe('Gestão de versões', () => {
     const { container } = render(<VersionsPage />);
     const result = await axe(container, { rules: { 'color-contrast': { enabled: false } } });
     expect(result.violations).toEqual([]);
+  });
+
+  describe('APK mais recente', () => {
+    const real = {
+      settings: { published_version: '1.3.16', minimum_version: '1.3.16', development_version: '1.3.16', updated_at: '2026-07-01T00:00:00.000Z' },
+      rows: [
+        {
+          version: '1.3.78',
+          status: 'published',
+          changelog: 'Novo: Lixeira no site.\nCorreção: Fotos e laudos de cidades com acento voltam a subir.',
+          published_at: '2026-12-17T12:00:00.000Z',
+          updated_at: '2026-12-17T12:00:00.000Z',
+          adoption: 0,
+          version_code: 84,
+          apk_size_bytes: 70 * 1024 * 1024,
+        },
+        { version: '1.3.65', status: 'published', changelog: '', published_at: null, updated_at: '2026-11-01T00:00:00.000Z', adoption: 0, version_code: 65 },
+        { version: '1.3.16', status: 'retired', changelog: 'Versão antiga', published_at: null, updated_at: '2026-07-01T00:00:00.000Z', adoption: 0 },
+      ],
+      updateConfig: {
+        latest_version: '1.3.78',
+        latest_version_code: 84,
+        min_required_version_code: 65,
+        apk_url: 'https://github.com/org/apks/releases/download/v1.3.78/app.apk',
+        mandatory: false,
+        updated_at: '2026-12-17T12:00:00.000Z',
+      },
+    };
+
+    it('usa a configuração do aplicativo para produção e mínima, e destaca o APK', () => {
+      state.data = real;
+      render(<VersionsPage />);
+      const cards = screen.getByRole('region', { name: 'Versões que orientam a operação' });
+      expect(cards).toHaveTextContent('1.3.78');
+      expect(cards).toHaveTextContent('1.3.65');
+      expect(cards).not.toHaveTextContent('1.3.16');
+      expect(cards).toHaveTextContent('Nenhuma versão em preparação.');
+      expect(screen.queryByRole('heading', { name: 'Mudanças em desenvolvimento' })).not.toBeInTheDocument();
+      const highlight = screen.getByLabelText('Aplicativo mais recente');
+      expect(highlight).toHaveTextContent('1.3.78');
+      expect(highlight).toHaveTextContent('70,0 MB');
+      expect(highlight).toHaveTextContent('Build 84');
+    });
+
+    it('mostra as novidades antes de liberar o download', () => {
+      state.data = real;
+      render(<VersionsPage />);
+      expect(screen.queryByRole('link', { name: /Baixar APK/ })).not.toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: 'Baixar APK' }));
+      const dialog = screen.getByRole('dialog', { name: 'Novidades da versão 1.3.78' });
+      expect(dialog).toHaveTextContent('Lixeira no site.');
+      expect(screen.getByRole('region', { name: 'Novidades' })).toBeVisible();
+      expect(screen.getByRole('region', { name: 'Correções' })).toHaveTextContent('Fotos e laudos de cidades com acento voltam a subir.');
+      expect(screen.getByRole('link', { name: 'Baixar APK 1.3.78' })).toHaveAttribute('href', real.updateConfig.apk_url);
+    });
+
+    it('sem arquivo seguro, o botão fica desligado e explica', () => {
+      state.data = { ...real, updateConfig: { ...real.updateConfig, apk_url: 'http://inseguro/app.apk' } };
+      render(<VersionsPage />);
+      expect(screen.getByRole('button', { name: 'Baixar APK' })).toBeDisabled();
+      expect(screen.getByText('O arquivo desta versão ainda não está disponível.')).toBeVisible();
+    });
+
+    it('mostra o estado vazio quando não há nenhuma versão publicada', () => {
+      state.data = { settings: { published_version: '', minimum_version: '', development_version: '', updated_at: '' }, rows: [{ version: '0.0.1', status: 'retired', changelog: '', published_at: null, updated_at: '', adoption: 0 }], updateConfig: null };
+      render(<VersionsPage />);
+      expect(screen.getByText('Nenhum APK foi publicado ainda.')).toBeVisible();
+    });
+
+    it('mostra carregando e erro com nova tentativa', () => {
+      state.loading = true;
+      render(<VersionsPage />);
+      expect(screen.queryByLabelText('Aplicativo mais recente')).not.toBeInTheDocument();
+      cleanup();
+      state.loading = false;
+      state.error = new Error('falhou');
+      render(<VersionsPage />);
+      expect(screen.getByRole('button', { name: /tentar novamente/i })).toBeVisible();
+    });
   });
 });

@@ -135,7 +135,7 @@ export function ModelosTermosPage() {
   return (
     <section className="page-stack">
       <PageHeader title="Modelos de termos" description="Documentos que o app gera. Ative e configure. Toda alteração pede justificativa e a sua senha." />
-      <p role="note" className="flex items-center gap-2.5 rounded-lg bg-card px-4 py-3 text-sm shadow-card"><Sym.info className="!size-4 shrink-0 text-accent-foreground" aria-hidden="true" />O site e o PDF gerado no servidor ainda não leem esta configuração.</p>
+      <p role="note" className="flex items-center gap-2.5 rounded-lg bg-card px-4 py-3 text-sm shadow-card"><Sym.info className="!size-4 shrink-0 text-accent-foreground" aria-hidden="true" />O site já segue o que está ligado, o CPF e a ciência do morador. "Exigir assinatura do agente" fica guardado, mas ainda não muda nada no app nem no site.</p>
 
       {query.isLoading && (
         <div className="grid gap-4 lg:grid-cols-[320px_1fr]" role="status" aria-label="Carregando modelos">

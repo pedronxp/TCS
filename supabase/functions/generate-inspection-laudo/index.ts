@@ -221,14 +221,19 @@ export async function buildPdf(inspection: Record<string, unknown>): Promise<Uin
   const riskLevel = pdfText(
     readInspectionField(inspection, 'nivelRisco', 'nivel_risco') || 'não classificado',
   ).toLowerCase();
-  const riskKey = riskLevel.includes('r4') || riskLevel.includes('iminente')
+  // 'nao_iminente' contém 'iminente' e saía pintado de vermelho; sem nível conhecido, fica neutro.
+  const riskKey = /n[aã]o[_ -]?iminente/.test(riskLevel)
+    ? 'r1'
+    : riskLevel.includes('r4') || riskLevel.includes('iminente')
     ? 'r4'
     : riskLevel.includes('r3')
       ? 'r3'
       : riskLevel.includes('r2')
         ? 'r2'
-        : 'r1';
-  const riskColor = rgb(...hexToPdfRgb(PDF_RISK_COLORS[riskKey]));
+        : riskLevel.includes('r1')
+          ? 'r1'
+          : null;
+  const riskColor = rgb(...hexToPdfRgb(riskKey ? PDF_RISK_COLORS[riskKey] : PDF_COLORS.muted));
   const color = (hex: string) => rgb(...hexToPdfRgb(hex));
   let page!: PDFPage;
   let cursorY = 0;
@@ -386,7 +391,7 @@ export async function buildPdf(inspection: Record<string, unknown>): Promise<Uin
     y: cursorY - 62,
     width: contentWidth * 0.4,
     height: 62,
-    color: color(riskKey === 'r1' ? PDF_COLORS.successSoft : riskKey === 'r2' ? PDF_COLORS.warningSoft : PDF_COLORS.dangerSoft),
+    color: color(riskKey === null ? PDF_COLORS.surface : riskKey === 'r1' ? PDF_COLORS.successSoft : riskKey === 'r2' ? PDF_COLORS.warningSoft : PDF_COLORS.dangerSoft),
   });
   page.drawText('CLASSIFICAÇÃO TÉCNICA', {
     x: margin + 14,
@@ -553,7 +558,7 @@ export async function buildPdf(inspection: Record<string, unknown>): Promise<Uin
           const caption = `Evidência fotográfica ${entry.index + 1}`;
           page.drawText(caption, {
             x: x + (cardWidth - regular.widthOfTextAtSize(caption, 7.5)) / 2,
-            y: cursorY - rowHeight + 8,
+            y: cursorY - rowHeight + 8 + provenanceHeight,
             size: 7.5,
             font: regular,
             color: color(PDF_COLORS.muted),
@@ -562,7 +567,8 @@ export async function buildPdf(inspection: Record<string, unknown>): Promise<Uin
             const isHash = line.startsWith('SHA-256');
             page.drawText(line, {
               x: x + (cardWidth - regular.widthOfTextAtSize(line, 6.8)) / 2,
-              y: cursorY - rowHeight + 8 - 10 - lineIndex * 9,
+              // Dentro do quadro da foto; antes caía sobre o item seguinte.
+              y: cursorY - rowHeight + 8 + provenanceHeight - 10 - lineIndex * 9,
               size: 6.8,
               font: regular,
               color: color(isHash ? PDF_COLORS.muted : PDF_COLORS.text),

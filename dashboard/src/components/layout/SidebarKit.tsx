@@ -1,6 +1,6 @@
 import { forwardRef, type ComponentPropsWithoutRef, type ReactNode } from 'react';
 import { NavLink } from 'react-router-dom';
-import { X } from 'lucide-react';
+import { PanelLeft, X } from 'lucide-react';
 import { TcsMark } from '@/components/brand/TcsMark';
 import { Sym, type IconComponent } from '@/components/icons/TcsSymbols';
 import { Input } from '@/components/ui/Input';
@@ -14,14 +14,37 @@ import { cn } from '@/lib/utils';
  * rodapé com a pessoa e a engrenagem.
  */
 
-export function SidebarFrame({ label, className, children }: { label: string; className?: string; children: ReactNode }) {
+export function SidebarFrame({ id, label, className, children }: { id?: string; label: string; className?: string; children: ReactNode }) {
   return (
     <aside
+      id={id}
       aria-label={label}
       className={cn('flex h-full w-[248px] flex-col border-r-[0.5px] border-bar-line bg-bar text-foreground backdrop-blur-xl backdrop-saturate-[1.8]', className)}
     >
       {children}
     </aside>
+  );
+}
+
+/**
+ * Botão que esconde e mostra a barra lateral (a partir de 1024 px; abaixo disso ela é gaveta).
+ * Fica no começo da barra do topo, o mesmo elemento nos dois estados: o foco não se perde.
+ */
+export function SidebarToggle({ collapsed, onCollapsedChange, controls }: { collapsed: boolean; onCollapsedChange: (collapsed: boolean) => void; controls: string }) {
+  return (
+    <Button
+      type="button"
+      variant="ghost"
+      size="icon"
+      className="-ml-2 hidden shrink-0 text-muted-foreground lg:inline-flex"
+      onClick={() => onCollapsedChange(!collapsed)}
+      aria-label="Menu lateral"
+      aria-expanded={!collapsed}
+      aria-controls={controls}
+      title={collapsed ? 'Mostrar menu' : 'Esconder menu'}
+    >
+      <PanelLeft aria-hidden="true" />
+    </Button>
   );
 }
 
@@ -87,7 +110,6 @@ type SidebarItemProps = {
   end?: boolean;
   onNavigate?: () => void;
   trailing?: ReactNode;
-  compact?: boolean;
 } & Omit<ComponentPropsWithoutRef<typeof NavLink>, 'to' | 'end' | 'children' | 'className' | 'onClick'>;
 
 export const SidebarItem = forwardRef<HTMLAnchorElement, SidebarItemProps>(({
@@ -97,7 +119,6 @@ export const SidebarItem = forwardRef<HTMLAnchorElement, SidebarItemProps>(({
   end,
   onNavigate,
   trailing,
-  compact = false,
   ...rest
 }, ref) => (
   <NavLink
@@ -106,18 +127,16 @@ export const SidebarItem = forwardRef<HTMLAnchorElement, SidebarItemProps>(({
     to={to}
     end={end}
     onClick={onNavigate}
-    aria-label={compact ? label : undefined}
     className={({ isActive }) => cn(
       'flex h-8 items-center gap-2.5 rounded-[8px] px-2.5 text-sm leading-[18px] text-foreground outline-none transition-colors duration-150 hover:bg-fill/10 focus-visible:ring-2 focus-visible:ring-ring max-lg:h-11',
       isActive && 'bg-fill/[0.18] font-semibold hover:bg-fill/[0.18]',
-      compact && 'mx-auto h-10 w-10 justify-center px-0 max-lg:h-10',
     )}
   >
     {({ isActive }) => (
       <>
         <Icon active={isActive} className="!size-[18px] shrink-0 text-primary" aria-hidden="true" />
-        {!compact && <span className="min-w-0 flex-1 truncate">{label}</span>}
-        {!compact && trailing}
+        <span className="min-w-0 flex-1 truncate">{label}</span>
+        {trailing}
       </>
     )}
   </NavLink>
@@ -173,29 +192,23 @@ export function SidebarPerson({ name, detail }: { name: string; detail: string }
 
 /**
  * Rodapé inteiro como um só botão (avatar, nome, papel e engrenagem) que abre o menu
- * da conta. Use como `asChild` de DropdownMenuTrigger. `compact` mostra só as iniciais.
+ * da conta. Use como `asChild` de DropdownMenuTrigger.
  */
-export const SidebarAccountButton = forwardRef<HTMLButtonElement, ComponentPropsWithoutRef<'button'> & { name: string; detail: string; compact?: boolean }>(
-  function SidebarAccountButton({ name, detail, compact = false, className, ...props }, ref) {
+export const SidebarAccountButton = forwardRef<HTMLButtonElement, ComponentPropsWithoutRef<'button'> & { name: string; detail: string }>(
+  function SidebarAccountButton({ name, detail, className, ...props }, ref) {
     return (
       <button
         ref={ref}
         type="button"
         aria-label="Conta e sair"
-        title={compact ? `${name} · conta e sair` : undefined}
         className={cn(
           'flex min-h-11 w-full min-w-0 items-center gap-2 rounded-[8px] px-1.5 py-1 text-left outline-none transition-colors hover:bg-fill/[0.12] focus-visible:ring-2 focus-visible:ring-ring data-[state=open]:bg-fill/[0.14] motion-reduce:transition-none',
-          compact && 'w-auto justify-center px-1',
           className,
         )}
         {...props}
       >
-        {compact ? <SidebarInitials name={name} /> : (
-          <>
-            <span className="min-w-0 flex-1"><SidebarPerson name={name} detail={detail} /></span>
-            <Sym.gear className="!size-[17px] shrink-0 text-muted-foreground" aria-hidden="true" />
-          </>
-        )}
+        <span className="min-w-0 flex-1"><SidebarPerson name={name} detail={detail} /></span>
+        <Sym.gear className="!size-[17px] shrink-0 text-muted-foreground" aria-hidden="true" />
       </button>
     );
   },

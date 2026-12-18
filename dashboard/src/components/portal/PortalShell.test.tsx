@@ -82,6 +82,24 @@ describe('fundação do portal', () => {
     sidebarLinks.forEach((link) => expect(link.querySelector('svg[aria-hidden="true"]')).not.toBeNull());
   });
 
+  it('esconde o menu lateral e lembra a escolha ao recarregar', async () => {
+    const user = userEvent.setup();
+    authState.access = municipalAccess();
+    const { unmount } = renderShell();
+    const sidebar = () => document.getElementById('portal-sidebar');
+    await user.click(screen.getByRole('button', { name: 'Menu lateral' }));
+    expect(sidebar()).toHaveClass('invisible');
+    expect(screen.getByRole('button', { name: 'Menu lateral' })).toHaveFocus();
+    expect(screen.getByRole('button', { name: 'Menu lateral' })).toHaveAttribute('aria-expanded', 'false');
+    unmount();
+
+    renderShell();
+    expect(sidebar()).toHaveClass('invisible');
+    await user.click(screen.getByRole('button', { name: 'Menu lateral' }));
+    expect(sidebar()).not.toHaveClass('invisible');
+    localStorage.clear();
+  });
+
   it('esconde Assinatura do menu com a cobrança desligada e mostra ao religar', () => {
     authState.access = municipalAccess({ billingActive: false, permissions: ['dashboard.read', 'billing.read', 'usage.read'] });
     const { unmount } = renderShell();

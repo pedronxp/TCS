@@ -7,6 +7,7 @@ import {
 } from './DocumentAcknowledgementService';
 import { encodeDocumentEvidencePath, getSignedUrl } from './StorageService';
 import { listAcknowledgementHistory, purgeLocalDocumentsForInspection } from '../utils/documentAcknowledgementDatabase';
+import { PRELIMINARY_QUEUE_SUFFIX } from './OfficialCopyService';
 import { checkRateLimit } from '../utils/rateLimitUtils';
 import { logger } from '../utils/logger';
 import type { GeneratedDocumentType, LocalGeneratedDocument } from '../types/documentAcknowledgement';
@@ -66,15 +67,15 @@ export async function preservedPdfUri(document: LocalGeneratedDocument): Promise
   }
 }
 
-const pendingLaudoUri = (vistoriaId: string) => `${FileSystem.documentDirectory}laudos-pendentes/${vistoriaId}.pdf`;
+const pendingLaudoUri = (vistoriaId: string, preliminary = false) => `${FileSystem.documentDirectory}laudos-pendentes/${vistoriaId}${preliminary ? PRELIMINARY_QUEUE_SUFFIX : '.pdf'}`;
 
 /**
  * A fila de upload precisa de um arquivo que o sistema não apague: o PDF sai no
  * cache. Se a cópia falhar, devolve o original para não perder o envio.
  */
-export async function persistPendingLaudo(vistoriaId: string, uri: string): Promise<string> {
+export async function persistPendingLaudo(vistoriaId: string, uri: string, preliminary = false): Promise<string> {
   if (!FileSystem.documentDirectory) return uri;
-  const destination = pendingLaudoUri(vistoriaId);
+  const destination = pendingLaudoUri(vistoriaId, preliminary);
   if (destination === uri) return uri;
   try {
     await FileSystem.makeDirectoryAsync(`${FileSystem.documentDirectory}laudos-pendentes/`, { intermediates: true });
@@ -96,7 +97,7 @@ export async function persistPendingLaudo(vistoriaId: string, uri: string): Prom
  */
 export async function discardLocalDocuments(vistoriaId: string): Promise<void> {
   const files = purgeLocalDocumentsForInspection(vistoriaId);
-  if (FileSystem.documentDirectory) files.push(pendingLaudoUri(vistoriaId));
+  if (FileSystem.documentDirectory) files.push(pendingLaudoUri(vistoriaId), pendingLaudoUri(vistoriaId, true));
   await Promise.all(files.map(uri => FileSystem.deleteAsync(uri, { idempotent: true }).catch(() => null)));
 }
 

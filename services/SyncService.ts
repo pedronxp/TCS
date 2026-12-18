@@ -24,6 +24,7 @@ import {
 } from '../utils/database';
 import { logger } from '../utils/logger';
 import { uploadImageFromLocalUri, uploadLaudoPdf } from './StorageService';
+import { officialCopyIsFinal, PRELIMINARY_QUEUE_SUFFIX } from './OfficialCopyService';
 import { finishInspectionMedia, prepareInspectionMedia } from './InspectionMediaService';
 import { syncPendingRemotePhotoDrafts } from './RemoteInspectionPhotoDraftService';
 import { isLocalInspectionMedia, stripLocalMediaReferences, type InspectionMediaManifest } from '../utils/inspectionMedia';
@@ -743,16 +744,21 @@ async function processarImagensVistoria(v: VistoriaLocal): Promise<VistoriaLocal
   if (isLocalFileUri(v.laudo_local_uri)) {
     try {
       const enviado = v.laudo_local_uri;
-      const laudoUrl = await uploadLaudoPdf(v.laudo_local_uri, v.id, v.municipio || 'geral');
-      if (!laudoUrl) throw new Error('Upload do laudo não retornou URL');
-      const { error: finalizeError } = await supabase.rpc('finalize_inspection_laudo_generation', {
-        p_inspection_id: v.id,
-        p_storage_path: laudoUrl.replace(/^laudos:/, ''),
-        p_generated_at: v.laudo_gerado_em ?? new Date().toISOString(),
-      });
-      if (finalizeError) throw finalizeError;
-      v.laudo_url = laudoUrl;
-      v.laudo_gerado_em = v.laudo_gerado_em ?? new Date().toISOString();
+      // A final pode ter sido emitida enquanto esta preliminar esperava sem internet.
+      if (enviado.endsWith(PRELIMINARY_QUEUE_SUFFIX) && await officialCopyIsFinal(v.id)) {
+        logger.info('sync', 'Preliminar não substitui o laudo final; fica só no histórico de versões', { id: v.id });
+      } else {
+        const laudoUrl = await uploadLaudoPdf(v.laudo_local_uri, v.id, v.municipio || 'geral');
+        if (!laudoUrl) throw new Error('Upload do laudo não retornou URL');
+        const { error: finalizeError } = await supabase.rpc('finalize_inspection_laudo_generation', {
+          p_inspection_id: v.id,
+          p_storage_path: laudoUrl.replace(/^laudos:/, ''),
+          p_generated_at: v.laudo_gerado_em ?? new Date().toISOString(),
+        });
+        if (finalizeError) throw finalizeError;
+        v.laudo_url = laudoUrl;
+        v.laudo_gerado_em = v.laudo_gerado_em ?? new Date().toISOString();
+      }
       v.laudo_local_uri = null;
       sofreuAlteracao = true;
       // Apaga só a cópia criada para a fila (B12).

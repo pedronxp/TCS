@@ -12,6 +12,10 @@ export default defineConfig({
       '@': path.resolve(__dirname, './src'),
     },
   },
+  // Módulos do app usados no site leem variáveis do Expo; no navegador `process` não existe.
+  define: Object.fromEntries(
+    ['', '_TYPES', '_ORGANIZATIONS'].map((suffix) => [`process.env.EXPO_PUBLIC_ELECTRONIC_ACKNOWLEDGEMENT${suffix}`, 'undefined']),
+  ),
   server: {
     port: 5173,
     host: true,

@@ -4,7 +4,7 @@ import { installAuthenticatedFixture, type InternalRole } from './authenticated-
 type InternalRoute = {
   id: string;
   path: string;
-  heading: string;
+  heading: string | RegExp;
   role: InternalRole;
 };
 
@@ -31,7 +31,7 @@ const routes: InternalRoute[] = [
   { id: 'dashboard-developer', path: '/app', heading: 'O que exige investigação agora', role: 'developer' },
   { id: 'versions', path: '/app/desenvolvimento/versoes', heading: 'Versões', role: 'developer' },
   { id: 'builds', path: '/app/desenvolvimento/builds', heading: 'Builds', role: 'developer' },
-  { id: 'forms', path: '/app/desenvolvimento/formularios', heading: 'Vistoria padrão', role: 'developer' },
+  { id: 'forms', path: '/app/desenvolvimento/formularios', heading: /^(Vistoria padrão|Formulários)$/, role: 'developer' },
   { id: 'risk-rules', path: '/app/desenvolvimento/regras-risco', heading: 'Regras de risco', role: 'developer' },
   { id: 'sync', path: '/app/desenvolvimento/sincronizacao', heading: 'Saúde técnica', role: 'developer' },
   { id: 'storage', path: '/app/desenvolvimento/armazenamento', heading: 'Armazenamento', role: 'developer' },

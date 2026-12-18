@@ -158,6 +158,11 @@ function fmtData(iso: string | null | undefined) {
   });
 }
 
+/** Texto de observações que está dentro de uma versão já gerada. */
+function observacoesDaVersao(snapshot: string): string {
+  try { return String(JSON.parse(snapshot)?.payload?.observacoesTecnicas ?? '').trim(); } catch { return ''; }
+}
+
 // ─── Tela principal ───────────────────────────────────────────────────────────
 export default function RelatorioScreen() {
   const { theme } = useTheme();
@@ -168,7 +173,7 @@ export default function RelatorioScreen() {
   const { draft, updateField } = useReport();
   const { profile } = useAuth();
   const { isOnlineReal } = useConnectivity();
-  const { isExpired, exit, revalidate } = useTraining();
+  const { isExpired, exit, revalidate, trainingProfile } = useTraining();
   const [gerando, setGerando] = useState(false);
   const [docTracking, setDocTracking] = useState<{
     relatorio_gerado_em?: string | null;
@@ -255,10 +260,11 @@ export default function RelatorioScreen() {
     html: string,
     pdfUri: string,
   ) => {
+    const autor = (isTrainingReport ? trainingProfile?.uid : undefined) ?? profile?.uid;
     if (
       !draft?.vistoriaId
-      || !profile?.uid
-      || !isAcknowledgementEnabled(documentType, profile.organizationId, isTrainingReport)
+      || !autor
+      || !isAcknowledgementEnabled(documentType, profile?.organizationId, isTrainingReport)
     ) {
       return { documentId: null, enabled: false, errorMessage: null, cancelled: false };
     }
@@ -270,10 +276,12 @@ export default function RelatorioScreen() {
         payload,
         pdfUri,
         previewHtml: html,
-        createdBy: profile.uid,
+        createdBy: autor,
+        // Sem isto o documento de treino entrava na fila de envio como se fosse oficial.
+        trainingMode: isTrainingReport,
       });
       if (!document) return { documentId: null, enabled: true, errorMessage: null, cancelled: true };
-      void syncPendentes().catch(() => null);
+      if (!isTrainingReport) void syncPendentes().catch(() => null);
       return { documentId: document.id, enabled: true, errorMessage: null, cancelled: false };
     } catch (error) {
       return {
@@ -377,7 +385,7 @@ export default function RelatorioScreen() {
     if (!isTrainingReport && docTracking.relatorio_gerado_em) {
       Alert.alert(
         'Relatório já gerado',
-        `Este relatório foi gerado em ${fmtData(docTracking.relatorio_gerado_em)}.\nGerar novamente criará um novo arquivo no seu dispositivo.`,
+        `Este relatório foi gerado em ${fmtData(docTracking.relatorio_gerado_em)}.\nGerar novamente cria outra versão. As anteriores não mudam.`,
         [
           { text: 'Cancelar', style: 'cancel' },
           { text: 'Gerar novamente', onPress: executarExportarPDF },
@@ -389,6 +397,16 @@ export default function RelatorioScreen() {
   };
 
   const podeEmitir = async () => isTrainingReport || allowPdfGeneration(isOnlineReal);
+
+  const registrarRelatorioGerado = () => {
+    if (isTrainingReport || !draft.vistoriaId) return;
+    void supabase.rpc('mark_inspection_document_generated', {
+      p_inspection_id: draft.vistoriaId,
+      p_document_type: 'relatorio',
+    }).then(() => {});
+    setDocTracking(t => ({ ...t, relatorio_gerado_em: new Date().toISOString() }));
+    notificarDocumentoGerado('relatorio', draft.endereco || '').catch(() => null);
+  };
 
   const executarExportarPDF = async () => {
     await withDocumentLock(draft.vistoriaId, emitirPdf);
@@ -432,16 +450,7 @@ export default function RelatorioScreen() {
       const acknowledgementDocument = await prepararCiencia('report', dados, html, uri);
       if (acknowledgementDocument.cancelled) return;
       const protocolo = draft.protocolo || '';
-      // Registrar geração
-      if (!isTrainingReport && draft.vistoriaId) {
-        const agora = new Date().toISOString();
-        supabase.rpc('mark_inspection_document_generated', {
-          p_inspection_id: draft.vistoriaId,
-          p_document_type: 'relatorio',
-        }).then(() => {});
-        setDocTracking(t => ({ ...t, relatorio_gerado_em: agora }));
-        notificarDocumentoGerado('relatorio', draft.endereco || '').catch(() => null);
-      }
+      registrarRelatorioGerado();
       await liberarDocumento(acknowledgementDocument, 'Relatório', async () => {
         const ok = await Sharing.isAvailableAsync();
         if (ok) {
@@ -558,17 +567,34 @@ export default function RelatorioScreen() {
     setTermoForm(f => ({ ...f, telefone: formatted }));
   };
 
-  const imprimir = async () => {
-    await withDocumentLock(draft.vistoriaId, emitirImpressao);
+  const imprimir = () => {
+    const preservado = findPreservedDocument(draft.vistoriaId);
+    const observacoes = String(draft.observacoesTecnicas ?? '').trim();
+    // O PDF guardado não muda: sem avisar, a impressão saía sem o texto que o agente acabou de escrever.
+    if (preservado && observacoes && observacoes !== observacoesDaVersao(preservado.contentSnapshot) && terms.inspection_report.enabled) {
+      Alert.alert(
+        'As observações mudaram',
+        'O relatório já gerado não tem o texto atual das observações. Qual você quer imprimir?',
+        [
+          { text: 'Cancelar', style: 'cancel' },
+          { text: 'O já gerado', onPress: () => { void executarImpressao(false); } },
+          { text: 'Gerar com o texto atual', onPress: () => { void executarImpressao(true); } },
+        ],
+      );
+      return;
+    }
+    void executarImpressao(false);
   };
 
-  const emitirImpressao = async () => {
+  const executarImpressao = (novaVersao: boolean) => withDocumentLock(draft.vistoriaId, () => emitirImpressao(novaVersao));
+
+  const emitirImpressao = async (novaVersao: boolean) => {
     if (!(await ensureTrainingActionsAllowed())) return;
 
     setGerando(true);
     try {
       // Havendo versão preservada, imprime exatamente ela, sem criar outra.
-      const preservado = findPreservedDocument(draft.vistoriaId);
+      const preservado = novaVersao ? null : findPreservedDocument(draft.vistoriaId);
       if (preservado) {
         const existente = await preservedPdfUri(preservado);
         if (existente) await Print.printAsync({ uri: existente });
@@ -609,7 +635,8 @@ export default function RelatorioScreen() {
       const { uri } = await Print.printToFileAsync({ html, base64: false });
       const acknowledgementDocument = await prepararCiencia('report', dados, html, uri);
       if (acknowledgementDocument.cancelled) return;
-      await liberarDocumento(acknowledgementDocument, 'Relatório', () => Print.printAsync({ html }));
+      registrarRelatorioGerado();
+      await liberarDocumento(acknowledgementDocument, 'Relatório', () => Print.printAsync({ uri }));
     } catch {
       Alert.alert('Erro', 'Não foi possível abrir a impressão.');
     } finally {
@@ -748,7 +775,7 @@ export default function RelatorioScreen() {
             {docTracking.relatorio_gerado_em ? (
               <InsetRow
                 title="Relatório já gerado"
-                subtitle={`${fmtData(docTracking.relatorio_gerado_em)} · arquivo no seu dispositivo`}
+                subtitle={`${fmtData(docTracking.relatorio_gerado_em)}`}
                 leading={<IconTile icon="file-text" color="green" />}
                 trailing={<Badge label="Gerado" variant="success" size="sm" />}
                 chevron={false}
@@ -757,13 +784,21 @@ export default function RelatorioScreen() {
             {docTracking.termo_gerado_em ? (
               <InsetRow
                 title="Termo de Interdição já gerado"
-                subtitle={`${fmtData(docTracking.termo_gerado_em)} · arquivo no seu dispositivo`}
+                subtitle={`${fmtData(docTracking.termo_gerado_em)}`}
                 leading={<IconTile icon="alert-octagon" color="red" />}
                 trailing={<Badge label="Gerado" variant="warning" size="sm" />}
                 chevron={false}
               />
             ) : null}
           </InsetGroup>
+        ) : null}
+
+        {!isTrainingReport ? (
+          <StateBanner
+            variant="info"
+            title="Este PDF sai como preliminar"
+            description="Sai sem assinatura. A versão final é assinada por quem fez a vistoria, em Resultado › Laudo técnico (PDF)."
+          />
         ) : null}
 
         {/* ── Exportação: o botão principal fica fixo no rodapé; as demais ações, em lista ── */}

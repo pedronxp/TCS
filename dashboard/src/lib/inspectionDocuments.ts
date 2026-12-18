@@ -1,5 +1,5 @@
-import { useQuery } from '@tanstack/react-query';
-import { ISSUANCE_COLUMNS, type IssuanceRow } from '@/lib/documentIssuance';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { ISSUANCE_COLUMNS, issuanceLabel, type IssuanceRow } from '@/lib/documentIssuance';
 import { openFileTab, showSignedFile } from '@/lib/openSignedFile';
 import { supabase } from '@/lib/supabase';
 
@@ -8,7 +8,22 @@ export type InspectionDocumentRow = IssuanceRow & {
   training_mode: boolean | null; created_at: string | null; storage_path: string | null; technician: string | null;
 };
 
-/** Relatórios e laudos emitidos para a vistoria, do mais novo ao mais antigo, com a ciência de cada versão. */
+export const DOCUMENT_TYPE_LABELS: Record<string, string> = { report: 'Relatório', technical_report: 'Laudo', interdiction_term: 'Termo' };
+
+/** A versão que vale hoje: a final, se houver; senão a mais nova que não foi substituída. */
+export function validVersion(docs: InspectionDocumentRow[] | undefined, type: string): InspectionDocumentRow | undefined {
+  const valid = (docs ?? []).filter(doc => doc.document_type === type && !doc.training_mode && doc.status !== 'superseded');
+  return valid.find(doc => issuanceLabel(doc) === 'Final') ?? valid[0];
+}
+
+/** Uma emissão muda a lista de versões e as telas da vistoria; sem isto elas mostravam o estado antigo. */
+export function useRefreshInspection(inspectionId: string) {
+  const client = useQueryClient();
+  return () => Promise.all(['protocol-laudo-versions', 'protocol-inspection', 'protocol-document-workspace']
+    .map(key => client.invalidateQueries({ queryKey: [key, inspectionId] })));
+}
+
+/** Relatórios, laudos e termos emitidos para a vistoria, do mais novo ao mais antigo, com a ciência de cada versão. */
 export function useInspectionDocuments(inspectionId: string) {
   return useQuery({
     queryKey: ['protocol-laudo-versions', inspectionId],
@@ -18,7 +33,7 @@ export function useInspectionDocuments(inspectionId: string) {
         .from('generated_documents')
         .select(`id, document_type, document_version, status, training_mode, created_at, storage_path, technician:content_snapshot->payload->>agenteNome, ${ISSUANCE_COLUMNS}`)
         .eq('vistoria_id', inspectionId)
-        .in('document_type', ['report', 'technical_report'])
+        .in('document_type', ['report', 'technical_report', 'interdiction_term'])
         .order('created_at', { ascending: false });
       if (error) throw error;
       const docs = (data ?? []) as unknown as InspectionDocumentRow[];

@@ -3,29 +3,26 @@ import { useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Download, ExternalLink, Eye, Lock, Pencil, ShieldAlert } from 'lucide-react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { BlockError } from '@/components/domain/QueryBlock';
 import { Sym } from '@/components/icons/TcsSymbols';
 import { ActionMenu, type ActionMenuItem } from '@/components/ui/ActionMenu';
 import { cn } from '@/lib/utils';
 import { ToolbarActions, useHideGlobalSearch, useToolbarCrumb } from '@/components/layout/Toolbar';
 import { AsyncBoundary } from '@/components/states/AsyncBoundary';
-import { Badge } from '@/components/ui/Badge';
 import { RiskBadge, StatusBadge } from '@/components/domain/Badges';
 import { Button } from '@/components/ui/Button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/Dialog';
 import { supabase } from '@/lib/supabase';
-import { issuanceLabel } from '@/lib/documentIssuance';
-import { openPreservedPdf, useInspectionDocuments } from '@/lib/inspectionDocuments';
+import { useInspectionDocuments, validVersion } from '@/lib/inspectionDocuments';
+import { inspectionAnswers, type InspectionAnswer } from '@/lib/inspectionAnswers';
+import { IssuedVersions } from '@/components/domain/IssuedVersions';
 import { isOtherTechnician, parseInspectionTechnician, type InspectionTechnician } from '@/lib/inspectionTechnician';
 import { fetchFormName } from '@/lib/formCodes';
 import { InspectionMediaPanel } from '@/components/InspectionMediaPanel';
 import { TrashInspectionButton } from '@/components/inspectionTrash/TrashInspectionButton';
 import { inspectionMediaLabel, parseInspectionMediaStatus } from '@/lib/inspectionWorkflow';
-import { buildAcknowledgementUrl } from '@/lib/documentAcknowledgementLinks';
 
 type TimelineEvent = { kind: string; label: string; detail?: string; occurred_at: string | null };
-type InspectionAnswer = { group: string; question: string; answer: string; note: string | null };
 type InspectionDetail = {
   id: string;
   protocol: string;
@@ -47,6 +44,7 @@ type InspectionDetail = {
   address: string | null;
   canViewSensitive: boolean;
   answers: InspectionAnswer[];
+  unknownAnswers: number;
   documents: { laudo: boolean; report: boolean; term: boolean };
   timeline: TimelineEvent[];
 };
@@ -75,7 +73,7 @@ export function ProtocolInspectionPage() {
   return (
     <div className="page-stack mx-auto max-w-[1180px]">
       <ToolbarActions>
-        {query.data && <Button asChild><Link to={`/app/protocolos/${query.data.id}/relatorio`}><Pencil aria-hidden="true" />Gerar ou editar</Link></Button>}
+        {query.data && <Button asChild><Link to={`/app/protocolos/${query.data.id}/relatorio`}><Pencil aria-hidden="true" />Gerar relatório</Link></Button>}
         {query.data && <TrashInspectionButton inspectionId={query.data.id} protocol={query.data.protocol} onTrashed={() => navigateToList('/app/protocolos')} />}
       </ToolbarActions>
 
@@ -128,9 +126,11 @@ function InspectionWorkspace({ inspection, onUpdated }: { inspection: Inspection
 
   const formName = useQuery({ queryKey: ['inspection-form-name', inspection.formId], enabled: Boolean(inspection.formId), queryFn: () => fetchFormName(inspection.formId!) });
   const documents = useInspectionDocuments(inspection.id);
-  const issued = (type: string) => documents.data?.docs.find(doc => doc.document_type === type && !doc.training_mode && doc.status !== 'superseded');
-  const laudoVersion = issued('technical_report');
-  const reportVersion = issued('report');
+  const laudoVersion = validVersion(documents.data?.docs, 'technical_report');
+  const reportVersion = validVersion(documents.data?.docs, 'report');
+  const termVersion = validVersion(documents.data?.docs, 'interdiction_term');
+  const mayGenerateTerm = ['R3', 'R4'].includes(asRisk(inspection.riskLevel) ?? '');
+  const termIssued = Boolean(termVersion) || inspection.documents.term;
   const technicianName = inspection.technician?.name ?? inspection.agentName;
   const otherTechnician = isOtherTechnician(technicianName, inspection.agentName);
   const timeline = inspection.technician?.changedAt ? [...inspection.timeline, {
@@ -173,6 +173,7 @@ function InspectionWorkspace({ inspection, onUpdated }: { inspection: Inspection
                 <>
                   <dl><Info label="Endereço" value={inspection.address ?? 'Não informado'} /></dl>
                   {inspection.answers.length > 0 && <Answers answers={inspection.answers} />}
+                  {inspection.unknownAnswers > 0 && <p className="mt-3 text-xs text-muted-foreground">{inspection.unknownAnswers === 1 ? '1 resposta' : `${inspection.unknownAnswers} respostas`} de perguntas que este painel não reconhece. Veja no PDF emitido.</p>}
                 </>
               ) : (
                 <div className="flex items-center gap-3 rounded-lg bg-secondary p-4 text-sm text-muted-foreground">
@@ -208,7 +209,7 @@ function InspectionWorkspace({ inspection, onUpdated }: { inspection: Inspection
               <EvidenceRow
                 tone="bg-primary"
                 label="Laudo"
-                detail={inspection.documents.laudo ? 'Disponível' : laudoVersion ? `Versão ${laudoVersion.document_version} emitida · abra em “Versões emitidas”` : 'Não gerado'}
+                detail={inspection.documents.laudo ? 'PDF enviado pelo aplicativo' : laudoVersion ? `Versão ${laudoVersion.document_version} emitida · abra em “Versões emitidas”` : 'Não gerado'}
                 action={<Button size="sm" variant="secondary" onClick={() => void authorizeResource('laudo')} disabled={!inspection.documents.laudo || requesting !== null}>{requesting === 'laudo:view' ? 'Autorizando…' : 'Ver'}</Button>}
                 menuLabel="Mais ações do laudo"
                 menu={[
@@ -219,16 +220,14 @@ function InspectionWorkspace({ inspection, onUpdated }: { inspection: Inspection
               <EvidenceRow
                 tone="bg-success"
                 label="Relatório"
-                detail={reportVersion ? `Versão ${reportVersion.document_version} disponível` : inspection.documents.report ? 'Disponível' : 'Não gerado'}
-                action={<Button asChild size="sm" variant="secondary"><Link to={`/app/protocolos/${inspection.id}/relatorio`}>Abrir relatório</Link></Button>}
-                menuLabel="Mais ações do relatório"
-                menu={[{ label: 'Gerar ou editar', icon: ExternalLink, onSelect: () => navigate(`/app/protocolos/${inspection.id}/relatorio`) }]}
+                detail={reportVersion ? `Versão ${reportVersion.document_version} disponível` : inspection.documents.report ? 'Gerado no aplicativo' : 'Não gerado'}
+                action={<Button asChild size="sm" variant="secondary"><Link to={`/app/protocolos/${inspection.id}/relatorio`}>{reportVersion || inspection.documents.report ? 'Abrir relatório' : 'Gerar relatório'}</Link></Button>}
               />
               <EvidenceRow
                 tone="bg-muted-foreground"
                 label="Termo"
-                detail={inspection.documents.term ? 'Disponível' : 'Ainda não gerado · depende da classificação'}
-                action={<Button asChild size="sm" variant="tinted"><Link to={`/app/protocolos/${inspection.id}/termo`}>Gerar Termo</Link></Button>}
+                detail={termVersion ? `Versão ${termVersion.document_version} disponível` : inspection.documents.term ? 'Já gerado' : mayGenerateTerm ? 'Não gerado' : 'Não se aplica: só para risco R3 ou R4'}
+                action={(mayGenerateTerm || termIssued) && <Button asChild size="sm" variant="tinted"><Link to={`/app/protocolos/${inspection.id}/termo`}>{termIssued ? 'Abrir Termo' : 'Gerar Termo'}</Link></Button>}
               />
               <IssuedVersions inspectionId={inspection.id} currentTechnician={technicianName} />
               {authorizedLaudo && <div className="mt-3 rounded-lg border border-success/30 bg-success-soft/30 p-3 text-sm" role="status"><p>Link temporário autorizado. Ele expira em breve para proteger o documento.</p><Button asChild size="sm" className="mt-3">{resource?.mode === 'download' ? <a href={authorizedLaudo.url} target="_blank" rel="noopener noreferrer"><ExternalLink aria-hidden="true" />Baixar laudo autorizado</a> : <SignedFileLink href={authorizedLaudo.url}><ExternalLink aria-hidden="true" />Abrir laudo autorizado</SignedFileLink>}</Button></div>}
@@ -289,80 +288,6 @@ function EvidenceRow({ tone, label: name, detail, action, menu, menuLabel }: { t
   );
 }
 
-function outcomeLabel(outcome: string | undefined): string {
-  if (outcome === 'acknowledged') return 'Ciência confirmada';
-  if (outcome === 'refused') return 'Recusa registrada';
-  if (outcome === 'unable_to_sign') return 'Impossibilidade registrada';
-  return 'Ciência pendente';
-}
-
-/**
- * Cada geração com conteúdo diferente vira uma versão, com o nome do técnico
- * daquele momento; a ciência fica presa à versão coletada.
- */
-function IssuedVersions({ inspectionId, currentTechnician }: { inspectionId: string; currentTechnician: string | null }) {
-  const [openError, setOpenError] = useState<string | null>(null);
-  const [science, setScience] = useState<{ id: string; url: string } | null>(null);
-  const [requestingScience, setRequestingScience] = useState<string | null>(null);
-  const [scienceError, setScienceError] = useState<string | null>(null);
-  async function prepareScience(id: string) {
-    if (requestingScience) return;
-    setRequestingScience(id); setScienceError(null);
-    try {
-      const { data, error } = await (supabase.rpc as (name: string, args: Record<string, unknown>) => PromiseLike<{ data: unknown; error: Error | null }>)('create_document_acknowledgement_link', { p_document_id: id, p_expires_in_hours: 24 });
-      const row = Array.isArray(data) ? data[0] : data;
-      if (error || !row || typeof row.token !== 'string') throw error ?? new Error('science_not_available');
-      setScience({ id, url: buildAcknowledgementUrl(row.token, window.location.origin) });
-    } catch { setScienceError('Não foi possível preparar a coleta. Confira se esta versão ainda está disponível e não recebeu ciência.'); }
-    finally { setRequestingScience(null); }
-  }
-  const query = useInspectionDocuments(inspectionId);
-
-  const docs = query.data?.docs ?? [];
-  if (query.isError && !query.data) return <BlockError message="Não foi possível carregar as versões emitidas." onRetry={() => void query.refetch()} busy={query.isFetching} className="p-0 shadow-none sm:p-0" />;
-  if (!docs.length) return null;
-
-  return (
-    <div className="py-3 text-sm">
-      <p className="font-medium">Versões emitidas</p>
-      <ul className="mt-2">
-        {docs.map(doc => {
-          const current = doc.status !== 'superseded';
-          const outcome = query.data?.outcomes[doc.id];
-          return (
-            <li key={doc.id} className="space-y-2 border-b border-hairline py-3 last:border-b-0">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="font-medium">{doc.document_type === 'technical_report' ? 'Laudo' : 'Relatório'} v{doc.document_version}{doc.training_mode ? ' · treino' : ''}</span>
-                <Badge variant={current ? 'success' : 'secondary'}>{current ? 'Atual' : 'Substituída'}</Badge>
-                {issuanceLabel(doc) && <Badge variant="secondary">{issuanceLabel(doc)}</Badge>}
-              </div>
-              <p className="text-xs text-muted-foreground">{formatDate(doc.created_at)} · {outcomeLabel(outcome)}</p>
-              <p className="text-xs text-muted-foreground">Técnico no documento: <span className="font-medium text-foreground">{doc.technician?.trim() || 'não informado'}</span></p>
-              {current && !doc.training_mode && currentTechnician && isOtherTechnician(currentTechnician, doc.technician) && (
-                <p className="text-xs text-warning">O técnico da vistoria agora é {currentTechnician}. Gere uma nova versão para atualizar o documento.</p>
-              )}
-              {current && (
-                <div className="flex flex-wrap gap-2">
-                  {doc.storage_path && <Button size="sm" variant="secondary" onClick={() => { setOpenError(null); void openPreservedPdf(doc.storage_path!).then(setOpenError); }}>Abrir PDF</Button>}
-                  {doc.status === 'available' && !outcome && !doc.training_mode && (
-                    science?.id === doc.id ? <Button asChild size="sm"><a href={science.url} target="_blank" rel="noopener noreferrer">Abrir coleta com morador</a></Button>
-                    : <Button size="sm" variant="secondary" disabled={requestingScience !== null} onClick={() => void prepareScience(doc.id)}>{requestingScience === doc.id ? 'Preparando…' : 'Coletar ciência'}</Button>
-                  )}
-                </div>
-              )}
-            </li>
-          );
-        })}
-      </ul>
-      {openError && <p className="mt-3 text-xs text-destructive" role="alert">{openError}</p>}
-      {scienceError && <p className="mt-3 text-xs text-destructive" role="alert">{scienceError}</p>}
-      <p className="mt-3 text-xs text-muted-foreground">
-        Só a versão atual pode ser aberta; as demais ficam como registro.
-      </p>
-    </div>
-  );
-}
-
 function Info({ label: name, value }: { label: string; value: string }) {
   return <div className="grid min-h-9 grid-cols-[140px_minmax(0,1fr)] items-center gap-3 border-b border-hairline py-1.5 text-sm"><dt className="text-muted-foreground">{name}</dt><dd className="break-words">{value}</dd></div>;
 }
@@ -389,19 +314,6 @@ function Answers({ answers }: { answers: InspectionAnswer[] }) {
   );
 }
 
-function normalizeAnswers(value: unknown): InspectionAnswer[] {
-  let snapshot = value;
-  if (typeof value === 'string') { try { snapshot = JSON.parse(value); } catch { return []; } }
-  const items = snapshot && typeof snapshot === 'object' ? (snapshot as { itens?: unknown }).itens : null;
-  if (!Array.isArray(items)) return [];
-  return items.flatMap((item): InspectionAnswer[] => {
-    const row = item && typeof item === 'object' ? item as Record<string, unknown> : {};
-    const question = nullableString(row.pergunta);
-    const answer = nullableString(row.resposta);
-    return question && answer ? [{ group: nullableString(row.grupo) ?? '', question, answer, note: nullableString(row.observacao) }] : [];
-  });
-}
-
 function timelineTone(kind: string) {
   if (/laudo|document|report/i.test(kind)) return 'bg-primary';
   if (/sync|sincron/i.test(kind)) return 'bg-success';
@@ -426,6 +338,8 @@ function normalizeInspectionDetail(value: unknown): InspectionDetail | null {
   if (typeof row.id !== 'string' || typeof row.protocol !== 'string' || typeof row.status !== 'string') return null;
   const documents = row.documents && typeof row.documents === 'object' && !Array.isArray(row.documents) ? row.documents as Record<string, unknown> : null;
   if (!documents || !Array.isArray(row.timeline)) return null;
+  const formId = nullableString(row.form_id ?? row.formId);
+  const { answers, unknown } = inspectionAnswers(row.risk_snapshot, row.answers, formId);
   return {
     id: row.id,
     protocol: row.protocol,
@@ -438,7 +352,7 @@ function normalizeInspectionDetail(value: unknown): InspectionDetail | null {
     agentName: nullableString(row.agent_name ?? row.agentName),
     technician: parseInspectionTechnician(row.technician),
     responsibleName: nullableString(row.responsible_name ?? row.responsibleName),
-    formId: nullableString(row.form_id ?? row.formId),
+    formId,
     formVersion: nullableNumber(row.form_version ?? row.formVersion),
     synchronized: nullableBoolean(row.synchronized),
     photoCount: Math.max(0, Math.trunc(nullableNumber(row.photo_count ?? row.photoCount) ?? 0)),
@@ -446,7 +360,8 @@ function normalizeInspectionDetail(value: unknown): InspectionDetail | null {
     mediaStatus: row.media_status ?? null,
     address: nullableString(row.address),
     canViewSensitive: row.can_view_sensitive === true || row.canViewSensitive === true,
-    answers: normalizeAnswers(row.risk_snapshot),
+    answers,
+    unknownAnswers: unknown,
     documents: { laudo: documents.laudo === true, report: documents.report === true, term: documents.term === true },
     timeline: row.timeline.map(normalizeTimelineEvent).filter((event): event is TimelineEvent => event !== null),
   };

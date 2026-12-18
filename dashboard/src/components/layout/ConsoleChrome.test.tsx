@@ -106,7 +106,7 @@ describe('Chrome do console', () => {
   it('mantém sidebar de 248 px e ações aprovadas no header', () => {
     renderChrome(
       <MemoryRouter initialEntries={['/app/clientes']}>
-        <AppSidebar collapsed={false} onCollapsedChange={vi.fn()} />
+        <AppSidebar />
         <AppHeader onOpenMobile={vi.fn()} density="comfortable" onDensityChange={vi.fn()}
           theme="dark"
           onThemeChange={() => {}} />
@@ -120,27 +120,31 @@ describe('Chrome do console', () => {
     expect(screen.getByRole('button', { name: 'Abrir notificações' })).toBeVisible();
   });
 
-  it('mantém navegação recolhida com área de toque confortável', () => {
+  it('mostra no topo o botão do menu lateral com o estado atual', async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
     renderChrome(
       <MemoryRouter initialEntries={['/app']}>
-        <AppSidebar collapsed onCollapsedChange={vi.fn()} />
+        <AppHeader onOpenMobile={vi.fn()} sidebarCollapsed onSidebarCollapsedChange={onChange} />
       </MemoryRouter>,
     );
 
-    expect(screen.getByLabelText('Navegação do console')).toHaveClass('w-[72px]');
-    expect(screen.getByRole('button', { name: 'Expandir navegação' })).toHaveClass('h-7', 'w-7');
-    expect(screen.getByRole('link', { name: 'Visão geral' })).toHaveClass('h-10', 'w-10');
+    const toggle = screen.getByRole('button', { name: 'Menu lateral' });
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(toggle).toHaveAttribute('aria-controls', 'console-sidebar');
+    await user.click(toggle);
+    expect(onChange).toHaveBeenCalledWith(false);
   });
 
   it('esconde Faturas do menu com a cobrança desligada e mostra ao religar', () => {
     authState.profile.permissions = [...authState.profile.permissions, 'commercial.read'];
     billing.active = false;
-    const { unmount } = renderChrome(<MemoryRouter initialEntries={['/app']}><AppSidebar collapsed={false} onCollapsedChange={vi.fn()} /></MemoryRouter>);
+    const { unmount } = renderChrome(<MemoryRouter initialEntries={['/app']}><AppSidebar /></MemoryRouter>);
     expect(screen.queryByRole('link', { name: 'Faturas' })).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Assinaturas' })).toBeVisible();
     unmount();
     billing.active = true;
-    renderChrome(<MemoryRouter initialEntries={['/app']}><AppSidebar collapsed={false} onCollapsedChange={vi.fn()} /></MemoryRouter>);
+    renderChrome(<MemoryRouter initialEntries={['/app']}><AppSidebar /></MemoryRouter>);
     expect(screen.getByRole('link', { name: 'Faturas' })).toHaveAttribute('href', '/app/faturas');
     billing.active = false;
   });
@@ -149,7 +153,7 @@ describe('Chrome do console', () => {
     const user = userEvent.setup();
     renderChrome(
       <MemoryRouter initialEntries={['/app']}>
-        <AppSidebar collapsed={false} onCollapsedChange={vi.fn()} />
+        <AppSidebar />
       </MemoryRouter>,
     );
 
@@ -162,7 +166,7 @@ describe('Chrome do console', () => {
   it('não apresenta violações automatizadas de acessibilidade', async () => {
     const { container } = renderChrome(
       <MemoryRouter initialEntries={['/app/clientes']}>
-        <AppSidebar collapsed={false} onCollapsedChange={vi.fn()} />
+        <AppSidebar />
         <AppHeader onOpenMobile={vi.fn()} density="comfortable" onDensityChange={vi.fn()}
           theme="dark"
           onThemeChange={() => {}} />
@@ -180,7 +184,7 @@ describe('Chrome do console', () => {
     };
     renderChrome(
       <MemoryRouter initialEntries={['/app']}>
-        <AppSidebar collapsed={false} onCollapsedChange={vi.fn()} />
+        <AppSidebar />
         <AppHeader onOpenMobile={vi.fn()} density="comfortable" onDensityChange={vi.fn()}
           theme="dark"
           onThemeChange={() => {}} />
@@ -196,7 +200,7 @@ describe('Chrome do console', () => {
   it('mostra a pessoa no rodapé do menu, sem repetir a saída do topo', () => {
     renderChrome(
       <MemoryRouter initialEntries={['/app']}>
-        <AppSidebar collapsed={false} onCollapsedChange={vi.fn()} />
+        <AppSidebar />
       </MemoryRouter>,
     );
 
@@ -208,7 +212,7 @@ describe('Chrome do console', () => {
     const user = userEvent.setup();
     renderChrome(
       <MemoryRouter initialEntries={['/app']}>
-        <AppSidebar collapsed={false} onCollapsedChange={vi.fn()} />
+        <AppSidebar />
       </MemoryRouter>,
     );
 
@@ -224,7 +228,7 @@ describe('Chrome do console', () => {
     signOut.mockResolvedValueOnce({ error: 'Não foi possível sair. Sua sessão continua aberta; tente novamente.' });
     renderChrome(
       <MemoryRouter initialEntries={['/app']}>
-        <AppSidebar collapsed={false} onCollapsedChange={vi.fn()} />
+        <AppSidebar />
       </MemoryRouter>,
     );
 

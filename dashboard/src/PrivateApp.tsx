@@ -24,6 +24,7 @@ const SessionsPage = lazy(() => import('@/pages/SessionsPage').then((module) => 
 const DevicesPage = lazy(() => import('@/pages/DevicesPage').then((module) => ({ default: module.DevicesPage })));
 const SupportPage = lazy(() => import('@/pages/SupportPage').then((module) => ({ default: module.SupportPage })));
 const CustomersPage = lazy(() => import('@/pages/CustomersPage').then((module) => ({ default: module.CustomersPage })));
+const DocumentModelsPage = lazy(() => import('@/pages/DocumentModelsPage').then((module) => ({ default: module.DocumentModelsPage })));
 const ModelosTermosPage = lazy(() => import('@/pages/ModelosTermosPage').then((module) => ({ default: module.ModelosTermosPage })));
 const ConsoleUsersPage = lazy(() => import('@/pages/ConsoleUsersPage').then((module) => ({ default: module.ConsoleUsersPage })));
 const MapaPage = lazy(() => import('@/pages/MapaPage').then((module) => ({ default: module.MapaPage })));
@@ -110,6 +111,7 @@ export default function PrivateApp() {
           <Route path="/app" element={<ProtectedConsole />}>
             <Route index element={<DashboardHome />} />
             <Route path="clientes" element={<ProtectedRoute requirePermission="customer.read"><CustomersPage /></ProtectedRoute>} />
+            <Route path="modelos-de-documento" element={<ProtectedRoute requirePermission="technical.read"><DocumentModelsPage /></ProtectedRoute>} />
             <Route path="modelos-de-termos" element={<ProtectedRoute requirePermission="technical.write"><ModelosTermosPage /></ProtectedRoute>} />
             <Route path="usuarios" element={<ProtectedRoute requirePermission="customer.read"><ConsoleUsersPage /></ProtectedRoute>} />
             <Route path="mapa" element={<ProtectedRoute requirePermission="dashboard.executive.read"><MapaPage /></ProtectedRoute>} />
