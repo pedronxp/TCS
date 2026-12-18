@@ -112,8 +112,9 @@ function DocumentWorkspace({ kind, inspection }: { kind: WorkspaceKind; inspecti
   const [techRole, setTechRole] = useState(savedRole);
   const technicianChanged = techName.trim() !== savedTechnician || techRole.trim() !== savedRole;
   // Mesma regra do servidor ao gravar a troca (set_inspection_technician).
-  const technicianError = techName.trim() === savedTechnician ? null
-    : !techName.trim() ? 'Informe o técnico responsável.'
+  // Nome vazio é sempre erro, mesmo sem mudança: sem ele o documento sairia sem autoria.
+  const technicianError = !techName.trim() ? 'Informe o técnico responsável.'
+    : techName.trim() === savedTechnician ? null
       : techName.trim().length < 3 ? 'O nome precisa ter pelo menos 3 letras.' : null;
   // Com o nome de outro técnico, a linha sai em branco para ele assinar.
   const otherTechnician = isOtherTechnician(techName, inspection.agentName);

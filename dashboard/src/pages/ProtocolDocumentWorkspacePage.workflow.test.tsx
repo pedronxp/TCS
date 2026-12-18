@@ -156,6 +156,13 @@ describe('owner inspection web workflow', () => {
     expect(screen.getByText('Falta o nome do técnico responsável.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Gerar versão preliminar/ })).toBeDisabled();
   });
+  it('vistoria sem técnico gravado nem agente: o campo vazio já bloqueia, sem precisar mexer nele', async () => {
+    mocks.rpc.mockImplementation(async (name: string) => name === 'get_internal_protocol_inspection'
+      ? { data: { ...detail, agent_name: null }, error: null } : { data: null, error: null });
+    setup('relatorio');
+    expect(await screen.findByRole('button', { name: /Gerar versão preliminar/ })).toBeDisabled();
+    expect(screen.getByText('Falta o nome do técnico responsável.')).toBeInTheDocument();
+  });
   it('edita a base legal e volta ao texto padrão', async () => {
     setup('relatorio');
     await userEvent.click(await screen.findByRole('button', { name: 'Editar base legal' }));
