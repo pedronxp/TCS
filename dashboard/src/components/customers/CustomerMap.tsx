@@ -5,7 +5,7 @@ import 'maplibre-gl/dist/maplibre-gl.css';
 import type { CustomerMapPoint } from '@/types/domain';
 import { Button } from '@/components/ui/Button';
 import { createPinLayer, type MapPinItem, type PinLayer, type PinRisk } from '@/components/maps/pinLayer';
-import { BASE_MAP_STYLE, watchBaseMap } from '@/components/maps/baseMap';
+import { BASE_MAP_STYLE, watchBaseMap, setBundledMapWorker } from '@/components/maps/baseMap';
 import { MapLegend } from '@/components/maps/MapLegend';
 import { inspectionType } from '@/lib/inspectionTypes';
 
@@ -49,6 +49,7 @@ export function CustomerMap({ points, forms, codes }: {
   useEffect(() => {
     if (!node.current || !hasLocated || mapRef.current) return;
     const firstPoint = located[0];
+    setBundledMapWorker(maplibregl);
     const map = new maplibregl.Map({
       container: node.current,
       style: BASE_MAP_STYLE,

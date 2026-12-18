@@ -5,8 +5,19 @@
  * de imagens do OpenStreetMap.
  */
 import type * as maplibregl from 'maplibre-gl';
+// O `?worker&url` faz o build empacotar o arquivo auxiliar do mapa e devolve o endereço dele.
+import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 
 export const BASE_MAP_STYLE = 'https://tiles.openfreemap.org/styles/liberty';
+
+/**
+ * Chame antes de criar o mapa. O maplibre procura o arquivo auxiliar (worker) ao lado
+ * do próprio código; no site publicado esse arquivo não existia, o pedido devolvia a
+ * página inicial e o mapa ficava em branco, sem ruas e sem pinos.
+ */
+export function setBundledMapWorker(lib: { setWorkerUrl?: (url: string) => void }) {
+  try { lib.setWorkerUrl?.(workerUrl); } catch { /* biblioteca substituída em teste */ }
+}
 
 const VECTOR_SOURCE = 'openmaptiles';
 const FALLBACK_SOURCE = 'openstreetmap';
