@@ -203,6 +203,10 @@ jobs:
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY || secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          VERSION: ${{ steps.version.outputs.version }}
+          VERSION_CODE: ${{ steps.version.outputs.version_code }}
+          PREVIOUS_VERSION_CODE: ${{ steps.version.outputs.previous_version_code }}
+          APK_URL: ${{ steps.release.outputs.apk_url }}
         run: |
           set -euo pipefail
           if [ -z "${SUPABASE_URL:-}" ] || [ -z "${SUPABASE_SERVICE_KEY:-}" ]; then
@@ -210,23 +214,12 @@ jobs:
             exit 1
           fi
 
-          python3 - <<'PY' > update-config.json
-          import json, os
-          mandatory = str(os.environ.get('MANDATORY_UPDATE', 'true')).lower() == 'true'
-          version = '${{ steps.version.outputs.version }}'
-          version_code = int('${{ steps.version.outputs.version_code }}')
-          apk_url = '${{ steps.release.outputs.apk_url }}'
-          print(json.dumps({
-            'platform': 'android',
-            'enabled': True,
-            'mandatory': mandatory,
-            'latest_version': version,
-            'latest_version_code': version_code,
-            'min_required_version_code': version_code if mandatory else int('${{ steps.version.outputs.previous_version_code }}'),
-            'apk_url': apk_url,
-            'message': 'Existe uma nova versao do aplicativo. Atualize para continuar usando o sistema.'
-          }))
-          PY
+          # A regra atual entra na conta: uma publicação comum não desliga a atualização obrigatória.
+          curl -fsS "${SUPABASE_URL%%/rest/v1*}/rest/v1/app_update_config?platform=eq.android&select=mandatory,min_required_version_code" \
+            -H "apikey: $SUPABASE_SERVICE_KEY" \
+            -H "Authorization: Bearer $SUPABASE_SERVICE_KEY" \
+            > current-update-config.json
+          node scripts/build-update-config.mjs current-update-config.json > update-config.json
 
           curl -fsS -X POST "${SUPABASE_URL%%/rest/v1*}/rest/v1/app_update_config" \
             -H "apikey: $SUPABASE_SERVICE_KEY" \
