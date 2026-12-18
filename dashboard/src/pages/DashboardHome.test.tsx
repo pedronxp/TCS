@@ -225,7 +225,7 @@ describe('painel interno por perfil', () => {
     expect(screen.getByText('Indicadores ainda não disponíveis')).toBeVisible();
     // Visão executiva: sem itens, o bloco de prioridades some (prancha); nada vira "tudo certo".
     expect(screen.queryByRole('heading', { name: 'Prioridades operacionais' })).not.toBeInTheDocument();
-    expect(screen.queryByText(/tudo certo|sem riscos/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/tudo certo|risco baixos/i)).not.toBeInTheDocument();
   });
 
   it('não apresenta violações automatizadas de acessibilidade', async () => {

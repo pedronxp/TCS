@@ -71,7 +71,7 @@ describe('MapaPage — exportar para Google Earth', () => {
     expect(exemplo()).not.toContain('Rua A');
     fireEvent.click(screen.getByRole('checkbox', { name: /Agendamentos pendentes/ }));
     expect(screen.getByRole('status').textContent).toBe('2 vistorias');
-    fireEvent.click(screen.getByRole('checkbox', { name: /R1 — Sem risco/ }));
+    fireEvent.click(screen.getByRole('checkbox', { name: /R1 — Risco baixo/ }));
     expect((screen.getByRole('button', { name: 'Baixar arquivo' }) as HTMLButtonElement).disabled).toBe(true);
   });
 

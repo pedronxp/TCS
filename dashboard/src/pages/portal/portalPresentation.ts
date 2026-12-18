@@ -11,10 +11,10 @@ export type RiskCode = 'R1' | 'R2' | 'R3' | 'R4';
 export const RISK_CODES: RiskCode[] = ['R1', 'R2', 'R3', 'R4'];
 
 export const RISK_LABELS: Record<RiskCode, string> = {
-  R1: 'Sem risco',
-  R2: 'Risco baixo',
-  R3: 'Risco médio',
-  R4: 'Risco alto',
+  R1: 'Risco baixo',
+  R2: 'Risco médio',
+  R3: 'Risco alto',
+  R4: 'Risco muito alto',
 };
 
 const LEGACY_RISK: Record<string, RiskCode> = {
@@ -30,7 +30,7 @@ export function normalizeRisk(value: unknown): RiskCode | null {
   return LEGACY_RISK[key] ?? null;
 }
 
-/** "R3 · Risco médio" para opções de filtro e textos corridos. */
+/** "R3 · Risco alto" para opções de filtro e textos corridos. */
 export function riskOptionLabel(value: unknown) {
   const risk = normalizeRisk(value);
   return risk ? `${risk} · ${RISK_LABELS[risk]}` : null;

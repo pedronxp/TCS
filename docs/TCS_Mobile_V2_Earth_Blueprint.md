@@ -37,7 +37,7 @@ Semântica de risco: R1 `#3E6B56`, R2 `#8D7A32`, R3 `#C26A2E`, R4 `#A13C34`. O e
 
 ### Supervisor
 
-- Início: visão da operação municipal, risco alto, vistorias do dia e agentes ativos.
+- Início: visão da operação municipal, risco muito alto, vistorias do dia e agentes ativos.
 - Vistorias e mapa tático.
 - Equipe: agentes, desempenho, detalhe individual e grupos.
 - Agendamentos: distribuição e acompanhamento de tarefas.

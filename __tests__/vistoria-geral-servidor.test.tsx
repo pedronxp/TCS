@@ -129,7 +129,7 @@ it.each([
   proxima(); // parecer
   fireEvent.changeText(screen.getByPlaceholderText(/Escreva do seu jeito/), 'Texto fictício do parecer.');
   for (let i = 0; i < 5; i++) proxima(); // fotos, engenheiro, CREA, coordenador, risco
-  fireEvent.press(screen.getByText('R4 — Risco alto'));
+  fireEvent.press(screen.getByText('R4 — Risco muito alto'));
   expect(screen.getByText('Classificação do vistoriador')).toBeTruthy();
   expect(screen.queryByText(/pontos/)).toBeNull();
   await act(async () => { fireEvent.press(screen.getByText('Ver resultado')); });

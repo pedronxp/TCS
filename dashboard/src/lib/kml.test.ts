@@ -34,7 +34,7 @@ describe('gerarKml', () => {
       vistorias: [base, { ...base, nivelRisco: 'r1' }, { ...base, nivelRisco: null }, { ...base, nivelRisco: 'r4' }],
     });
     expect(vistorias).toBe(4);
-    expect(pastas(ler(kml))).toEqual(['R1 — Sem risco (1)', 'R3 — Risco médio (1)', 'R4 — Risco alto (1)', 'Sem classificação (1)']);
+    expect(pastas(ler(kml))).toEqual(['R1 — Risco baixo (1)', 'R3 — Risco alto (1)', 'R4 — Risco muito alto (1)', 'Sem classificação (1)']);
   });
 
   it('nomeia pelo protocolo e nunca pelo id técnico', () => {
@@ -50,7 +50,7 @@ describe('gerarKml', () => {
     const doc = ler(gerarKml({ vistorias: [base] }).kml);
     const balao = doc.querySelector('Placemark description')!.textContent!;
     expect(balao).toContain('Rua das Flores, 10 &lt;fundos&gt; &amp; &quot;anexo&quot;');
-    expect(balao).toContain('<b>Risco:</b> R3 — Risco médio');
+    expect(balao).toContain('<b>Risco:</b> R3 — Risco alto');
     expect(balao).toContain('<b>Data:</b> 05/03/2026');
     expect(balao).toContain('<b>Vistoriador:</b> Vistoriador Fictício');
     expect(escaparXml('a\u0001b')).toBe('ab');
@@ -94,7 +94,7 @@ describe('escolhas da exportação', () => {
     const { kml } = gerarKml({ vistorias: [{ ...base, tipo: 'Vistoria geral' }], campos: new Set(['risco']) });
     const doc = ler(kml);
     expect(doc.querySelector('Placemark > name')?.textContent).toBe('Vistoria');
-    expect(doc.querySelector('Placemark > description')?.textContent).toBe('<b>Risco:</b> R3 — Risco médio');
+    expect(doc.querySelector('Placemark > description')?.textContent).toBe('<b>Risco:</b> R3 — Risco alto');
     for (const oculto of ['TCS-CAT', 'Flores', 'Belém', 'Fictício', '2026', 'Vistoria geral']) expect(kml).not.toContain(oculto);
   });
 

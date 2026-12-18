@@ -12,25 +12,25 @@
       {
         "max": 2.0,
         "nivel": "r1",
-        "label": "R1 — Sem risco",
+        "label": "R1 — Risco baixo",
         "cor": "verde"
       },
       {
         "max": 3.9,
         "nivel": "r2",
-        "label": "R2 — Risco baixo",
+        "label": "R2 — Risco médio",
         "cor": "amarelo"
       },
       {
         "max": 6.9,
         "nivel": "r3",
-        "label": "R3 — Risco médio",
+        "label": "R3 — Risco alto",
         "cor": "laranja"
       },
       {
         "max": 10.0,
         "nivel": "r4",
-        "label": "R4 — Risco alto",
+        "label": "R4 — Risco muito alto",
         "cor": "vermelho"
       }
     ]
@@ -243,22 +243,22 @@
           "opcoes": [
             {
               "id": "r1",
-              "texto": "R1 — Sem risco",
+              "texto": "R1 — Risco baixo",
               "pesoRisco": 1.0
             },
             {
               "id": "r2",
-              "texto": "R2 — Risco baixo",
+              "texto": "R2 — Risco médio",
               "pesoRisco": 3.0
             },
             {
               "id": "r3",
-              "texto": "R3 — Risco médio",
+              "texto": "R3 — Risco alto",
               "pesoRisco": 5.0
             },
             {
               "id": "r4",
-              "texto": "R4 — Risco alto",
+              "texto": "R4 — Risco muito alto",
               "pesoRisco": 8.0
             }
           ]

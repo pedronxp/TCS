@@ -105,7 +105,7 @@ describe('Vistoria do protocolo', () => {
     expect(screen.getByText('Respostas do formulário (1)')).toBeVisible();
     expect(screen.getByText('Técnico dos documentos alterado')).toBeVisible();
   });
-  it('não oferece o Termo para risco baixo', async () => {
+  it('não oferece o Termo para risco médio', async () => {
     state.inspection = { ...inspection, risk_level: 'R1' };
     await settle(renderPage());
     expect(screen.getByText(/só para risco R3 ou R4/)).toBeVisible();

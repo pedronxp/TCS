@@ -100,7 +100,7 @@ export default function AdminDashboardScreen() {
           { label: 'Total', value: k.total || 0, icon: 'clipboard', color: theme.primary },
           { label: 'Hoje', value: k.hoje || 0, icon: 'calendar', color: theme.success },
           { label: 'R3 e R4', value: k.altoRisco || 0, icon: 'alert-triangle', color: theme.error },
-          { label: 'Risco baixo', value: k.medio || 0, icon: 'alert-circle', color: theme.warning },
+          { label: 'Risco médio', value: k.medio || 0, icon: 'alert-circle', color: theme.warning },
           { label: 'Agentes', value: k.agentes || 0, icon: 'users', color: theme.primary },
         ]);
       }
@@ -190,7 +190,7 @@ export default function AdminDashboardScreen() {
         key="r4"
         leading={<RiskBadge code="R4" />}
         title={`${r4} ${r4 === 1 ? 'vistoria' : 'vistorias'} de alto risco`}
-        subtitle="R4 · Risco alto · requerem atenção imediata"
+        subtitle="R4 · Risco muito alto · requerem atenção imediata"
         onPress={() => router.push('/(panel)/inspecoes')}
       />
     ) : null,

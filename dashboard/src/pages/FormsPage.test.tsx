@@ -256,7 +256,7 @@ describe('Formulários versionados', () => {
       await user.keyboard('{Enter}');
     };
     expect(screen.getByRole('combobox', { name: 'Nível mínimo do card 1' })).toHaveTextContent('Nenhum');
-    await choose('R4 Risco alto');
+    await choose('R4 Risco muito alto');
     fireEvent.change(screen.getByLabelText('Justificativa auditada'), { target: { value: 'Resposta crítica' } });
     fireEvent.click(screen.getAllByRole('button', { name: 'Salvar rascunho' })[0]);
 

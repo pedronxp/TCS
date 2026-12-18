@@ -28,10 +28,10 @@ export interface BadgeProps {
 }
 
 export const RISCO_LABELS: Record<RiscoLevel, string> = {
-  R1: 'Sem risco',
-  R2: 'Risco baixo',
-  R3: 'Risco médio',
-  R4: 'Risco alto',
+  R1: 'Risco baixo',
+  R2: 'Risco médio',
+  R3: 'Risco alto',
+  R4: 'Risco muito alto',
 };
 
 export const Badge = React.memo(function Badge({

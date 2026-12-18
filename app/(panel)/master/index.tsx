@@ -175,8 +175,8 @@ export default function MasterDashboardScreen() {
   const maiorMunicipio = Math.max(1, ...municipios.map(m => m.count));
   const distribuicao = [
     // O servidor entrega R3 e R4 somados, e R1 e R2 somados: a tela mostra as duas faixas, sem a cor de um nível só.
-    { chave: 'alto', titulo: 'R3–R4 · Risco médio e alto', valor: stats.altoRisco, cor: tcTile.purple, icone: 'alert-triangle' as const, tile: 'purple' as const },
-    { chave: 'baixo', titulo: 'R1–R2 · Sem risco e baixo', valor: controladas, cor: theme.borderStrong, icone: 'check-circle' as const, tile: 'gray' as const },
+    { chave: 'alto', titulo: 'R3–R4 · Risco alto e muito alto', valor: stats.altoRisco, cor: tcTile.purple, icone: 'alert-triangle' as const, tile: 'purple' as const },
+    { chave: 'baixo', titulo: 'R1–R2 · Risco baixo e médio', valor: controladas, cor: theme.borderStrong, icone: 'check-circle' as const, tile: 'gray' as const },
   ];
 
   return (
@@ -464,7 +464,7 @@ export default function MasterDashboardScreen() {
                       </View>
                       <View style={styles.riskLegendItem}>
                         <View style={[styles.riskDot, { backgroundColor: theme.borderStrong }]} />
-                        <Text style={[styles.riskLegendText, { color: theme.textSecondary }]}>R1–R2 · sem risco e baixo</Text>
+                        <Text style={[styles.riskLegendText, { color: theme.textSecondary }]}>R1–R2 · risco baixo e médio</Text>
                       </View>
                     </View>
                   )}

@@ -10,25 +10,25 @@
       {
         "max": 1,
         "nivel": "baixo",
-        "label": "R1 — Sem risco — Sem intervenção imediata necessária",
+        "label": "R1 — Risco baixo — Sem intervenção imediata necessária",
         "cor": "verde"
       },
       {
         "max": 3,
         "nivel": "medio",
-        "label": "R2 — Risco baixo — Monitoramento e medidas preventivas",
+        "label": "R2 — Risco médio — Monitoramento e medidas preventivas",
         "cor": "amarelo"
       },
       {
         "max": 5,
         "nivel": "alto",
-        "label": "R3 — Risco médio — Intervenção técnica urgente necessária",
+        "label": "R3 — Risco alto — Intervenção técnica urgente necessária",
         "cor": "laranja"
       },
       {
         "max": 9999,
         "nivel": "iminente",
-        "label": "R4 — Risco alto — Evacuação e interdição imediata",
+        "label": "R4 — Risco muito alto — Evacuação e interdição imediata",
         "cor": "vermelho"
       }
     ]

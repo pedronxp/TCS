@@ -10,25 +10,25 @@
       {
         "max": 8,
         "nivel": "baixo",
-        "label": "R1 — Sem risco — Edificação em bom estado",
+        "label": "R1 — Risco baixo — Edificação em bom estado",
         "cor": "verde"
       },
       {
         "max": 22,
         "nivel": "medio",
-        "label": "R2 — Risco baixo — Problemas detectados, monitorar",
+        "label": "R2 — Risco médio — Problemas detectados, monitorar",
         "cor": "amarelo"
       },
       {
         "max": 44,
         "nivel": "alto",
-        "label": "R3 — Risco médio — Intervenções urgentes necessárias",
+        "label": "R3 — Risco alto — Intervenções urgentes necessárias",
         "cor": "laranja"
       },
       {
         "max": 9999,
         "nivel": "iminente",
-        "label": "R4 — Risco alto — Edificação em estado crítico",
+        "label": "R4 — Risco muito alto — Edificação em estado crítico",
         "cor": "vermelho"
       }
     ]

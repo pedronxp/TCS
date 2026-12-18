@@ -366,7 +366,7 @@ export default function DashboardScreen() {
                         label="Semana"
                         value={metricsLoading ? '—' : metrics.weekHighRisk}
                         unit="R3–R4"
-                        detail="Risco médio ou alto"
+                        detail="Risco alto ou muito alto"
                         // Soma R3 e R4: roxo, como na prancha, e não a cor de um nível só.
                         tone="purple"
                         style={styles.metricHalf}

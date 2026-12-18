@@ -91,7 +91,7 @@ function renderPage() {
 describe('relatórios e estatísticas municipais', () => {
   it('apresenta o risco legado na escala oficial R1–R4', () => {
     const result = reportsModule.parseReportingResult({ volume: 1, risk: { breakdown: [{ risk: 'crítico', count: 1 }] } });
-    expect(result.charts[0].series).toEqual([{ label: 'R4 · Risco alto', value: 1 }]);
+    expect(result.charts[0].series).toEqual([{ label: 'R4 · Risco muito alto', value: 1 }]);
   });
 
   it('acrescenta série diária, R3/R4 do recorte e bairros a partir do próprio contrato', () => {
@@ -161,7 +161,7 @@ describe('relatórios e estatísticas municipais', () => {
     ]));
     expect(result.rows).toEqual([{ protocol: 'TCS-001', location: 'Centro' }]);
     expect(result.charts).toEqual(expect.arrayContaining([
-      expect.objectContaining({ key: 'risk', series: [{ label: 'R3 · Risco médio', value: 2 }] }),
+      expect.objectContaining({ key: 'risk', series: [{ label: 'R3 · Risco alto', value: 2 }] }),
       expect.objectContaining({ key: 'team', series: [{ label: 'Ana', value: 3 }] }),
     ]));
   });
@@ -217,7 +217,7 @@ describe('relatórios e estatísticas municipais', () => {
     state.queryData = {
       indicators: [
         { key: 'total', label: 'Vistorias', value: 42 },
-        { key: 'risk', label: 'Risco alto', value: 7 },
+        { key: 'risk', label: 'Risco muito alto', value: 7 },
       ],
       rows: [
         { id: '1', protocol: 'TCS-001', status: 'completed', neighborhood: 'Centro', team: 'Equipe A' },
@@ -263,7 +263,7 @@ describe('relatórios e estatísticas municipais', () => {
     expect(printable.querySelector('h1')?.textContent).toBe('Relatório de indicadores');
     expect(printable.body.textContent).toContain('Vistorias 1');
     expect(printable.querySelector('img')).toBeNull();
-    expect(printable.body.textContent).toContain('R4 · Risco alto');
+    expect(printable.body.textContent).toContain('R4 · Risco muito alto');
     expect(printable.querySelector('td')?.textContent).toContain('<img');
   });
 

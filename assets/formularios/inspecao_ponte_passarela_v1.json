@@ -14,10 +14,10 @@
   "descricao": "Inspeção visual preliminar de pontes, pontilhões e passarelas para identificar danos, risco de uso e necessidade de avaliação especializada.",
   "classificacao": {
     "limites": [
-      { "max": 2.0, "nivel": "r1", "label": "R1 — Sem risco — Condição visual controlada", "cor": "verde" },
-      { "max": 3.9, "nivel": "r2", "label": "R2 — Risco baixo — Monitoramento e manutenção recomendados", "cor": "amarelo" },
-      { "max": 6.9, "nivel": "r3", "label": "R3 — Risco médio — Restrição de uso e avaliação técnica necessárias", "cor": "laranja" },
-      { "max": 10.0, "nivel": "r4", "label": "R4 — Risco alto — Isolamento ou interdição imediata quando aplicável", "cor": "vermelho" }
+      { "max": 2.0, "nivel": "r1", "label": "R1 — Risco baixo — Condição visual controlada", "cor": "verde" },
+      { "max": 3.9, "nivel": "r2", "label": "R2 — Risco médio — Monitoramento e manutenção recomendados", "cor": "amarelo" },
+      { "max": 6.9, "nivel": "r3", "label": "R3 — Risco alto — Restrição de uso e avaliação técnica necessárias", "cor": "laranja" },
+      { "max": 10.0, "nivel": "r4", "label": "R4 — Risco muito alto — Isolamento ou interdição imediata quando aplicável", "cor": "vermelho" }
     ]
   },
   "fases": [

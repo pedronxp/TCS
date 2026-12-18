@@ -17,25 +17,25 @@
       {
         "max": 2,
         "nivel": "r1",
-        "label": "R1 — Sem risco — Condição controlada",
+        "label": "R1 — Risco baixo — Condição controlada",
         "cor": "verde"
       },
       {
         "max": 3.9,
         "nivel": "r2",
-        "label": "R2 — Risco baixo — Monitoramento e medidas preventivas",
+        "label": "R2 — Risco médio — Monitoramento e medidas preventivas",
         "cor": "amarelo"
       },
       {
         "max": 6.9,
         "nivel": "r3",
-        "label": "R3 — Risco médio — Intervenção técnica urgente necessária",
+        "label": "R3 — Risco alto — Intervenção técnica urgente necessária",
         "cor": "laranja"
       },
       {
         "max": 10,
         "nivel": "r4",
-        "label": "R4 — Risco alto — Interdição/evacuação quando aplicável",
+        "label": "R4 — Risco muito alto — Interdição/evacuação quando aplicável",
         "cor": "vermelho"
       }
     ]
@@ -109,25 +109,25 @@
           "opcoes": [
             {
               "id": "baixo",
-              "texto": "Sem risco",
+              "texto": "Risco baixo",
               "descricao": "Condição controlada, sem sinais relevantes de instabilidade associados à ausência de fundação.",
               "pesoRisco": 0
             },
             {
               "id": "medio",
-              "texto": "Risco baixo",
+              "texto": "Risco médio",
               "descricao": "Há sinais que exigem monitoramento e medidas preventivas.",
               "pesoRisco": 0
             },
             {
               "id": "alto",
-              "texto": "Risco médio",
+              "texto": "Risco alto",
               "descricao": "Há sinais relevantes de instabilidade ou dano que exigem intervenção técnica urgente.",
               "pesoRisco": 0
             },
             {
               "id": "critico",
-              "texto": "Risco alto",
+              "texto": "Risco muito alto",
               "descricao": "Há condição crítica com risco à vida, colapso ou necessidade de interdição/evacuação quando aplicável.",
               "pesoRisco": 0
             }
@@ -203,25 +203,25 @@
           "opcoes": [
             {
               "id": "baixo",
-              "texto": "Sem risco",
+              "texto": "Risco baixo",
               "descricao": "Condição controlada, sem sinais relevantes de instabilidade associados à ausência de pilares e vigas.",
               "pesoRisco": 0
             },
             {
               "id": "medio",
-              "texto": "Risco baixo",
+              "texto": "Risco médio",
               "descricao": "Há sinais que exigem monitoramento e medidas preventivas.",
               "pesoRisco": 0
             },
             {
               "id": "alto",
-              "texto": "Risco médio",
+              "texto": "Risco alto",
               "descricao": "Há sinais relevantes de instabilidade ou dano que exigem intervenção técnica urgente.",
               "pesoRisco": 0
             },
             {
               "id": "critico",
-              "texto": "Risco alto",
+              "texto": "Risco muito alto",
               "descricao": "Há condição crítica com risco à vida, colapso ou necessidade de interdição/evacuação quando aplicável.",
               "pesoRisco": 0
             }

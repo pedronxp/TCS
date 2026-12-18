@@ -77,10 +77,10 @@ canvas `#000000` · surface `#1C1C1E` · sunken/field `#2C2C2E` · border `#3838
 
 | Nível | Rótulo | Preenchimento | Texto sobre ele | Contorno | Suave / tinta (claro) | Suave / tinta (escuro) |
 |---|---|---|---|---|---|---|
-| R1 | Sem risco | `#1E7A4A` | `#FFFFFF` | `#1E7A4A` | `#E3F2E9` / `#145C37` | `#12291D` / `#6FD39A` |
-| R2 | Risco baixo | `#F2C230` | `#2B2000` | `#A67C00` | `#FCF1CC` / `#6B4E00` | `#2E2610` / `#F5CF5A` |
-| R3 | Risco médio | `#DF6510` | `#1F0E00` | `#DF6510` | `#FDE8D6` / `#9A3F00` | `#33200F` / `#FFA766` |
-| R4 | Risco alto | `#C62A21` | `#FFFFFF` | `#C62A21` | `#FBE2E0` / `#9B1C14` | `#3A1A18` / `#FF8A80` |
+| R1 | Risco baixo | `#1E7A4A` | `#FFFFFF` | `#1E7A4A` | `#E3F2E9` / `#145C37` | `#12291D` / `#6FD39A` |
+| R2 | Risco médio | `#F2C230` | `#2B2000` | `#A67C00` | `#FCF1CC` / `#6B4E00` | `#2E2610` / `#F5CF5A` |
+| R3 | Risco alto | `#DF6510` | `#1F0E00` | `#DF6510` | `#FDE8D6` / `#9A3F00` | `#33200F` / `#FFA766` |
+| R4 | Risco muito alto | `#C62A21` | `#FFFFFF` | `#C62A21` | `#FBE2E0` / `#9B1C14` | `#3A1A18` / `#FF8A80` |
 
 Regras:
 - Nunca pôr texto branco em R2 ou R3: use `riscoRxOn`.

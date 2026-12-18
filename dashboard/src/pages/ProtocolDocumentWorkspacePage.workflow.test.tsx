@@ -138,7 +138,7 @@ describe('owner inspection web workflow', () => {
   it('o resumo acompanha os campos, com o risco por extenso e a data sem segundos', async () => {
     setup('relatorio');
     const summary = within(await screen.findByRole('region', { name: /Confira o que sai no documento/ }));
-    expect(summary.getByText('Risco alto')).toBeInTheDocument();
+    expect(summary.getByText('Risco muito alto')).toBeInTheDocument();
     expect(summary.getByText('10/10/2026, 10:20')).toBeInTheDocument();
     expect(summary.getByText('Agente de Proteção e Defesa Civil')).toBeInTheDocument();
     await userEvent.type(screen.getByLabelText('Cargo / função'), 'Engenheira');

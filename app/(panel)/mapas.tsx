@@ -94,10 +94,10 @@ const DARK_MAP_STYLE = [
 
 const FILTERS: { key: FilterKey; label: string }[] = [
   { key: 'todos', label: 'Todos' },
-  { key: 'muito_alto', label: 'Risco alto' },
-  { key: 'alto',  label: 'Risco médio' },
-  { key: 'medio', label: 'Risco baixo' },
-  { key: 'baixo', label: 'Sem risco' },
+  { key: 'muito_alto', label: 'Risco muito alto' },
+  { key: 'alto',  label: 'Risco alto' },
+  { key: 'medio', label: 'Risco médio' },
+  { key: 'baixo', label: 'Risco baixo' },
 ];
 
 // Selos R1–R4 mostrados em cada chip (só apresentação; o filtro está em filteredMarkers).

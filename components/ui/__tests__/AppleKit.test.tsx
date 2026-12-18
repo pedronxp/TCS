@@ -28,14 +28,14 @@ jest.mock('../../../context/ThemeContext', () => ({
 
 describe('Kit iOS (fase 2)', () => {
   it('usa os rótulos oficiais de risco, sem "Crítico"', () => {
-    expect(RISK_LABELS).toEqual({ R1: 'Sem risco', R2: 'Risco baixo', R3: 'Risco médio', R4: 'Risco alto' });
+    expect(RISK_LABELS).toEqual({ R1: 'Risco baixo', R2: 'Risco médio', R3: 'Risco alto', R4: 'Risco muito alto' });
     expect(Object.values(RISK_LABELS).join(' ')).not.toMatch(/cr[ií]tico/i);
   });
 
   it('anuncia código e rótulo do risco', () => {
     const view = render(<><RiskBadge code="R3" /><RiskPill code="R4" withCode /></>);
-    expect(view.getByLabelText('R3, Risco médio')).toBeTruthy();
-    expect(view.getByText('R4 · Risco alto')).toBeTruthy();
+    expect(view.getByLabelText('R3, Risco alto')).toBeTruthy();
+    expect(view.getByText('R4 · Risco muito alto')).toBeTruthy();
   });
 
   it('dá contorno ao R2 amarelo no tema claro', () => {

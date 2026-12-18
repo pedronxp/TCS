@@ -441,7 +441,7 @@ function InspectionsBlock({ data, extras, root, isMunicipal }: { data: PortalDas
         action={allLink}
       >
         {rows.length === 0 ? (
-          <PortalState icon={ClipboardCheck} title="Nenhuma vistoria R3 ou R4 nos últimos 7 dias" description="Vistorias com risco médio ou alto aparecerão aqui." headingLevel={3} className="min-h-40" />
+          <PortalState icon={ClipboardCheck} title="Nenhuma vistoria R3 ou R4 nos últimos 7 dias" description="Vistorias com risco alto ou muito alto aparecerão aqui." headingLevel={3} className="min-h-40" />
         ) : (
           <ul className="divide-y divide-border border-t border-border">
             {rows.map((inspection) => (

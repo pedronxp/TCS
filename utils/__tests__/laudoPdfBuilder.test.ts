@@ -97,10 +97,10 @@ describe('laudoPdfBuilder', () => {
         }],
       },
     });
-    expect(html).toContain('Resposta do agente:</strong> Risco alto');
-    expect(html).toContain('sem risco, risco baixo, médio ou alto.');
+    expect(html).toContain('Resposta do agente:</strong> Risco muito alto');
+    expect(html).toContain('risco baixo, médio, alto ou muito alto.');
     expect(html).not.toContain('Risco crítico');
-    expect(html).not.toContain('muito alto');
+    expect(html).not.toMatch(/sem risco/i);
   });
 
   it('exibe a justificativa técnica do fluxo altura x distância no relatório', async () => {
@@ -310,7 +310,7 @@ describe('laudoPdfBuilder', () => {
     const html = await buildLaudoHtml({ ...baseLaudo, layout: 'oficio' });
     expect(html).toContain('lx-head');
     expect(html).toContain('Identificação');
-    expect(html).toContain('R4 — Risco alto');
+    expect(html).toContain('R4 — Risco muito alto');
     expect(html).toContain('9,6 pontos');
     expect(html).toContain('data:image/jpeg;base64,');
     expect(html).not.toMatch(/class="risk-panel/);
@@ -330,7 +330,7 @@ describe('laudoPdfBuilder', () => {
     const html = await buildLaudoHtml({ ...baseLaudo, layout: 'resumo' });
     expect(html).toContain('lr-quad');
     expect(html).toContain('lr-addr');
-    expect(html).toContain('R4 — Risco alto');
+    expect(html).toContain('R4 — Risco muito alto');
     expect(html).toContain('Paulo Pedro');
     expect(html).toContain('data:image/jpeg;base64,');
   });

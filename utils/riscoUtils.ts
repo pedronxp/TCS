@@ -152,25 +152,25 @@ const RESPOSTAS_CLASSIFICACAO_RISCO_ESTRUTURAL: Record<string, {
   efeito: string;
 }> = {
   baixo: {
-    resposta: 'Sem risco',
+    resposta: 'Risco baixo',
     nivelMinimo: 'r1',
     pontuacaoMinima: 0,
     efeito: 'Mantém o risco em no mínimo R1.',
   },
   medio: {
-    resposta: 'Risco baixo',
+    resposta: 'Risco médio',
     nivelMinimo: 'r2',
     pontuacaoMinima: 2.1,
     efeito: 'Classifica o risco em no mínimo R2.',
   },
   alto: {
-    resposta: 'Risco médio',
+    resposta: 'Risco alto',
     nivelMinimo: 'r3',
     pontuacaoMinima: 4.0,
     efeito: 'Classifica o risco em no mínimo R3.',
   },
   critico: {
-    resposta: 'Risco alto',
+    resposta: 'Risco muito alto',
     nivelMinimo: 'r4',
     pontuacaoMinima: 7.0,
     efeito: 'Classifica o risco em no mínimo R4.',
@@ -191,10 +191,10 @@ const ORDEM_NIVEL_RISCO: Record<NivelRisco, number> = {
 
 /** Labels de exibição para cada nível de risco */
 export const RISCO_LABELS: Record<NivelRisco, string> = {
-  r1: 'Sem risco',
-  r2: 'Risco baixo',
-  r3: 'Risco médio',
-  r4: 'Risco alto',
+  r1: 'Risco baixo',
+  r2: 'Risco médio',
+  r3: 'Risco alto',
+  r4: 'Risco muito alto',
 };
 
 /** Preenchimento de cada nível, igual aos tokens tcRisk (app, web e PDF). */
@@ -480,7 +480,7 @@ function identificarRegrasCondicionaisEstruturais(params: {
       perguntaId: 'est_q1',
       id: 'fundacao_inexistente',
       label: 'Fundação inexistente',
-      descricao: 'A ausência de fundação observável deve ser classificada pelo agente em um dos quatro níveis: sem risco, risco baixo, médio ou alto.',
+      descricao: 'A ausência de fundação observável deve ser classificada pelo agente em um dos quatro níveis: risco baixo, médio, alto ou muito alto.',
       classificacaoPerguntaId: 'est_q1_inexistente_classificacao_risco',
       explicacaoPerguntaId: 'est_q1_inexistente_explicacao',
     },
@@ -488,7 +488,7 @@ function identificarRegrasCondicionaisEstruturais(params: {
       perguntaId: 'est_q2',
       id: 'estrutura_pilares_vigas_inexistente',
       label: 'Estrutura principal inexistente',
-      descricao: 'A ausência de pilares e vigas observáveis deve ser classificada pelo agente em um dos quatro níveis: sem risco, risco baixo, médio ou alto.',
+      descricao: 'A ausência de pilares e vigas observáveis deve ser classificada pelo agente em um dos quatro níveis: risco baixo, médio, alto ou muito alto.',
       classificacaoPerguntaId: 'est_q2_inexistente_classificacao_risco',
       explicacaoPerguntaId: 'est_q2_inexistente_explicacao',
     },
@@ -683,7 +683,7 @@ export function calcularRiscoFormulario(params: {
 
 /**
  * Nas classificações estruturais o texto vem da opção escolhida: o gravado pode
- * ser da escala antiga, em que "Risco alto" era R3.
+ * ser de uma escala antiga, em que "Risco alto" era R4.
  */
 function respostaDeRegraSalva(regra: { id?: unknown; respostaId?: unknown; resposta?: unknown }): string {
   const classificacao = ['fundacao_inexistente', 'estrutura_pilares_vigas_inexistente'].includes(String(regra.id))
@@ -743,8 +743,8 @@ export function parseCalculoRiscoSnapshot(raw: unknown): CalculoRiscoSnapshot | 
           id: String(regra.id || ''),
           label: String(regra.label || ''),
           descricao: String(regra.descricao || '').replace(
-            /como risco baixo, médio, alto ou (?:crítico|muito alto)/gi,
-            'em um dos quatro níveis: sem risco, risco baixo, médio ou alto',
+            /como risco baixo, médio, alto ou (?:crítico|muito alto)|em um dos quatro níveis: sem risco, risco baixo, médio ou alto/gi,
+            'em um dos quatro níveis: risco baixo, médio, alto ou muito alto',
           ),
           perguntaId: String(regra.perguntaId || ''),
           respostaId: String(regra.respostaId || ''),
@@ -820,7 +820,7 @@ export function riscoConduta(nivel: string): string {
     r1: 'A estrutura apresenta condições adequadas. Recomenda-se monitoramento preventivo periódico e manutenção de rotina.',
     r2: 'Foram identificadas irregularidades. Recomenda-se laudo técnico complementar e medidas de reforço estrutural em curto prazo.',
     r3: 'ATENÇÃO: Risco elevado detectado. Recomenda-se interdição preventiva imediata e evacuação até laudo estrutural por engenheiro habilitado.',
-    r4: 'EMERGÊNCIA: risco alto, com ameaça à vida. Evacuar imediatamente. Acionar defesa civil municipal e corpo de bombeiros. Interdição obrigatória.',
+    r4: 'EMERGÊNCIA: risco muito alto, com ameaça à vida. Evacuar imediatamente. Acionar defesa civil municipal e corpo de bombeiros. Interdição obrigatória.',
   };
   return map[normalizarNivelRisco(nivel)];
 }

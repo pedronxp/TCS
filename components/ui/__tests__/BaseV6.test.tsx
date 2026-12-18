@@ -83,8 +83,8 @@ describe('base compartilhada do app (cabeçalho, cartões, folhas, menu e aviso)
 
   it('MetricCard: R3 usa a tinta laranja oficial, não a vermelha', () => {
     const { Colors } = require('../../../constants/Colors');
-    const view = render(<MetricCard label="Risco médio" value={9} tone="r3" />);
-    expect(StyleFlat(view.getByText('Risco médio').props.style).color).toBe(Colors.light.riscoR3Text);
+    const view = render(<MetricCard label="Risco alto" value={9} tone="r3" />);
+    expect(StyleFlat(view.getByText('Risco alto').props.style).color).toBe(Colors.light.riscoR3Text);
     expect(Colors.light.riscoR3Text).not.toBe(Colors.light.riscoR4Text);
   });
 
@@ -93,12 +93,12 @@ describe('base compartilhada do app (cabeçalho, cartões, folhas, menu e aviso)
     const onDismiss = jest.fn();
     const options = [
       { key: 'a', title: 'Todos', selected: true },
-      { key: 'r4', title: 'Risco alto', meta: '4' },
+      { key: 'r4', title: 'Risco muito alto', meta: '4' },
     ];
     const instant = render(<OptionSheet visible title="Risco" options={options} onSelect={onSelect} onDismiss={onDismiss} footer="Filtra a lista." />);
     expect(instant.queryByLabelText('OK')).toBeNull();
     expect(instant.getByText('Filtra a lista.')).toBeTruthy();
-    fireEvent.press(instant.getByText('Risco alto'));
+    fireEvent.press(instant.getByText('Risco muito alto'));
     expect(onSelect).toHaveBeenCalledWith('r4');
     fireEvent.press(instant.getByLabelText('Cancelar'));
     expect(onDismiss).toHaveBeenCalledTimes(1);
@@ -107,7 +107,7 @@ describe('base compartilhada do app (cabeçalho, cartões, folhas, menu e aviso)
     const onConfirm = jest.fn();
     onSelect.mockClear();
     const confirming = render(<OptionSheet visible title="Risco" options={options} onSelect={onSelect} onDismiss={onDismiss} onConfirm={onConfirm} />);
-    fireEvent.press(confirming.getByText('Risco alto'));
+    fireEvent.press(confirming.getByText('Risco muito alto'));
     expect(onSelect).not.toHaveBeenCalled();
     expect(onConfirm).not.toHaveBeenCalled();
     fireEvent.press(confirming.getByLabelText('OK'));

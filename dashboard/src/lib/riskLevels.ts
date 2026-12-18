@@ -5,10 +5,10 @@
 export type RiskCode = 'R1' | 'R2' | 'R3' | 'R4';
 
 export const RISK_NAME: Record<RiskCode, string> = {
-  R1: 'Sem risco',
-  R2: 'Risco baixo',
-  R3: 'Risco médio',
-  R4: 'Risco alto',
+  R1: 'Risco baixo',
+  R2: 'Risco médio',
+  R3: 'Risco alto',
+  R4: 'Risco muito alto',
 };
 
 export function asRiskCode(value: string | null | undefined): RiskCode | null {
@@ -16,7 +16,7 @@ export function asRiskCode(value: string | null | undefined): RiskCode | null {
   return upper === 'R1' || upper === 'R2' || upper === 'R3' || upper === 'R4' ? upper : null;
 }
 
-/** "R3 — Risco médio"; cai no valor original quando não é um nível conhecido. */
+/** "R3 — Risco alto"; cai no valor original quando não é um nível conhecido. */
 export function riskLabel(value: string | null | undefined, fallback = 'Sem classificação') {
   const code = asRiskCode(value);
   return code ? `${code} — ${RISK_NAME[code]}` : value || fallback;

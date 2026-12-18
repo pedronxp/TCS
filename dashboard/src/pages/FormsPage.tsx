@@ -1108,9 +1108,9 @@ function QuestionEditor({
                         <SelectTrigger aria-label={`Nível mínimo do card ${optionIndex + 1}`} className="h-9 w-40 bg-card text-xs"><SelectValue /></SelectTrigger>
                         <SelectContent>
                           <SelectItem value="nenhum">Nenhum</SelectItem>
-                          <SelectItem value="r2">R2 Risco baixo</SelectItem>
-                          <SelectItem value="r3">R3 Risco médio</SelectItem>
-                          <SelectItem value="r4">R4 Risco alto</SelectItem>
+                          <SelectItem value="r2">R2 Risco médio</SelectItem>
+                          <SelectItem value="r3">R3 Risco alto</SelectItem>
+                          <SelectItem value="r4">R4 Risco muito alto</SelectItem>
                         </SelectContent>
                       </Select>
                     </div>

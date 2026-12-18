@@ -262,7 +262,7 @@ export function RelatoriosPage() {
           {/* Cards de resumo */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
             <CardResumo label="Total de vistorias" valor={vistorias.length} cor="text-foreground" />
-            <CardResumo label="Risco médio e alto (R3 + R4)" valor={alto} cor="text-risk-r4" />
+            <CardResumo label="Risco alto e muito alto (R3 + R4)" valor={alto} cor="text-risk-r4" />
             <CardResumo label="Médio risco (R2)" valor={medio} cor="text-risk-r2" />
             <CardResumo label="Baixo risco (R1)" valor={baixo} cor="text-risk-r1" />
           </div>
