@@ -23,3 +23,6 @@ export async function generationErrorMessage(error: unknown, data: unknown): Pro
   // Os outros 409 são numeração repetida: alguém emitiu ao mesmo tempo.
   return response instanceof Response && response.status === 409 ? 'Outra versão foi emitida ao mesmo tempo. Tente de novo.' : FALLBACK;
 }
+
+/** Em branco ou igual ao padrão, o documento sai com o texto padrão. */
+export const isDefaultLegalBasis = (value: string, standard: string) => !value.trim() || value.trim() === standard.trim();

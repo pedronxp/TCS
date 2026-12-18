@@ -1,10 +1,11 @@
 import { SignedFileLink } from '@/components/domain/SignedFileLink';
 import { openFileTab, showSignedFile } from '@/lib/openSignedFile';
 import { useInspectionDocuments, useRefreshInspection, validVersion } from '@/lib/inspectionDocuments';
-import { generationErrorMessage } from '@/lib/documentGeneration';
+import { generationErrorMessage, isDefaultLegalBasis } from '@/lib/documentGeneration';
+import { DocumentSummary, FormBlock, GenerateAction, LegalBasisField, NotesField, TextField } from '@/components/domain/DocumentForm';
 import { IssuedVersions, type JustIssued } from '@/components/domain/IssuedVersions';
 import { isOtherTechnician, parseInspectionTechnician, saveInspectionTechnician, type InspectionTechnician } from '@/lib/inspectionTechnician';
-import { useMemo, useRef, useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowLeft, CircleCheck, Download, ExternalLink, Eye, FileCheck2, Image, PenLine, Printer, ShieldAlert } from 'lucide-react';
 import { Link, useParams } from 'react-router-dom';
@@ -14,9 +15,7 @@ import { BlockError } from '@/components/domain/QueryBlock';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
-import { Input } from '@/components/ui/Input';
 import { Label } from '@/components/ui/Label';
-import { Textarea } from '@/components/ui/Textarea';
 import { supabase } from '@/lib/supabase';
 import { issuanceLabel } from '@/lib/documentIssuance';
 import { useAuth } from '@/contexts/AuthContext';
@@ -38,6 +37,10 @@ type Inspection = {
   agentUid: string | null; mediaStatus: unknown; photoPaths: string[];
 };
 type AuthorizedResource = { url: string; filename: string };
+
+// O que o PDF escreve sob a assinatura quando o cargo fica em branco (gerador do servidor e utils/laudoPdfBuilder).
+const REPORT_DEFAULT_ROLE = 'Agente de Proteção e Defesa Civil';
+const TERM_DEFAULT_ROLE = 'Vistoriador de Proteção e Defesa Civil';
 
 const titles: Record<WorkspaceKind, string> = { laudo: 'Laudo técnico', relatorio: 'Relatório de vistoria', termo: 'Termo de interdição', fotos: 'Fotos registradas' };
 
@@ -108,6 +111,10 @@ function DocumentWorkspace({ kind, inspection }: { kind: WorkspaceKind; inspecti
   const [techName, setTechName] = useState(savedTechnician);
   const [techRole, setTechRole] = useState(savedRole);
   const technicianChanged = techName.trim() !== savedTechnician || techRole.trim() !== savedRole;
+  // Mesma regra do servidor ao gravar a troca (set_inspection_technician).
+  const technicianError = techName.trim() === savedTechnician ? null
+    : !techName.trim() ? 'Informe o técnico responsável.'
+      : techName.trim().length < 3 ? 'O nome precisa ter pelo menos 3 letras.' : null;
   // Com o nome de outro técnico, a linha sai em branco para ele assinar.
   const otherTechnician = isOtherTechnician(techName, inspection.agentName);
   const mediaReady = media.complete || Boolean(mediaWaiverReason);
@@ -126,18 +133,17 @@ function DocumentWorkspace({ kind, inspection }: { kind: WorkspaceKind; inspecti
     : kind === 'relatorio' ? Boolean(justIssued || report) || inspection.documents.report
       : kind === 'termo' ? Boolean(termVersion) || inspection.documents.term : inspection.photoCount > 0;
   const saveTechnician = async () => {
-    if (operationLock.current) return;
+    if (operationLock.current || technicianError) return;
     operationLock.current = true; setLoading(true); setMessage(null);
     try {
       await saveInspectionTechnician(inspection.id, techName, techRole);
-      if (!techName.trim()) setTechName(inspection.agentName ?? '');
       onUpdated();
       setMessage('Técnico salvo. O aplicativo e o site passam a usar este nome e cargo. Documentos já emitidos não mudam: gere uma nova versão.', true);
     } catch (e) { setMessage(e instanceof Error ? e.message : 'Não foi possível salvar o técnico.'); }
     finally { operationLock.current = false; setLoading(false); }
   };
   const generatePreservedReport = async () => {
-    if (operationLock.current || loadingRules) return;
+    if (operationLock.current || loadingRules || technicianError) return;
     if (!rules.report) { setMessage(MODELO_DESATIVADO); return; }
     operationLock.current = true; setLoading(true); setMessage(null);
     const request = {
@@ -203,12 +209,13 @@ function DocumentWorkspace({ kind, inspection }: { kind: WorkspaceKind; inspecti
   const termBlocked = !inspection.canViewSensitive ? 'Sua conta não tem acesso aos dados pessoais desta vistoria, e o Termo precisa deles.'
     : !ownTechnicalInspection ? `O Termo só pode ser gerado por quem registrou a vistoria${inspection.agentName ? ` (${inspection.agentName})` : ''}. Ninguém assina no lugar dessa pessoa.`
       : !mediaReady ? `Complete as fotos antes de gerar o Termo. ${inspectionMediaLabel(media)}.` : null;
+  const cpfError = !rules.requireCpf || cpfValido(term.cpf) ? null : term.cpf.trim() ? 'CPF inválido.' : 'Informe o CPF do notificado.';
+  const termMissing = [!term.name.trim() && 'o nome do notificado', cpfError && (term.cpf.trim() ? 'um CPF válido' : 'o CPF do notificado')].filter((item): item is string => Boolean(item));
   const requestTerm = () => {
     if (loadingRules) return;
     if (!rules.term) { setMessage(MODELO_DESATIVADO); return; }
     if (termBlocked) { setMessage(termBlocked); return; }
-    if (!term.name.trim()) { setMessage('Informe o nome do notificado para gerar o Termo.'); return; }
-    if (rules.requireCpf && !cpfValido(term.cpf)) { setMessage(term.cpf.trim() ? 'CPF inválido.' : 'Informe o CPF do notificado.'); return; }
+    if (termMissing.length) return;
     if (signature.length === 0 && !otherTechnician) { setSignatureModal('termo'); setMessage(null); return; }
     void printTerm();
   };
@@ -283,44 +290,57 @@ function DocumentWorkspace({ kind, inspection }: { kind: WorkspaceKind; inspecti
   if (kind === 'relatorio' && reportFromAppOnly) return <AppIssuedReport inspection={inspection} available={available} />;
   if (kind === 'relatorio') return <>
     <DocumentCard title="Relatório de vistoria" available={available} description="Confira os dados, escolha o tipo e gere o PDF. Cada geração cria uma nova versão; as anteriores não mudam.">
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,.9fr)]">
-        <div className="space-y-2">
-          <Label htmlFor="report-notes">Observações técnicas do vistoriador</Label>
-          <Textarea id="report-notes" rows={8} value={reportNotes} onChange={(event) => setReportNotes(event.target.value)} placeholder="Observações que devem constar nesta versão…" />
-          <p className="text-xs leading-5 text-muted-foreground">Vale só para esta versão. As respostas da vistoria não são alteradas aqui.</p>
+      <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,.72fr)]">
+        <div className="min-w-0 space-y-8">
+          <FormBlock step={1} title="Quem fez e quem pediu">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <TextField id="technician-name" label="Técnico responsável" required maxLength={120} value={techName} onChange={setTechName} error={technicianError}
+                description={otherTechnician ? `Registrada por ${inspection.agentName ?? 'outra conta'}. O documento sai com o nome de ${techName.trim()} e a linha de assinatura em branco.` : 'Troque o nome se outra pessoa fez a vistoria. Vale para o aplicativo e o site.'} />
+              <TextField id="technician-role" label="Cargo / função" maxLength={120} value={techRole} onChange={setTechRole} placeholder="Ex.: Engenheiro civil"
+                description={`Sai abaixo do nome na assinatura. Em branco, sai “${REPORT_DEFAULT_ROLE}”.`} />
+            </div>
+            {technicianChanged && <div className="flex flex-wrap items-center gap-3 rounded-xl border bg-muted/30 p-3">
+              <p className="min-w-0 flex-1 basis-52 text-xs leading-5 text-muted-foreground">Técnico ou cargo alterado. A troca é salva ao gerar o PDF, ou agora, sem gerar.</p>
+              <Button size="sm" variant="secondary" disabled={loading || Boolean(technicianError)} onClick={() => void saveTechnician()}>Salvar técnico</Button>
+            </div>}
+            <TextField id="requester-name" label="Solicitante" maxLength={200} value={requesterName} onChange={setRequesterName} placeholder="Nome de quem pediu a vistoria"
+              description="No PDF aparece como “Responsável pelo imóvel”. Em branco, sai um traço." />
+          </FormBlock>
+          <FormBlock step={2} title="O que vai escrito">
+            <NotesField value={reportNotes} onChange={setReportNotes} />
+            <LegalBasisField value={baseLegal} standard={BASE_LEGAL_PADRAO} onChange={setBaseLegal} />
+          </FormBlock>
         </div>
-        <DocumentFacts inspection={inspection} technician={techName.trim() || inspection.agentName} role={techRole.trim()} requester={requesterName.trim()} />
+        <FormBlock step={3} title="Confira o que sai no documento">
+          <DocumentSummary risk={inspection.risk} rows={[
+            { label: 'Protocolo', value: inspection.protocol },
+            { label: 'Data da vistoria', value: formatDate(inspection.occurredAt) },
+            { label: 'Técnico responsável', value: technicianError ? null : techName.trim(), empty: technicianError ? 'Falta preencher' : 'Não informado', note: otherTechnician ? 'Assinatura em branco' : undefined },
+            { label: 'Cargo / função', value: techRole.trim(), empty: REPORT_DEFAULT_ROLE, note: techRole.trim() ? undefined : 'Padrão, porque o campo está vazio' },
+            { label: 'Solicitante', value: requesterName.trim() },
+            { label: 'Observações', value: reportNotes.trim() && 'Incluídas', empty: 'Nenhuma' },
+            { label: 'Base legal', value: isDefaultLegalBasis(baseLegal, BASE_LEGAL_PADRAO) ? 'Texto padrão' : 'Texto editado' },
+          ]} />
+        </FormBlock>
       </div>
-      <div className="mt-5 space-y-2">
-        <Label htmlFor="base-legal">Base Legal</Label>
-        <Textarea id="base-legal" rows={4} value={baseLegal} onChange={(event) => setBaseLegal(event.target.value)} />
-        <p className="text-xs leading-5 text-muted-foreground">Texto padrão do relatório. Edite apenas se houver norma específica para esta versão.</p>
-      </div>
-      <div className="mt-5 grid gap-4 sm:grid-cols-2">
-        <Field label="Técnico responsável" value={techName} onChange={setTechName} />
-        <Field label="Cargo / função" value={techRole} onChange={setTechRole} />
-        <Field label="Solicitante" value={requesterName} onChange={setRequesterName} />
-      </div>
-      <div className="mt-3 flex flex-wrap items-center gap-3 text-xs leading-5 text-muted-foreground">
-        <p className="min-w-0 flex-1">{otherTechnician ? `Registrada por ${inspection.agentName ?? 'outra conta'}. O documento sai com o nome de ${techName.trim()} e a linha de assinatura em branco.` : 'Troque o nome se outra pessoa fez a vistoria. Vale para o aplicativo e o site.'}</p>
-        {technicianChanged && <Button size="sm" variant="secondary" disabled={loading} onClick={() => void saveTechnician()}>Salvar técnico</Button>}
-      </div>
-      <div className="mt-5 rounded-xl border p-4 text-sm">
-        <label className="block font-medium" htmlFor="issuance-status">Tipo de emissão</label>
-        <select id="issuance-status" aria-describedby="issuance-help" className="mt-2 w-full min-w-0 max-w-full rounded-lg border bg-background p-2" value={effectiveIssuance} onChange={e => setIssuance(e.target.value as 'preliminary' | 'final')}>
-          <option value="preliminary">Versão preliminar</option>
-          <option value="final" disabled={Boolean(finalBlocked)}>Final — assinada por quem registrou</option>
-        </select>
-        <p id="issuance-help" className="mt-2 text-muted-foreground">{effectiveIssuance === 'final'
-          ? 'Sai com a sua assinatura e passa a ser a versão que vale.'
-          : `Sai sem assinatura e com o aviso “versão preliminar” no PDF.${finalBlocked ? ` A final está bloqueada: ${finalBlocked}.` : ''}`}</p>
-        <p className="mt-2 text-muted-foreground">{inspectionMediaLabel(media)}</p>
-        {report && issuanceLabel(report) === 'Final' && effectiveIssuance === 'preliminary' && <p className="mt-2">Já existe a versão {report.document_version} final. Uma preliminar não a substitui.</p>}
-        {effectiveIssuance === 'final' && <SignatureStatus count={signature.length} onClear={() => setSignature([])} />}
-      </div>
-      {rules.report
-        ? <Button className="mt-5" disabled={loading || loadingRules} onClick={requestReport}><Printer />{loading ? 'Gerando PDF…' : effectiveIssuance === 'final' ? 'Gerar versão final em PDF' : 'Gerar versão preliminar em PDF'}</Button>
-        : <Message text={MODELO_DESATIVADO} done={false} />}
+      <FormBlock step={4} title="Tipo e PDF" className="mt-8 border-t pt-6">
+        <div className="space-y-2 text-sm">
+          <label className="block font-semibold" htmlFor="issuance-status">Tipo de emissão</label>
+          <select id="issuance-status" aria-describedby="issuance-help" className="h-[30px] w-full min-w-0 rounded-[7px] border-[0.5px] border-input bg-card px-2 text-sm focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/25 max-lg:h-11 sm:max-w-sm" value={effectiveIssuance} onChange={e => setIssuance(e.target.value as 'preliminary' | 'final')}>
+            <option value="preliminary">Versão preliminar</option>
+            <option value="final" disabled={Boolean(finalBlocked)}>Final — assinada por quem registrou</option>
+          </select>
+          <p id="issuance-help" className="text-muted-foreground">{effectiveIssuance === 'final'
+            ? 'Sai com a sua assinatura e passa a ser a versão que vale.'
+            : `Sai sem assinatura e com o aviso “versão preliminar” no PDF.${finalBlocked ? ` A final está bloqueada: ${finalBlocked}.` : ''}`}</p>
+          <p className="text-muted-foreground">{inspectionMediaLabel(media)}</p>
+          {report && issuanceLabel(report) === 'Final' && effectiveIssuance === 'preliminary' && <p>Já existe a versão {report.document_version} final. Uma preliminar não a substitui.</p>}
+          {effectiveIssuance === 'final' && <SignatureStatus count={signature.length} onClear={() => setSignature([])} />}
+        </div>
+        {rules.report
+          ? <GenerateAction disabled={loading || loadingRules} missing={technicianError ? [techName.trim() ? 'o nome completo do técnico responsável' : 'o nome do técnico responsável'] : []} onClick={requestReport}><Printer />{loading ? 'Gerando PDF…' : effectiveIssuance === 'final' ? 'Gerar versão final em PDF' : 'Gerar versão preliminar em PDF'}</GenerateAction>
+          : <Message text={MODELO_DESATIVADO} done={false} />}
+      </FormBlock>
       {message && <Message {...message} />}
       <IssuedVersions inspectionId={inspection.id} currentTechnician={savedTechnician} types={['report', 'technical_report']} justIssued={justIssued} />
     </DocumentCard>
@@ -333,20 +353,45 @@ function DocumentWorkspace({ kind, inspection }: { kind: WorkspaceKind; inspecti
         ? <p className="rounded-xl border p-4 text-sm" role="note">{termBlocked}</p>
         : <>
           <p className="mb-5 rounded-xl border p-4 text-sm" role="note">O site não guarda cópia deste Termo e não coleta a ciência dele. Para guardar no sistema e colher a ciência do morador, gere o Termo pelo aplicativo.</p>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Nome do notificado" value={term.name} onChange={(name) => setTerm({ ...term, name })} />
-            {rules.requireCpf && <Field label="CPF" value={term.cpf} onChange={(cpf) => setTerm({ ...term, cpf })} />}
-            <Field label="Rua" value={term.street} onChange={(street) => setTerm({ ...term, street })} />
-            <Field label="Número" value={term.number} onChange={(number) => setTerm({ ...term, number })} />
-            <Field label="Complemento" value={term.complement} onChange={(complement) => setTerm({ ...term, complement })} />
-            <Field label="Bairro" value={term.district} onChange={(district) => setTerm({ ...term, district })} />
-            <Field label="Cidade" value={term.city} onChange={(city) => setTerm({ ...term, city })} />
-            <Field label="Telefone" value={term.phone} onChange={(phone) => setTerm({ ...term, phone })} />
+          <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,.72fr)]">
+            <div className="min-w-0 space-y-8">
+              <FormBlock step={1} title="Quem está sendo notificado">
+                <TextField id="term-name" label="Nome do notificado" required value={term.name} onChange={(name) => setTerm({ ...term, name })} error={term.name.trim() ? null : 'Informe o nome do notificado.'} />
+                <div className="grid gap-4 sm:grid-cols-2">
+                  {rules.requireCpf && <TextField id="term-cpf" label="CPF" required inputMode="numeric" value={term.cpf} onChange={(cpf) => setTerm({ ...term, cpf })} error={cpfError} />}
+                  <TextField id="term-phone" label="Telefone" type="tel" value={term.phone} onChange={(phone) => setTerm({ ...term, phone })} />
+                </div>
+              </FormBlock>
+              <FormBlock step={2} title="Endereço do notificado">
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <TextField id="term-street" label="Rua" value={term.street} onChange={(street) => setTerm({ ...term, street })} />
+                  <TextField id="term-number" label="Número" value={term.number} onChange={(number) => setTerm({ ...term, number })} />
+                  <TextField id="term-complement" label="Complemento" value={term.complement} onChange={(complement) => setTerm({ ...term, complement })} />
+                  <TextField id="term-district" label="Bairro" value={term.district} onChange={(district) => setTerm({ ...term, district })} />
+                  <TextField id="term-city" label="Cidade" value={term.city} onChange={(city) => setTerm({ ...term, city })} />
+                </div>
+                <p className="text-xs leading-5 text-muted-foreground">Telefone e endereço são opcionais: em branco, sai um traço no documento.</p>
+              </FormBlock>
+            </div>
+            <FormBlock step={3} title="Confira o que sai no documento">
+              <DocumentSummary risk={inspection.risk} rows={[
+                { label: 'Protocolo', value: inspection.protocol },
+                { label: 'Data da vistoria', value: formatDate(inspection.occurredAt) },
+                { label: 'Notificado', value: term.name.trim(), empty: 'Falta preencher' },
+                ...(rules.requireCpf ? [{ label: 'CPF', value: term.cpf.trim(), empty: 'Falta preencher' }] : []),
+                { label: 'Endereço', value: [term.street, term.number, term.complement, term.district, term.city].map(part => part.trim()).filter(Boolean).join(', ') },
+                { label: 'Técnico responsável', value: techName.trim() || inspection.agentName, empty: 'Não informado', note: otherTechnician ? 'Assinatura em branco' : undefined },
+                { label: 'Cargo / função', value: techRole.trim(), empty: TERM_DEFAULT_ROLE },
+              ]} />
+              <p className="text-xs leading-5 text-muted-foreground">Técnico e cargo são trocados na tela do <Link className="underline" to={`/app/protocolos/${inspection.id}/relatorio`}>Relatório de vistoria</Link>.</p>
+            </FormBlock>
           </div>
-          {otherTechnician
-            ? <p className="mt-5 text-sm text-muted-foreground">O Termo sai com o nome de {techName.trim()} e a linha de assinatura em branco.</p>
-            : <SignatureStatus count={signature.length} onClear={() => setSignature([])} />}
-          <Button className="mt-5" disabled={loading || loadingRules} onClick={requestTerm}><Printer />Gerar Termo e abrir impressão</Button>
+          <FormBlock step={4} title="Assinatura e PDF" className="mt-8 border-t pt-6">
+            {otherTechnician
+              ? <p className="text-sm text-muted-foreground">O Termo sai com o nome de {techName.trim()} e a linha de assinatura em branco.</p>
+              : <SignatureStatus count={signature.length} onClear={() => setSignature([])} />}
+            <GenerateAction disabled={loading || loadingRules} missing={termMissing} onClick={requestTerm}><Printer />Gerar Termo e abrir impressão</GenerateAction>
+          </FormBlock>
         </>)}
       {message && <Message {...message} />}
       <IssuedVersions inspectionId={inspection.id} currentTechnician={savedTechnician} types={['interdiction_term']} />
@@ -364,7 +409,7 @@ function AppIssuedReport({ inspection, available }: { inspection: Inspection; av
 }
 
 function SignatureStatus({ count, onClear }: { count: number; onClear: () => void }) {
-  return <div className="mt-5 flex flex-wrap items-center gap-3 rounded-xl border bg-muted/30 p-4">
+  return <div className="flex flex-wrap items-center gap-3 rounded-xl border bg-muted/30 p-4">
     <PenLine className="h-4 w-4 text-primary" aria-hidden="true" />
     <p className="flex-1 text-sm"><span className="font-semibold">{count ? 'Assinatura pronta' : 'Falta assinar'}</span><span className="text-muted-foreground">{count ? ' — entra no próximo PDF gerado nesta tela.' : ' — o quadro de assinatura abre ao gerar.'}</span></p>
     {count > 0 && <Button variant="outline" onClick={onClear}>Limpar assinatura</Button>}
@@ -372,9 +417,6 @@ function SignatureStatus({ count, onClear }: { count: number; onClear: () => voi
 }
 
 function DocumentCard({ title, available, description, children }: { title: string; available: boolean; description: string; children: ReactNode }) { return <Card><CardHeader><div className="flex flex-wrap items-center justify-between gap-3"><CardTitle className="flex items-center gap-2"><FileCheck2 className="h-5 w-5 text-primary" />{title}</CardTitle><Badge variant={available ? 'success' : 'secondary'}>{available ? 'Disponível' : 'Não gerado'}</Badge></div><p className="text-sm leading-6 text-muted-foreground">{description}</p></CardHeader><CardContent>{children}</CardContent></Card>; }
-function DocumentFacts({ inspection, technician, role, requester }: { inspection: Inspection; technician: string | null; role: string; requester: string }) { return <div className="rounded-xl border bg-muted/30 p-4"><p className="text-sm font-semibold">Dados que constarão no documento</p><dl className="mt-4 space-y-3 text-sm"><Fact label="Protocolo" value={inspection.protocol} /><Fact label="Risco" value={inspection.risk?.toUpperCase() ?? 'Não informado'} /><Fact label="Técnico responsável" value={technician || 'Não informado'} />{role && <Fact label="Cargo / função" value={role} />}<Fact label="Solicitante" value={requester || 'Não informado'} /><Fact label="Data" value={formatDate(inspection.occurredAt)} /></dl></div>; }
-function Fact({ label, value }: { label: string; value: string }) { return <div className="flex min-w-0 flex-wrap items-start justify-between gap-3"><dt className="text-muted-foreground">{label}</dt><dd className="min-w-0 break-words text-right font-medium">{value}</dd></div>; }
-function Field({ label, value, onChange }: { label: string; value: string; onChange: (value: string) => void }) { const id = useMemo(() => `term-${label.toLowerCase().replace(/[^a-z]+/g, '-')}`, [label]); return <div className="space-y-2"><Label htmlFor={id}>{label}</Label><Input id={id} value={value} onChange={(event) => onChange(event.target.value)} /></div>; }
 
 /** Área de assinatura manuscrita; produz traços normalizados (0–1) iguais aos do app. */
 function SignaturePad({ strokes, onChange }: { strokes: SignatureStroke[]; onChange: (strokes: SignatureStroke[]) => void }) {
@@ -410,4 +452,4 @@ function answerField(answers: unknown, keys: string[]): string | null {
   return null;
 }
 function numberValue(value: unknown): number | null { return typeof value === 'number' && Number.isFinite(value) ? value : null; }
-function formatDate(value: string | null) { if (!value) return 'Data não informada'; const date = new Date(value); return Number.isNaN(date.getTime()) ? 'Data não informada' : date.toLocaleString('pt-BR'); }
+function formatDate(value: string | null) { if (!value) return 'Data não informada'; const date = new Date(value); return Number.isNaN(date.getTime()) ? 'Data não informada' : date.toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }); }

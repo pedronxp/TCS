@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
@@ -17,7 +17,7 @@ vi.mock('../../../utils/laudoPdfBuilder', () => ({ BASE_LEGAL_PADRAO: 'Base lega
 
 const detail = {
   id: 'inspection-1', protocol: 'TCS-1', documents: { report: false, laudo: false, term: false },
-  agent_name: 'Pedro', agent_uid: 'pedro', risk_level: 'r4', can_view_sensitive: true, photo_count: 1,
+  agent_name: 'Pedro', agent_uid: 'pedro', risk_level: 'r4', occurred_at: '2026-10-10T10:20:00', can_view_sensitive: true, photo_count: 1,
   photo_urls: ['fotos:users/pedro/inspection-1/photos/a.jpg'],
   media_status: { expected_count: 3, available_count: 1, pending_count: 2, revision: 10,
     manifest: { version: 1, revision: 10, expected: 3, available: 1, items: [
@@ -86,7 +86,7 @@ describe('owner inspection web workflow', () => {
   });
   it('grava o técnico trocado antes de gerar, e a versão final fica bloqueada para quem registrou', async () => {
     setup('relatorio');
-    const name = await screen.findByLabelText('Técnico responsável');
+    const name = await screen.findByLabelText(/Técnico responsável/);
     expect(name).toHaveValue('Pedro');
     await userEvent.clear(name);
     await userEvent.type(name, 'Técnica Exemplo');
@@ -100,7 +100,7 @@ describe('owner inspection web workflow', () => {
     const base = mocks.rpc.getMockImplementation()!;
     mocks.rpc.mockImplementation(async (name: string) => name === 'set_inspection_technician' ? { data: null, error: { code: '42501' } } : base(name));
     setup('relatorio');
-    await userEvent.type(await screen.findByLabelText('Técnico responsável'), ' Outro');
+    await userEvent.type(await screen.findByLabelText(/Técnico responsável/), ' Outro');
     await userEvent.click(screen.getByRole('button', { name: /Gerar versão preliminar em PDF/i }));
     expect(await screen.findByText(/não pode trocar o técnico/)).toBeInTheDocument();
     expect(mocks.invoke).not.toHaveBeenCalled();
@@ -134,6 +134,53 @@ describe('owner inspection web workflow', () => {
     expect(screen.queryByRole('button', { name: /Gerar Termo/ })).not.toBeInTheDocument();
     expect(await screen.findByText('Termo v1')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Coletar ciência' })).toBeInTheDocument();
+  });
+  it('o resumo acompanha os campos, com o risco por extenso e a data sem segundos', async () => {
+    setup('relatorio');
+    const summary = within(await screen.findByRole('region', { name: /Confira o que sai no documento/ }));
+    expect(summary.getByText('Risco alto')).toBeInTheDocument();
+    expect(summary.getByText('10/10/2026, 10:20')).toBeInTheDocument();
+    expect(summary.getByText('Agente de Proteção e Defesa Civil')).toBeInTheDocument();
+    await userEvent.type(screen.getByLabelText('Cargo / função'), 'Engenheira');
+    await userEvent.type(screen.getByLabelText('Solicitante'), 'Morador Exemplo');
+    expect(summary.getByText('Engenheira')).toBeInTheDocument();
+    expect(summary.getByText('Morador Exemplo')).toBeInTheDocument();
+    expect(summary.queryByText('Agente de Proteção e Defesa Civil')).not.toBeInTheDocument();
+  });
+  it('sem o nome do técnico, o botão bloqueia e diz o que falta', async () => {
+    setup('relatorio');
+    await userEvent.clear(await screen.findByLabelText(/Técnico responsável/));
+    await userEvent.tab();
+    expect(screen.getByRole('alert')).toHaveTextContent('Informe o técnico responsável.');
+    expect(screen.getByText('Falta preencher')).toBeInTheDocument();
+    expect(screen.getByText('Falta o nome do técnico responsável.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Gerar versão preliminar/ })).toBeDisabled();
+  });
+  it('edita a base legal e volta ao texto padrão', async () => {
+    setup('relatorio');
+    await userEvent.click(await screen.findByRole('button', { name: 'Editar base legal' }));
+    const field = screen.getByRole('textbox', { name: 'Base legal' });
+    expect(field).toHaveFocus();
+    await userEvent.type(field, ' municipal');
+    await userEvent.click(screen.getByRole('button', { name: /Gerar versão preliminar/ }));
+    expect(mocks.invoke).toHaveBeenLastCalledWith('generate-inspection-laudo', { body: expect.objectContaining({ base_legal: 'Base legal municipal' }) });
+    await userEvent.click(screen.getByRole('button', { name: 'Voltar ao texto padrão' }));
+    expect(screen.queryByRole('textbox', { name: 'Base legal' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Editar base legal' })).toHaveFocus();
+    await userEvent.click(screen.getByRole('button', { name: /Gerar versão preliminar/ }));
+    expect(mocks.invoke).toHaveBeenLastCalledWith('generate-inspection-laudo', { body: expect.objectContaining({ base_legal: 'Base legal' }) });
+  });
+  it('Termo: o botão diz que falta o nome do notificado e libera quando ele é preenchido', async () => {
+    const base = mocks.rpc.getMockImplementation()!;
+    mocks.rpc.mockImplementation(async (name: string) => name === 'get_internal_protocol_inspection'
+      ? { data: { ...detail, agent_uid: 'owner', media_status: { expected_count: 0, available_count: 0, pending_count: 0, revision: 1 } }, error: null } : base(name));
+    setup('termo');
+    const generate = await screen.findByRole('button', { name: /Gerar Termo/ });
+    expect(generate).toBeDisabled();
+    expect(screen.getByText('Falta o nome do notificado.')).toBeInTheDocument();
+    await userEvent.type(screen.getByLabelText(/Nome do notificado/), 'Morador Exemplo');
+    await waitFor(() => expect(generate).toBeEnabled());
+    expect(screen.getByText('Morador Exemplo')).toBeInTheDocument();
   });
   it('sem laudo, explica onde ele é gerado', async () => {
     setup('laudo');

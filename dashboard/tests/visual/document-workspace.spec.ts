@@ -15,7 +15,7 @@ test('document workspace fits viewport and updates preserved status', async ({ p
     await route.fulfill({ json: { ok: true, document_id: 'qa-document', document_version: 2, issuance_status: 'preliminary', signed_url: 'https://example.test/qa.pdf' } });
   });
   await page.goto('/app/protocolos/qa/relatorio');
-  await expect(page.getByRole('heading', {name: 'Relatório de vistoria', exact: true})).toBeVisible();
+  await expect(page.getByRole('heading', {name: 'Relatório de vistoria', exact: true, level: 1})).toBeVisible();
   const fits = async () => expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(await page.evaluate(() => innerWidth));
   await fits();
   await expect(page.getByText('Não gerado', {exact: true})).toBeVisible();
