@@ -20,6 +20,7 @@ import { DEFESA_CIVIL_LOGO_BASE64 } from '../_shared/defesaCivilLogo.ts';
 import { formatGeoForDocument, readExifGeo } from '../_shared/exifGps.ts';
 import { protocolDisplay, protocolLabel } from '../_shared/protocolDisplay.ts';
 import { isMissingFunction, isModelDisabled, stripCpf } from '../_shared/documentTerms.ts';
+import { currentItemAnswer, currentRuleAnswer, currentRuleDescription, riskCode } from '../_shared/riskLabels.ts';
 import { canonicalInspectionSnapshot, inspectionPhotoSources, isOtherTechnician, resolveInspectionIssuance } from '../_shared/inspectionIssuance.ts';
 
 const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
@@ -221,18 +222,8 @@ export async function buildPdf(inspection: Record<string, unknown>): Promise<Uin
   const riskLevel = pdfText(
     readInspectionField(inspection, 'nivelRisco', 'nivel_risco') || 'não classificado',
   ).toLowerCase();
-  // 'nao_iminente' contém 'iminente' e saía pintado de vermelho; sem nível conhecido, fica neutro.
-  const riskKey = /n[aã]o[_ -]?iminente/.test(riskLevel)
-    ? 'r1'
-    : riskLevel.includes('r4') || riskLevel.includes('iminente')
-    ? 'r4'
-    : riskLevel.includes('r3')
-      ? 'r3'
-      : riskLevel.includes('r2')
-        ? 'r2'
-        : riskLevel.includes('r1')
-          ? 'r1'
-          : null;
+  // Sem nível conhecido, sai o texto gravado, em cor neutra.
+  const riskKey = riskCode(riskLevel);
   const riskColor = rgb(...hexToPdfRgb(riskKey ? PDF_RISK_COLORS[riskKey] : PDF_COLORS.muted));
   const color = (hex: string) => rgb(...hexToPdfRgb(hex));
   let page!: PDFPage;
@@ -400,7 +391,7 @@ export async function buildPdf(inspection: Record<string, unknown>): Promise<Uin
     font: bold,
     color: color(PDF_COLORS.white),
   });
-  page.drawText(pdfText(riskLevel.toUpperCase()), {
+  page.drawText(pdfText((riskKey ?? riskLevel).toUpperCase()), {
     x: margin + 14,
     y: cursorY - 43,
     size: 19,
@@ -462,8 +453,8 @@ export async function buildPdf(inspection: Record<string, unknown>): Promise<Uin
     section('Regras técnicas aplicadas');
     for (const rule of conditionalRules) {
       field('Regra', rule.label);
-      field('Descrição', rule.descricao);
-      field('Resposta do agente', rule.resposta);
+      field('Descrição', currentRuleDescription(rule.descricao));
+      field('Resposta do agente', currentRuleAnswer(rule));
       field('Efeito no cálculo', rule.efeito);
       if (rule.justificativa) field('Justificativa técnica', rule.justificativa);
     }
@@ -478,7 +469,7 @@ export async function buildPdf(inspection: Record<string, unknown>): Promise<Uin
   const answerEntries: Array<[string, unknown]> = calculationItems.length
     ? calculationItems.map((item, index) => [
       pdfText(item.pergunta) || `Item ${index + 1}`,
-      `${displayAnswer(item.resposta)}${Number(item.pesoRisco) > 0 ? ` (+${formatPdfNumber(item.pesoRisco)} pts)` : ''}${item.observacao ? ` - Observação: ${displayAnswer(item.observacao)}` : ''}`,
+      `${displayAnswer(currentItemAnswer(item))}${Number(item.pesoRisco) > 0 ? ` (+${formatPdfNumber(item.pesoRisco)} pts)` : ''}${item.observacao ? ` - Observação: ${displayAnswer(item.observacao)}` : ''}`,
     ])
     : Object.entries(answers).filter(([key, value]) => (
       !key.toLowerCase().includes('foto')
@@ -488,7 +479,7 @@ export async function buildPdf(inspection: Record<string, unknown>): Promise<Uin
       && value !== null
       && value !== undefined
       && String(value).trim()
-    ));
+    )).map(([key, value]) => [key, currentItemAnswer({ perguntaId: key, respostaId: value, resposta: value })]);
   if (answerEntries.length) {
     section('Itens vistoriados');
     answerEntries.forEach(([key, value], index) => {
