@@ -215,6 +215,8 @@ export function FormsPage() {
         }}
       />
       {!showBuilder && <h1 className="sr-only">Formulários</h1>}
+      {/* Em telas estreitas, na aba Lista, o construtor (e o título dele) fica oculto: a página ainda precisa de um h1. */}
+      {showBuilder && panel === 'list' && <h1 className="sr-only xl:hidden">Formulários</h1>}
 
       {canPrepare && query.data && !forms.length && !creating && (
         <ToolbarActions>
