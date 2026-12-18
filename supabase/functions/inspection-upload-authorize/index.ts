@@ -14,6 +14,23 @@ function json(body: Record<string, unknown>, status = 200) {
   return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type', 'Access-Control-Allow-Methods': 'POST, OPTIONS' } });
 }
 
+/**
+ * Com a final emitida, cada envio ganha uma pasta própria e nunca sobrescreve o PDF
+ * dela. Qual arquivo é o oficial quem decide é finalize_inspection_laudo_generation.
+ * Na dúvida (falha de consulta), também não sobrescreve.
+ */
+async function hasFinalLaudo(inspectionId: string): Promise<boolean> {
+  const { data, error } = await admin.from('generated_documents').select('id')
+    .eq('vistoria_id', inspectionId)
+    .in('document_type', ['report', 'technical_report'])
+    .eq('training_mode', false)
+    .neq('status', 'superseded')
+    .or('issuance_status.eq.final,content_snapshot->payload->>documentStatus.eq.final')
+    .limit(1);
+  if (error) console.error('final laudo lookup failed', error.message);
+  return Boolean(error) || data.length > 0;
+}
+
 Deno.serve(async (request) => {
   if (request.method === 'OPTIONS') return json({ ok: true });
   if (request.method !== 'POST') return json({ error: 'method_not_allowed' }, 405);
@@ -59,7 +76,7 @@ Deno.serve(async (request) => {
     case 'laudo':
       if (body.contentType !== 'application/pdf' || inspection.status !== 'concluida') return json({ error: 'invalid_laudo_upload' }, 400);
       bucket = 'laudos';
-      path = `users/${user.id}/${inspectionMunicipio}/${inspection.id}.pdf`;
+      path = `users/${user.id}/${inspectionMunicipio}${await hasFinalLaudo(inspection.id) ? `-${crypto.randomUUID()}` : ''}/${inspection.id}.pdf`;
       contentType = 'application/pdf';
       upsert = true;
       break;
