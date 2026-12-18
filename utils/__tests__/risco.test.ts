@@ -181,6 +181,24 @@ describe('calcularRiscoFormulario', () => {
       tipo: 'texto',
       auxiliarCalculo: true,
     },
+    {
+      id: 'est_q4_inexistente_classificacao_risco',
+      texto: 'Classificacao de risco para cobertura inexistente',
+      tipo: 'multipla_escolha',
+      auxiliarCalculo: true,
+      opcoes: [
+        { id: 'baixo', texto: 'Risco baixo', pesoRisco: 0 },
+        { id: 'medio', texto: 'Risco médio', pesoRisco: 0 },
+        { id: 'alto', texto: 'Risco alto', pesoRisco: 0 },
+        { id: 'critico', texto: 'Risco muito alto', pesoRisco: 0 },
+      ],
+    },
+    {
+      id: 'est_q4_inexistente_explicacao',
+      texto: 'Explicacao tecnica da cobertura inexistente',
+      tipo: 'texto',
+      auxiliarCalculo: true,
+    },
   ];
 
   it('nao forca R4 apenas por marcar inclinacao negativa sem classificacao auxiliar', () => {
@@ -387,6 +405,10 @@ describe('calcularRiscoFormulario', () => {
     ['est_q2', 'est_q2_inexistente_classificacao_risco', 'est_q2_inexistente_explicacao', 'medio', 2.1, 'r2'],
     ['est_q2', 'est_q2_inexistente_classificacao_risco', 'est_q2_inexistente_explicacao', 'alto', 4, 'r3'],
     ['est_q2', 'est_q2_inexistente_classificacao_risco', 'est_q2_inexistente_explicacao', 'critico', 7, 'r4'],
+    ['est_q4', 'est_q4_inexistente_classificacao_risco', 'est_q4_inexistente_explicacao', 'baixo', 0, 'r1'],
+    ['est_q4', 'est_q4_inexistente_classificacao_risco', 'est_q4_inexistente_explicacao', 'medio', 2.1, 'r2'],
+    ['est_q4', 'est_q4_inexistente_classificacao_risco', 'est_q4_inexistente_explicacao', 'alto', 4, 'r3'],
+    ['est_q4', 'est_q4_inexistente_classificacao_risco', 'est_q4_inexistente_explicacao', 'critico', 7, 'r4'],
   ])('aplica classificacao de %s inexistente como %s', (perguntaId, classificacaoId, explicacaoId, classificacao, pontuacao, nivel) => {
     const calculo = calcularRiscoFormulario({
       formularioId: 'risco_estrutural_novo_v2',
@@ -411,6 +433,29 @@ describe('calcularRiscoFormulario', () => {
     }
     expect(calculo.regrasCondicionais?.[0].justificativa).toContain('Evidencia opcional');
     expect(parseCalculoRiscoSnapshot(JSON.stringify(calculo))?.regrasCondicionais?.[0].nivelMinimo).toBe(nivel);
+  });
+
+  it('cobertura inexistente aparece como regra salva e vistoria antiga sem a resposta calcula igual', () => {
+    const base = {
+      formularioId: 'risco_estrutural_novo_v2',
+      formularioVersao: 2,
+      tipoCalculo: 'soma_total' as const,
+      perguntas: perguntasEstruturaisInexistente,
+    };
+    const antiga = calcularRiscoFormulario({ ...base, respostas: { est_q4: 'q4_c' } });
+    const semClassificar = calcularRiscoFormulario({ ...base, respostas: { est_q4: 'inexistente' } });
+    expect(antiga.regrasCondicionais).toHaveLength(0);
+    expect(semClassificar.regrasCondicionais).toHaveLength(0);
+    expect(semClassificar.pontuacaoTotal).toBe(0);
+
+    const salva = calcularRiscoFormulario({
+      ...base,
+      respostas: { est_q4: 'inexistente', est_q4_inexistente_classificacao_risco: 'critico' },
+    });
+    const lida = parseCalculoRiscoSnapshot(JSON.stringify(salva));
+    expect(lida?.regrasCondicionais?.[0].id).toBe('cobertura_inexistente');
+    expect(lida?.regrasCondicionais?.[0].label).toBe('Cobertura inexistente');
+    expect(lida?.regrasCondicionais?.[0].resposta).toBe('Risco muito alto');
   });
 
   it('mantem explicacao estrutural opcional quando nao preenchida', () => {

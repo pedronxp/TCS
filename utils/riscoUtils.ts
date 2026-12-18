@@ -492,6 +492,14 @@ function identificarRegrasCondicionaisEstruturais(params: {
       classificacaoPerguntaId: 'est_q2_inexistente_classificacao_risco',
       explicacaoPerguntaId: 'est_q2_inexistente_explicacao',
     },
+    {
+      perguntaId: 'est_q4',
+      id: 'cobertura_inexistente',
+      label: 'Cobertura inexistente',
+      descricao: 'A ausência de cobertura ou telhado observável deve ser classificada pelo agente em um dos quatro níveis: risco baixo, médio, alto ou muito alto.',
+      classificacaoPerguntaId: 'est_q4_inexistente_classificacao_risco',
+      explicacaoPerguntaId: 'est_q4_inexistente_explicacao',
+    },
   ];
 
   return camposCriticos
@@ -686,7 +694,7 @@ export function calcularRiscoFormulario(params: {
  * ser de uma escala antiga, em que "Risco alto" era R4.
  */
 function respostaDeRegraSalva(regra: { id?: unknown; respostaId?: unknown; resposta?: unknown }): string {
-  const classificacao = ['fundacao_inexistente', 'estrutura_pilares_vigas_inexistente'].includes(String(regra.id))
+  const classificacao = ['fundacao_inexistente', 'estrutura_pilares_vigas_inexistente', 'cobertura_inexistente'].includes(String(regra.id))
     ? RESPOSTAS_CLASSIFICACAO_RISCO_ESTRUTURAL[String(regra.respostaId)]
     : undefined;
   return classificacao?.resposta ?? String(regra.resposta || regra.respostaId || '');

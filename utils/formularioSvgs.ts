@@ -210,6 +210,7 @@ export const FORM_SVG_POR_OPCAO: Record<string, string> = {
   'risco_estrutural_novo_v1:est_q10:inexistente': 'inex_est_talude',
   'risco_estrutural_novo_v2:est_q1:inexistente': 'inex_est_fundacao',
   'risco_estrutural_novo_v2:est_q2:inexistente': 'inex_est_estrutura',
+  'risco_estrutural_novo_v2:est_q4:inexistente': 'inex_est_cobertura',
   'vistoria_geral_v1:ameaca_desab_casa': 'vg_desab_casa_ameaca',
   'vistoria_geral_v1:ameaca_desab_muro': 'vg_desab_muro_ameaca',
   'vistoria_geral_v1:ameaca_escor_barranco': 'vg_escor_barranco_ameaca',

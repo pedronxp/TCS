@@ -103,6 +103,26 @@ describe('laudoPdfBuilder', () => {
     expect(html).not.toMatch(/sem risco/i);
   });
 
+  it('exibe a regra salva de cobertura inexistente como as de fundação e estrutura', async () => {
+    const html = await buildLaudoHtml({
+      id: 'cobertura-inexistente', nivelRisco: 'r3', pontuacaoTotal: 4, endereco: 'Rua', municipio: 'Cidade',
+      dataVistoria: null, agenteNome: 'Agente',
+      calculoRisco: {
+        versaoRegra: 'risco_0_10_v1', escala: { min: 0, max: 10 }, tipoCalculo: 'soma_total',
+        pontuacaoTotal: 4, nivelRisco: 'r3', limites: [], itens: [],
+        regrasCondicionais: [{ id: 'cobertura_inexistente', label: 'Cobertura inexistente',
+          descricao: 'A ausência de cobertura ou telhado observável deve ser classificada pelo agente.',
+          perguntaId: 'est_q4_inexistente_classificacao_risco', respostaId: 'alto', resposta: 'Risco antigo',
+          efeito: 'Classifica o risco em no mínimo R3.', nivelMinimo: 'r3', pontuacaoMinima: 4,
+          justificativa: 'Telhado retirado pela chuva.',
+        }],
+      },
+    });
+    expect(html).toContain('Cobertura inexistente');
+    expect(html).toContain('Resposta do agente:</strong> Risco alto');
+    expect(html).toContain('Telhado retirado pela chuva.');
+  });
+
   it('exibe a justificativa técnica do fluxo altura x distância no relatório', async () => {
     const html = await buildLaudoHtml({
       id: 'vistoria-test-justificativa',

@@ -167,7 +167,7 @@ describe('risco_estrutural_novo_v2 - laje e Inexistente classificado', () => {
     expect(laje.opcoes.map((o: any) => o.texto)).toEqual(['Bom', 'Ruim', 'Péssimo']);
   });
 
-  it('mantem Inexistente somente em fundacao e pilares/vigas sem justificativa obrigatoria direta', () => {
+  it('mantem Inexistente somente em fundacao, pilares/vigas e cobertura sem justificativa obrigatoria direta', () => {
     const perguntas = flattenPerguntas(riscoEstrutural);
     const comInexistente = perguntas
       .filter(p => p.opcoes.some(o => o.id === 'inexistente' || o.texto === 'Inexistente'))
@@ -176,12 +176,27 @@ describe('risco_estrutural_novo_v2 - laje e Inexistente classificado', () => {
     const estrutura = perguntas.find(p => p.id === 'est_q2')!;
     const laje = perguntas.find(p => p.id === 'est_q2_laje')!;
 
-    expect(comInexistente).toEqual(['est_q1', 'est_q2']);
+    expect(comInexistente).toEqual(['est_q1', 'est_q2', 'est_q4']);
     expect(fundacao.opcoes.find(o => o.id === 'inexistente')?.pesoRisco).toBe(0);
     expect(estrutura.opcoes.find(o => o.id === 'inexistente')?.pesoRisco).toBe(0);
     expect(opcaoRequerJustificativaTecnica(fundacao, 'inexistente')).toBe(false);
     expect(opcaoRequerJustificativaTecnica(estrutura, 'inexistente')).toBe(false);
     expect(laje.opcoes.some(o => o.id === 'inexistente')).toBe(false);
+  });
+
+  it('Cobertura / Telhado aceita Inexistente com classificacao e explicacao condicionais', () => {
+    const perguntas = flattenPerguntas(riscoEstrutural);
+    const cobertura = perguntas.find(p => p.id === 'est_q4')!;
+    expect(cobertura.opcoes.find(o => o.id === 'inexistente')?.pesoRisco).toBe(0);
+    expect(opcaoRequerJustificativaTecnica(cobertura, 'inexistente')).toBe(false);
+    const classificacao = perguntas.find(p => p.id === 'est_q4_inexistente_classificacao_risco')!;
+    expect(classificacao.opcoes.map(o => o.id)).toEqual(['baixo', 'medio', 'alto', 'critico']);
+    expect(classificacao.mostrarQuando).toEqual({ perguntaId: 'est_q4', respostaIds: ['inexistente'] });
+    const visiveis = filtrarPerguntasVisiveis(perguntas, { est_q4: 'inexistente' }).map(p => p.id);
+    expect(visiveis).toContain('est_q4_inexistente_classificacao_risco');
+    expect(visiveis).toContain('est_q4_inexistente_explicacao');
+    const ocultas = filtrarPerguntasVisiveis(perguntas, { est_q4: 'q4_a' }).map(p => p.id);
+    expect(ocultas).not.toContain('est_q4_inexistente_classificacao_risco');
   });
 
   it('exibe classificacao de risco e explicacao opcional para Inexistente', () => {
