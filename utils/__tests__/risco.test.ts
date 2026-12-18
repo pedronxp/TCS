@@ -477,6 +477,39 @@ describe('calcularRiscoFormulario', () => {
   });
 });
 
+describe('resposta que e nivel de risco em calculo salvo', () => {
+  const snapshot = (resposta: string, respostaId = 'r3') => ({
+    versaoRegra: 'risco_0_10_v1', tipoCalculo: 'soma_total', pontuacaoTotal: 5, nivelRisco: 'r3',
+    itens: [{ perguntaId: 'vg_risco', pergunta: 'Como voce classifica o risco?', respostaId, resposta, pesoRisco: 5 }],
+    regrasCondicionais: [{ id: 'piso_vg_risco', label: 'Risco', perguntaId: 'vg_risco', respostaId, resposta, efeito: 'Classifica o resultado em no minimo R3.', nivelMinimo: 'r3' }],
+  });
+
+  it.each([
+    ['escala antiga (R3 — Alto)', 'R3 — Alto'],
+    ['entre 1.3.75 e 1.3.79 (R3 — Risco medio)', 'R3 — Risco médio'],
+    ['escala atual (R3 — Risco alto)', 'R3 — Risco alto'],
+  ])('mostra o nome atual do nivel para %s, nos itens e no piso', (_nome, gravado) => {
+    const lido = parseCalculoRiscoSnapshot(JSON.stringify(snapshot(gravado)))!;
+    expect(lido.itens[0].resposta).toBe('R3 — Risco alto');
+    expect(lido.regrasCondicionais?.[0].resposta).toBe('R3 — Risco alto');
+  });
+
+  it('cobre os quatro niveis pelo codigo, nao pelo texto gravado', () => {
+    const esperado = { r1: 'R1 — Risco baixo', r2: 'R2 — Risco médio', r3: 'R3 — Risco alto', r4: 'R4 — Risco muito alto' };
+    for (const [id, texto] of Object.entries(esperado)) {
+      const lido = parseCalculoRiscoSnapshot(snapshot('R9 — qualquer coisa antiga'.replace('R9', id.toUpperCase()), id))!;
+      expect(lido.itens[0].resposta).toBe(texto);
+    }
+  });
+
+  it('deixa intactos texto livre e respostas que nao sao nivel', () => {
+    for (const [respostaId, resposta] of [['r3', 'Parecer livre sobre R3 — a casa'], ['q1_a', 'R3 — Risco médio'], ['sim', 'Sim'], ['r2', 'Risco médio']] as const) {
+      const lido = parseCalculoRiscoSnapshot(snapshot(resposta, respostaId))!;
+      expect(lido.itens[0].resposta).toBe(resposta);
+    }
+  });
+});
+
 describe('normalizacao e formatacao', () => {
   it('normaliza aliases e acentos antes de exibir label/cor', () => {
     expect(normalizarNivelRisco('Medio')).toBe('r2');

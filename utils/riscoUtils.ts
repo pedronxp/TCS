@@ -693,11 +693,28 @@ export function calcularRiscoFormulario(params: {
  * Nas classificações estruturais o texto vem da opção escolhida: o gravado pode
  * ser de uma escala antiga, em que "Risco alto" era R4.
  */
+const RESPOSTA_NIVEL_SALVA = /^r[1-4]\s*[—–-]/i;
+
+/**
+ * Resposta que é um nível de risco (a classificação do vistoriador na Vistoria Geral, id r1..r4,
+ * gravada como "R3 — Risco médio", "R3 — Alto" etc. conforme a versão do app).
+ * O texto vem do código do nível; texto livre e respostas que não são nível ficam como estão.
+ */
+export function respostaNivelDeRisco(respostaId: unknown, resposta: unknown): string {
+  const id = String(respostaId ?? '').trim().toLowerCase();
+  const texto = String(resposta ?? '');
+  if (/^r[1-4]$/.test(id) && RESPOSTA_NIVEL_SALVA.test(texto.trim())) {
+    return `${id.toUpperCase()} — ${RISCO_LABELS[id as NivelRisco]}`;
+  }
+  return texto;
+}
+
 function respostaDeRegraSalva(regra: { id?: unknown; respostaId?: unknown; resposta?: unknown }): string {
   const classificacao = ['fundacao_inexistente', 'estrutura_pilares_vigas_inexistente', 'cobertura_inexistente'].includes(String(regra.id))
     ? RESPOSTAS_CLASSIFICACAO_RISCO_ESTRUTURAL[String(regra.respostaId)]
     : undefined;
-  return classificacao?.resposta ?? String(regra.resposta || regra.respostaId || '');
+  return classificacao?.resposta
+    ?? respostaNivelDeRisco(regra.respostaId, String(regra.resposta || regra.respostaId || ''));
 }
 
 export function parseCalculoRiscoSnapshot(raw: unknown): CalculoRiscoSnapshot | null {
@@ -726,7 +743,7 @@ export function parseCalculoRiscoSnapshot(raw: unknown): CalculoRiscoSnapshot | 
         perguntaId: String(item.perguntaId || ''),
         pergunta: String(item.pergunta || item.perguntaId || ''),
         respostaId: String(item.respostaId || ''),
-        resposta: String(item.resposta || item.respostaId || ''),
+        resposta: respostaNivelDeRisco(item.respostaId, String(item.resposta || item.respostaId || '')),
         pesoRisco: arredondarPontuacaoRisco(Number(item.pesoRisco ?? 0)),
         faseId: item.faseId,
         grupo: item.grupo,

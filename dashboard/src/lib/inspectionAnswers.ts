@@ -1,6 +1,7 @@
 import { ASSETS, flattenPerguntas, getPerguntaIdFromObservacaoCondicionalRiscoKey } from '../../../utils/formulariosAssets';
 import { REFERENCIA_LOCAL_ID } from '../../../utils/localVistoria';
 import { textoDaSelecaoMultipla } from '../../../utils/respostaMultipla';
+import { respostaNivelDeRisco } from '../../../utils/riscoUtils';
 
 export type InspectionAnswer = { group: string; question: string; answer: string; note: string | null };
 
@@ -24,7 +25,7 @@ export function inspectionAnswers(riskSnapshot: unknown, rawAnswers: unknown, fo
   const items = (Array.isArray(snapshot.itens) ? snapshot.itens : []).map(record);
   const scored = items.flatMap((item) => {
     const question = text(item.pergunta);
-    const answer = text(item.resposta);
+    const answer = text(respostaNivelDeRisco(item.respostaId, item.resposta));
     return question && answer
       ? [{ id: text(item.perguntaId), value: { group: text(item.grupo) ?? '', question, answer, note: text(item.observacao) } as InspectionAnswer }]
       : [];
