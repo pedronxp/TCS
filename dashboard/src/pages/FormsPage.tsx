@@ -46,6 +46,7 @@ import { jsonArray, jsonBoolean, jsonNumber, jsonObject, jsonString, type JsonOb
 import { supabase } from '@/lib/supabase';
 import { cn } from '@/lib/utils';
 import type { Json } from '@/types/supabase';
+import { desenhoDaOpcao } from '../../../utils/desenhoDaOpcao';
 
 interface FormVersion {
   version: number;
@@ -623,6 +624,16 @@ function FormEditorContent({
     setOpenQuestions((current) => new Set([...current, question.id]));
   }
 
+  function setAllJustificationRules(value: boolean | undefined) {
+    setPhases((current) => current.map((phase) => ({
+      ...phase,
+      perguntas: phase.perguntas.map((question) => ({
+        ...question,
+        opcoes: question.opcoes.map((option) => withJustificationOverride(option, value)),
+      })),
+    })));
+  }
+
   async function uploadImage(file: File, target: string, onUploaded: (url: string) => void) {
     if (!file.type.startsWith('image/') || file.size > 4 * 1024 * 1024) {
       setError('Envie uma imagem de até 4 MB (PNG, JPG ou WebP).');
@@ -713,6 +724,16 @@ function FormEditorContent({
         <fieldset disabled={!canPrepare} className="mt-4 min-w-0 space-y-4 border-0 p-0">
           <section className="space-y-3" aria-labelledby="form-builder-title">
             <h2 id="form-builder-title" className="sr-only">Etapas e perguntas</h2>
+            <div className="rounded-xl border border-info/20 bg-info-soft p-3 sm:flex sm:items-center sm:justify-between sm:gap-4">
+              <div className="min-w-0">
+                <p className="text-sm font-semibold">Justificativa quando a resposta indicar risco</p>
+                <p className="mt-1 text-xs leading-5 text-muted-foreground">As perguntas de avaliação continuam obrigatórias. A justificativa pode seguir a pontuação ou ser ajustada em cada pergunta e resposta.</p>
+              </div>
+              <div className="mt-3 flex shrink-0 flex-wrap gap-2 sm:mt-0">
+                <Button type="button" variant="outline" size="sm" onClick={() => setAllJustificationRules(false)}>Não pedir em nenhuma</Button>
+                <Button type="button" variant="ghost" size="sm" onClick={() => setAllJustificationRules(undefined)}>Restaurar por pontuação</Button>
+              </div>
+            </div>
             {phases.length > 0 && activePhase ? (
               <div>
                 <div className="flex items-center gap-2">
@@ -750,6 +771,7 @@ function FormEditorContent({
                       <QuestionEditor
                         key={question.id}
                         question={question}
+                        formCode={form?.systemCode || undefined}
                         position={questionIndex + 1}
                         open={openQuestions.has(question.id)}
                         uploading={uploading}
@@ -925,6 +947,22 @@ function newPhase(): EditablePhase {
   return { id: editorId('fase'), titulo: '', perguntas: [newQuestion()] };
 }
 
+function withJustificationOverride(option: EditableOption, value: boolean | undefined): EditableOption {
+  const extra = preservedFields(option.extra, ['requerJustificativaTecnica']);
+  return {
+    ...option,
+    extra: value === undefined
+      ? extra
+      : { ...extra, requerJustificativaTecnica: value },
+  };
+}
+
+function questionJustificationMode(options: EditableOption[]): 'automatic' | 'disabled' | 'per_option' {
+  if (!options.length || options.every((option) => option.extra?.requerJustificativaTecnica === undefined)) return 'automatic';
+  if (options.every((option) => option.extra?.requerJustificativaTecnica === false)) return 'disabled';
+  return 'per_option';
+}
+
 function editablePhases(rawPhases: Json | undefined, rawQuestions: Json | undefined): EditablePhase[] {
   const phases = jsonArray(rawPhases).map(jsonObject).filter(Boolean).map((phase, index) => ({
     id: jsonString(phase?.id) || editorId(`fase-${index + 1}`),
@@ -977,7 +1015,7 @@ function serializeQuestion(question: EditableQuestion): JsonObject {
     descricao: question.descricao,
     tipo: question.tipo,
     imagemLocal: question.imagemLocal,
-    obrigatoria: question.obrigatoria,
+    obrigatoria: question.tipo === 'cards' || question.tipo === 'multipla_escolha' ? true : question.obrigatoria,
     layout: question.layout,
     opcoes: question.opcoes.map((option) => ({ ...option.extra, id: option.id, texto: option.texto, descricao: option.descricao, imagemLocal: option.imagemLocal, pesoRisco: option.pesoRisco, ...(option.ativo === false ? { ativo: false } : {}) })),
   };
@@ -1002,6 +1040,7 @@ function PointsStepper({ id, value, onChange, className }: { id: string; value: 
 
 function QuestionEditor({
   question,
+  formCode,
   position,
   open,
   uploading,
@@ -1011,6 +1050,7 @@ function QuestionEditor({
   onUpload,
 }: {
   question: EditableQuestion;
+  formCode?: string;
   position: number;
   open: boolean;
   uploading: string | null;
@@ -1028,7 +1068,7 @@ function QuestionEditor({
     QUESTION_TYPE_LABELS[question.tipo],
     supportsOptions ? `${question.opcoes.length} ${question.opcoes.length === 1 ? 'resposta' : 'respostas'}` : null,
     maxPoints > 0 ? `até ${maxPoints} pts` : null,
-    question.obrigatoria ? 'Obrigatória' : null,
+    supportsOptions || question.obrigatoria ? 'Obrigatória' : null,
     svgCards ? `${svgCards} SVG` : null,
     icons ? `${icons} ícone(s)` : null,
     imageCount ? `${imageCount} imagem(ns)` : null,
@@ -1063,7 +1103,7 @@ function QuestionEditor({
               className="mt-2 [&>button]:px-1 [&>button]:text-[12px]"
               label="Formato da pergunta"
               value={question.tipo}
-              onChange={(value) => onChange({ ...question, tipo: value, opcoes: ['cards', 'multipla_escolha'].includes(value) ? question.opcoes.length ? question.opcoes : [newOption(), newOption()] : [] })}
+              onChange={(value) => onChange({ ...question, tipo: value, obrigatoria: ['cards', 'multipla_escolha'].includes(value) || question.obrigatoria, opcoes: ['cards', 'multipla_escolha'].includes(value) ? question.opcoes.length ? question.opcoes : [newOption(), newOption()] : [] })}
               options={[
                 { value: 'cards', label: 'Cards com imagem' },
                 { value: 'multipla_escolha', label: 'Múltipla escolha' },
@@ -1079,12 +1119,31 @@ function QuestionEditor({
             </div>
             <div className="flex h-11 items-center justify-between gap-3 rounded-xl bg-muted px-4 sm:min-w-[200px]">
               <Label htmlFor={`question-required-${question.id}`}>Obrigatória</Label>
-              <Switch id={`question-required-${question.id}`} checked={question.obrigatoria} onCheckedChange={(checked) => onChange({ ...question, obrigatoria: checked })} />
+              <Switch id={`question-required-${question.id}`} checked={supportsOptions || question.obrigatoria} disabled={supportsOptions} onCheckedChange={(checked) => onChange({ ...question, obrigatoria: checked })} />
             </div>
           </div>
           {supportsOptions && (
             <div>
-              <p className="text-[13px] font-semibold text-muted-foreground">Respostas e pontuação</p>
+              <div className="flex flex-wrap items-end justify-between gap-2">
+                <div>
+                  <p className="text-[13px] font-semibold text-muted-foreground">Respostas e pontuação</p>
+                  <Label htmlFor={`question-justification-${question.id}`} className="mt-2 block text-xs">Regra de justificativa nesta pergunta</Label>
+                  <Select
+                    value={questionJustificationMode(question.opcoes)}
+                    onValueChange={(value) => {
+                      if (value === 'automatic') onChange({ ...question, opcoes: question.opcoes.map((option) => withJustificationOverride(option, undefined)) });
+                      if (value === 'disabled') onChange({ ...question, opcoes: question.opcoes.map((option) => withJustificationOverride(option, false)) });
+                    }}
+                  >
+                    <SelectTrigger id={`question-justification-${question.id}`} aria-label={`Regra de justificativa em ${question.texto || `pergunta ${position}`}`} className="mt-1 h-9 w-64 bg-card text-xs"><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="automatic">Automática por pontuação</SelectItem>
+                      <SelectItem value="disabled">Não pedir nesta pergunta</SelectItem>
+                      <SelectItem value="per_option" disabled>Configurada por resposta</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
               <div className="mt-2 space-y-2">
                 {question.opcoes.map((option, optionIndex) => (
                   <div key={option.id} className="space-y-1">
@@ -1098,6 +1157,29 @@ function QuestionEditor({
                       <PointsStepper id={`option-score-${option.id}`} value={option.pesoRisco} onChange={(value) => onChange({ ...question, opcoes: question.opcoes.map((current, index) => index === optionIndex ? { ...current, pesoRisco: value } : current) })} />
                       <span className="hidden text-xs text-muted-foreground sm:inline">pts</span>
                       <Button type="button" variant="ghost" size="icon" className="h-8 w-8" aria-label={`Remover card ${optionIndex + 1}`} onClick={() => onChange({ ...question, opcoes: question.opcoes.filter((_, index) => index !== optionIndex) })}><Trash2 /></Button>
+                    </div>
+                    <div className="ml-6 mt-2 grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
+                      <div>
+                        <Label htmlFor={`option-description-${question.id}-${option.id}`} className="text-xs">Descrição da resposta</Label>
+                        <Input id={`option-description-${question.id}-${option.id}`} className="mt-1 h-9" value={option.descricao || ''} onChange={(event) => onChange({ ...question, opcoes: question.opcoes.map((current, index) => index === optionIndex ? { ...current, descricao: event.target.value || undefined } : current) })} placeholder="Orientação mostrada no aplicativo" />
+                      </div>
+                      <div className="min-w-52">
+                        <Label htmlFor={`option-justification-${question.id}-${option.id}`} className="text-xs">Justificativa para “{option.texto || `resposta ${optionIndex + 1}`}”</Label>
+                        <Select
+                          value={option.extra?.requerJustificativaTecnica === true ? 'required' : option.extra?.requerJustificativaTecnica === false ? 'disabled' : 'automatic'}
+                          onValueChange={(value) => {
+                            const override = value === 'required' ? true : value === 'disabled' ? false : undefined;
+                            onChange({ ...question, opcoes: question.opcoes.map((current, index) => index === optionIndex ? withJustificationOverride(current, override) : current) });
+                          }}
+                        >
+                          <SelectTrigger id={`option-justification-${question.id}-${option.id}`} aria-label={`Justificativa para ${option.texto || `resposta ${optionIndex + 1}`}`} className="mt-1 h-9 bg-card text-xs"><SelectValue /></SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="automatic">Automática por pontuação</SelectItem>
+                            <SelectItem value="required">Pedir justificativa</SelectItem>
+                            <SelectItem value="disabled">Não pedir</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
                     </div>
                     <div className="ml-6 flex items-center gap-2">
                       <span className="text-xs text-muted-foreground" aria-hidden="true">Nível mínimo com esta resposta</span>
@@ -1118,7 +1200,7 @@ function QuestionEditor({
                         </SelectContent>
                       </Select>
                     </div>
-                    {jsonString(option.extra?.svgKey) ? <p className="ml-6 flex items-center gap-1 text-[10px] font-semibold text-info-foreground"><Code2 className="h-3 w-3" />SVG: {jsonString(option.extra?.svgKey)}</p> : null}
+                    <OptionVisualPreview formCode={formCode} question={question} option={option} />
                     {jsonString(option.extra?.icon) || jsonString(option.extra?.icone) ? <p className="ml-6 flex items-center gap-1 text-[10px] font-semibold text-info-foreground"><Layers3 className="h-3 w-3" />Ícone: {jsonString(option.extra?.icon) || jsonString(option.extra?.icone)}</p> : null}
                     <div className="ml-6"><ImageControl id={`option-image-${option.id}`} label={`Imagem do card ${optionIndex + 1}`} value={option.imagemLocal || ''} uploading={uploading === `option-${option.id}`} onChange={(url) => onChange({ ...question, opcoes: question.opcoes.map((current, index) => index === optionIndex ? { ...current, imagemLocal: url || null } : current) })} onUpload={(file) => onUpload(file, `option-${option.id}`, (url) => onChange({ ...question, opcoes: question.opcoes.map((current, index) => index === optionIndex ? { ...current, imagemLocal: url } : current) }))} /></div>
                   </div>
@@ -1141,6 +1223,31 @@ function QuestionEditor({
         </div>
       )}
     </article>
+  );
+}
+
+function OptionVisualPreview({ formCode, question, option }: { formCode?: string; question: EditableQuestion; option: EditableOption }) {
+  const svgKey = jsonString(option.extra?.svgKey);
+  const svg = desenhoDaOpcao(formCode || '', question.id, { id: option.id, svgKey }, 'miniatura');
+  const imageSource = !svg && option.imagemLocal && /^(https?:|data:image\/)/i.test(option.imagemLocal)
+    ? option.imagemLocal
+    : '';
+  if (!svg && !imageSource && !svgKey) return null;
+  return (
+    <figure className="ml-6 mt-2 flex w-fit max-w-full items-center gap-3 rounded-lg border border-border/80 bg-card p-2">
+      {svg ? (
+        <div role="img" aria-label={`Desenho de referência: ${option.texto || 'resposta sem nome'}`} className="grid h-24 w-32 shrink-0 place-items-center overflow-hidden rounded-md bg-white [&_svg]:h-full [&_svg]:w-full" dangerouslySetInnerHTML={{ __html: svg }} />
+      ) : imageSource ? (
+        <img src={imageSource} alt={`Desenho de referência: ${option.texto || 'resposta sem nome'}`} className="h-24 w-32 shrink-0 rounded-md bg-white object-contain" />
+      ) : (
+        <div className="grid h-24 w-32 shrink-0 place-items-center rounded-md bg-muted px-2 text-center text-[11px] text-muted-foreground">Desenho não localizado no catálogo do aplicativo</div>
+      )}
+      <figcaption className="min-w-0">
+        <span className="block text-xs font-semibold">{option.texto || 'Resposta sem nome'}</span>
+        {option.descricao && <span className="mt-1 block max-w-64 text-[11px] leading-4 text-muted-foreground">{option.descricao}</span>}
+        {svgKey && <span className="mt-1 block break-all text-[10px] text-muted-foreground">SVG: {svgKey}</span>}
+      </figcaption>
+    </figure>
   );
 }
 

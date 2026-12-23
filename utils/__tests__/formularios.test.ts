@@ -334,6 +334,20 @@ describe('risco_estrutural_novo_v2 - observacao condicional de risco', () => {
     expect(opcaoAcionaObservacaoCondicionalRisco('risco_estrutural_novo_v2', fundacao, 'q1_d')).toBe(true);
   });
 
+  it('respeita a escolha explícita de pedir ou não pedir por resposta e mantém a pergunta obrigatória', () => {
+    const source = JSON.parse(JSON.stringify(riscoEstrutural));
+    const card = source.fases.flatMap((fase: any) => fase.perguntas).find((pergunta: any) => pergunta.id === 'est_q1');
+    card.opcoes.find((opcao: any) => opcao.id === 'q1_d').requerJustificativaTecnica = false;
+    card.opcoes.find((opcao: any) => opcao.id === 'q1_c').requerJustificativaTecnica = true;
+
+    const fundacao = flattenPerguntas(source).find(pergunta => pergunta.id === 'est_q1')!;
+    expect(fundacao.obrigatoria).toBe(true);
+    expect(fundacao.opcoes.find(opcao => opcao.id === 'q1_d')?.requerJustificativaTecnica).toBe(false);
+    expect(fundacao.opcoes.find(opcao => opcao.id === 'q1_c')?.requerJustificativaTecnica).toBe(true);
+    expect(opcaoAcionaObservacaoCondicionalRisco('risco_estrutural_novo_v2', fundacao, 'q1_d')).toBe(false);
+    expect(opcaoAcionaObservacaoCondicionalRisco('risco_estrutural_novo_v2', fundacao, 'q1_c')).toBe(true);
+  });
+
   it('mantem observacao visivel somente quando a resposta atual aciona a regra', () => {
     const perguntas = flattenPerguntas(riscoEstrutural);
     const obsKey = getObservacaoCondicionalRiscoKey('est_q1');

@@ -19,7 +19,7 @@ const forms = vi.hoisted(() => ([
     questions: [{ texto: 'Qual é o endereço da obra?' }],
     classification: { R1: { min: 0, max: 24 } },
     phases: [
-      { titulo: 'Identificação', perguntas: [{ texto: 'Informe o responsável técnico', tipo: 'cards', imagemLocal: 'https://example.com/reference.jpg', opcoes: [{ texto: 'Conforme', svgKey: 'licenciamento_conforme', pesoRisco: 0 }] }] },
+      { titulo: 'Identificação', perguntas: [{ texto: 'Informe o responsável técnico', tipo: 'cards', obrigatoria: false, imagemLocal: 'https://example.com/reference.jpg', opcoes: [{ texto: 'Conforme', descricao: 'Condição atendida', svgKey: 'est_q4_bom', pesoRisco: 0 }] }] },
       { titulo: 'Documentos', perguntas: [] },
     ],
     calculationType: 'soma_total',
@@ -115,7 +115,40 @@ describe('Formulários versionados', () => {
     expect(screen.queryByText('visíveis no aplicativo')).not.toBeInTheDocument();
     expect(screen.getAllByText('Ativado').length).toBeGreaterThan(0);
     expect(screen.getAllByText(/SVG/).length).toBeGreaterThan(0);
+    expect(screen.getByRole('img', { name: 'Desenho de referência: Conforme' })).toBeVisible();
+    expect(screen.getByRole('switch', { name: 'Obrigatória' })).toBeChecked();
+    expect(screen.getByRole('switch', { name: 'Obrigatória' })).toBeDisabled();
     expect(screen.getAllByText(/Global · v8 · 1 pergunta/).length).toBeGreaterThan(0);
+  });
+
+  it('desativa as justificativas em todas as respostas sem tornar perguntas opcionais', async () => {
+    mutateAsync.mockResolvedValue({ ok: true });
+    renderForms();
+    fireEvent.click(screen.getByRole('button', { name: 'Não pedir em nenhuma' }));
+    fireEvent.change(screen.getByLabelText('Justificativa auditada'), { target: { value: 'Remoção dos campos de justificativa' } });
+    fireEvent.click(screen.getAllByRole('button', { name: 'Salvar rascunho' })[0]);
+
+    await waitFor(() => expect(mutateAsync).toHaveBeenCalledTimes(1));
+    const question = mutateAsync.mock.calls[0][0].payload.phases[0].perguntas[0];
+    expect(question.obrigatoria).toBe(true);
+    expect(question.opcoes[0].requerJustificativaTecnica).toBe(false);
+  });
+
+  it('permite exigir justificativa em uma resposta específica', async () => {
+    mutateAsync.mockResolvedValue({ ok: true });
+    renderForms();
+    const user = userEvent.setup();
+    Element.prototype.scrollIntoView = vi.fn();
+    screen.getByRole('combobox', { name: 'Justificativa para Conforme' }).focus();
+    await user.keyboard('{Enter}');
+    screen.getByRole('option', { name: 'Pedir justificativa' }).focus();
+    await user.keyboard('{Enter}');
+    fireEvent.change(screen.getByLabelText('Justificativa auditada'), { target: { value: 'Exigir justificativa nesta resposta' } });
+    fireEvent.click(screen.getAllByRole('button', { name: 'Salvar rascunho' })[0]);
+
+    await waitFor(() => expect(mutateAsync).toHaveBeenCalledTimes(1));
+    const option = mutateAsync.mock.calls[0][0].payload.phases[0].perguntas[0].opcoes[0];
+    expect(option.requerJustificativaTecnica).toBe(true);
   });
 
   it('recolhe e expande cada pergunta', () => {
@@ -212,7 +245,7 @@ describe('Formulários versionados', () => {
       tipo: 'cards',
       imagemLocal: 'https://example.com/reference.jpg',
       obrigatoria: true,
-      opcoes: [expect.objectContaining({ texto: 'Conforme', svgKey: 'licenciamento_conforme', pesoRisco: 0 })],
+      opcoes: [expect.objectContaining({ texto: 'Conforme', svgKey: 'est_q4_bom', pesoRisco: 0 })],
     });
     expect(call.payload.questions).toEqual(call.payload.phases.flatMap((phase: { perguntas: unknown[] }) => phase.perguntas));
   });
@@ -262,7 +295,7 @@ describe('Formulários versionados', () => {
 
     await waitFor(() => expect(mutateAsync).toHaveBeenCalledTimes(1));
     const option = () => mutateAsync.mock.calls.at(-1)![0].payload.phases[0].perguntas[0].opcoes[0];
-    expect(option()).toMatchObject({ svgKey: 'licenciamento_conforme', nivelMinimo: 'r4' });
+    expect(option()).toMatchObject({ svgKey: 'est_q4_bom', nivelMinimo: 'r4' });
 
     await choose('Nenhum');
     fireEvent.change(screen.getByLabelText('Justificativa auditada'), { target: { value: 'Sem piso agora' } });

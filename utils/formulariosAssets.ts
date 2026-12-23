@@ -162,6 +162,7 @@ export function opcaoAcionaObservacaoCondicionalRisco(
   if (pergunta.tipo !== 'cards' && pergunta.tipo !== 'multipla_escolha') return false;
   const opcao = (pergunta.opcoes || []).find(o => o.id === respostaId);
   if (opcao?.requerJustificativaTecnica) return true;
+  if (opcao?.requerJustificativaTecnica === false) return false;
   const config = getObservacaoCondicionalRiscoConfig(formularioId);
   if (!config) return false;
   return Number(opcao?.pesoRisco ?? 0) >= config.pesoMinimo;
@@ -219,7 +220,9 @@ export function flattenPerguntas(json: any): PerguntaModel[] {
           pesoRisco: Number(o.pesoRisco ?? 0),
           ativo: o.ativo,
           ...(/^r[2-4]$/.test(String(o.nivelMinimo)) ? { nivelMinimo: o.nivelMinimo } : {}),
-          requerJustificativaTecnica: Boolean(o.requerJustificativaTecnica),
+          requerJustificativaTecnica: o.requerJustificativaTecnica === undefined
+            ? undefined
+            : Boolean(o.requerJustificativaTecnica),
           justificativaTitulo: o.justificativaTitulo,
           justificativaDescricao: o.justificativaDescricao,
           justificativaPlaceholder: o.justificativaPlaceholder,

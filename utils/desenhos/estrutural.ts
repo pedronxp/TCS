@@ -133,7 +133,7 @@ const arrimo: Cena = (n) => (t) => {
   const a = (g * Math.PI) / 180;
   const rot = (x: number, y: number) => [r1(100 + (x - 100) * Math.cos(a) - (y - 90) * Math.sin(a)), r1(90 + (x - 100) * Math.sin(a) + (y - 90) * Math.cos(a))];
   const [bx, by] = rot(70, 24), [cx, cy] = rot(70, 82);
-  let s = t.area(`M${XE} 24H${bx}L${cx} ${cy}V${YB}H${XE}Z`, 's', null) + t.linha(`M${XE} 24H${bx}`, 'corte')
+  let s = t.area(`M${XE} 24L${bx} ${by}L${cx} ${cy}V${YB}H${XE}Z`, 's', null) + t.linha(`M${XE} 24L${bx} ${by}`, 'corte')
     + t.area(`M60 82H${XD}V${YB}H60Z`, 's', null) + t.linha(`M100 82H${XD}`, 'corte');
   if (n >= 2) s += t.tracejado('M80 20V84');
   let muro = t.area('M70 24H80V82H70Z', 'c') + t.area('M60 82H100V90H60Z', 'c');
