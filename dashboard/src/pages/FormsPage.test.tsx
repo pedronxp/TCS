@@ -19,7 +19,7 @@ const forms = vi.hoisted(() => ([
     questions: [{ texto: 'Qual é o endereço da obra?' }],
     classification: { R1: { min: 0, max: 24 } },
     phases: [
-      { titulo: 'Identificação', perguntas: [{ texto: 'Informe o responsável técnico', tipo: 'cards', obrigatoria: false, imagemLocal: 'https://example.com/reference.jpg', opcoes: [{ texto: 'Conforme', descricao: 'Condição atendida', svgKey: 'est_q4_bom', pesoRisco: 0 }] }] },
+      { titulo: 'Identificação', perguntas: [{ texto: 'Informe o responsável técnico', tipo: 'cards', obrigatoria: false, imagemLocal: 'https://example.com/reference.jpg', opcoes: [{ texto: 'Conforme', descricao: 'Condição atendida', svgKey: 'est_q4_bom', pesoRisco: 0, ativo: true }] }] },
       { titulo: 'Documentos', perguntas: [] },
     ],
     calculationType: 'soma_total',
@@ -132,6 +132,24 @@ describe('Formulários versionados', () => {
     const question = mutateAsync.mock.calls[0][0].payload.phases[0].perguntas[0];
     expect(question.obrigatoria).toBe(true);
     expect(question.opcoes[0].requerJustificativaTecnica).toBe(false);
+  });
+
+  it('impede salvar uma pergunta obrigatória sem nenhuma resposta ativa', async () => {
+    const option = forms[0].phases[0].perguntas[0].opcoes[0];
+    const wasActive = option.ativo;
+    option.ativo = false;
+
+    try {
+      renderForms();
+      fireEvent.click(screen.getByRole('button', { name: 'Não pedir em nenhuma' }));
+      fireEvent.change(screen.getByLabelText('Justificativa auditada'), { target: { value: 'Validar respostas obrigatórias' } });
+      fireEvent.click(screen.getAllByRole('button', { name: 'Salvar rascunho' })[0]);
+
+      expect(await screen.findByText('A pergunta “Informe o responsável técnico” é obrigatória. Ative ao menos uma resposta com texto.')).toBeVisible();
+      expect(mutateAsync).not.toHaveBeenCalled();
+    } finally {
+      option.ativo = wasActive;
+    }
   });
 
   it('permite exigir justificativa em uma resposta específica', async () => {

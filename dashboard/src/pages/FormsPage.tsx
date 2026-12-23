@@ -662,6 +662,15 @@ function FormEditorContent({
       .map((phase) => ({ ...phase, titulo: phase.titulo.trim(), perguntas: phase.perguntas.filter((question) => question.texto.trim()) }))
       .filter((phase) => phase.titulo || phase.perguntas.length);
     if (!normalizedPhases.length) throw new Error('Adicione ao menos uma fase e uma pergunta antes de salvar.');
+    const questionWithoutActiveAnswer = normalizedPhases
+      .flatMap((phase) => phase.perguntas)
+      .find((question) =>
+        ['cards', 'multipla_escolha'].includes(question.tipo) &&
+        !question.opcoes.some((option) => option.ativo !== false && option.texto.trim()),
+      );
+    if (questionWithoutActiveAnswer) {
+      throw new Error(`A pergunta “${questionWithoutActiveAnswer.texto}” é obrigatória. Ative ao menos uma resposta com texto.`);
+    }
     const serializedPhases = normalizedPhases.map(serializePhase);
     return {
       title: title.trim(),
