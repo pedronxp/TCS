@@ -215,7 +215,7 @@ jobs:
           fi
 
           # A regra atual entra na conta: uma publicação comum não desliga a atualização obrigatória.
-          curl -fsS "${SUPABASE_URL%%/rest/v1*}/rest/v1/app_update_config?platform=eq.android&select=mandatory,min_required_version_code" \
+          curl -fsS "${SUPABASE_URL%%/rest/v1*}/rest/v1/app_update_config?platform=eq.android&select=enabled,mandatory,min_required_version_code" \
             -H "apikey: $SUPABASE_SERVICE_KEY" \
             -H "Authorization: Bearer $SUPABASE_SERVICE_KEY" \
             > current-update-config.json

@@ -9,7 +9,7 @@ Este fluxo transforma uma atualizacao aprovada no codigo em um APK publicado e e
 - Com atualizacao opcional, o Inicio mostra a faixa "Nova versão disponível" e o Perfil mostra "Atualizar o app". O X esconde a faixa ate a proxima versao.
 - O toque na notificacao (`tipo: app_update`) abre a folha "Atualização", com o que mudou.
 - O APK e baixado dentro do app, com progresso, e o instalador do Android abre em seguida. O navegador fica como alternativa em caso de erro.
-- A tela obrigatoria espera a pessoa sair de uma vistoria aberta (formulario, foto ou ciencia). Sem internet, com sinal fraco ou com download parado, deixa continuar ate a proxima consulta ao servidor que der certo.
+- A tela obrigatoria espera a vistoria em andamento terminar, dos dados iniciais a ciencia do morador, e nao deixa comecar outra. Sem internet, com sinal fraco ou com download parado, deixa continuar ate a proxima consulta ao servidor que der certo.
 - O app so baixa APK das releases de `pedronxp/TCS` e `pedronxp/TCS-apk-releases`. Outro repositorio em `APK_RELEASE_REPO` exige mudar `services/AppUpdateInstaller.ts`.
 - O Android exige confirmacao manual do usuario para instalar por cima. O app nao consegue instalar silenciosamente por seguranca do sistema.
 - Tokens Expo Push ja sao registrados no campo `users.fcmToken`.
@@ -29,7 +29,7 @@ Em push para `main` ou execucao manual:
 7. Gera APK via EAS Build.
 8. Baixa o APK gerado.
 9. Publica o APK no repositorio de releases.
-10. Atualiza `app_update_config` no Supabase. Publicacao obrigatoria sobe `min_required_version_code` para a versao nova; publicacao comum mantem `mandatory` e o minimo como estao (o piso nunca desce sozinho).
+10. Atualiza `app_update_config` no Supabase. Publicacao obrigatoria sobe `min_required_version_code` para a versao nova; publicacao comum mantem `enabled`, `mandatory` e o minimo como estao (o piso nunca desce sozinho). Se o minimo for maior que o versionCode publicado, o passo falha sem gravar.
 11. Registra o build na tabela `builds`, se existir.
 12. Registra a versao com `register_app_release`; o gatilho da migracao `20261229100000` copia as novidades e o tamanho do APK para `app_update_config`.
 13. Envia push Expo para usuarios com `fcmToken`, exceto iPhone, se houver novidades em `release-notes/pending.md` ou se a atualizacao for obrigatoria.

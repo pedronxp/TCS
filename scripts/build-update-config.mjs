@@ -10,13 +10,19 @@ export function buildUpdateConfig({ current, mandatory, version, versionCode, pr
   for (const value of [versionCode, floor]) {
     if (!Number.isInteger(value) || value < 1) throw new Error(`versionCode inválido: ${value}`);
   }
+  const minimum = mandatory ? Math.max(floor, versionCode) : floor;
+  // Um piso acima do APK publicado bloquearia até quem acabou de instalá-lo.
+  if (minimum > versionCode) {
+    throw new Error(`O mínimo exigido no banco (${floor}) é maior que o versionCode publicado (${versionCode}). Corrija min_required_version_code em app_update_config ou publique um versionCode maior. Nada foi gravado.`);
+  }
   return {
     platform: 'android',
-    enabled: true,
+    // Desligar a regra no banco é a saída de emergência: uma publicação comum não a religa.
+    enabled: mandatory || current?.enabled !== false,
     mandatory: mandatory || Boolean(current?.mandatory),
     latest_version: version,
     latest_version_code: versionCode,
-    min_required_version_code: mandatory ? Math.max(floor, versionCode) : floor,
+    min_required_version_code: minimum,
     apk_url: apkUrl,
     message: 'Existe uma nova versão do aplicativo. Atualize para continuar usando o sistema.',
   };

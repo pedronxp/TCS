@@ -57,7 +57,7 @@
           "id": "est_q1",
           "texto": "Fundação",
           "tipo": "cards",
-          "obrigatoria": true,
+          "obrigatoria": false,
           "opcoes": [
             {
               "id": "inexistente",
@@ -151,7 +151,7 @@
           "id": "est_q2",
           "texto": "Estrutura (pilares e vigas)",
           "tipo": "cards",
-          "obrigatoria": true,
+          "obrigatoria": false,
           "opcoes": [
             {
               "id": "inexistente",
@@ -245,7 +245,7 @@
           "id": "est_q2_laje",
           "texto": "Laje",
           "tipo": "cards",
-          "obrigatoria": true,
+          "obrigatoria": false,
           "opcoes": [
             {
               "id": "q2_laje_a",
@@ -274,7 +274,7 @@
           "id": "est_q3",
           "texto": "Alvenaria / Vedação",
           "tipo": "cards",
-          "obrigatoria": true,
+          "obrigatoria": false,
           "opcoes": [
             {
               "id": "q3_a",
@@ -310,7 +310,7 @@
           "id": "est_q4",
           "texto": "Cobertura / Telhado",
           "tipo": "cards",
-          "obrigatoria": true,
+          "obrigatoria": false,
           "opcoes": [
             {
               "id": "inexistente",
@@ -404,7 +404,7 @@
           "id": "est_q5",
           "texto": "Piso / Contrapiso",
           "tipo": "cards",
-          "obrigatoria": true,
+          "obrigatoria": false,
           "opcoes": [
             {
               "id": "q5_a",
@@ -440,7 +440,7 @@
           "id": "est_q6",
           "texto": "Escadas / Circulação",
           "tipo": "cards",
-          "obrigatoria": true,
+          "obrigatoria": false,
           "opcoes": [
             {
               "id": "q6_a",
@@ -476,7 +476,7 @@
           "id": "est_q7",
           "texto": "Muro de arrimo / contenção",
           "tipo": "cards",
-          "obrigatoria": true,
+          "obrigatoria": false,
           "opcoes": [
             {
               "id": "q7_a",
@@ -512,7 +512,7 @@
           "id": "est_q8",
           "texto": "Fachada / Revestimento",
           "tipo": "cards",
-          "obrigatoria": true,
+          "obrigatoria": false,
           "opcoes": [
             {
               "id": "q8_a",
@@ -548,7 +548,7 @@
           "id": "est_q9",
           "texto": "Drenagem / Águas pluviais",
           "tipo": "cards",
-          "obrigatoria": true,
+          "obrigatoria": false,
           "opcoes": [
             {
               "id": "q9_a",
@@ -584,7 +584,7 @@
           "id": "est_q10",
           "texto": "Talude / Encosta próxima",
           "tipo": "cards",
-          "obrigatoria": true,
+          "obrigatoria": false,
           "opcoes": [
             {
               "id": "q10_a",

@@ -19,7 +19,16 @@ assert.deepEqual(rule({ mandatory: true, min_required_version_code: 86 }, false)
 assert.deepEqual(rule({ mandatory: true, min_required_version_code: 80 }, false), [true, 80], 'o piso também não sobe sozinho');
 assert.deepEqual(rule({ mandatory: false, min_required_version_code: 85 }, false), [false, 85]);
 assert.deepEqual(rule({ mandatory: false, min_required_version_code: 85 }, true), [true, 87], 'a obrigatória sobe o piso');
-assert.deepEqual(rule({ mandatory: true, min_required_version_code: 90 }, true), [true, 90], 'o piso nunca desce');
+// Piso acima do APK publicado: para com explicação, em vez de bloquear quem instala a versão nova.
+for (const mandatory of [true, false]) {
+  assert.throws(() => rule({ mandatory: true, min_required_version_code: 90 }, mandatory), /\(90\) é maior que o versionCode publicado \(87\).*Nada foi gravado/);
+}
+// Regra desligada à mão no banco: só uma publicação obrigatória a religa.
+const enabled = (current, mandatory) => buildUpdateConfig({ ...release, current, mandatory }).enabled;
+assert.equal(enabled({ enabled: false, mandatory: true, min_required_version_code: 86 }, false), false);
+assert.equal(enabled({ enabled: false, mandatory: true, min_required_version_code: 86 }, true), true);
+assert.equal(enabled({ enabled: true, mandatory: true, min_required_version_code: 86 }, false), true);
+assert.equal(enabled(null, false), true);
 assert.deepEqual(rule(null, false), [false, 86], 'primeira publicação');
 assert.throws(() => rule({ mandatory: true, min_required_version_code: null }, false), /versionCode inválido/);
 
@@ -35,6 +44,7 @@ const row = run('[{"mandatory":true,"min_required_version_code":86}]');
 assert.equal(row.mandatory, true);
 assert.equal(row.min_required_version_code, 86);
 assert.match(row.message, /versão/);
+assert.equal(run('[{"enabled":false,"mandatory":true,"min_required_version_code":86}]').enabled, false);
 assert.throws(() => run('{"message":"erro"}'), /configuração atual/);
 fs.rmSync(path.dirname(file), { recursive: true });
 console.log('ok - configuração de atualização: publicação comum mantém a regra obrigatória, o piso nunca desce');

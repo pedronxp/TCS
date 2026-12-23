@@ -13,6 +13,13 @@ const DISMISSED_KEY = '@app_update_dismissed_code';
 const UPDATE_CHECK_TIMEOUT_MS = 6000;
 /** Sem receber nada por este tempo, a tela avisa que o download parou e oferece outras saídas. */
 const STALLED_MS = 10_000;
+/** Download lento: pela média desta janela, faltariam mais que SLOW_REMAINING_MS para terminar. */
+const SLOW_WINDOW_MS = 20_000;
+const SLOW_REMAINING_MS = 5 * 60_000;
+/** Para cancelar valer como sinal ruim, é preciso ter esperado um pouco. */
+const MIN_SAMPLE_MS = 3_000;
+/** Tamanho aproximado do APK, usado só quando ninguém informou o tamanho. */
+const ASSUMED_APK_BYTES = 100_000_000;
 /** Nova consulta enquanto o servidor não responde. */
 const RETRY_MS = 60_000;
 /** Nova consulta quando o servidor responde, mas a pessoa seguiu porque o download não desce. */
@@ -21,8 +28,18 @@ const CONTINUING_RETRY_MS = 5 * 60_000;
 /** notInstalled: o arquivo está pronto, mas o instalador não abriu ou voltou sem instalar. */
 export type AppUpdatePhase = 'idle' | 'downloading' | 'ready' | 'downloadError' | 'notInstalled';
 
-/** O download em andamento e a versão a que ele pertence. */
-interface DownloadJob { versionCode: number; cancelled: boolean; task: UpdateDownload | null }
+export type DownloadPace = 'ok' | 'slow' | 'stalled';
+
+/** O download em andamento, a versão a que ele pertence e a janela em que o ritmo é medido. */
+interface DownloadJob {
+  versionCode: number;
+  cancelled: boolean;
+  task: UpdateDownload | null;
+  received: number;
+  total: number;
+  windowStart: number;
+  windowReceived: number;
+}
 
 export interface AppUpdateContextValue {
   /** Falso até a primeira consulta terminar. */
@@ -36,8 +53,10 @@ export interface AppUpdateContextValue {
   bannerVisible: boolean;
   phase: AppUpdatePhase;
   progress: DownloadProgress;
-  /** O download está aberto, mas não chega nada. */
-  stalled: boolean;
+  /** 'slow': levaria minutos demais; 'stalled': está aberto, mas não chega nada. */
+  pace: DownloadPace;
+  /** A pessoa cancelou o último download; 'weak' quando ele estava lento ou parado. */
+  cancelled: 'ok' | 'weak' | null;
   /** A pessoa escolheu seguir sem atualizar agora. Vale até a próxima consulta ao servidor que der certo. */
   continuingOffline: boolean;
   sheetOpen: boolean;
@@ -68,7 +87,8 @@ export function AppUpdateProvider({ children }: { children: React.ReactNode }) {
   const [continuingOffline, setContinuingOffline] = useState(false);
   const [sheetOpen, setSheetOpen] = useState(false);
   const checkingRef = useRef(false);
-  const [stalled, setStalled] = useState(false);
+  const [pace, setPace] = useState<DownloadPace>('ok');
+  const [cancelled, setCancelled] = useState<'ok' | 'weak' | null>(null);
   const stallTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => () => clearTimeout(stallTimer.current), []);
   const downloadRef = useRef<DownloadJob | null>(null);
@@ -179,17 +199,28 @@ export function AppUpdateProvider({ children }: { children: React.ReactNode }) {
   const download = useCallback(async () => {
     if (!config?.apkUrl || downloadRef.current) return;
     const { apkUrl, latestVersionCode: versionCode, apkSizeBytes } = config;
-    const job: DownloadJob = { versionCode, cancelled: false, task: null };
+    const job: DownloadJob = {
+      versionCode, cancelled: false, task: null, received: 0, total: apkSizeBytes ?? 0, windowStart: Date.now(), windowReceived: 0,
+    };
     downloadRef.current = job;
     setPhase('downloading');
+    setCancelled(null);
     setProgress({ received: 0, total: apkSizeBytes ?? 0 });
     let lastStep = -1;
+    let slow = false;
     const arrived = () => {
       clearTimeout(stallTimer.current);
-      setStalled(false);
-      stallTimer.current = setTimeout(() => setStalled(true), STALLED_MS);
+      setPace(slow ? 'slow' : 'ok');
+      stallTimer.current = setTimeout(() => setPace('stalled'), STALLED_MS);
     };
     const onProgress = (next: DownloadProgress) => {
+      job.received = next.received;
+      job.total = next.total;
+      if (Date.now() - job.windowStart >= SLOW_WINDOW_MS) {
+        slow = isTooSlow(job);
+        job.windowStart = Date.now();
+        job.windowReceived = next.received;
+      }
       arrived();
       // O sistema avisa a cada bloco; a tela só precisa mudar a cada 1% (ou 1 MB, sem tamanho conhecido).
       const step = next.total > 0 ? Math.floor((next.received / next.total) * 100) : Math.floor(next.received / 1_000_000);
@@ -203,20 +234,26 @@ export function AppUpdateProvider({ children }: { children: React.ReactNode }) {
       if (!job.cancelled) job.task = downloadUpdate(apkUrl, versionCode, apkSizeBytes, onProgress);
       const done = await job.task?.finished;
       // Pronto só se ainda for a versão oferecida.
-      setPhase(done && targetRef.current === versionCode ? 'ready' : 'idle');
+      // Cancelar um "Baixar de novo" não joga fora o arquivo que já estava completo.
+      const ready = targetRef.current === versionCode && (done || await isUpdateDownloaded(versionCode, apkSizeBytes));
+      setPhase(ready ? 'ready' : 'idle');
     } catch (error) {
       logger.warn('system', 'Falha ao baixar a atualização', { erro: String(error) });
       setPhase(targetRef.current === versionCode ? 'downloadError' : 'idle');
     } finally {
       clearTimeout(stallTimer.current);
-      setStalled(false);
+      setPace('ok');
       downloadRef.current = null;
     }
   }, [config]);
 
   const cancelDownload = useCallback(() => {
-    if (downloadRef.current) cancelJob(downloadRef.current);
-  }, []);
+    const job = downloadRef.current;
+    if (!job) return;
+    const weak = pace !== 'ok' || (Date.now() - job.windowStart >= MIN_SAMPLE_MS && isTooSlow(job));
+    setCancelled(weak ? 'weak' : 'ok');
+    cancelJob(job);
+  }, [pace]);
 
   const install = useCallback(async () => {
     if (targetCode === null) return;
@@ -246,16 +283,17 @@ export function AppUpdateProvider({ children }: { children: React.ReactNode }) {
 
   const continueOffline = useCallback(() => {
     setSheetOpen(false);
+    setCancelled(null);
     setContinuingOffline(true);
   }, []);
   const openSheet = useCallback(() => setSheetOpen(true), []);
   const closeSheet = useCallback(() => setSheetOpen(false), []);
 
   const value = useMemo<AppUpdateContextValue>(() => ({
-    checked, checking, decision, fromCache, available, phase, progress, stalled, continuingOffline, sheetOpen,
+    checked, checking, decision, fromCache, available, phase, progress, pace, cancelled, continuingOffline, sheetOpen,
     bannerVisible: available && (phase !== 'idle' || dismissedCode !== targetCode),
     check, download, cancelDownload, install, openInBrowser, dismissBanner, continueOffline, openSheet, closeSheet,
-  }), [checked, checking, decision, fromCache, available, phase, progress, stalled, continuingOffline, sheetOpen, dismissedCode, targetCode,
+  }), [checked, checking, decision, fromCache, available, phase, progress, pace, cancelled, continuingOffline, sheetOpen, dismissedCode, targetCode,
     check, download, cancelDownload, install, openInBrowser, dismissBanner, continueOffline, openSheet, closeSheet]);
 
   return <AppUpdateContext.Provider value={value}>{children}</AppUpdateContext.Provider>;
@@ -264,6 +302,12 @@ export function AppUpdateProvider({ children }: { children: React.ReactNode }) {
 /** Nulo fora do provedor (telas abertas isoladas em teste). */
 export function useAppUpdate(): AppUpdateContextValue | null {
   return useContext(AppUpdateContext);
+}
+
+function isTooSlow({ received, total, windowStart, windowReceived }: DownloadJob): boolean {
+  const arrived = received - windowReceived;
+  const missing = (total || ASSUMED_APK_BYTES) - received;
+  return arrived <= 0 || (missing / arrived) * (Date.now() - windowStart) > SLOW_REMAINING_MS;
 }
 
 function cancelJob(job: DownloadJob) {

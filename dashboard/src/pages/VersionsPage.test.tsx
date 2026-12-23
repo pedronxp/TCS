@@ -169,6 +169,28 @@ describe('Gestão de versões', () => {
       expect(highlight).toHaveTextContent('Build 84');
     });
 
+    it('só marca a versão como obrigatória quando ela própria é a mínima exigida', () => {
+      const show = (config: Partial<typeof real.updateConfig>) => {
+        cleanup();
+        state.data = { ...real, updateConfig: { ...real.updateConfig, ...config } };
+        render(<VersionsPage />);
+        return screen.getByLabelText('Aplicativo mais recente');
+      };
+      let highlight = show({ mandatory: true });
+      expect(highlight).toHaveTextContent('Disponível');
+      expect(highlight).not.toHaveTextContent('Atualização obrigatória');
+      expect(highlight).toHaveTextContent('Versão mínima exigida: 1.3.65');
+
+      highlight = show({ mandatory: true, min_required_version_code: 70 }); // piso fora do catálogo
+      expect(highlight).toHaveTextContent('Versão mínima exigida: Build 70');
+
+      highlight = show({ mandatory: true, min_required_version_code: 84 });
+      expect(highlight).toHaveTextContent('Atualização obrigatória');
+      expect(highlight).toHaveTextContent('Versão mínima exigida: 1.3.78');
+
+      expect(show({ mandatory: false })).not.toHaveTextContent('Versão mínima exigida');
+    });
+
     it('mostra as novidades antes de liberar o download', () => {
       state.data = real;
       render(<VersionsPage />);

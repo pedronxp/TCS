@@ -977,7 +977,7 @@ function WizardAvaliacaoConteudo() {
             {/* CARDS / MULTIPLA ESCOLHA */}
             {(perguntaAtual.tipo === 'cards' || perguntaAtual.tipo === 'multipla_escolha') && (
               <View style={[styles.optionsGrid, { backgroundColor: theme.surface }]} accessibilityRole={perguntaAtual.multiplaSelecao ? undefined : 'radiogroup'} accessibilityLabel={perguntaAtual.texto}>
-                {perguntaAtual.opcoes.map(op => {
+                {perguntaAtual.opcoes.filter(op => op.ativo !== false).map(op => {
                   const sel = perguntaAtual.multiplaSelecao
                     ? lerSelecaoMultipla(resposta).includes(op.id)
                     : resposta === op.id;

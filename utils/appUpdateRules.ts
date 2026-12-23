@@ -59,12 +59,31 @@ export function formatMegabytes(bytes: number): string {
   return `${Math.max(1, Math.round(bytes / 1_000_000))} MB`;
 }
 
-const INSPECTION_STEPS = /\/inspecoes\/(wizard|foto|ciencia)\/?$/;
+const STARTING_STEPS = /\/inspecoes\/(dados-iniciais|selecao-formulario|wizard)\/?$/;
+const FINISHING_STEPS = /\/inspecoes\/(foto|resultado|relatorio|laudo|ciencia)\/?$/;
+/** Cadastro da assinatura do técnico, aberto no meio da seleção de formulário: não começa nem termina a vistoria. */
+const SIGNATURE = /\/assinatura\/?$/;
+
+export interface InspectionFlow {
+  path: string;
+  /** Há uma vistoria em andamento, e o bloqueio espera o fim dela. */
+  active: boolean;
+  /** Ela já passou do formulário: voltar às etapas iniciais é começar outra. */
+  finishing: boolean;
+}
+
+export const NO_INSPECTION: InspectionFlow = { path: '', active: false, finishing: false };
 
 /**
- * Etapas com trabalho em andamento: preencher o formulário, fotografar e colher a ciência.
- * A escolha de formulário e o resultado ficam fora, senão dava para emendar vistorias sem nunca atualizar.
+ * Acompanha a vistoria em andamento a cada mudança de rota, dos dados iniciais à ciência do morador.
+ * Com a atualização obrigatória pendente (blocking), quem já estava dentro vai até o fim;
+ * entrar no fluxo ou começar outra vistoria não conta como andamento, e o bloqueio aparece.
  */
-export function isInspectionInProgress(pathname: string): boolean {
-  return INSPECTION_STEPS.test(pathname);
+export function followInspection(previous: InspectionFlow, path: string, blocking: boolean): InspectionFlow {
+  const starting = STARTING_STEPS.test(path);
+  const finishing = FINISHING_STEPS.test(path);
+  if (SIGNATURE.test(path) && previous.active) return { ...previous, path };
+  if (!starting && !finishing) return { path, active: false, finishing: false };
+  const sameInspection = previous.active && !(starting && previous.finishing);
+  return { path, active: sameInspection || !blocking, finishing };
 }

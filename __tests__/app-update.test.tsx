@@ -151,14 +151,11 @@ describe('atualização do app', () => {
     expect(screen.getAllByText('Tentar de novo').length).toBe(2);
   });
 
-  it('obrigatória bloqueia, mas espera a pessoa sair da vistoria aberta', async () => {
+  it('com a regra já valendo, abrir direto numa etapa da vistoria também é bloqueado', async () => {
     mockRow = row(mandatory);
-    mockPath = '/inspecoes/wizard';
+    mockPath = '/inspecoes/dados-iniciais';
     const screen = render(tree());
-    await screen.findByText('App aberto');
-    mockPath = '/dashboard';
-    screen.rerender(tree());
-    expect(screen.getByText('Atualização necessária')).toBeTruthy();
+    await screen.findByText('Atualização necessária');
     expect(screen.queryByText('App aberto')).toBeNull();
   });
 
@@ -205,7 +202,10 @@ describe('atualização do app', () => {
       (isUpdateDownloaded as jest.Mock).mockResolvedValue(true);
       (downloadUpdate as jest.Mock).mockReturnValue({ finished: new Promise(() => undefined), cancel: jest.fn() });
       const screen = await blocked();
-      expect(screen.queryByText('Baixar de novo')).toBeNull();
+      expect(screen.getByText('Download concluído')).toBeTruthy();
+      expect(screen.getByText('Baixar de novo')).toBeTruthy();
+      expect(screen.getByText('Baixar pelo navegador')).toBeTruthy();
+      expect(screen.queryByText('Continuar sem internet')).toBeNull();
       await act(async () => { fireEvent.press(screen.getByText('Instalar')); });
       expect(screen.getByText('A atualização não foi instalada')).toBeTruthy();
       expect(screen.getByText('Baixar pelo navegador')).toBeTruthy();
@@ -223,6 +223,67 @@ describe('atualização do app', () => {
       expect(screen.getByText('Continuar sem internet')).toBeTruthy();
       await act(async () => { fireEvent.press(screen.getByText('Instalar')); });
       expect(screen.getByText('Continuar sem internet')).toBeTruthy();
+    });
+
+    it('com o arquivo pronto e o servidor mudo, oferece todas as saídas', async () => {
+      (isUpdateDownloaded as jest.Mock).mockResolvedValue(true);
+      const screen = await blockedFromCache();
+      for (const label of ['Instalar', 'Baixar de novo', 'Baixar pelo navegador', 'Continuar sem internet']) {
+        expect(screen.getByText(label)).toBeTruthy();
+      }
+    });
+
+    describe('ritmo do download', () => {
+      /** Recebe bytes a cada segundo, no ritmo pedido, e devolve a tela. */
+      const downloading = async (run: (screen: Awaited<ReturnType<typeof blocked>>, receive: (bytesPerSecond: number, seconds: number) => void) => Promise<void> | void) => {
+        let onProgress: (progress: { received: number; total: number }) => void = () => undefined;
+        let stop: (done: boolean) => void = () => undefined;
+        (downloadUpdate as jest.Mock).mockImplementation((_url, _code, _size, listener) => {
+          onProgress = listener;
+          return { finished: new Promise(resolve => { stop = resolve; }), cancel: () => stop(false) };
+        });
+        const screen = await blocked();
+        jest.useFakeTimers();
+        let received = 0;
+        try {
+          await act(async () => { fireEvent.press(screen.getByText('Baixar atualização')); });
+          await run(screen, (bytesPerSecond, seconds) => {
+            for (let i = 0; i < seconds; i += 1) {
+              act(() => { jest.advanceTimersByTime(1_000); received += bytesPerSecond; onProgress({ received, total: 86_000_000 }); });
+            }
+          });
+        } finally {
+          screen.unmount();
+          jest.useRealTimers();
+        }
+      };
+
+      it('lento por 20 segundos oferece as saídas, mesmo sem parar, e elas somem se acelerar', () => downloading((screen, receive) => {
+        receive(5_000, 19);
+        expect(screen.queryByText('Continuar sem internet')).toBeNull();
+        receive(5_000, 1);
+        expect(screen.getByText('Download lento')).toBeTruthy();
+        expect(screen.getByText('Baixar pelo navegador')).toBeTruthy();
+        expect(screen.getByText('Continuar sem internet')).toBeTruthy();
+        receive(1_000_000, 20);
+        expect(screen.queryByText('Download lento')).toBeNull();
+      }));
+
+      it('cancelar um download lento mantém as saídas, sem esperar os 20 segundos', () => downloading(async (screen, receive) => {
+        receive(5_000, 4);
+        await act(async () => { fireEvent.press(screen.getByText('Cancelar')); });
+        expect(screen.getByText('Baixar atualização')).toBeTruthy();
+        expect(screen.getByText('Baixar pelo navegador')).toBeTruthy();
+        fireEvent.press(screen.getByText('Continuar sem internet'));
+        expect(screen.getByText('App aberto')).toBeTruthy();
+      }));
+
+      it('cancelar um download rápido oferece só o navegador: não é atalho para pular a atualização', () => downloading(async (screen, receive) => {
+        receive(1_000_000, 25);
+        await act(async () => { fireEvent.press(screen.getByText('Cancelar')); });
+        expect(screen.getByText('Baixar pelo navegador')).toBeTruthy();
+        expect(screen.queryByText('Continuar sem internet')).toBeNull();
+      }));
     });
 
     it('sinal fraco: sem resposta do servidor, oferece navegador e continuar sem esperar o teste de conexão', async () => {

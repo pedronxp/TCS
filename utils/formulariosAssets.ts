@@ -43,6 +43,8 @@ export interface OpcaoModel {
   imagemLocal?: string | null;
   svgKey?: string | null;
   pesoRisco: number;
+  /** Quando false, a opção é ocultada no app móvel (desativada pelo admin no web). */
+  ativo?: boolean;
   /** Piso: com esta resposta o resultado nunca fica abaixo deste nível. */
   nivelMinimo?: 'r2' | 'r3' | 'r4';
   requerJustificativaTecnica?: boolean;
@@ -215,6 +217,7 @@ export function flattenPerguntas(json: any): PerguntaModel[] {
           imagemLocal: o.imagemKey || o.imagemLocal || null,
           svgKey: o.svgKey || null,
           pesoRisco: Number(o.pesoRisco ?? 0),
+          ativo: o.ativo,
           ...(/^r[2-4]$/.test(String(o.nivelMinimo)) ? { nivelMinimo: o.nivelMinimo } : {}),
           requerJustificativaTecnica: Boolean(o.requerJustificativaTecnica),
           justificativaTitulo: o.justificativaTitulo,

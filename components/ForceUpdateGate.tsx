@@ -1,19 +1,20 @@
 import { usePathname } from 'expo-router';
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Spacing } from '../constants/Spacing';
 import { TextStyles } from '../constants/Typography';
 import { useAppUpdate } from '../context/AppUpdateContext';
 import { useTheme } from '../context/ThemeContext';
-import { formatMegabytes, isInspectionInProgress } from '../utils/appUpdateRules';
+import { followInspection, formatMegabytes, NO_INSPECTION } from '../utils/appUpdateRules';
 import { OpeningBoot, ProductIdentity } from './brand';
 import { InsetGroup, InsetRow } from './ui';
 import { ReleaseNotes } from './update/ReleaseNotes';
 import { UpdateActions } from './update/UpdateActions';
 
 /**
- * Tela da atualização obrigatória. Não aparece no meio de uma vistoria nem prende quem está sem internet.
+ * Tela da atualização obrigatória. Espera a vistoria em andamento terminar, não deixa começar outra
+ * e não prende quem está sem internet.
  * A mensagem de app_update_config fica só para as versões antigas instaladas: aqui o texto é do app.
  */
 export function ForceUpdateGate({ children }: { children: ReactNode }) {
@@ -21,11 +22,16 @@ export function ForceUpdateGate({ children }: { children: ReactNode }) {
   const insets = useSafeAreaInsets();
   const pathname = usePathname();
   const update = useAppUpdate();
+  const blocking = Boolean(update?.decision?.mustUpdate && !update.continuingOffline);
+  const [flow, setFlow] = useState(NO_INSPECTION);
+  // Ajuste durante a renderização: a decisão precisa valer já nesta tela, antes de desmontar o que está aberto.
+  const next = update?.checked ? followInspection(flow, pathname, blocking) : flow;
+  if (next.path !== flow.path || next.active !== flow.active || next.finishing !== flow.finishing) setFlow(next);
 
   if (!update) return <>{children}</>;
   if (!update.checked) return <OpeningBoot />;
   const { decision } = update;
-  if (!decision?.mustUpdate || update.continuingOffline || isInspectionInProgress(pathname)) return <>{children}</>;
+  if (!decision || !blocking || next.active) return <>{children}</>;
 
   const { installed, config } = decision;
   const size = config?.apkSizeBytes ? formatMegabytes(config.apkSizeBytes) : null;

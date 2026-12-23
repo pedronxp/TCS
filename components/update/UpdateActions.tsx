@@ -22,8 +22,9 @@ export function UpdateActions({ mandatory = false }: { mandatory?: boolean }) {
   const { isConnected, isOnlineReal } = useConnectivity();
   const update = useAppUpdate();
   if (!update) return null;
-  const { phase, progress, stalled } = update;
+  const { phase, progress, pace, cancelled } = update;
   const offline = !isConnected || !isOnlineReal;
+  const weak = offline || update.fromCache || cancelled === 'weak';
 
   const browser = (
     <Button variant="ghost" fullWidth onPress={() => void update.openInBrowser()} iconLeft={<Feather name="external-link" size={17} color={theme.text} />}>
@@ -35,10 +36,15 @@ export function UpdateActions({ mandatory = false }: { mandatory?: boolean }) {
   const note = (text: string) => <Text style={[TextStyles.footnote, styles.note, { color: theme.textSecondary }]}>{text}</Text>;
 
   if (phase === 'downloading') {
-    const stuck = stalled || offline;
+    const stopped = pace === 'stalled' || offline;
+    const stuck = stopped || pace === 'slow';
     return (
       <>
-        {stuck ? <StateBanner variant="warning" title="O download parou" description="O sinal está fraco. Aguarde a conexão melhorar ou cancele." /> : null}
+        {stopped ? (
+          <StateBanner variant="warning" title="O download parou" description="O sinal está fraco. Aguarde a conexão melhorar ou cancele." />
+        ) : stuck ? (
+          <StateBanner variant="warning" title="Download lento" description="Com este sinal, ainda pode levar vários minutos." />
+        ) : null}
         <View style={styles.progress}>
           <View style={styles.progressRow}>
             <Text style={[TextStyles.subhead, styles.progressTitle, { color: theme.text }]}>Baixando…</Text>
@@ -54,12 +60,24 @@ export function UpdateActions({ mandatory = false }: { mandatory?: boolean }) {
     );
   }
 
+  const installing = (
+    <>
+      <Button size="lg" fullWidth onPress={() => void update.install()}>Instalar</Button>
+      {offline ? null : (
+        <>
+          <Button variant="ghost" fullWidth onPress={() => void update.download()} iconLeft={<Feather name="refresh-cw" size={17} color={theme.text} />}>Baixar de novo</Button>
+          {browser}
+        </>
+      )}
+      {weak ? goOn : null}
+    </>
+  );
+
   if (phase === 'ready') {
     return (
       <>
         <StateBanner variant="success" title="Download concluído" description="O Android vai pedir a sua confirmação. Na primeira vez, permita a instalação pelo TCS." />
-        <Button size="lg" fullWidth onPress={() => void update.install()}>Instalar</Button>
-        {offline ? goOn : null}
+        {installing}
       </>
     );
   }
@@ -68,13 +86,7 @@ export function UpdateActions({ mandatory = false }: { mandatory?: boolean }) {
     return (
       <>
         <StateBanner variant="danger" title="A atualização não foi instalada" description="Confira o espaço livre e a permissão para instalar pelo TCS. Se continuar, baixe de novo." />
-        <Button size="lg" fullWidth onPress={() => void update.install()}>Instalar</Button>
-        {offline ? goOn : (
-          <>
-            <Button variant="ghost" fullWidth onPress={() => void update.download()} iconLeft={<Feather name="refresh-cw" size={17} color={theme.text} />}>Baixar de novo</Button>
-            {browser}
-          </>
-        )}
+        {installing}
       </>
     );
   }
@@ -106,8 +118,8 @@ export function UpdateActions({ mandatory = false }: { mandatory?: boolean }) {
     );
   }
 
-  if (mandatory && update.fromCache) {
-    // A rede existe, mas o servidor não respondeu: sinal fraco ou Wi-Fi sem internet.
+  if (mandatory && weak) {
+    // A rede existe, mas o servidor não respondeu ou o download não andava: sinal fraco ou Wi-Fi sem internet.
     return (
       <>
         <StateBanner variant="warning" title="Conexão instável" description="Tente baixar agora ou continue e atualize quando o sinal melhorar." />
@@ -124,6 +136,7 @@ export function UpdateActions({ mandatory = false }: { mandatory?: boolean }) {
       {mandatory ? (
         <Button variant="ghost" fullWidth loading={update.checking} onPress={() => void update.check()} iconLeft={<Feather name="refresh-cw" size={17} color={theme.text} />}>Verificar novamente</Button>
       ) : note('Suas vistorias continuam guardadas no aparelho.')}
+      {cancelled ? browser : null}
     </>
   );
 }

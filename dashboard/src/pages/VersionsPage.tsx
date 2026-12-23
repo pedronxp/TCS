@@ -153,6 +153,8 @@ export function VersionsPage() {
   const belowMinimumCount = rows
     .filter((row) => settings.minimum_version && compareVersions(row.version, settings.minimum_version) < 0)
     .reduce((sum, row) => sum + row.adoption, 0);
+  // O obrigatório é o piso: a versão nova só é obrigatória quando ela mesma é a mínima.
+  const required = query.data?.updateConfig?.mandatory ? query.data.updateConfig : null;
   const latestApk: LatestApkInfo | null = published
     ? {
         version: published.version,
@@ -160,7 +162,8 @@ export function VersionsPage() {
         apkUrl: published.apk_url ?? query.data?.updateConfig?.apk_url ?? null,
         sizeBytes: published.apk_size_bytes ?? null,
         publishedAt: published.published_at ?? query.data?.updateConfig?.updated_at ?? null,
-        mandatory: Boolean(query.data?.updateConfig?.mandatory),
+        mandatory: Boolean(required && required.min_required_version_code === required.latest_version_code),
+        minimumVersion: required ? settings.minimum_version || `Build ${required.min_required_version_code}` : null,
         changelog: published.changelog,
       }
     : null;

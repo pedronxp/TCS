@@ -19,7 +19,10 @@ export interface LatestApkInfo {
   apkUrl: string | null;
   sizeBytes: number | null;
   publishedAt: string | null;
+  /** Esta própria versão é a mínima exigida. */
   mandatory: boolean;
+  /** Menor versão que o aplicativo aceita; nulo quando nada é exigido. */
+  minimumVersion: string | null;
   changelog: string;
 }
 
@@ -67,6 +70,7 @@ export function LatestApk({ info }: { info: LatestApkInfo | null }) {
                 {info.mandatory ? <Badge variant="warning">Atualização obrigatória</Badge> : <Badge variant="success">Disponível</Badge>}
               </div>
               {details ? <p className="mt-1 text-[13px] text-muted-foreground">{details}</p> : null}
+              {info.minimumVersion ? <p className="mt-1 text-[13px] text-muted-foreground">Versão mínima exigida: {info.minimumVersion}</p> : null}
             </div>
           </div>
           <div className="flex flex-col gap-2 sm:items-end">

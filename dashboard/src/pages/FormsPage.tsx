@@ -891,6 +891,7 @@ type EditableOption = {
   descricao?: string;
   imagemLocal?: string | null;
   pesoRisco: number;
+  ativo?: boolean;
   extra?: JsonObject;
 };
 
@@ -951,7 +952,8 @@ function editableQuestions(raw: Json | undefined): EditableQuestion[] {
       descricao: jsonString(option?.descricao) || undefined,
       imagemLocal: jsonString(option?.imagemLocal) || jsonString(option?.imagemKey) || null,
       pesoRisco: jsonNumber(option?.pesoRisco) || 0,
-      extra: preservedFields(option, ['id', 'texto', 'label', 'descricao', 'imagemLocal', 'imagemKey', 'pesoRisco']),
+      ativo: jsonBoolean(option?.ativo) !== false,
+      extra: preservedFields(option, ['id', 'texto', 'label', 'descricao', 'imagemLocal', 'imagemKey', 'pesoRisco', 'ativo']),
     })),
     extra: preservedFields(question, ['id', 'texto', 'pergunta', 'label', 'descricao', 'tipo', 'imagemLocal', 'imagemExemplo', 'obrigatoria', 'layout', 'opcoes']),
   }));
@@ -977,7 +979,7 @@ function serializeQuestion(question: EditableQuestion): JsonObject {
     imagemLocal: question.imagemLocal,
     obrigatoria: question.obrigatoria,
     layout: question.layout,
-    opcoes: question.opcoes.map((option) => ({ ...option.extra, id: option.id, texto: option.texto, descricao: option.descricao, imagemLocal: option.imagemLocal, pesoRisco: option.pesoRisco })),
+    opcoes: question.opcoes.map((option) => ({ ...option.extra, id: option.id, texto: option.texto, descricao: option.descricao, imagemLocal: option.imagemLocal, pesoRisco: option.pesoRisco, ...(option.ativo === false ? { ativo: false } : {}) })),
   };
 }
 
@@ -1090,6 +1092,8 @@ function QuestionEditor({
                       <span className="w-4 shrink-0 text-right text-xs text-muted-foreground" aria-hidden="true">{optionIndex + 1}</span>
                       <Label className="sr-only" htmlFor={`option-${option.id}`}>Card {optionIndex + 1}</Label>
                       <Input id={`option-${option.id}`} className="min-w-0 flex-1" value={option.texto} onChange={(event) => onChange({ ...question, opcoes: question.opcoes.map((current, index) => index === optionIndex ? { ...current, texto: event.target.value } : current) })} placeholder="Texto da opção" />
+                      <Label htmlFor={`option-active-${option.id}`} className="sr-only">Card ativo</Label>
+                      <Switch id={`option-active-${option.id}`} checked={option.ativo !== false} onCheckedChange={(checked) => onChange({ ...question, opcoes: question.opcoes.map((current, index) => index === optionIndex ? { ...current, ativo: checked } : current) })} />
                       <Label className="sr-only" htmlFor={`option-score-${option.id}`}>Pontos</Label>
                       <PointsStepper id={`option-score-${option.id}`} value={option.pesoRisco} onChange={(value) => onChange({ ...question, opcoes: question.opcoes.map((current, index) => index === optionIndex ? { ...current, pesoRisco: value } : current) })} />
                       <span className="hidden text-xs text-muted-foreground sm:inline">pts</span>
